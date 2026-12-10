@@ -2259,8 +2259,17 @@ msgstr "无法写入 {1}：{2}"
 msgid "Could not use {1}: {2}"
 msgstr "无法使用 {1}：{2}"
 
-msgid "Checking GitHub for releases..."
-msgstr "正在检查 GitHub 上的发布……"
+msgid "GitHub mirror"
+msgstr "GitHub 镜像"
+
+msgid "Used for news, the game version list and game downloads."
+msgstr "用于加载新闻、获取游戏版本列表和下载游戏。"
+
+msgid "Direct to GitHub"
+msgstr "直连 GitHub"
+
+msgid "Checking {1} for releases..."
+msgstr "正在检查 {1} 上的发布……"
 
 msgid "No mods found in Kenshi's mods folder or among its Steam workshop items."
 msgstr "Kenshi 的 mods 文件夹和 Steam 创意工坊里都没有模组。"
@@ -2532,20 +2541,20 @@ msgstr "Meitou：波浪与浪花"
 msgid "Meitou: welded, averaged tangents"
 msgstr "Meitou：焊接并平均切线"
 
-msgid "GitHub answered {1} {2}"
-msgstr "GitHub 返回 {1} {2}"
+msgid "{3} answered {1} {2}"
+msgstr "{3} 返回 {1} {2}"
 
 msgid "; showing the last list"
 msgstr "；显示上次的列表"
 
-msgid "GitHub not reachable ({1})"
-msgstr "无法连接 GitHub（{1}）"
+msgid "{2} not reachable ({1})"
+msgstr "无法连接 {2}（{1}）"
 
-msgid "News: GitHub answered {1}"
-msgstr "新闻：GitHub 返回 {1}"
+msgid "News: {2} answered {1}"
+msgstr "新闻：{2} 返回 {1}"
 
-msgid "News: GitHub not reachable"
-msgstr "新闻：无法连接 GitHub"
+msgid "News: {1} not reachable"
+msgstr "新闻：无法连接 {1}"
 
 msgid "; showing what was read before"
 msgstr "；显示之前读取到的内容"

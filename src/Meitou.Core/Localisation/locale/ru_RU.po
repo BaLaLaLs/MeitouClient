@@ -623,8 +623,17 @@ msgstr "Проверить ещё раз наличие загрузчика Vul
 msgid "Check for releases"
 msgstr "Проверить выпуски"
 
-msgid "Checking GitHub for releases..."
-msgstr "Проверка выпусков на GitHub..."
+msgid "GitHub mirror"
+msgstr "Зеркало GitHub"
+
+msgid "Used for news, the game version list and game downloads."
+msgstr "Используется для новостей, списка версий и загрузки игры."
+
+msgid "Direct to GitHub"
+msgstr "Прямое подключение к GitHub"
+
+msgid "Checking {1} for releases..."
+msgstr "Проверка выпусков на {1}..."
 
 msgid "Chinese"
 msgstr "Китайский"
@@ -1284,11 +1293,11 @@ msgstr "Получить лаунчер {1}"
 msgid "Get the port"
 msgstr "Получить порт"
 
-msgid "GitHub answered {1} {2}"
-msgstr "GitHub ответил {1} {2}"
+msgid "{3} answered {1} {2}"
+msgstr "{3} ответил {1} {2}"
 
-msgid "GitHub not reachable ({1})"
-msgstr "GitHub недоступен ({1})"
+msgid "{2} not reachable ({1})"
+msgstr "{2} недоступен ({1})"
 
 msgid "Give orders and open menus (the game's right button)."
 msgstr "Отдавать приказы и открывать меню (правая кнопка в игре)."
@@ -2217,11 +2226,11 @@ msgstr "Новости"
 msgid "News video sound"
 msgstr "Звук видео в новостях"
 
-msgid "News: GitHub answered {1}"
-msgstr "Новости: GitHub ответил {1}"
+msgid "News: {2} answered {1}"
+msgstr "Новости: {2} ответил {1}"
 
-msgid "News: GitHub not reachable"
-msgstr "Новости: GitHub недоступен"
+msgid "News: {1} not reachable"
+msgstr "Новости: {1} недоступен"
 
 msgid "Night air"
 msgstr "Ночной воздух"

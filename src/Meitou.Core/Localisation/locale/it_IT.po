@@ -623,8 +623,17 @@ msgstr "Cerca di nuovo un loader Vulkan"
 msgid "Check for releases"
 msgstr "Cerca versioni"
 
-msgid "Checking GitHub for releases..."
-msgstr "Cerco versioni su GitHub..."
+msgid "GitHub mirror"
+msgstr "Mirror di GitHub"
+
+msgid "Used for news, the game version list and game downloads."
+msgstr "Per le notizie, l’elenco delle versioni del gioco e i download."
+
+msgid "Direct to GitHub"
+msgstr "Connessione diretta a GitHub"
+
+msgid "Checking {1} for releases..."
+msgstr "Cerco versioni su {1}..."
 
 msgid "Chinese"
 msgstr "Cinese"
@@ -1284,11 +1293,11 @@ msgstr "Ottieni il launcher {1}"
 msgid "Get the port"
 msgstr "Ottieni il porting"
 
-msgid "GitHub answered {1} {2}"
-msgstr "GitHub ha risposto {1} {2}"
+msgid "{3} answered {1} {2}"
+msgstr "{3} ha risposto {1} {2}"
 
-msgid "GitHub not reachable ({1})"
-msgstr "GitHub non raggiungibile ({1})"
+msgid "{2} not reachable ({1})"
+msgstr "{2} non raggiungibile ({1})"
 
 msgid "Give orders and open menus (the game's right button)."
 msgstr "Dà ordini e apre i menu (il pulsante destro del gioco)."
@@ -2217,11 +2226,11 @@ msgstr "Notizie"
 msgid "News video sound"
 msgstr "Audio dei video delle notizie"
 
-msgid "News: GitHub answered {1}"
-msgstr "Notizie: GitHub ha risposto {1}"
+msgid "News: {2} answered {1}"
+msgstr "Notizie: {2} ha risposto {1}"
 
-msgid "News: GitHub not reachable"
-msgstr "Notizie: GitHub non raggiungibile"
+msgid "News: {1} not reachable"
+msgstr "Notizie: {1} non raggiungibile"
 
 msgid "Night air"
 msgstr "Aria notturna"

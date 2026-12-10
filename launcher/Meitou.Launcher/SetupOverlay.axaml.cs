@@ -89,7 +89,7 @@ public sealed partial class SetupOverlay : UserControl
     async void KenshiHelp_Click(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(this)?.Launcher is { } launcher)
-            await launcher.LaunchUriAsync(new Uri("https://github.com/VlcekM/MeitouClient/blob/master/docs/kenshi-on-macos.md"));
+            await launcher.LaunchUriAsync(LauncherRepository.KenshiMacGuide);
     }
 
     /// <summary>

@@ -1,0 +1,238 @@
+name: Mirror launcher
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: mirror-launcher
+  cancel-in-progress: false
+
+env:
+  MIRROR_BRANCH: mirror-launcher
+  UPSTREAM: https://github.com/VlcekM/MeitouClient.git
+  PACK_ID: MeitouMirrorLauncher
+  VPK_VERSION: 1.2.161 # Matches the launcher project.
+  VCPKG_COMMIT: 817892b0ecbc6af994dd6df999c73faf795adbf2 # libvpx 1.16.0
+
+jobs:
+  sync:
+    if: github.repository == 'BaLaLaLs/MeitouClient' && github.ref == 'refs/heads/mirror-launcher' && github.event.repository.default_branch == 'mirror-launcher'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      source_sha: ${{ steps.sync.outputs.source_sha }}
+      version: ${{ steps.sync.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: mirror-launcher
+          fetch-depth: 0
+
+      - name: Sync and select the source to publish
+        id: sync
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="2.0.$GITHUB_RUN_NUMBER"
+          tag="launcher-v$version"
+          published=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq \
+            '.[] | select(.draft == false and .prerelease == false) | .tag_name | select(test("^launcher-v2\\.0\\.[0-9]+$"))')
+          latest=$(printf '%s\n' "$published" | sort -V | tail -n1)
+          if [[ -n "$latest" ]] && (( ${latest##*.} >= GITHUB_RUN_NUMBER )); then
+            echo "This run's version has already been published or superseded by $latest."
+            exit 0
+          fi
+
+          if retry_sha=$(git rev-parse --verify --quiet "refs/tags/$tag^{commit}"); then
+            # A retry after tagging must finish the same source, even if upstream advanced.
+            if [[ "$retry_sha" != "$(git rev-parse HEAD)" ]]; then
+              echo 'The fork advanced after this run was tagged. Start a new run.' >&2
+              exit 1
+            fi
+          else
+            git fetch --no-tags "$UPSTREAM" refs/heads/master
+            upstream_sha=$(git rev-parse FETCH_HEAD)
+            if ! git merge-base --is-ancestor "$upstream_sha" HEAD; then
+              git config user.name 'github-actions[bot]'
+              git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+              if ! git merge --no-ff --no-commit "$upstream_sha"; then
+                git rev-parse --verify --quiet MERGE_HEAD >/dev/null || exit 1
+              fi
+
+              # The fork owns its workflow tree. Restore it even when upstream added or conflicted there.
+              git restore --source=HEAD --staged --worktree -- .github/workflows
+              git diff --quiet --cached HEAD -- .github/workflows
+              if [[ -n "$(git ls-files --unmerged)" ]]; then
+                git diff --name-only --diff-filter=U >&2
+                echo 'Resolve the remaining upstream merge conflicts on the fork before retrying.' >&2
+                exit 1
+              fi
+
+              git commit -m "Merge upstream master ($upstream_sha)"
+              git push origin "HEAD:refs/heads/$MIRROR_BRANCH"
+            fi
+          fi
+
+          source_sha=$(git rev-parse HEAD)
+          if [[ -n "$latest" ]] && [[ "$(git rev-parse "refs/tags/$latest^{commit}")" == "$source_sha" ]]; then
+            echo "$latest already published this source."
+            exit 0
+          fi
+
+          printf 'source_sha=%s\nversion=%s\n' "$source_sha" "$version" >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: sync
+    if: needs.sync.outputs.source_sha != ''
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.sync.outputs.source_sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+
+      - name: libvpx cache
+        id: vpx-cache
+        uses: actions/cache@v4
+        with:
+          path: vpx-runtime/x64-windows-static
+          key: mirror-vpx-win-x64-${{ env.VCPKG_COMMIT }}
+
+      - name: Build libvpx
+        if: steps.vpx-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $vcpkg = Join-Path $env:RUNNER_TEMP 'mirror-vcpkg'
+          git clone https://github.com/microsoft/vcpkg.git $vcpkg
+          git -C $vcpkg checkout $env:VCPKG_COMMIT
+          & "$vcpkg/bootstrap-vcpkg.bat" -disableMetrics
+          & "$vcpkg/vcpkg.exe" install libvpx:x64-windows-static
+          New-Item -ItemType Directory -Path vpx-runtime -Force | Out-Null
+          Copy-Item "$vcpkg/installed/x64-windows-static" vpx-runtime -Recurse
+
+      - name: Publish and pack Windows x64
+        shell: pwsh
+        env:
+          SOURCE_SHA: ${{ needs.sync.outputs.source_sha }}
+          VERSION: ${{ needs.sync.outputs.version }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ((git rev-parse HEAD) -cne $env:SOURCE_SHA) { throw 'Source checkout does not match the synced commit.' }
+          if (!(Test-Path -LiteralPath 'vpx-runtime/x64-windows-static/lib/vpx.lib')) { throw 'Static libvpx is missing.' }
+
+          dotnet tool install --tool-path "$env:RUNNER_TEMP/vpk" vpk --version $env:VPK_VERSION
+          dotnet publish launcher/Meitou.Launcher -c Release -r win-x64 --self-contained -p:PublishAot=true `
+            "-p:Version=$env:VERSION" -p:MeitouLauncherGitHubProxy=true `
+            '-p:MeitouLauncherUpdateRepository=https://github.com/BaLaLaLs/MeitouClient' -o pub
+          & "$env:RUNNER_TEMP/vpk/vpk.exe" pack --packId $env:PACK_ID --packVersion $env:VERSION `
+            --packTitle 'Meitou Launcher Mirror' --packDir pub --mainExe meitou-launcher.exe `
+            --channel win-x64 --outputDir out --icon assets/branding/meitou.ico
+          Set-Content -LiteralPath 'out/source-sha.txt' -Value $env:SOURCE_SHA -Encoding ascii -NoNewline
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mirror-launcher-win-x64
+          path: out
+          overwrite: true
+          if-no-files-found: error
+
+  release:
+    needs: [sync, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mirror-launcher-win-x64
+          path: out
+
+      - name: Publish the verified release
+        working-directory: out
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.sync.outputs.source_sha }}
+          VERSION: ${{ needs.sync.outputs.version }}
+        run: |
+          tag="launcher-v$VERSION"
+          remote="https://github.com/$GITHUB_REPOSITORY.git"
+          files=("$PACK_ID-win-x64-Setup.exe" "$PACK_ID-win-x64-Portable.zip" "$PACK_ID-$VERSION-win-x64-full.nupkg"
+            releases.win-x64.json assets.win-x64.json RELEASES-win-x64)
+          for file in "${files[@]}"; do
+            [[ -s "$file" ]] || { echo "Missing package asset: $file" >&2; exit 1; }
+          done
+          [[ "$(cat source-sha.txt)" == "$SOURCE_SHA" ]]
+          sha256sum "${files[@]}" > SHA256SUMS
+          files+=(SHA256SUMS)
+
+          remote_sha() {
+            git ls-remote "$remote" "$1" | cut -f1
+          }
+
+          require_current_source() {
+            if [[ "$(remote_sha "refs/heads/$MIRROR_BRANCH")" != "$SOURCE_SHA" ]]; then
+              echo 'The mirror branch changed after the build. Start a new run.' >&2
+              exit 1
+            fi
+          }
+
+          release_json=''
+          if release_json=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease 2>/dev/null) &&
+            jq -e '.isDraft == false' <<< "$release_json" >/dev/null; then
+            [[ "$(remote_sha "refs/tags/$tag")" == "$SOURCE_SHA" ]]
+            jq -e '.isPrerelease == false' <<< "$release_json" >/dev/null
+            echo "$tag is already published."
+            exit 0
+          fi
+
+          require_current_source
+          # Older reruns can still have successful build jobs and an artifact. Never make them Latest.
+          published=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq \
+            '.[] | select(.draft == false and .prerelease == false) | .tag_name | select(test("^launcher-v2\\.0\\.[0-9]+$"))')
+          latest=$(printf '%s\n' "$published" | sort -V | tail -n1)
+          if [[ -n "$latest" ]] && (( ${latest##*.} >= GITHUB_RUN_NUMBER )); then
+            echo "$tag was superseded by $latest."
+            exit 0
+          fi
+
+          tag_sha=$(remote_sha "refs/tags/$tag")
+          if [[ -z "$tag_sha" ]]; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$SOURCE_SHA" --silent
+          elif [[ "$tag_sha" != "$SOURCE_SHA" ]]; then
+            echo "$tag points at a different commit." >&2
+            exit 1
+          fi
+
+          if [[ -z "$release_json" ]]; then
+            printf 'Windows x64 mirror launcher built from `%s`.\n\nDownload `%s-win-x64-Setup.exe` or the portable ZIP.\n' \
+              "$SOURCE_SHA" "$PACK_ID" > "$RUNNER_TEMP/notes.md"
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --latest=false \
+              --title "Meitou Launcher Mirror $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+
+          gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          assets=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets')
+          jq -e --argjson count "${#files[@]}" 'length == $count' <<< "$assets" >/dev/null
+          for file in "${files[@]}"; do
+            read -r digest _ < <(sha256sum "$file")
+            jq -e --arg file "$file" --arg digest "sha256:$digest" \
+              'any(.[]; .name == $file and .state == "uploaded" and .digest == $digest)' <<< "$assets" >/dev/null
+          done
+
+          require_current_source
+          [[ "$(remote_sha "refs/tags/$tag")" == "$SOURCE_SHA" ]]
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --draft=false --prerelease=false --latest

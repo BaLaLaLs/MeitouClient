@@ -623,8 +623,17 @@ msgstr "Vulkan ローダーを再確認"
 msgid "Check for releases"
 msgstr "リリースを確認"
 
-msgid "Checking GitHub for releases..."
-msgstr "GitHub でリリースを確認中..."
+msgid "GitHub mirror"
+msgstr "GitHub ミラー"
+
+msgid "Used for news, the game version list and game downloads."
+msgstr "ニュース、ゲームのバージョン一覧、ゲームのダウンロードに使用します。"
+
+msgid "Direct to GitHub"
+msgstr "GitHub に直接接続"
+
+msgid "Checking {1} for releases..."
+msgstr "{1} でリリースを確認中..."
 
 msgid "Chinese"
 msgstr "中国語"
@@ -1284,11 +1293,11 @@ msgstr "ランチャー {1} を入手"
 msgid "Get the port"
 msgstr "移植版を入手"
 
-msgid "GitHub answered {1} {2}"
-msgstr "GitHub の応答：{1} {2}"
+msgid "{3} answered {1} {2}"
+msgstr "{3} の応答：{1} {2}"
 
-msgid "GitHub not reachable ({1})"
-msgstr "GitHub に接続できません（{1}）"
+msgid "{2} not reachable ({1})"
+msgstr "{2} に接続できません（{1}）"
 
 msgid "Give orders and open menus (the game's right button)."
 msgstr "命令を出しメニューを開きます（ゲームの右ボタン）。"
@@ -2217,11 +2226,11 @@ msgstr "ニュース"
 msgid "News video sound"
 msgstr "ニュース動画の音声"
 
-msgid "News: GitHub answered {1}"
-msgstr "ニュース：GitHub の応答 {1}"
+msgid "News: {2} answered {1}"
+msgstr "ニュース：{2} の応答 {1}"
 
-msgid "News: GitHub not reachable"
-msgstr "ニュース：GitHub に接続できません"
+msgid "News: {1} not reachable"
+msgstr "ニュース：{1} に接続できません"
 
 msgid "Night air"
 msgstr "夜の大気"

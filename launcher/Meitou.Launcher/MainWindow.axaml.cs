@@ -61,6 +61,16 @@ public sealed partial class MainWindow : Window
     readonly NewsMediaCache _newsMedia = new(Http);
 
     /// <summary>
+    /// Changes when the GitHub route changes, so an older refresh cannot replace the new route's results.
+    /// </summary>
+    int _mirrorRevision;
+
+    /// <summary>
+    /// The current version refresh, cancelled by a new refresh or a route change.
+    /// </summary>
+    CancellationTokenSource? _releaseRefresh;
+
+    /// <summary>
     /// The launcher's own updates.
     /// </summary>
     readonly LauncherUpdater _updater;
@@ -208,6 +218,7 @@ public sealed partial class MainWindow : Window
     void ConfigureOptions(LauncherConfig config)
     {
         ArgumentsBox.Text = config.LaunchArguments;
+        ConfigureGitHubMirrors(config);
         SteamRow.IsVisible = SteamAppIdFiles.SteamPlatform;
         SteamBox.IsChecked = config.LaunchAsSteamKenshi;
         AppMenuRow.IsVisible = AppMenuEntry.IsAvailable;
@@ -234,6 +245,7 @@ public sealed partial class MainWindow : Window
     {
         Closing += (_, _) =>
         {
+            _releaseRefresh?.Cancel();
             SaveWindowSize();
             _workshopSync.Stop();
             BenchmarkPage.Stop();
@@ -289,7 +301,9 @@ public sealed partial class MainWindow : Window
     /// </summary>
     void TitleBar_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        if (e.Source is Visual source && (source == GitHubMirrorBox || GitHubMirrorBox.IsVisualAncestorOf(source))) return;
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+
         if (e.ClickCount == 2) ToggleMaximize();
         else BeginMoveDrag(e);
     }
@@ -580,8 +594,11 @@ public sealed partial class MainWindow : Window
     /// </summary>
     async Task LoadNewsAsync()
     {
+        int revision = _mirrorRevision;
         NewsCount.Text = Tr("Loading");
         var (posts, problem) = await _news.FetchAsync();
+        if (revision != _mirrorRevision) return;
+
         NewsPanel.Children.Clear();
         foreach (var post in posts) NewsPanel.Children.Add(PostCard(post));
         if (posts.Count == 0)
@@ -706,6 +723,55 @@ public sealed partial class MainWindow : Window
     #endregion
 
     #region Settings
+
+    /// <summary>
+    /// Restores the selected route and fills the title bar's GitHub mirror control.
+    /// </summary>
+    void ConfigureGitHubMirrors(LauncherConfig config)
+    {
+        GitHubProxy.Select(config.GitHubMirror);
+        GitHubMirrorRow.IsVisible = !LauncherRepository.IsGitee;
+        if (!GitHubMirrorRow.IsVisible) return;
+
+        var automatic = new ComboBoxItem { Content = Tr("Automatic"), Tag = GitHubProxy.Automatic };
+        GitHubMirrorBox.Items.Add(automatic);
+        if (GitHubProxy.IsAutomatic) GitHubMirrorBox.SelectedItem = automatic;
+
+        foreach (var mirror in GitHubProxy.Options)
+        {
+            var item = new ComboBoxItem { Content = mirror.IsProxy ? mirror.Id : Tr("Direct to GitHub"), Tag = mirror.Id };
+            GitHubMirrorBox.Items.Add(item);
+            if (mirror.Id == GitHubProxy.Selection) GitHubMirrorBox.SelectedItem = item;
+        }
+
+        ShowGitHubMirrorRoute();
+        GitHubMirrorBox.SelectionChanged += GitHubMirror_Changed;
+    }
+
+    /// <summary>
+    /// Saves a selected route and refreshes the news and game version list with it.
+    /// </summary>
+    async void GitHubMirror_Changed(object? sender, SelectionChangedEventArgs e)
+    {
+        if (GitHubMirrorBox.SelectedItem is not ComboBoxItem { Tag: string choice } || choice == GitHubProxy.Selection) return;
+
+        _config.GitHubMirror = choice;
+        _config.Save();
+        GitHubProxy.Select(choice);
+        _mirrorRevision++;
+        ShowGitHubMirrorRoute();
+
+        await Task.WhenAll(LoadNewsAsync(), RefreshReleasesAsync());
+    }
+
+    /// <summary>
+    /// Shows the mirror in use next to the Automatic choice.
+    /// </summary>
+    void ShowGitHubMirrorRoute()
+    {
+        GitHubMirrorActiveText.IsVisible = GitHubProxy.IsAutomatic;
+        GitHubMirrorActiveText.Text = LauncherRepository.SourceName(GitHubProxy.Active);
+    }
 
     /// <summary>
     /// Adds the launcher to the app menu, or removes it when it is there.
@@ -842,7 +908,7 @@ public sealed partial class MainWindow : Window
     /// Opens the guide to running Kenshi's data on macOS.
     /// </summary>
     async void KenshiHelp_Click(object? sender, RoutedEventArgs e) =>
-        await this.Launcher.LaunchUriAsync(new Uri("https://github.com/VlcekM/MeitouClient/blob/master/docs/kenshi-on-macos.md"));
+        await this.Launcher.LaunchUriAsync(LauncherRepository.KenshiMacGuide);
 
     /// <summary>
     /// Nightly builds switched: turning them on asks first (they are untested); the version list is shown again.
@@ -2181,16 +2247,57 @@ public sealed partial class MainWindow : Window
     /// </summary>
     async Task RefreshReleasesAsync(bool updateLauncher = false)
     {
-        Status("Checking GitHub for releases...");
-        var (list, problem) = await _releases.FetchAsync();
-        _allReleases = list;
+        _releaseRefresh?.Cancel();
+        using var refresh = new CancellationTokenSource();
+        _releaseRefresh = refresh;
+
+        try
+        {
+            await RefreshReleaseListAsync(updateLauncher, refresh.Token);
+        }
+        catch (OperationCanceledException) when (refresh.IsCancellationRequested)
+        {
+            // A newer refresh or a window close cancelled this one.
+        }
+        finally
+        {
+            if (ReferenceEquals(_releaseRefresh, refresh)) _releaseRefresh = null;
+        }
+    }
+
+    /// <summary>
+    /// Shows the result of the current refresh and adopts a working mirror for future requests in Automatic mode.
+    /// </summary>
+    async Task RefreshReleaseListAsync(bool updateLauncher, CancellationToken ct)
+    {
+        var listing = await _releases.FetchSelectedAsync(CheckingReleaseMirror, ct);
+        ct.ThrowIfCancellationRequested();
+        var (list, problem) = (listing.Releases, listing.Problem);
+        if (problem is null)
+        {
+            GitHubProxy.UseAutomaticMirror(listing.Mirror);
+            ShowGitHubMirrorRoute();
+        }
+
+        if (list.Count == 0 && problem is not null && _allReleases.Count > 0)
+        {
+            string showingLast = Tr("; showing the last list");
+            if (!problem.EndsWith(showingLast, StringComparison.Ordinal)) problem += showingLast;
+        }
+        else _allReleases = list;
+
         ShowReleases();
         if (BenchmarkPage.IsVisible) BenchmarkPage.Shown();
         Status(problem ?? "");
         await ShowLauncherUpdateAsync();   // after: its "Launcher … is available" line must not be cleared
-        if (updateLauncher && _config.AutoUpdateLauncher && _updater.IsInstalled && LauncherUpdateButton.IsVisible)
+        if (!ct.IsCancellationRequested && updateLauncher && _config.AutoUpdateLauncher && _updater.IsInstalled && LauncherUpdateButton.IsVisible)
             await UpdateLauncherAsync();
     }
+
+    /// <summary>
+    /// Shows the route being checked, including each attempt in Automatic mode.
+    /// </summary>
+    void CheckingReleaseMirror(GitHubProxy.Mirror mirror) => Status(Tr("Checking {1} for releases...", LauncherRepository.SourceName(mirror)));
 
     /// <summary>
     /// Shows the game releases (nightlies when offered or installed), keeping the selection.
@@ -2469,26 +2576,18 @@ public sealed partial class MainWindow : Window
     async Task ShowLauncherUpdateAsync()
     {
         string? version;
-        if (_updater.IsInstalled)
+        string? page;
+        try
         {
-            try
-            {
-                version = await _updater.CheckAsync();
-            }
-            catch (Exception ex)
-            {
-                LauncherAbout.Text = Tr("Version {1}. The update check failed: {2}", LauncherVersion, ex.Message);
-                return;
-            }
-            LauncherUpdateButton.Tag = null;
+            (version, page) = await FindLauncherUpdateAsync();
         }
-        else
+        catch (Exception ex)
         {
-            var page = _allReleases.Where(r => r.Kind == ReleaseKind.Launcher && (_config.IncludePrereleases || !r.Prerelease))
-                .FirstOrDefault(r => Version.TryParse(r.Version.Split('-')[0], out var v) && v > Version.Parse(LauncherVersion));
-            version = page?.Version;
-            LauncherUpdateButton.Tag = page?.PageUrl;
+            LauncherAbout.Text = Tr("Version {1}. The update check failed: {2}", LauncherVersion, ex.Message);
+            return;
         }
+
+        LauncherUpdateButton.Tag = page;
         LauncherUpdateButton.IsVisible = version is not null;
         _launcherUpdateVersion = version;
         LauncherUpdateButton.Content = Tr(_updater.IsInstalled ? "Update to {1}" : "Get launcher {1}", version);
@@ -2497,6 +2596,20 @@ public sealed partial class MainWindow : Window
         string updateTip = _updater.IsInstalled ? "Download the new launcher and restart into it" : "Open the launcher's release page";
         ToolTip.SetTip(TitleLauncherUpdateButton, updateTip);
         if (version is not null) Status(Tr("Launcher {1} is available.", version));
+    }
+
+    /// <summary>
+    /// Checks the installed launcher with Velopack, otherwise finds a newer launcher and its release page.
+    /// </summary>
+    async Task<(string? Version, string? Page)> FindLauncherUpdateAsync()
+    {
+        if (_updater.IsInstalled) return (await _updater.CheckAsync(), null);
+        if (LauncherUpdater.UsesForkFeed) return await LauncherUpdater.CheckForkPortableAsync(LauncherVersion);
+
+        var release = _allReleases.Where(r => r.Kind == ReleaseKind.Launcher && (_config.IncludePrereleases || !r.Prerelease))
+            .FirstOrDefault(r => Version.TryParse(r.Version.Split('-')[0], out var v) && v > Version.Parse(LauncherVersion));
+
+        return (release?.Version, release?.PageUrl);
     }
 
     /// <summary>

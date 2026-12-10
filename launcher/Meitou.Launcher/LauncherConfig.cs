@@ -119,6 +119,11 @@ public sealed class LauncherConfig
     public bool IncludePrereleases { get; set; }
 
     /// <summary>
+    /// The GitHub route selected in Settings, or null to use the build or environment default.
+    /// </summary>
+    public string? GitHubMirror { get; set; }
+
+    /// <summary>
     /// macOS only: <c>auto</c> (Vulkan when its loader exists, else Metal), <c>metal</c> or <c>vulkan</c>. Other platforms always use Vulkan.
     /// </summary>
     public string Renderer

@@ -25,18 +25,31 @@
             <TextBlock x:Name="TitleLauncherUpdateText" FontSize="13" Foreground="{StaticResource BrassLight}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,14,0">
-          <TextBlock x:Name="KenshiBadge" Classes="desc" VerticalAlignment="Center" />
-          <Button Classes="icon" Click="BrowseKenshi_Click" ToolTip.Tip="Change the Kenshi folder">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Image Source="avares://meitou-launcher/Assets/meitou-64.png" Width="24" Height="24" VerticalAlignment="Center"
+                 RenderOptions.BitmapInterpolationMode="HighQuality" />
+          <!-- The site's wordmark: white, a heavy "Meitou" and a lighter "Client" (Exo 2 SemiBold and Medium, the lightest loaded) -->
+          <TextBlock Classes="title" Foreground="White" VerticalAlignment="Center">
+            <Run Text="Meitou" FontWeight="SemiBold" /><Run Text="Client" FontWeight="Medium" />
+          </TextBlock>
+        </StackPanel>
+        <StackPanel x:Name="GitHubMirrorRow" DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8" Margin="18,0,12,0" VerticalAlignment="Center"
+                    ToolTip.Tip="Used for news, the game version list and game downloads.">
+          <StackPanel Spacing="1" VerticalAlignment="Center">
+            <TextBlock x:Name="GitHubMirrorLabel" Classes="desc" Text="GitHub mirror" TextWrapping="NoWrap" />
+            <TextBlock x:Name="GitHubMirrorActiveText" Classes="warn" FontSize="11" TextWrapping="NoWrap" IsVisible="False"
+                       AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+          <ComboBox x:Name="GitHubMirrorBox" Width="184" FontSize="13" VerticalAlignment="Center"
+                    AutomationProperties.LabeledBy="{Binding #GitHubMirrorLabel}" />
+        </StackPanel>
+        <DockPanel VerticalAlignment="Center" Margin="0,0,14,0">
+          <Button DockPanel.Dock="Right" Classes="icon" Click="BrowseKenshi_Click" ToolTip.Tip="Change the Kenshi folder">
             <Path Data="M0,1 H5 L6.5,3 H14 V12 H0 Z" />
           </Button>
-        </StackPanel>
-        <Image DockPanel.Dock="Left" Source="avares://meitou-launcher/Assets/meitou-64.png" Width="24" Height="24" Margin="0,0,6,0"
-               VerticalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality" />
-        <!-- The site's wordmark: white, a heavy "Meitou" and a lighter "Client" (Exo 2 SemiBold and Medium, the lightest loaded) -->
-        <TextBlock Classes="title" Foreground="White" VerticalAlignment="Center">
-          <Run Text="Meitou" FontWeight="SemiBold" /><Run Text="Client" FontWeight="Medium" />
-        </TextBlock>
+          <TextBlock x:Name="KenshiBadge" Classes="desc" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0"
+                     TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
       </DockPanel>
       <Border DockPanel.Dock="Top" Classes="rule" Margin="0,0,0,12" />
 

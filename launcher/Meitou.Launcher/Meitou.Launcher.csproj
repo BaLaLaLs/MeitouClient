@@ -12,6 +12,19 @@
     <PublishAot>true</PublishAot>
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
+  <ItemGroup Condition="'$(MeitouLauncherRepository)' != ''">
+    <AssemblyMetadata Include="MeitouLauncherRepository" Value="$(MeitouLauncherRepository)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MeitouLauncherGitHubProxy)' == 'true'">
+    <AssemblyMetadata Include="MeitouLauncherGitHubProxy" Value="true" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MeitouLauncherUpdateRepository)' != ''">
+    <AssemblyMetadata Include="MeitouLauncherUpdateRepository" Value="$(MeitouLauncherUpdateRepository)" />
+  </ItemGroup>
+  <Target Name="ValidateLauncherUpdateRepository" BeforeTargets="PrepareForBuild" Condition="'$(MeitouLauncherUpdateRepository)' != ''">
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(MeitouLauncherUpdateRepository)', '^https://github[.]com/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/?$'))"
+           Text="MeitouLauncherUpdateRepository must be an HTTPS GitHub repository URL such as https://github.com/owner/repository." />
+  </Target>
   <ItemGroup>
     <AvaloniaResource Include="../../assets/branding/meitou.ico" Link="Assets/meitou.ico" />
     <AvaloniaResource Include="../../assets/branding/meitou-64.png" Link="Assets/meitou-64.png" />

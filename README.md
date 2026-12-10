@@ -10,6 +10,13 @@ Architecture/research: [docs index](docs/README.md). Website: [meitou.kenshi.wik
 
 [![Contributors](assets/branding/contributors.png?v=7d8926f8)](https://github.com/VlcekM/MeitouClient/graphs/contributors)
 
+## Windows 镜像启动器
+
+本 fork 为 Windows x64 提供带标题栏镜像选择和自动换线的 Meitou 启动器。游戏和新闻来自上游，安装版启动器从本 fork 自动更新。
+[下载安装版](https://github.com/BaLaLaLs/MeitouClient/releases/latest/download/MeitouMirrorLauncher-win-x64-Setup.exe) ·
+[最新发行版](https://github.com/BaLaLaLs/MeitouClient/releases/latest) ·
+[同步和构建记录](https://github.com/BaLaLaLs/MeitouClient/actions/workflows/mirror-launcher.yml)
+
 ## Modding
 
 MeitouClient should be fully compatible with Forgotten Construction Set Kenshi mods.

@@ -623,8 +623,17 @@ msgstr "Volver a buscar un cargador de Vulkan"
 msgid "Check for releases"
 msgstr "Buscar versiones"
 
-msgid "Checking GitHub for releases..."
-msgstr "Buscando versiones en GitHub..."
+msgid "GitHub mirror"
+msgstr "Servidor espejo de GitHub"
+
+msgid "Used for news, the game version list and game downloads."
+msgstr "Se usa para las noticias, la lista de versiones del juego y las descargas."
+
+msgid "Direct to GitHub"
+msgstr "Conexión directa a GitHub"
+
+msgid "Checking {1} for releases..."
+msgstr "Buscando versiones en {1}..."
 
 msgid "Chinese"
 msgstr "Chino"
@@ -1284,11 +1293,11 @@ msgstr "Obtener lanzador {1}"
 msgid "Get the port"
 msgstr "Obtener la adaptación"
 
-msgid "GitHub answered {1} {2}"
-msgstr "GitHub respondió {1} {2}"
+msgid "{3} answered {1} {2}"
+msgstr "{3} respondió {1} {2}"
 
-msgid "GitHub not reachable ({1})"
-msgstr "GitHub no accesible ({1})"
+msgid "{2} not reachable ({1})"
+msgstr "{2} no accesible ({1})"
 
 msgid "Give orders and open menus (the game's right button)."
 msgstr "Dar órdenes y abrir menús (el botón derecho del juego)."
@@ -2217,11 +2226,11 @@ msgstr "Noticias"
 msgid "News video sound"
 msgstr "Sonido de los vídeos de noticias"
 
-msgid "News: GitHub answered {1}"
-msgstr "Noticias: GitHub respondió {1}"
+msgid "News: {2} answered {1}"
+msgstr "Noticias: {2} respondió {1}"
 
-msgid "News: GitHub not reachable"
-msgstr "Noticias: GitHub no accesible"
+msgid "News: {1} not reachable"
+msgstr "Noticias: {1} no accesible"
 
 msgid "Night air"
 msgstr "Aire nocturno"

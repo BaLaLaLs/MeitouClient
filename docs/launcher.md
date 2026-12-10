@@ -36,14 +36,55 @@ flipped above the pointer near the screen's bottom covered the cursor and took t
   matching Velopack channels (`osx-x64-legacy`, `osx-arm64-legacy`), so self-updates stay on .NET 10. Its pack ID and app title are
   `MeitouLauncherLegacy` / `Meitou Launcher Legacy`; installed games live in `versions-legacy/`, separately from standard builds.
   Settings are shared; moving the installed versions to a new install folder moves both build families. A release with no matching zip is listed but not installable.
-- The list comes from the REST API without a token (60 requests an hour per IP). Every page is read (`per_page=100`, until a short page),
-  cached together with page 1's ETag in `releases-cache.json`; an unchanged page 1 is a 304 that costs no quota and keeps the cache. Downloads use the asset URLs, which don't count
-  against the quota.
+- The GitHub list comes from the REST API without a token (60 requests an hour per IP). Every page is read (`per_page=100`, until a short page)
+  and cached with page 1's ETag in `releases-cache.json`. A 304 on page 1 keeps the cache. Downloads use the public asset URLs.
 - A download is checked against the asset's `digest` (`sha256:<hex>`) when GitHub lists one. The zip's single top folder becomes
   `versions/<version>/`. The game is `MeitouClient[.exe]` since 0.15 (`meitou[.exe]` before); on macOS the launcher looks for
   `MeitouClient.app/Contents/MacOS/MeitouClient` first ([macos-port](macos-port.md#app-bundle)), so flat older builds still run
   (`Releases.GameExecutables`). The version's own files (`settings-schema.json`, `log.txt`) are read beside the executable it finds. On Unix
   the executable gets its execute bits. Cancelling a download removes the partial zip and unpacked folder.
+
+### Repository mirrors
+
+`-p:MeitouLauncherRepository=https://gitee.com/owner/MeitouClient` embeds a public Gitee repository in the launcher.
+GitHub repository URLs also work. `MEITOU_LAUNCHER_REPOSITORY` overrides the embedded URL for the current process.
+Missing or invalid values fall back to the next source, ending at the official GitHub repository. Mirrors keep their news and release
+caches under `repository-cache/` in the data folder, keyed by repository URL. Settings and installed games are shared.
+
+**Verified** against the public Gitee `DingTalk-Real-AI/dingtalk-workspace-cli` repository with anonymous requests. The `api/v5` contents
+list and `raw/<branch>/` serve news, and the releases list supplies `created_at` and attachment `browser_download_url`.
+Gitee lists oldest first by default, so the launcher refreshes all pages. When the response omits the asset size, download progress uses
+the HTTP `Content-Length` if provided. Gitee's releases list omits SHA-256; GitHub's digest check still runs when a digest is supplied.
+
+Mirror `master` with `news/` and the release tags. Copy the game ZIPs into the mirror's Releases with their original names and nightly
+pre-release flags. Git mirroring transfers branches, tags and commits. For launcher self-update, publish `launcher-v*` releases with
+the mirror-built Velopack packages and channel feeds. [Gitee mirror management](https://help.gitee.com/repository/settings/sync-between-gitee-github)
+
+### GitHub mirrors
+
+The title bar's **GitHub mirror** control selects direct GitHub, `gh-proxy.com`, `gh-proxy.org`, `gh.geekertao.top` or Automatic for the
+release and news APIs, raw news and GitHub-hosted media, and game ZIPs. Changing it saves the choice in `launcher.json` and refreshes news
+and versions. Automatic starts at the current mirror, using `gh-proxy.com` when switching from direct, and tries each other proxy once on
+HTTP 403, connection failure or timeout (8 seconds per proxy). The last successful mirror is shown in the title bar and used for subsequent requests during
+the session. If the refresh fails, a complete cached list takes precedence over a partial list.
+Before a route is saved, `MEITOU_LAUNCHER_GITHUB_PROXY=true` or `false` overrides the build default. Publishing with
+`-p:MeitouLauncherGitHubProxy=true` defaults to `gh-proxy.com`; other builds default to direct GitHub. Gitee uses its own endpoints.
+
+Each mirror caches its own responses under `repository-cache/`; `gh-proxy.com` keeps its existing `gh-proxy/` folder.
+If a later release page fails and there is no cached list,
+the launcher shows the pages it received and saves a cache only after a complete listing. The proxy service can itself hit GitHub API
+limits. Browser links and non-GitHub media keep their original URLs. Velopack launcher updates use the original repository and its direct cache.
+
+### Windows fork releases
+
+The fork's default branch, `mirror-launcher`, carries the mirror controls. Every six hours its GitHub Actions workflow checks
+`VlcekM/MeitouClient:master` and merges new commits, keeping the fork's workflow definitions. A source conflict stops the sync for manual
+resolution. A manual dispatch can run the same check. Only unpublished source needs a Windows build.
+
+The fork publishes a Velopack Setup, Portable zip, channel feed and update package as one GitHub Release. Versions follow
+`2.0.<workflow run number>`. The Windows package ID is `MeitouMirrorLauncher`. The build embeds the fork URL via
+`MeitouLauncherUpdateRepository`. Setup installations read `releases.win-x64.json` and its packages from
+`https://github.com/BaLaLaLs/MeitouClient/releases/latest/download/`. Older upstream or local executables need the fork's Setup once.
 
 ## One executable (Native AOT)
 

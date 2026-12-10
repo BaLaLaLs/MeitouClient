@@ -49,7 +49,7 @@ public sealed class ReleaseInstaller(HttpClient http)
     /// </summary>
     async Task DownloadAsync(ReleaseAsset asset, string zip, IProgress<(long Done, long Total)> progress, CancellationToken ct)
     {
-        using (var response = await http.GetAsync(asset.Url, HttpCompletionOption.ResponseHeadersRead, ct))
+        using (var response = await http.GetAsync(GitHubProxy.Active.Route(asset.Url), HttpCompletionOption.ResponseHeadersRead, ct))
         {
             response.EnsureSuccessStatusCode();
             long total = response.Content.Headers.ContentLength ?? asset.Size;
