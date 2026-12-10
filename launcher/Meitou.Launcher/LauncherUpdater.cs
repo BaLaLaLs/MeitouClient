@@ -12,11 +12,6 @@ namespace Meitou.Launcher;
 public sealed class LauncherUpdater(Releases releases, bool prereleases)
 {
     /// <summary>
-    /// The package ID used for the mirror launcher, separate from other launcher packages.
-    /// </summary>
-    const string ForkPackageId = "MeitouMirrorLauncher";
-
-    /// <summary>
     /// The configured fork's update feed, or null for the standard launcher release listing.
     /// </summary>
     static readonly ForkReleaseSource? ForkFeed = LoadForkFeed();
@@ -50,7 +45,7 @@ public sealed class LauncherUpdater(Releases releases, bool prereleases)
         if (ForkFeed is not { } source) return default;
 
         var current = SemanticVersion.Parse(currentVersion);
-        var feed = await source.GetReleaseFeed(NullVelopackLogger.Instance, ForkPackageId, Releases.Channel);
+        var feed = await source.GetReleaseFeed(NullVelopackLogger.Instance, ForkReleaseSource.PackageId, Releases.Channel);
         var latest = feed.Assets.Where(a => a.Type == VelopackAssetType.Full).MaxBy(a => a.Version);
 
         return latest is not null && latest.Version.CompareTo(current) > 0 ? (latest.Version.ToString(), source.ReleasePage) : default;
@@ -89,35 +84,6 @@ public sealed class LauncherUpdater(Releases releases, bool prereleases)
             throw new InvalidOperationException("MeitouLauncherUpdateRepository is not a valid GitHub repository URL.");
 
         return new ForkReleaseSource(repository.GetLeftPart(UriPartial.Path));
-    }
-
-    /// <summary>
-    /// Reads the fork's stable channel asset and downloads packages from the same GitHub release without using the REST API.
-    /// </summary>
-    sealed class ForkReleaseSource(string repository) : SimpleWebSource($"{repository}/releases/latest/download/", timeout: 3)
-    {
-        /// <summary>
-        /// The fork's release page for portable launchers.
-        /// </summary>
-        internal string ReleasePage => $"{repository}/releases/latest";
-
-        /// <summary>
-        /// Reads only stable packages for the fork launcher, with filenames resolved beside the channel feed.
-        /// </summary>
-        public override async Task<VelopackAssetFeed> GetReleaseFeed(IVelopackLogger logger, string? appId, string channel,
-            Guid? stagingId = null, VelopackAsset? latestLocalRelease = null)
-        {
-            var feed = await base.GetReleaseFeed(logger, appId, channel, stagingId, latestLocalRelease).ConfigureAwait(false);
-            return feed with { Assets = [.. feed.Assets.Where(IsForkPackage)] };
-        }
-
-        /// <summary>
-        /// The fork package ID and a plain package filename keep both discovery and download on the fork.
-        /// </summary>
-        static bool IsForkPackage(VelopackAsset asset) => string.Equals(asset.PackageId, ForkPackageId, StringComparison.OrdinalIgnoreCase)
-            && asset.Version is { IsPrerelease: false } && asset.Type is VelopackAssetType.Full or VelopackAssetType.Delta
-            && asset.FileName is { } file && file.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase)
-            && file.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_' or '+');
     }
 
     /// <summary>

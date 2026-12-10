@@ -20,6 +20,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(MeitouLauncherUpdateRepository)' != ''">
     <AssemblyMetadata Include="MeitouLauncherUpdateRepository" Value="$(MeitouLauncherUpdateRepository)" />
+    <EmbeddedResource Include="ForkUpdatePublicKey.pem" LogicalName="Meitou.ForkUpdatePublicKey.pem" />
   </ItemGroup>
   <Target Name="ValidateLauncherUpdateRepository" BeforeTargets="PrepareForBuild" Condition="'$(MeitouLauncherUpdateRepository)' != ''">
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(MeitouLauncherUpdateRepository)', '^https://github[.]com/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+/?$'))"

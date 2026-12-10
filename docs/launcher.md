@@ -73,7 +73,7 @@ Before a route is saved, `MEITOU_LAUNCHER_GITHUB_PROXY=true` or `false` override
 Each mirror caches its own responses under `repository-cache/`; `gh-proxy.com` keeps its existing `gh-proxy/` folder.
 If a later release page fails and there is no cached list,
 the launcher shows the pages it received and saves a cache only after a complete listing. The proxy service can itself hit GitHub API
-limits. Browser links and non-GitHub media keep their original URLs. Velopack launcher updates use the original repository and its direct cache.
+limits. Browser links and non-GitHub media keep their original URLs. Standard Velopack launcher updates use the original repository and its direct cache.
 
 ### Windows fork releases
 
@@ -83,8 +83,10 @@ resolution. A manual dispatch can run the same check. Only unpublished source ne
 
 The fork publishes a Velopack Setup, Portable zip, channel feed and update package as one GitHub Release. Versions follow
 `2.0.<workflow run number>`. The Windows package ID is `MeitouMirrorLauncher`. The build embeds the fork URL via
-`MeitouLauncherUpdateRepository`. Setup installations read `releases.win-x64.json` and its packages from
-`https://github.com/BaLaLaLs/MeitouClient/releases/latest/download/`. Older upstream or local executables need the fork's Setup once.
+`MeitouLauncherUpdateRepository`. Checks fetch `releases.win-x64.json` and its detached `.sig` from the fork's latest Release via the
+selected mirror. The workflow signs the feed with the `MEITOU_UPDATE_SIGNING_KEY` Actions secret. The launcher verifies it with its
+embedded public key and validates the signed SHA-256 and size of each package downloaded by versioned tag. Automatic tries the remaining
+mirrors on request or verification failure. Older upstream or local executables need the fork's Setup once.
 
 ## One executable (Native AOT)
 

@@ -160,6 +160,40 @@ jobs:
           name: mirror-launcher-win-x64
           path: out
 
+      - name: Read the update public key at the built commit
+        working-directory: out
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.sync.outputs.source_sha }}
+        run: |
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ && "$(cat source-sha.txt)" == "$SOURCE_SHA" ]]
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/launcher/Meitou.Launcher/ForkUpdatePublicKey.pem?ref=$SOURCE_SHA" \
+            > "$RUNNER_TEMP/fork-update-public.pem"
+
+      - name: Sign the Windows update feed
+        working-directory: out
+        shell: bash
+        env:
+          MEITOU_UPDATE_SIGNING_KEY: ${{ secrets.MEITOU_UPDATE_SIGNING_KEY }}
+        run: |
+          if [[ -z "$MEITOU_UPDATE_SIGNING_KEY" ]]; then
+            echo 'MEITOU_UPDATE_SIGNING_KEY is required to publish a launcher release.' >&2
+            exit 1
+          fi
+          # Keep the private key in this step and remove the private file on exit.
+          key=$MEITOU_UPDATE_SIGNING_KEY
+          unset MEITOU_UPDATE_SIGNING_KEY
+          key_file=$(mktemp "$RUNNER_TEMP/fork-update-key.XXXXXX")
+          trap 'rm -f -- "$key_file"' EXIT
+          printf '%s\n' "$key" > "$key_file"
+          unset key
+          openssl dgst -sha256 -sign "$key_file" -sigopt rsa_padding_mode:pkcs1 \
+            -out releases.win-x64.json.sig releases.win-x64.json
+          openssl dgst -sha256 -verify "$RUNNER_TEMP/fork-update-public.pem" -sigopt rsa_padding_mode:pkcs1 \
+            -signature releases.win-x64.json.sig releases.win-x64.json
+
       - name: Publish the verified release
         working-directory: out
         shell: bash
@@ -171,7 +205,7 @@ jobs:
           tag="launcher-v$VERSION"
           remote="https://github.com/$GITHUB_REPOSITORY.git"
           files=("$PACK_ID-win-x64-Setup.exe" "$PACK_ID-win-x64-Portable.zip" "$PACK_ID-$VERSION-win-x64-full.nupkg"
-            releases.win-x64.json assets.win-x64.json RELEASES-win-x64)
+            releases.win-x64.json releases.win-x64.json.sig assets.win-x64.json RELEASES-win-x64)
           for file in "${files[@]}"; do
             [[ -s "$file" ]] || { echo "Missing package asset: $file" >&2; exit 1; }
           done
