@@ -139,7 +139,7 @@ jobs:
             '-p:MeitouLauncherUpdateRepository=https://github.com/BaLaLaLs/MeitouClient' -o pub
           & "$env:RUNNER_TEMP/vpk/vpk.exe" pack --packId $env:PACK_ID --packVersion $env:VERSION `
             --packTitle 'Meitou Launcher Mirror' --packDir pub --mainExe meitou-launcher.exe `
-            --channel win-x64 --outputDir out --icon assets/branding/meitou.ico
+            --runtime win-x64 --channel win-x64 --outputDir out --icon assets/branding/meitou.ico
           Set-Content -LiteralPath 'out/source-sha.txt' -Value $env:SOURCE_SHA -Encoding ascii -NoNewline
 
       - uses: actions/upload-artifact@v4
