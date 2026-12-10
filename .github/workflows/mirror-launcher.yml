@@ -134,7 +134,7 @@ jobs:
           if (!(Test-Path -LiteralPath 'vpx-runtime/x64-windows-static/lib/vpx.lib')) { throw 'Static libvpx is missing.' }
 
           dotnet tool install --tool-path "$env:RUNNER_TEMP/vpk" vpk --version $env:VPK_VERSION
-          dotnet publish launcher/Meitou.Launcher -c Release -r win-x64 --self-contained -p:PublishAot=true `
+          dotnet publish launcher/Meitou.Launcher -c Release -r win-x64 --self-contained `
             "-p:Version=$env:VERSION" -p:MeitouLauncherGitHubProxy=true `
             '-p:MeitouLauncherUpdateRepository=https://github.com/BaLaLaLs/MeitouClient' -o pub
           & "$env:RUNNER_TEMP/vpk/vpk.exe" pack --packId $env:PACK_ID --packVersion $env:VERSION `
