@@ -33,7 +33,7 @@ internal sealed class MeitouInventoryWindows
     /// Renders all open inventory and container windows from <see cref="MyGuiScreenHost.LastFrame"/> in their exact Z-order onto
     /// <paramref name="canvas"/>; returns <see langword="true"/> if at least one window was drawn.
     /// </summary>
-    public bool Draw(KitCanvas canvas, PlayerInterface player, float baseScale)
+    public bool Draw(KitCanvas canvas, PlayerInterface player, float baseScale, bool darkSlots = false, bool qualityBorders = false)
     {
         if (!player.UiVisible || player.TitleOpen || player.CharacterEditor.EditorOpen
             || player.DialogueWindow.ConversationShown || player.Build.Active || player.HideHudForSettings)
@@ -49,12 +49,18 @@ internal sealed class MeitouInventoryWindows
 
         bool drewAny = false;
         var ptr = player.Mouse;
+        var topHit = player.FaithfulScreens.HitTest(ptr);
         for (int i = 0; i < frames.Count; i++)
         {
             var frame = frames[i];
             if (!HandlesScreen(frame.Id) || frame.Controls.Count == 0) continue;
 
-            DrawScreen(canvas, player, frame.Id, frame.Controls, ptr, baseScale);
+            string? hoveredItem = topHit is { Screen: var hitScreen, Control: var hitCtrl }
+                && hitScreen == frame.Id
+                && hitCtrl.Properties.TryGetValue(TooltipRuntime.ItemTipKey, out string? tipKey)
+                ? tipKey
+                : null;
+            DrawScreen(canvas, player, frame.Id, frame.Controls, ptr, baseScale, darkSlots, qualityBorders, hoveredItem);
             drewAny = true;
         }
 
@@ -69,7 +75,8 @@ internal sealed class MeitouInventoryWindows
     /// <summary>
     /// Renders one arranged inventory/container screen from its <paramref name="controls"/> using <see cref="KitCanvas"/>.
     /// </summary>
-    static void DrawScreen(KitCanvas canvas, PlayerInterface player, string screenId, IReadOnlyList<UiControl> controls, Vector2 ptr, float s)
+    static void DrawScreen(KitCanvas canvas, PlayerInterface player, string screenId, IReadOnlyList<UiControl> controls, Vector2 ptr, float s,
+        bool darkSlots, bool qualityBorders, string? hoveredItem)
     {
         var win = controls.FirstOrDefault(c => c.Type == "Window");
         if (win is null) return;
@@ -86,18 +93,24 @@ internal sealed class MeitouInventoryWindows
         float inset = 4f * s;
         var headR = new UiRect(winR.X + inset, winR.Y + inset, MathF.Max(20f, winR.Width - inset * 2f), MathF.Max(20f * s, captionH - inset));
 
-        canvas.Plate(winR, 6f, tileOffset: new Vector2(winR.X * 0.25f, winR.Y * 0.25f));
+        canvas.Plate(winR, 4f, tileOffset: new Vector2(winR.X * 0.25f, winR.Y * 0.25f), rimAlpha: 0.42f);
+        // Vanilla-inspired double metallic inner bevel around the window body.
+        var innerFrameR = new UiRect(winR.X + 2f, winR.Y + 2f, MathF.Max(4f, winR.Width - 4f), MathF.Max(4f, winR.Height - 4f));
+        canvas.Renderer.Rect(innerFrameR, Vector4.Zero, 3f * s, canvas.Tokens.PlateRim with { W = 0.28f }, 1f);
         DrawParchmentHeader(canvas, win, captionCtrl, headR, controls, ptr, s);
+        canvas.Rule(winR.X + inset, headR.Y + headR.Height + 2f * s, MathF.Max(10f, winR.Width - inset * 2f), soft: false);
 
         // Track drawn parchment card bounds (such as datapanel summary / money box) so text inside them uses crisp dark ink.
         var paperRects = new List<UiRect>(4);
-        var painter = player.UiPainter;
+        var progressBars = CollectProgressBars(controls);
+        var textures = player.UiTextures;
         bool mouseDown = canvas.Input.LeftDown;
 
         for (int i = 0; i < controls.Count; i++)
         {
             var c = controls[i];
             if (c.Type == "Window" || IsWindowChrome(c)) continue;
+            if (progressBars is not null && IsProgressBarPart(c, progressBars)) continue;
             if (c.Bounds.Width <= 0.5f || c.Bounds.Height <= 0.5f) continue;
 
             // Clip to the control's clip rect when set
@@ -117,18 +130,15 @@ internal sealed class MeitouInventoryWindows
             }
             else if (IsInventorySlot(c))
             {
-                DrawInventorySlot(canvas, c, s);
+                DrawInventorySlot(canvas, c, s, darkSlots);
             }
             else if (IsItemBackground(c))
             {
-                bool hovered = c.Bounds.Contains(ptr.X, ptr.Y);
-                var bg = hovered ? UiTokens.Rgba(34, 29, 24, 0.78f) : UiTokens.Rgba(12, 10, 9, 0.64f);
-                var rim = hovered ? canvas.Tokens.BrassLight with { W = 0.45f } : canvas.Tokens.Main with { W = 0.16f };
-                canvas.Renderer.Rect(c.Bounds, bg, 2f * s, rim, 1f);
+                DrawItemBackground(canvas, player, c, hoveredItem, qualityBorders, s);
             }
             else if (IsItemIcon(c))
             {
-                DrawItemIcon(canvas, painter, c);
+                DrawItemIcon(canvas, textures, c);
             }
             else if (c.Name.EndsWith("-charge-track", StringComparison.Ordinal))
             {
@@ -137,6 +147,10 @@ internal sealed class MeitouInventoryWindows
             else if (c.Name.EndsWith("-charge", StringComparison.Ordinal))
             {
                 canvas.Renderer.Rect(c.Bounds, canvas.Tokens.Good, 1f);
+            }
+            else if (c.Type == "ProgressBar" && progressBars is not null && progressBars.TryGetValue(c.Name, out float fraction))
+            {
+                canvas.ProgressBar(KitMotion.Id(0x4100u, i), c.Bounds, fraction, smooth: false);
             }
             else if (IsProgressBar(c))
             {
@@ -198,55 +212,152 @@ internal sealed class MeitouInventoryWindows
     }
 
     /// <summary>
-    /// Draws a recessed iron equipment slot or inventory grid well with crisp cell subdivisions and disabled crimson hatching when closed.
+    /// Draws a vanilla-styled equipment slot or inventory grid using <c>Kenshi_InventorySlotSkin</c> cell tiles from <see cref="MeitouAtlas"/>
+    /// inside a recessed metallic frame, or the darker recessed grid style when <paramref name="darkSlots"/> is enabled.
     /// </summary>
-    static void DrawInventorySlot(KitCanvas canvas, UiControl c, float s)
+    static void DrawInventorySlot(KitCanvas canvas, UiControl c, float s, bool darkSlots)
     {
         var r = c.Bounds;
         bool disabled = string.Equals(c.Properties.GetValueOrDefault("State"), "disabled", StringComparison.OrdinalIgnoreCase);
 
-        canvas.Well(r, 3f);
+        canvas.Well(r, 2f);
 
-        // Draw crisp cell grid lines when TileSize is present (every equipment slot, main grid, bag grid, limbs, trader, storage).
+        var atlas = canvas.Renderer.Atlas;
+        bool hasDisabledSprite = disabled && atlas.InventorySlotDisabled.Valid
+            && atlas.InventorySlotDisabled != atlas.InventorySlot;
+        var slotSprite = hasDisabledSprite ? atlas.InventorySlotDisabled : atlas.InventorySlot;
+        bool useSprite = !darkSlots && atlas.HasAtlas && slotSprite.Valid;
+
         if (TryParseTileSize(c.Properties, out float cw, out float ch) && cw >= 6f && ch >= 6f)
         {
-            var gridCol = disabled ? canvas.Tokens.BadBright with { W = 0.22f } : canvas.Tokens.Main with { W = 0.13f };
-            float lineW = MathF.Max(1f, MathF.Round(0.8f * s));
-            int cols = Math.Min(64, (int)MathF.Round(r.Width / cw));
-            int rows = Math.Min(128, (int)MathF.Round(r.Height / ch));
+            int cols = Math.Min(64, Math.Max(1, (int)MathF.Round(r.Width / cw)));
+            int rows = Math.Min(128, Math.Max(1, (int)MathF.Round(r.Height / ch)));
+            float cellW = r.Width / cols;
+            float cellH = r.Height / rows;
 
-            for (int col = 1; col < cols; col++)
+            if (useSprite)
             {
-                float x = MathF.Round(r.X + col * cw);
-                if (x > r.X && x < r.X + r.Width)
-                    canvas.Renderer.Rect(new UiRect(x, r.Y + 1f, lineW, r.Height - 2f), gridCol);
+                var tint = disabled && !hasDisabledSprite
+                    ? new Vector4(0.86f, 0.52f, 0.48f, 0.96f)
+                    : new Vector4(0.96f, 0.94f, 0.90f, 0.98f);
+                for (int row = 0; row < rows; row++)
+                {
+                    float y = MathF.Round(r.Y + row * cellH);
+                    float yNext = MathF.Round(r.Y + (row + 1) * cellH);
+                    for (int col = 0; col < cols; col++)
+                    {
+                        float x = MathF.Round(r.X + col * cellW);
+                        float xNext = MathF.Round(r.X + (col + 1) * cellW);
+                        var cellR = new UiRect(x, y, MathF.Max(1f, xNext - x), MathF.Max(1f, yNext - y));
+                        canvas.Renderer.Sprite(slotSprite, cellR, tint);
+                    }
+                }
             }
-
-            for (int row = 1; row < rows; row++)
+            else
             {
-                float y = MathF.Round(r.Y + row * ch);
-                if (y > r.Y && y < r.Y + r.Height)
-                    canvas.Renderer.Rect(new UiRect(r.X + 1f, y, r.Width - 2f, lineW), gridCol);
+                var gridCol = disabled ? canvas.Tokens.BadBright with { W = 0.28f } : canvas.Tokens.Main with { W = darkSlots ? 0.16f : 0.28f };
+                float lineW = MathF.Max(1f, MathF.Round(0.9f * s));
+                for (int col = 1; col < cols; col++)
+                {
+                    float x = MathF.Round(r.X + col * cellW);
+                    if (x > r.X && x < r.X + r.Width)
+                        canvas.Renderer.Rect(new UiRect(x, r.Y + 1f, lineW, r.Height - 2f), gridCol);
+                }
+
+                for (int row = 1; row < rows; row++)
+                {
+                    float y = MathF.Round(r.Y + row * cellH);
+                    if (y > r.Y && y < r.Y + r.Height)
+                        canvas.Renderer.Rect(new UiRect(r.X + 1f, y, r.Width - 2f, lineW), gridCol);
+                }
             }
         }
-
-        if (disabled)
+        else if (useSprite)
         {
-            canvas.Renderer.Rect(r, UiTokens.Rgba(102, 28, 22, 0.44f), 3f * s, canvas.Tokens.BadBright with { W = 0.55f }, 1f);
-            // Subtle X mark across disabled slots so closed race slots / intact limbs read immediately.
-            var xCol = canvas.Tokens.BadBright with { W = 0.32f };
+            var tint = disabled && !hasDisabledSprite
+                ? new Vector4(0.86f, 0.52f, 0.48f, 0.96f)
+                : new Vector4(0.96f, 0.94f, 0.90f, 0.98f);
+            canvas.Renderer.Sprite(slotSprite, r, tint);
+        }
+
+        // Crisp metallic outer border around every slot grid (warm rim on active slots, crimson on disabled slots).
+        var outerRim = disabled ? canvas.Tokens.BadBright with { W = 0.58f }
+            : canvas.Tokens.PlateRim with { W = darkSlots ? 0.34f : 0.48f };
+        canvas.Renderer.Rect(r, Vector4.Zero, 2f * s, outerRim, 1f);
+
+        if (disabled && (!useSprite || !hasDisabledSprite))
+        {
+            canvas.Renderer.Rect(r, UiTokens.Rgba(92, 24, 20, 0.36f), 2f * s);
+            var xCol = canvas.Tokens.BadBright with { W = 0.36f };
             canvas.Renderer.Line(new Vector2(r.X + 4f, r.Y + 4f), new Vector2(r.X + r.Width - 4f, r.Y + r.Height - 4f), 1.1f * s, xCol);
             canvas.Renderer.Line(new Vector2(r.X + r.Width - 4f, r.Y + 4f), new Vector2(r.X + 4f, r.Y + r.Height - 4f), 1.1f * s, xCol);
         }
     }
 
     /// <summary>
+    /// Draws a vanilla-style translucent black item background (<c>rgba(0, 0, 0, 0.50)</c>) with exact hover highlight matching the topmost
+    /// pickable item control, plus an optional quality-colored border with a subtle inward fade when <paramref name="qualityBorders"/> is enabled.
+    /// </summary>
+    static void DrawItemBackground(KitCanvas canvas, PlayerInterface player, UiControl c, string? hoveredItem, bool qualityBorders, float s)
+    {
+        const string suffix = "-background";
+        string itemKey = c.Name.Length > suffix.Length ? c.Name[..^suffix.Length] : "";
+        bool hovered = hoveredItem is not null && string.Equals(itemKey, hoveredItem, StringComparison.Ordinal);
+
+        var bg = new Vector4(0f, 0f, 0f, hovered ? 0.42f : 0.50f);
+        int? grade = qualityBorders && itemKey.Length > 0 ? player.TooltipRuntime.ItemGrade(itemKey) : null;
+
+        if (grade is { } g)
+        {
+            var col = ItemQualityColour(g);
+            canvas.Renderer.Rect(c.Bounds, bg);
+
+            // Slight inward fade along all four edges from the quality border.
+            float step = MathF.Max(1.5f, MathF.Round(1.8f * s));
+            float boost = hovered ? 1.35f : 1.0f;
+            float[] alphas = [0.22f, 0.12f, 0.055f, 0.022f];
+            for (int k = 0; k < alphas.Length; k++)
+            {
+                float inset = 1f + k * step;
+                float w = c.Bounds.Width - inset * 2f;
+                float h = c.Bounds.Height - inset * 2f;
+                if (w <= 2f || h <= 2f) break;
+                var stripR = new UiRect(c.Bounds.X + inset, c.Bounds.Y + inset, w, h);
+                canvas.Renderer.Rect(stripR, Vector4.Zero, 0f, col with { W = MathF.Min(0.45f, alphas[k] * boost) }, step);
+            }
+
+            var borderCol = hovered ? Vector4.Lerp(col, Vector4.One, 0.25f) with { W = 0.95f } : col with { W = 0.78f };
+            canvas.Renderer.Rect(c.Bounds, Vector4.Zero, 0f, borderCol, 1f);
+            return;
+        }
+
+        if (hovered)
+            canvas.Renderer.Rect(c.Bounds, bg, 0f, canvas.Tokens.PaperLight with { W = 0.65f }, 1f);
+        else
+            canvas.Renderer.Rect(c.Bounds, bg);
+    }
+
+    /// <summary>
+    /// Maps a Kenshi item quality tier (<c>0..5</c>) to its <c>kenshi_colours.xml</c> grade hue (with a distinct rich amber-gold for Masterwork /
+    /// Meitou).
+    /// </summary>
+    static Vector4 ItemQualityColour(int grade) => grade switch
+    {
+        0 => UiTokens.Hex(0x8c8c8c),
+        1 => UiTokens.Hex(0xd9ccbf),
+        2 => UiTokens.Hex(0x4099b3),
+        3 => UiTokens.Hex(0x66fc80),
+        4 => UiTokens.Hex(0xfceb0d),
+        _ => UiTokens.Hex(0xffb428),
+    };
+
+    /// <summary>
     /// Draws a single item icon (supporting file icons, 3D rendered icons with <c>ImageFlipV</c>, and 90-degree rotated grid items).
     /// </summary>
-    static void DrawItemIcon(KitCanvas canvas, Rendering.Ui.UiPainter? painter, UiControl c)
+    static void DrawItemIcon(KitCanvas canvas, Rendering.Ui.UiTextureStore? textures, UiControl c)
     {
-        if (painter is null || !c.Properties.TryGetValue("ImageTexture", out string? texName)) return;
-        if (painter.TryGetTextureSampled(texName) is not { } tex) return;
+        if (textures is null || !c.Properties.TryGetValue("ImageTexture", out string? texName)) return;
+        if (textures.TryGetTextureSampled(texName) is not { } tex) return;
 
         bool flipV = string.Equals(c.Properties.GetValueOrDefault("ImageFlipV"), "true", StringComparison.OrdinalIgnoreCase);
         float angle = c.Properties.TryGetValue("ImageAngle", out string? rawAngle)
@@ -270,11 +381,11 @@ internal sealed class MeitouInventoryWindows
 
         var drawR = pressed ? c.Bounds with { Y = c.Bounds.Y + 1f * s } : c.Bounds;
         float rad = canvas.Tokens.RadiusButton * s;
-        float bright = disabled ? 0.46f : pressed || selected ? 0.88f : hovered ? 0.92f : 0.76f;
-        var tint = new Vector4(bright, bright, bright, disabled ? 0.55f : 1f);
+        float bright = disabled ? 0.52f : pressed || selected ? 0.94f : hovered ? 1.02f : 0.88f;
+        var tint = new Vector4(bright, bright, bright, disabled ? 0.62f : 1f);
         var rim = selected || pressed
-            ? canvas.Tokens.PaperLight with { W = 0.34f }
-            : hovered ? canvas.Tokens.PaperLight with { W = 0.28f } : canvas.Tokens.Main with { W = 0.18f };
+            ? canvas.Tokens.BrassLight with { W = 0.50f }
+            : hovered ? canvas.Tokens.PaperLight with { W = 0.38f } : canvas.Tokens.PlateRim with { W = 0.32f };
 
         var atlas = canvas.Renderer.Atlas;
         var skin = pressed || selected ? atlas.ButtonPressed : atlas.ButtonRaised;
@@ -305,6 +416,13 @@ internal sealed class MeitouInventoryWindows
             : hovered ? canvas.Tokens.PaperLight with { W = 0.36f } : canvas.Tokens.Main with { W = 0.20f };
 
         var atlas = canvas.Renderer.Atlas;
+        if (!isPin && glyph == "x" && atlas.HasAtlas && atlas.CloseNormal.Valid)
+        {
+            var closeSprite = hovered && atlas.CloseHover.Valid ? atlas.CloseHover : atlas.CloseNormal;
+            canvas.Renderer.Sprite(closeSprite, r, Vector4.One, rad, rim, 1f);
+            return;
+        }
+
         var skin = selected ? atlas.ButtonPressed : atlas.ButtonRaised;
         if (atlas.HasAtlas && skin.Valid)
             canvas.Renderer.NineSlice(skin, r, 5f * s, 5f * s, rad, tint, rim, 1f, selected ? 0f : 0.08f);
@@ -330,23 +448,95 @@ internal sealed class MeitouInventoryWindows
     }
 
     /// <summary>
-    /// Draws a progress or life bar widget (used on crafting/production building windows).
+    /// Draws a standalone progress or life bar widget (used on crafting/production building windows).
     /// </summary>
     static void DrawProgressBarControl(KitCanvas canvas, UiControl c, float s)
     {
         var atlas = canvas.Renderer.Atlas;
+        float rad = canvas.Tokens.RadiusBar * s;
+
         if (c.Skin.Contains("Empty", StringComparison.OrdinalIgnoreCase))
         {
-            canvas.Well(c.Bounds, 2f);
+            if (atlas.HasAtlas && atlas.ProgressEmpty.Valid)
+                canvas.Renderer.Sprite(atlas.ProgressEmpty, c.Bounds, Vector4.One, rad, canvas.Tokens.Main with { W = 0.16f }, 1f);
+            else
+                canvas.Well(c.Bounds, 2f);
+        }
+        else if (c.Skin.Equals("Kenshi_ProgressBarSkin", StringComparison.OrdinalIgnoreCase)
+            || c.Skin.Contains("Frame", StringComparison.OrdinalIgnoreCase))
+        {
+            canvas.Renderer.Rect(c.Bounds, Vector4.Zero, rad, canvas.Tokens.Main with { W = 0.20f }, 1f);
+        }
+        else if (c.Skin.Contains("ProgressBar", StringComparison.Ordinal) && atlas.HasAtlas && atlas.ProgressFilled.Valid)
+        {
+            canvas.Renderer.Sprite(atlas.ProgressFilled, c.Bounds, Vector4.One, rad);
         }
         else if (atlas.HasAtlas && atlas.BarLife.Valid)
         {
-            canvas.Renderer.Sprite(atlas.BarLife, c.Bounds, Vector4.One, 1.5f * s);
+            canvas.Renderer.Sprite(atlas.BarLife, c.Bounds, Vector4.One, rad);
         }
         else
         {
-            canvas.Renderer.Rect(c.Bounds, canvas.Tokens.Good, 1.5f * s);
+            canvas.Renderer.Rect(c.Bounds, canvas.Tokens.Good, rad);
         }
+    }
+
+    /// <summary>
+    /// Collects the fill fraction (<c>0..1</c>) of every template-backed MyGUI <c>ProgressBar</c> in <paramref name="controls"/> from its
+    /// <c>TrackPlace</c> and <c>@track</c> controls; returns <see langword="null"/> when none are present.
+    /// </summary>
+    static Dictionary<string, float>? CollectProgressBars(IReadOnlyList<UiControl> controls)
+    {
+        Dictionary<string, float>? bars = null;
+
+        for (int i = 0; i < controls.Count; i++)
+        {
+            var c = controls[i];
+            if (c.Type != "ProgressBar" || string.IsNullOrEmpty(c.Name)) continue;
+
+            UiControl? place = null;
+            UiControl? fill = null;
+            string trackName = c.Name + "@track";
+
+            for (int j = i + 1; j < controls.Count; j++)
+            {
+                var child = controls[j];
+                if (child.Properties.GetValueOrDefault("TemplateOwner") == c.Name
+                    && child.Properties.GetValueOrDefault("TemplatePart") == "TrackPlace")
+                {
+                    place = child;
+                }
+                else if (child.Name == trackName)
+                {
+                    fill = child;
+                }
+            }
+
+            if (place is null) continue;
+
+            float fraction = place.Bounds.Width > 0.5f && fill is not null
+                ? Math.Clamp(fill.Bounds.Width / place.Bounds.Width, 0f, 1f)
+                : 0f;
+            bars ??= new Dictionary<string, float>(StringComparer.Ordinal);
+            bars[c.Name] = fraction;
+        }
+
+        return bars;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="c"/> is a template child (<c>TrackPlace</c>, frame overlay) or <c>@track</c> fill of a <c>ProgressBar</c>
+    /// already rendered by <see cref="KitCanvas.ProgressBar"/>.
+    /// </summary>
+    static bool IsProgressBarPart(UiControl c, Dictionary<string, float> progressBars)
+    {
+        if (c.Name.EndsWith("@track", StringComparison.Ordinal) && progressBars.ContainsKey(c.Name[..^6]))
+            return true;
+
+        if (c.Type != "TextBox" && c.Properties.TryGetValue("TemplateOwner", out string? owner) && progressBars.ContainsKey(owner))
+            return true;
+
+        return false;
     }
 
     /// <summary>

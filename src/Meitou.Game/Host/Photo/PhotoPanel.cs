@@ -374,21 +374,33 @@ sealed class PhotoPanel(PhotoMode mode)
             PhotoGuides.DrawReticle(o, new Vector2(spot.X * width, spot.Y * height), 16 * u, Math.Max(1.5f, 1.5f * u));
         if (mode.PanelShown) mode.Lights.DrawGizmos(o, mode.Host.Player, u, Group == PhotoMode.LightGroup);
         if (mode.PanelShown) mode.Gizmo.Draw(o, mode.Host.Player, mode.GizmoSubject, _pointer);
-        if (mode.Host.Player.SettingsPainter is not { } painter) return;
+        if (mode.Host.Player.UiTextures is not { } textures) return;
 
         // The bars and the grid go under the panel: the painter draws at once, the overlay when it is flushed.
         o.Flush(width, height, null, pass);
         _meitou = mode.Host.Player.UiMode == UiMode.Meitou;
-        _art.Ensure(painter, _meitou, mode.Host.Player.UiAtlas);
+        _art.Ensure(textures, _meitou, mode.Host.Player.UiAtlas);
         _scale = Math.Max(0.6f, Math.Min(height / 900f, width / 1280f));
 
         _controls.Clear();
-        PhotoIcons.Ensure(painter);
+        PhotoIcons.Ensure(textures);
         if (mode.PanelShown) DrawIcons();
         if (mode.PanelShown) DrawPanel(width, height);
         DrawMessage(width);
         if (mode.Busy) DrawBusy(width, height);
-        if (_controls.Count > 0) painter.Draw(_controls, width, height, _pointer, null, pass: pass);
+        if (_controls.Count > 0)
+        {
+            if (mode.Host.Player.NativeMeitouHud)
+            {
+                pass?.Flush();
+                mode.Host.Player.HudComposer!.DrawControlSlice(mode.Host.Player, o.Target, width, height, _controls, _pointer, null, 0f,
+                    beginFrame: true, resetEditBoxes: true);
+            }
+            else
+            {
+                mode.Host.Player.SettingsPainter?.Draw(_controls, width, height, _pointer, null, pass: pass);
+            }
+        }
     }
 
     /// <summary>

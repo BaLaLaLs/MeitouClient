@@ -191,8 +191,10 @@ factories/database/relations and lazy body/combat/item assembly. Research owns o
 against the decompile): `Down` (`Character` slot 6, `FUN_1405c9e10`: out cold, dead, playing dead, carried; a whole ragdoll only ever exists for an incapacitated or carried character, so
 the ragdoll test adds nothing) is one definition for the carry, dialogue, squad-intact, combat-mode and snapshot reads; `TargetDown` (state 7, `FUN_14099a5a0`) and the capture
 finders' KO / crawling tags (`CaptiveSystem.Down`) are different originals and stay apart. `Perceives` stands in for "on the sensed list" (`FUN_140853960`) for finders that walk it
-(the medic's, the capture and carry finders): an entry, else the sight test for one the capped block lacks (engine). `GettingUp` is `+0x278`. `RegardsEnemy` is the faction part only (engine). The UI reads
-`CharacterSnapshot.Down`, `CombatMode`, `CanOpenInventory`, `Conscious` (Set Free's precondition 125, `FUN_14099a480`, **Verified**; also `LockSystem`'s), `Standing` (not dead or out cold), `Animal` (`SquadRegistry.IsAnimal`, the animal repertoire) and `HostileToPlayer` (the player faction's `Relations.IsHostile`, or fighting a player character; engine reading), computed once in `CharacterFacts` and published; it never re-derives them, so a replica client without systems gets them from the snapshot. The menu's own offer rules (`FUN_140796f80`, `FUN_1407a6bc0`, [ui-input](game/ui-input.md)) stay in the UI. Left as engine stand-ins, not merged: `CarrySystem.Friendly` and `CrimeSystem.Friendly` (faction-level
+(the medic's, the capture and carry finders): an entry, else the sight test for one the capped block lacks (engine). `GettingUp` is `+0x278`. `RegardsEnemy` is the whole of slot 125 ([combat](game/combat.md#enemy-test)); its lookerless overload (the faction relation, coexistence both
+ways) is an engine reading for systems with no looker. The UI reads
+`CharacterSnapshot.Down`, `CombatMode`, `CanOpenInventory`, `Conscious` (Set Free's precondition 125, `FUN_14099a480`, **Verified**; also `LockSystem`'s), `Standing` (not dead or out cold), `Animal` (`SquadRegistry.IsAnimal`, the animal repertoire) and `HostileToPlayer` (the interface's Hostile, `CharacterFacts.HostileToPlayer`: never the player's faction; the player faction's
+`Relations.IsHostile`, fighting a player character, or regarding a sensed player character as an enemy, [ui-input](game/ui-input.md)), computed once in `CharacterFacts` and published; it never re-derives them, so a replica client without systems gets them from the snapshot. The menu's own offer rules (`FUN_140796f80`, `FUN_1407a6bc0`, [ui-input](game/ui-input.md)) stay in the UI. Left as engine stand-ins, not merged: `CarrySystem.Friendly` and `CrimeSystem.Friendly` (faction-level
 "regards as friendly": the full slot 126 also reads squad memory and DC 52, `DialogueSystem.RegardsFriendly`), `IsEnemy` (looker-free), the fight flags `Fighting.cs` / `CombatSystem.Threats` computing
 the immediate-threat reach inline (Unknown whether they match `FUN_1404378f0`'s gate test).
 
@@ -624,7 +626,9 @@ Eight Faithful/Meitou switches (the fifth, campaign inheritance, under Campaigns
   (`PopulationSystem.LeftDown` in the [split at unload](game/factions-squads-towns.md#1-object-model)), so a guard carried off and put down
   stays (#1085) and rejoins his squad once up and near it. Faithful (the original): he goes with his squad once no member is on screen.
 - **Fights far away** (`OffscreenFights`). Meitou: every 2 s, an unloaded travelling or wild stand-in (not a town's own, not the player's,
-  not a captive's: `Platoon.Captive`, not a declared-dead one: `Platoon.Dead`, whose carried corpse must still load, #1813) met by an enemy
+  not a captive's: `Platoon.Captive`, not a declared-dead one: `Platoon.Dead`, whose carried corpse must still load, #1813, not one the
+  population is about to make in the loaded zones: `MakesNow`, as a load's first tick runs before the loading step makes the saved squads
+  round the player, **Observed**: a knocked-out squad saved beside an enemy one was wiped at the load, #2292) met by an enemy
   (`AggroSystem.IsEnemy` either way) within 300 fights the first such in id order that no code mod's rule skips
   ([modding](modding.md) "Off-screen fight rules"; a rule may also name the winner); strength per member able to fight is 10 + the
   mean of melee attack, melee defence and toughness (25 for a squad never made); A wins with S_A² / (S_A² + S_B²); the loser is despawned and the
@@ -1879,7 +1883,7 @@ gather jobs while walking home under 43, and a job that waited on that walk reac
   slave cannot sneak away), **189 / 190** work the town the slave itself stands in (its status town)
   (`AiMind.WorkTown`, stamped by the schedule; the operator slot claimed on the cadence, `AiSystem.ClaimSlaveWork`; production by the AI's workers' pass and the planner, 89 held false),
   **172** is the captive goals' cage walk, **41** / **143** the AI's combat goals, **35** the run with the player-faction vetoes (`AiSystem.PlayerSideRunDesire`; `FleeSystem` runs it as an NPC's goal 35, no faction test, and an order ends it with the goal), **14** stands. An order beats
-  it (step 1) and it beats Self preservation and the other goals; the Jobs switch off stops it (as any job). Its senses side with the master (`AggroSystem.MasterSpares`, [sense tags](game/perception.md#sense-tags-who-is-an-enemy)):
+  it (step 1) and it beats Self preservation and the other goals; the Jobs switch off stops it (as any job). Its senses side with the master (`CharacterFacts.RegardsEnemy`, [sense tags](game/perception.md#sense-tags-who-is-an-enemy)):
   never the master's faction, nor anyone the master calls friendly; chained, the master's side never picks it as a fight target (`TargetScore.SparesSlave`).
   `SlaveMaster` is runtime only, so after a load the master comes back from the save's `slaver` handle or the job's saved handle (a character, `CaptiveSystem.RestoreSlavers`), else the slave obeys nobody; 41's finder and the senses read it.
 - **Eaten**: a meal still awake gains toughness XP (`XpService.Continuous`, amount 10). **Process** (183) re-processes a slave of an allied owner that is not shaven or does not look like one (`CaptiveSystem.LooksLikeASlave`: the watcher's
@@ -2363,9 +2367,12 @@ backpack slot, else the main grid; a drag puts it where it is dropped, the backp
 A live animal's shut main grid takes no buy, only its bag slot and worn bag do ([animals](game/animals.md#pack-animals)).
 
 Buyback (the original's: [economy](game/economy.md#buyback-during-an-open-trade)): a purchase or sale leaves a receipt on the moved units (`TradeReceipt`, the coins paid per
-unit, kept through stack splits); moving them back in the same open trade costs or refunds exactly those coins and clears it. Units of the same trade and direction share a stack
-(their coins join); they top up plain stacks only when no free cell is left, losing the receipt for those units. Closing or replacing the trade voids every receipt, moved items'
-too; stacks it kept apart stay apart. Receipts are in the state hash but not saved, so a save made mid-trade reloads without them, with a different hash.
+unit, kept through stack splits); moving them back in the same open trade costs or refunds exactly those coins and clears it. A receipt covers only the first `Units` units of its
+stack, as the original's per-item count: moved units top up any stack of their kind with their receipt (`InventoryCommands.Merge`, and the drag join
+`InventoryCommands.Join`; two receipts combine in `TradeReceipt.Join`), a growing stack keeps its receipt, units leave a stack receipt first, and a deal prices its buy-back
+units at their coins and the rest at the market. A deal mixing the two lands its buy-back units first, so when only some fit, those placed are the ones paid for, and it is
+reported to trade observers as two sales. Closing or replacing the trade voids every receipt, moved items' too. Receipts are in the state hash but not saved, so a save made
+mid-trade reloads without them, with a different hash.
 
 ### Shopkeepers of the player's faction (Meitou only)
 

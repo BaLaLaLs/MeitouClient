@@ -374,6 +374,11 @@ public sealed record InventoryItemView(int Index, string Record, string Name, st
     public float? StealChance { get; init; }
 
     /// <summary>
+    /// The item's own lock (shackles; <see cref="Items.ItemLockView.Of"/>), for its tooltip's State and Strength rows; null for an item without one.
+    /// </summary>
+    public Items.ItemLockView? Lock { get; init; }
+
+    /// <summary>
     /// The view of <paramref name="item"/> as item <paramref name="index"/> of a window: everything the item itself says, none of what depends on
     /// its holder (stolen marks, stealing chance). A field read here is also recorded by <c>MachineViewCache.RecordItem</c>; keep them in step.
     /// </summary>
@@ -394,6 +399,7 @@ public sealed record InventoryItemView(int Index, string Record, string Name, st
             Unique = item.Unique,
             Uniform = item.Uniform,
             BagItems = item.Contents?.Items.Count ?? -1,
+            Lock = Items.ItemLockView.Of(item),
         };
 }
 
@@ -893,8 +899,10 @@ public sealed class CharacterSnapshot
     /// </summary>
     public bool Animal { get; internal set; }
     /// <summary>
-    /// Hostile to the player: its faction is hostile to the player's, or it fights one of the player's characters
-    /// (<see cref="CharacterFacts.HostileToPlayer"/>); the attack pointer and the menu's attack verbs.
+    /// Hostile to the player (the interface's Hostile, <c>FUN_14079cbe0</c>, <see cref="CharacterFacts.HostileToPlayer(World, Dialogue.SquadMemory?,
+    /// Data.Gameplay.FactionRelations?, SenseBlock?, int, CharacterCold, bool)"/>): never one of the player's faction; its faction is hostile to the
+    /// player's, or it fights one of the player's characters, or it regards one of the player's characters it senses as an enemy (slot 125); the
+    /// attack pointer and the menu's attack verbs.
     /// </summary>
     public bool HostileToPlayer { get; internal set; }
     /// <summary>
