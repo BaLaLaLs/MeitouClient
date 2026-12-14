@@ -268,6 +268,7 @@ answer for any seat); `ISnapshotSource.Publish(world)` keeps its signature (its 
 | `UnlockedBuildings` | Faction | `faction.Research.Unlocked` |  |
 | `Doors` | Public | fixtures |  |
 | `OwnedTownBuildings` | Faction | `FixtureRegistry.OwnedProperties` of the faction |  |
+| `PlayerShops` | Public | `PlayerShopListings`: every building with a shop counter its human owner built inside (`PlayerShopListing`: key, shown name, owner, position, town) | the same list until the buildings, town building names or roster change; empty with `--no-player-shops` |
 | `PlayedTownBuildings` | Public | `FixtureRegistry.PlayedProperties`: the town houses any human faction owns (a ghost refuses another's) | the same set while unchanged |
 | `InspectedBuilding` | Seat | the seat's inspected building: bed or fixture detail for the viewer's faction | neutral null |
 | `InspectedRichness` | Seat | the seat's inspected building | neutral null |
@@ -424,7 +425,7 @@ with the same seat rule. Every built-in codec, and the codecs the hand-written o
 |---|---|---|
 | `Seat` (127) | orders, selection, inspection, squads, inventory, trade, dialogue, building, production, the character editor (including `FinishCreation`, guarded to the creating seat) | sent from a player's interface |
 | `Host` (5) | `SeatJoinCommand`, `PlayerModeCommand`, `MutualWarCommand` (209), `TreatyCommand`, `FoundClanCommand` | the host's session commands: `SessionCommands` refuses another seat's; `FoundClanCommand` names its clan id (no id or count limits), a seat founds its own with `ClanFoundCommand` |
-| `Debug` (39) | every `Debug*` command (also the ones that are `HeldCommand` or plain `SimCommand`) | cheats; their handlers check no seat. Taken from an admin's connection ("Host and join"), unguarded |
+| `Debug` (39) | every `Debug*` command (also the ones that are `HeldCommand` or plain `SimCommand`) | cheats; their handlers check no seat. Taken from an admin's connection ("Host and join"), unguarded; a server's RCON applies them itself ([dedicated server](dedicated-server.md#rcon)) |
 | `Server` (13) | `DialogueEvent`, `OpenTradeNow`, `ChangeAi`, `StartContract`, `EndContract`, `VisitTown`, `SetSquadPackages`, `RepathCommand`, the five `Script*` | deferred by the simulation's own systems; no interface sends them; their handlers check no seat |
 | `Mod` (14) | `SetSquad*` (autonomy, conduct, home, work, uncounted, options, purse, dormant, shop), `SquadFormationSlots`, the four map and terrain patch commands | the code-mod API, sent from the world's own process |
 | `Tool` (1) | `SandboxMovement` | the sandbox's fixed speed |
@@ -1221,8 +1222,11 @@ Code: `src/Meitou.Game/Host/Replica/` (`SeatEcho`, `ReplicaTimeline`, `ReplicaSe
   pending commands played over its selection by the rules `PlayerSystem.Select` applies (alone, additive, toggle, the dead and other factions' characters left out; selecting clears the inspected character): copies of
   the characters whose `Selected`, `FirstSelected` or `Inspected` differ, the others shared, the snapshot itself when nothing differs. All 60-odd readers of `c.Selected` (the squad bar, the dock, the map, the
   rings, the agent commands) follow without change. A command ends when a snapshot of a tick more than 3 past its ping's answered tick has come (from then on the server's own selection shows, whatever it says: a
-  prediction the server refused is corrected there) or after `clamp(3 x round trip + 0.5, 0.75, 4)` seconds. A character selected ahead of the server has none of the details the server sends a selected
-  character (`Hud`, `ItemGrid`, `Skills`...) until its snapshot comes; the interface reads those as it reads an unselected one's. `ISessionView`'s `ServerSnapshot` (`ClientSession`, the newest frame without the echo) is what
+  prediction the server refused is corrected there) or after `clamp(3 x round trip + 0.5, 0.75, 4)` seconds. A character selected or inspected ahead of the server has none of the details the server sends
+  such a character (`Hud`, `ItemGrid`, `Skills`...) until its snapshot comes, so the echo gives its copy the ones it last came with (`SeatDetailMemory`: per
+  own character, the newest server copy that selected or inspected it with its details; the `OverlayUnits.Details` members but the world-drawn `Path`, `PathExact` and `RangedLine`,
+  the grid, closed sections and kit lines), and the
+  panels show those (as they were when it was last selected) until the server's come, instead of drawing blank. One not yet selected in this world reads as an unselected one. `ISessionView`'s `ServerSnapshot` (`ClientSession`, the newest frame without the echo) is what
   `seats` and the `latency` command judge the server by.
 - **Held item**: the lift, the item on the cursor and the hidden source cell were already immediate (`InventoryWindows.Held`, `Lifting`). A placement is now drawn on the cells it was dropped on
   (`InventoryWindows.Placed`, an item cell named `placed-item`) until the world's held serial answers the command, where before the item was nowhere for the round trip. Only `ClientSession.Predicts` sessions
@@ -1417,6 +1421,8 @@ Whatever the rules, the characters of players who are not there leave the world 
 - `noLandlords` (`--no-landlords`) turns the landlord system off: no house of an outpost is a property of its own, nobody reclaims a house
   ([eminent domain](simulation.md#eminent-domain)) and nothing is rented out ([renting](simulation.md#renting)); `WorldRules.Landlords` tells clients,
   whose panels then offer no Rent out.
+- `maxHousesPerTown` (`--max-houses-per-town <n>`, 0-1000, default 0 = no cap) is the most houses one human faction may own or rent in one
+  town ([house cap](simulation.md#house-cap)); server only, not in `WorldRules`: a refused purchase posts why.
 - `interactionTime` (`--interaction-time <x>`, 0.01-100, default 1) scales how long picking a lock and cutting a lock or shackles with a tool take:
   each update works the lock for its time over x (`ServerScaling.InteractionTime`, `Lockpicking.Worked`). The bar fills at the new pace; a pick
   still rolls and trains once per roll, so a faster pick also trains faster. Server only: clients see the published bar.
@@ -1444,7 +1450,7 @@ Whatever the rules, the characters of players who are not there leave the world 
 - **Audience**: the seated clients (`ClientPhase.Active`), the sender among them on every channel. Global: all. Faction: those whose seat plays the sender's
   faction (`PlayerFaction.Index`, at send time). Local: the speaker is the first character of the sender's `PlayerSeat.Selection` that lives
   (`CharacterTable.IsAlive` and not `MedicalState.Dead`) and is of the seat's faction; each client whose seat's faction has a living player character within `HubSettings.ChatLocalRadius`
-  (1000 world units, X/Z distance, from the last publish) of the speaker gets the line once. The camera (`ViewPosition`) never counts; a client out of range
+  (`--chat-local-radius`, default 2250 world units, the camera leash's `KenshiCamera.LeashRadius`; X/Z distance, from the last publish) of the speaker gets the line once. The camera (`ViewPosition`) never counts; a client out of range
   gets no payload. In `SharedCoop` every seat plays the player faction and the speaker is one of its characters, so Local reaches every seated player and
   differs from Global only in needing a speaker; it separates players in `FreeClans`.
 - **Local bubbles** (**Observed** in `HubChat`, `ChatLog` and `SpeechBubbles`): the server uses the same speaker for range and display. Each recipient
@@ -1458,7 +1464,7 @@ Whatever the rules, the characters of players who are not there leave the world 
   while the HUD's docks are (`HudComposer.DocksHidden`: not in build mode). `OpenChat` (Meitou's
   own input action, default Enter, rebindable) starts typing while shown and seated, with no modal window open and no text box focused, after the windows'
   own keys (`PlayerInterface.UiKey`: a window's focused or default button still takes Enter); the open key's own character is dropped. While typing every key is the chat's and `UiEditing` is true, so the game's shortcuts, camera keys and mods' chords wait: Enter
-  sends (empty: just closes), Esc cancels, Tab / Shift+Tab cycles Global, Local, Faction (kept between messages), except with the caret at the end of a word that starts with `@` (the `@` opening the draft or after a space): then it completes the word to the first held seat's name (`ChatCompletion`: the latest snapshot's seats but the server's and the own, alphabetical, any case) that starts with what was typed, plus a space, and each further Tab (Shift+Tab back) swaps in the next match until another key is pressed; no match, nothing happens, the wheel scrolls three lines per step and Page Up / Page Down seven (the Faithful panel's page, with one line of overlap). New messages keep the current page in place. Left,
+  sends (empty: just closes), Esc cancels, Tab / Shift+Tab cycles Global, Local, Faction (kept between messages), except with the caret at the end of a word that starts with `@` (the `@` opening the draft or after a space): then it completes the word to the first held seat's name (`ChatCompletion`: the latest snapshot's seats but the server's and the own, alphabetical, any case) that starts with what was typed, plus a space, and each further Tab (Shift+Tab back; Down and Up the same) swaps in the next match until another key is pressed; no match, nothing happens. While the caret ends such a word, or a cycle runs among several names, a drop-down under the panel (in the Meitou UI over the typing line when its dock is anchored to the bottom) lists up to six matches, the one Tab puts next (or put last) highlighted; the wheel scrolls three lines per step and Page Up / Page Down seven (the Faithful panel's page, with one line of overlap). New messages keep the current page in place. Left,
   Right, Home, End, Backspace and Delete edit (a surrogate pair is one character), Ctrl+V pastes on one line. Typing ends when a modal window opens or the link
   goes. Any Unicode text, at most 300 characters.
 - **`@location`** (`ChatLocation`, client side): on sending, each `@location` (any case, the next character no letter or digit) becomes the sender's
@@ -1466,8 +1472,11 @@ Whatever the rules, the characters of players who are not there leave the world 
   to 300 characters.
 - **Lines** (`ChatLog`): arrivals cross from the receive thread through a queue (`ReplicaConnection.TryTakeChat`); the newest 200 are kept. The log and the
   ignores start over when the game leaves its server or plays another (a reconnect to the same address keeps them). A refusal shows as a notice.
-  Each line opens with the time it arrived on this computer's clock, `hh:mm:ss ` on the 24-hour clock in a muted colour (`ChatEntry.Time`,
-  `ChatInk.TimePrefix`; the wire carries no time), in both UI styles; the tip and `/help`'s lines have none.
+  A message reads `[G] [hh:mm:ss] Name: text`: the first letter of its channel's name in brackets in the channel's colour (`ChatInk.Letter`; the Meitou
+  UI names the channel in a tooltip on it), the time it arrived on this computer's clock on the 24-hour clock in a muted colour (`ChatEntry.Time`,
+  `ChatInk.TimePrefix`; the wire carries no time), the sender's name (an admin's blue, `ChatInk.NameOf`) and the text; a notice has no letter. The
+  Meitou UI draws the letter and the time in a monospace system font (`DebugOverlay.SystemMonoFont`: Consolas, DejaVu or Liberation Mono; the UI
+  font when none is installed); the Faithful UI in its own. The tip and `/help`'s lines have no time.
 - **Joins and leaves** show as notices ("Host and join", "Join and leave"). When this game's seat first joins a server (not again on a reconnect to it),
   a tip follows its join notice: `@name`, `@location` and `/help` (`ChatHelp.Tip`). The tip and `/help`'s lines are drawn in the names' colour.
 - **The server's line** (`HubChat.Announce`, `ReplicationHub.Announce`): the web console, `server-say <text>` ([Moderation](#moderation)), RCON `say <text>` ([RCON](dedicated-server.md#rcon)), or an F10-authenticated admin's `/announce <text>` or `/say <text>` in chat sends the text, one
@@ -1481,11 +1490,10 @@ Whatever the rules, the characters of players who are not there leave the world 
 - **Drawing**: in the screen's top-left corner by default, with compact channel filter buttons along the top (`All` by default, plus `Global`, `Local`,
   `Faction`; clicking a channel also switches the active sending channel, and non-presence system notices stay visible in filtered views) over the newest
   lines, which never fade (Faithful 8, Meitou as many as fit the box); while
-  typing it shows the scrollback over the typing line (the channel, the draft and its caret, or a hint). An admin's line shows a blue `[Admin]` tag (`ChatInk.AdminTag`)
-  between the channel's tag and the name. Faithful: `MultiplayerLayouts.Chat` (`Kenshi_FloatingPanelSkin`,
+  typing it shows the scrollback over the typing line (the channel, the draft and its caret, or a hint). Faithful: `MultiplayerLayouts.Chat` (`Kenshi_FloatingPanelSkin`,
   `Kenshi_TextboxStandardText`, four `Kenshi_Button1` tabs) added to the frame's controls, only the channel buttons taking the mouse, `#` doubled (`MyGuiColours.Literal`). Meitou: `MeitouChatPanel` in
   the HUD's dock pass (hidden with the docks, so also in build mode), the text drawn as it is, in the `chat` dock's box that HUD Edit Mode places, scales,
-  resizes and hides (a hidden chat still shows while typing); the same code on Metal. While typing, the Meitou panel holds the whole scrollback
+  resizes, fades (its opacity, 20-100%, whole while typing) and hides (a hidden chat still shows while typing); the same code on Metal. While typing, the Meitou panel holds the whole scrollback
   (as far back as puts the oldest line at its top), glides to each scroll (Kit's scroll easing, `ChatScrollback`) and shows Kit's scrollbar in its right padding when the
   lines overflow; only the channel buttons take the mouse. The Faithful panel pages the 8 lines without a bar.
 - **Mentions and pings** (`ChatPings`, **Observed**): every `@` followed by a held seat's name (the latest snapshot's seats but the server's; any case,
@@ -1499,7 +1507,7 @@ Whatever the rules, the characters of players who are not there leave the world 
   channel filter buttons (`All` by default), with the match count. It follows the newest line while scrolled to the end. The Faithful UI's DIALOGUE tab has no chat view.
 
 **Verified** for the server's line (2026-12-13, a `--server --no-gpu --new-game` run and a `--connect --headless` client, Faithful UI): `server-say`
-with a text was delivered to the one seated client, whose chat showed `[Global] [Admin] Server: <text>` and whose message box showed the text; with
+with a text was delivered to the one seated client, whose chat showed the line from `Server` in Global and whose message box showed the text; with
 no text it was refused as `BadText`. The rest is only built (Release, and the `MeitouMetal` build): it has not run against a live server, in either UI
 style or on Metal; the control channel's only chat command is `server-say`.
 

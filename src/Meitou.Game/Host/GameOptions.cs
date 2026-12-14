@@ -117,6 +117,18 @@ sealed class GameOptions
     public bool NoLandlords { get; set; }
 
     /// <summary>
+    /// The most houses one human faction may own or rent in one town (<c>--max-houses-per-town</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.MaxHousesPerTown"/>); 0: no cap.
+    /// </summary>
+    public int MaxHousesPerTown { get; set; }
+
+    /// <summary>
+    /// How far a Local chat message carries, in world units (<c>--chat-local-radius</c>, with <c>--listen</c>;
+    /// <see cref="Simulation.Replication.Hub.HubSettings.ChatLocalRadius"/>).
+    /// </summary>
+    public float ChatLocalRadius { get; set; } = Data.World.KenshiCamera.LeashRadius;
+
+    /// <summary>
     /// How long picking a lock and cutting a lock or shackles with a tool take, as a multiple of the game's time (<c>--interaction-time</c>, with
     /// <c>--server</c>; <see cref="Simulation.ServerScaling.InteractionTime"/>).
     /// </summary>
@@ -529,6 +541,8 @@ sealed class GameOptions
           --blueprint-recovery <days> with --server: a lost one-time-loot blueprint comes back once, 1-60 game days after its last copy went (default 0: never)
           --no-takeovers             with --server: no town changes to its override version, whatever the world states say (docs/simulation.md)
           --no-landlords             with --server: no selling houses of outposts on their own, no eminent domain, no renting (docs/simulation.md)
+          --max-houses-per-town <n>  with --server: the most houses one clan may own or rent in one town, 0-1000 (default 0: no cap)
+          --chat-local-radius <units> with --listen: how far Local chat carries from the speaker, 1-100000 world units (default 2250, the camera leash)
           --pvp-zone <names>         with --listen: biome groups (comma-separated names or ids) where factions fight without a war (default Bast; off: none)
           --interaction-time <x>     with --server: picking a lock and cutting one or shackles with a tool take x times as long (default 1; 0.5: half)
           --motd <text>              The greeting each joining player gets in a message box.
@@ -841,6 +855,12 @@ sealed class GameOptions
             case "--no-landlords":
                 g.NoLandlords = true;
                 break;
+            case "--max-houses-per-town":
+                g.MaxHousesPerTown = ParseHouseCap(Next());
+                break;
+            case "--chat-local-radius":
+                g.ChatLocalRadius = ParseChatLocalRadius(Next());
+                break;
             case "--no-takeovers":
                 g.NoTakeovers = true;
                 break;
@@ -970,6 +990,28 @@ sealed class GameOptions
     }
 
     /// <summary>
+    /// The house cap of <c>--max-houses-per-town</c> <paramref name="value"/>: from 0 (none) to <see cref="Simulation.ServerScaling.MaxHouseCap"/>.
+    /// </summary>
+    static int ParseHouseCap(string value)
+    {
+        int cap = int.Parse(value, CultureInfo.InvariantCulture);
+        if (cap is >= 0 and <= Simulation.ServerScaling.MaxHouseCap) return cap;
+
+        throw new ArgumentException("--max-houses-per-town must be from 0 to 1000");
+    }
+
+    /// <summary>
+    /// The radius of <c>--chat-local-radius</c> <paramref name="value"/>: from 1 to <see cref="Simulation.Replication.Hub.HubSettings.MostChatLocalRadius"/>.
+    /// </summary>
+    static float ParseChatLocalRadius(string value)
+    {
+        float radius = float.Parse(value, CultureInfo.InvariantCulture);
+        if (radius is >= 1 and <= Simulation.Replication.Hub.HubSettings.MostChatLocalRadius) return radius;
+
+        throw new ArgumentException("--chat-local-radius must be from 1 to 100000");
+    }
+
+    /// <summary>
     /// The game days of <c>--blueprint-recovery</c> <paramref name="value"/>: 0 (never) or from
     /// <see cref="Simulation.Trading.LootRecovery.MinDelayDays"/> to <see cref="Simulation.Trading.LootRecovery.MaxDelayDays"/>.
     /// </summary>
@@ -1016,6 +1058,7 @@ sealed class GameOptions
             BlueprintRecoveryDays = BlueprintRecovery,
             NoTakeovers = NoTakeovers,
             NoLandlords = NoLandlords,
+            MaxHousesPerTown = MaxHousesPerTown,
             PvpZone = PvpZone,
             InteractionTime = InteractionTime,
             NavPrebake = NavPrebake ?? defaults.NavPrebake,

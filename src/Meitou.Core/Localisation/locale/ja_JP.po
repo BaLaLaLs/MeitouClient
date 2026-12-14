@@ -6804,6 +6804,12 @@ msgstr "要素の拡大率を下げます。"
 msgid "Increase element scale."
 msgstr "要素の拡大率を上げます。"
 
+msgid "Decrease element opacity."
+msgstr "要素の不透明度を下げます。"
+
+msgid "Increase element opacity."
+msgstr "要素の不透明度を上げます。"
+
 msgid "Align top"
 msgstr "上揃え"
 
@@ -9667,3 +9673,10 @@ msgstr "{1}からの招待"
 
 msgid "{1} brought {2,num} cats."
 msgstr "{1}が{2,num}キャットを持ち込みました。"
+
+msgid "Your faction already holds {1,num} houses in this town, the most this server allows."
+msgstr "あなたの勢力はこの町にすでに {1,num} 軒の家を持っています。このサーバーで持てる上限です。"
+
+msgid "{1}: {2,num} player shop"
+msgid_plural "{1}: {2,num} player shops"
+msgstr[0] "{1}: プレイヤーの店 {2,num} 軒"

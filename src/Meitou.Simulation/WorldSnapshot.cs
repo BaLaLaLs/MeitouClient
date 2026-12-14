@@ -1347,7 +1347,7 @@ public sealed record WorldSnapshot(
     [SnapshotBucket(SnapshotBucket.Faction)]
     public IReadOnlyList<CampView> Camps { get; init; } = [];
     /// <summary>
-    /// The factions the player has met (<see cref="PlayerState.KnownFactions"/>).
+    /// The factions the player has met (<see cref="PlayerState.KnownFactions"/>) but the dissolved clans (<see cref="Factions.ClanDissolution"/>).
     /// </summary>
     [SnapshotBucket(SnapshotBucket.Faction)]
     public IReadOnlySet<int> KnownFactions { get; init; } = NoFactions;
@@ -1587,6 +1587,12 @@ public sealed record WorldSnapshot(
     /// </summary>
     [SnapshotBucket(SnapshotBucket.Public)]
     public IReadOnlyList<Construction.HouseMarketListing> HouseListings { get; init; } = [];
+    /// <summary>
+    /// Every player shop of the world (<see cref="Trading.PlayerShopListing"/>): the HUD's town notice lists those of the town the viewer's
+    /// characters enter.
+    /// </summary>
+    [SnapshotBucket(SnapshotBucket.Public)]
+    public IReadOnlyList<Trading.PlayerShopListing> PlayerShops { get; init; } = [];
     /// <summary>
     /// Monotonically incremented whenever <see cref="HouseListings"/> changes.
     /// </summary>

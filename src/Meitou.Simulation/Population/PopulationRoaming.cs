@@ -747,6 +747,12 @@ public sealed partial class PopulationSystem
     /// </summary>
     void RemoveWiped(World world, Platoon p, Squad? squad)
     {
+        if (squad is not null && !KeptWiped(p) && ShopVendorRespawn.KeepsEmptied(world, p, squad))
+        {
+            KeepEmptied(world, p, squad);
+            return;
+        }
+
         if (p.Saved is { } gone)
         {
             if (p.Stored is null) Saving.SavedCharacters.Store(world, gone, p.Position, leavingWorld: false);
@@ -756,6 +762,18 @@ public sealed partial class PopulationSystem
 
         if (squad is not null) { world.Squads.Remove(squad.Id); ForgetSquad(squad.Id); }
         world.Platoons.Remove(p.Id, PlatoonGone.NoMembers);
+    }
+
+    /// <summary>
+    /// A wiped shop squad kept for its new vendor whose last dead have left it (<see cref="ShopVendorRespawn.KeepsEmptied"/>): it leaves the world
+    /// as a stand-in, as an unload keeps one, its shop and home with it, so its town's load after the day makes it afresh
+    /// (<see cref="ShopVendorRespawn.Holds"/>). A population-made one gets a stored squad to carry its shop.
+    /// </summary>
+    void KeepEmptied(World world, Platoon p, Squad squad)
+    {
+        if (p.Saved is null) p.Stored ??= new StoredSquad { Name = squad.Name, HomeBuilding = squad.HomeBuilding, Pinned = p.Pinned };
+        KeepCharacters(world, p, squad);
+        BecomeStandIn(world, p, squad);
     }
 
     /// <summary>
@@ -878,6 +896,14 @@ public sealed partial class PopulationSystem
         KeepCharacters(world, p, squad);
 
         foreach (var m in squad.Members) { world.Uniques.Left(m); RemoveMember(world, m); }
+        BecomeStandIn(world, p, squad);
+    }
+
+    /// <summary>
+    /// The platoon's squad, its characters gone, is released and the platoon goes on as a stand-in.
+    /// </summary>
+    void BecomeStandIn(World world, Platoon p, Squad squad)
+    {
         world.Squads.Remove(squad.Id);
         ForgetSquad(squad.Id);
         p.State = PlatoonState.Unloaded;
@@ -1350,7 +1376,7 @@ public sealed partial class PopulationSystem
 
         if (squad is null)
         {
-            if (HoldsDead(p) || HoldsAwaited(p)) return;
+            if (HoldsDead(p) || HoldsAwaited(world, p)) return;
 
             // Nobody to spawn: the pool is free to make another (a saved platoon whose members are all dead lies as corpses with no squad; a save
             // keeps it by the declared-dead rule, SaveCapture.DropsDead).
@@ -1398,11 +1424,12 @@ public sealed partial class PopulationSystem
 
     /// <summary>
     /// A wiped pinned town platoon kept for boss respawn whose template cannot make anyone yet (its unique is still alive with a player or waiting
-    /// on its respawn clock): stays unloaded and regenerating instead of being deleted with no members.
+    /// on its respawn clock), or (Meitou) a save's town shop squad saved waiting for its new vendor (<see cref="KeptForVendor"/>), with only its dead
+    /// or no one: stays unloaded and regenerating instead of being deleted with no members.
     /// </summary>
-    bool HoldsAwaited(Platoon p)
+    bool HoldsAwaited(World world, Platoon p)
     {
-        if (!p.Pinned || p.Origin < 0 || !KeptWiped(p)) return false;
+        if (!p.Pinned || p.Origin < 0 || !KeptWiped(p) && !KeptForVendor(world, p)) return false;
 
         p.Regenerate = true;
         p.AwaitsLeave = true;

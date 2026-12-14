@@ -494,14 +494,17 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
     }
 
     /// <summary>
-    /// Applies the host's session commands among <paramref name="commands"/>, in their order, and nothing else of the population's inputs: the paused
-    /// interface step's part (<see cref="World.ApplyPausedInterfaceCommands"/>).
+    /// Applies the host's session commands and the debug spawns among <paramref name="commands"/>, in their order, and nothing else of the
+    /// population's inputs: the paused interface step's part (<see cref="World.ApplyPausedInterfaceCommands"/>, which takes no spawns) and an
+    /// operator's (<see cref="World.ApplyOperatorCommands"/>).
     /// </summary>
     internal void ApplySessionCommands(World world, IReadOnlyList<SimCommand> commands)
     {
         foreach (var command in commands)
         {
             if (SessionCommands.Is(command)) SessionCommands.Apply(world, this, _data, command);
+            else if (command is DebugSpawn spawn) SpawnDebug(world, spawn);
+            else if (command is DebugSpawnSquad squad) SpawnDebugSquad(world, squad);
         }
     }
 
@@ -544,11 +547,6 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
     readonly List<(Vector2 At, ZoneCoordinate Zone)> _viewers = [];
 
     /// <summary>
-    /// Tracks player faction approach to foreign settlements with open shop counters so arrival notices fire once per visit.
-    /// </summary>
-    readonly Trading.MarketProximity _marketProximity = new();
-
-    /// <summary>
     /// Runs <see cref="Discover"/> once a real-time second has added up.
     /// </summary>
     void TickDiscover(World world)
@@ -559,7 +557,6 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
         if (_discoverClock < DiscoverEverySeconds) return;
         _discoverClock = 0;
         Discover(world);
-        _marketProximity.Step(world, _data);
     }
 
     /// <summary>

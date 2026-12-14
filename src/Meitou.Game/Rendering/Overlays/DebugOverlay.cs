@@ -171,6 +171,13 @@ public sealed unsafe class DebugOverlay : IDisposable
     public float LineHeight { get; }
 
     /// <summary>
+    /// From a line's top down to the middle of its capitals and digits, in pixels at scale 1. A text beside a bar or an icon is centred with
+    /// this (its top at the centre minus this, scaled): half the line height puts the letters low, as the line's box holds the descenders
+    /// and the spacing too.
+    /// </summary>
+    public float CapMiddle { get; }
+
+    /// <summary>
     /// The width of a character in pixels (monospace).
     /// </summary>
     public float CharWidth { get; }
@@ -207,6 +214,7 @@ public sealed unsafe class DebugOverlay : IDisposable
         }
         LineHeight = _pixelHeight * 1.25f;
         CharWidth = _glyphs['M' - FirstChar].xadvance;
+        CapMiddle = _pixelHeight + _glyphs['H' - FirstChar].yoff * 0.5f;   // the baseline is _pixelHeight below the top; yoff is the H's top above it
 
         // The glyphs (R8), sampled as the GL texture was: linear, repeating, no mips.
         using (var upload = gpu.Uploads.Begin())
@@ -235,6 +243,7 @@ public sealed unsafe class DebugOverlay : IDisposable
         _cacheGeneration = font.Generation;
         LineHeight = font.LineHeight;
         CharWidth = font.CharWidth;
+        CapMiddle = font.Baseline - font.Lookup('H').Height * 0.5f;
         _program = LegacyProgram.Create(gpu, Vertex, Fragment, "debug overlay");
         _uScreen = _program.Uniform("uScreen");
         _uImage = _program.Uniform("uImage");
@@ -253,9 +262,16 @@ public sealed unsafe class DebugOverlay : IDisposable
     /// </summary>
     public static DebugOverlay? TryCreate(IGpuContext gpu, Func<string, string?>? resolve = null, float pixelHeight = 16)
     {
-        var path = FontCandidates.FirstOrDefault(File.Exists) ?? resolve?.Invoke(UiPainter.StandardFontFile);
+        var path = SystemMonoFont() ?? resolve?.Invoke(UiPainter.StandardFontFile);
         return path is null ? null : new DebugOverlay(gpu, File.ReadAllBytes(path), pixelHeight);
     }
+
+    /// <summary>
+    /// The first installed monospace system font of <see cref="FontCandidates"/> whose file ends in <paramref name="extension"/> (any, when null); null
+    /// when none is. The Meitou UI's chat draws its time and channel letters in it too.
+    /// </summary>
+    internal static string? SystemMonoFont(string? extension = null) =>
+        FontCandidates.FirstOrDefault(p => (extension is null || p.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) && File.Exists(p));
 
     /// <summary>
     /// An overlay drawing in the TrueType font file <paramref name="path"/>, its glyphs baked with stb_truetype.

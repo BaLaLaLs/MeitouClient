@@ -647,7 +647,8 @@ internal sealed class HudComposer : IDisposable
                         layout.GetOrCreate(HudLayoutConfig.ChatId), _chatOptions,
                         Resizable: true,
                         MinWidth: Multiplayer.MeitouChatPanel.MinLogicalWidth, MaxWidth: Multiplayer.MeitouChatPanel.MaxLogicalWidth,
-                        MinHeight: Multiplayer.MeitouChatPanel.MinLogicalHeight, MaxHeight: Multiplayer.MeitouChatPanel.MaxLogicalHeight));
+                        MinHeight: Multiplayer.MeitouChatPanel.MinLogicalHeight, MaxHeight: Multiplayer.MeitouChatPanel.MaxLogicalHeight,
+                        HasOpacity: true));
                 }
 
                 for (int i = 0; i < ModHost.Docks.Count; i++)
@@ -1002,6 +1003,14 @@ internal sealed class HudComposer : IDisposable
         float inv = 1f - Math.Clamp(t, 0f, 1f);
         return 1f - inv * inv * inv;
     }
+
+    /// <summary>
+    /// The scale of a floating window that follows the HUD: <paramref name="baseScale"/> (<see cref="ComputeBaseScale"/>), less where the
+    /// viewport is too small for the window (<paramref name="fit"/>: the room over the window's logical size), never below
+    /// <paramref name="floor"/>. No fixed upper limit: the base scale grows with the framebuffer's pixels (a 4K or Retina screen, a larger
+    /// Interface scale), and a window capped at a number comes out smaller than the HUD round it.
+    /// </summary>
+    internal static float WindowScale(float baseScale, float fit, float floor) => MathF.Max(floor, MathF.Min(baseScale, fit));
 
     /// <summary>
     /// Computes the responsive base HUD scale from framebuffer resolution and user <c>UiScale</c>.

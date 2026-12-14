@@ -420,6 +420,7 @@ public sealed partial class World
             LevelBuildingsRevision = LevelViews.Revision,
             PlayedTownBuildings = Fixtures.PlayedProperties(this),
             HouseListings = HouseMarket.Published(this, population),
+            PlayerShops = ShopListings.Published(this, population),
             HouseListingsRevision = HouseMarket.Revision,
             Sites = LevelViews.Sites,
             NavShapes = GroundViews.NavShapes,
@@ -488,7 +489,7 @@ public sealed partial class World
         {
             Towns = faction.Towns,
             Camps = faction.Camps,
-            KnownFactions = faction.KnownFactions,
+            KnownFactions = FactionViews.KnownOf(faction),
             SquadAi = faction.SquadAi,
             FactionColour = faction.FactionColour,
             PlayerSquads = PublishSquads(census.LedSquads, faction),
@@ -746,7 +747,7 @@ public sealed partial class World
         var id = new CharacterId(i, state[i].Generation);
         var cold = table.Cold(i);
 
-        bool sneaking = cold is { IsPlayer: true } && (cold.Orders & CharacterOrders.Sneak) != 0;
+        bool sneaking = cold is { IsPlayer: true } && (cold.Orders & CharacterOrders.Sneak) != 0 && cold.Medical is not { Incapacitated: true };
         var watchers = sneaking ? WatchersOf(cold!) : [];
         bool fightsPlayer = cold is { IsPlayer: false, InCombat: true } && combat?.StateOf(id) is { TargetSlot: >= 0 and var fought } fight
             && fought < state.Length && state[fought].Alive && state[fought].Generation == fight.TargetGeneration

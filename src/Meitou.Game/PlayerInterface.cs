@@ -235,6 +235,11 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     /// The biome banner (docs/game/ui-screens.md "Biome banner", MainBarGUI::vfunc_10).
     /// </summary>
     internal BiomeBanner BiomeBanner => field ??= new(this);
+
+    /// <summary>
+    /// The multiplayer banner of the player shops in the town the viewer's characters entered.
+    /// </summary>
+    internal TownShopsNotice TownShops => field ??= new(this);
     /// <summary>
     /// The low video memory warning at the screen's top left edge.
     /// </summary>
@@ -762,6 +767,11 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     }
 
     /// <summary>
+    /// Unregisters an externally owned UI texture so UI passes stop sampling it before its owner disposes it.
+    /// </summary>
+    public void ClearUiTexture(string name) => UiTextures?.ClearTexture(name);
+
+    /// <summary>
     /// The HUD and the drag box, over the finished picture.
     /// </summary>
     public void Draw(DebugOverlay o, int width, int height, DebugOverlay.OverlayPass? pass = null)
@@ -797,6 +807,7 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
         Width = width;
         Height = height;
         BiomeBanner.PollBiome();
+        TownShops.Poll();
         MessageRoller.PollNotice();
         Chat.Poll();
         Motd.Poll();
@@ -1046,7 +1057,8 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
             return;
         }
 
-        var buttonProperties = LineProperties(face, "Center", line.ValueColour ?? MyGuiColours.InkText, tipProperties);
+        // Let Kenshi_Button1Skin supply its own light/hover text colours unless the line explicitly asks for one.
+        var buttonProperties = LineProperties(face, "Center", line.ValueColour, tipProperties);
 
         // Kenshi_Button2 is a template (kenshi_templates.xml) whose root widget has the Kenshi_Button1Skin skin.
         controls.Add(new(name, "Button", button, Loc.Tr(line.Value), action, "Kenshi_Button1Skin", true, buttonProperties, Vector4.Zero,

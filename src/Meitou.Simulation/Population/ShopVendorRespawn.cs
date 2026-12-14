@@ -207,13 +207,76 @@ internal sealed class ShopVendorRespawn(PopulationSystem population, PopulationD
     }
 
     /// <summary>
+    /// Whether a wiped town shop squad marked to be made afresh for its new vendor (<see cref="Awaits"/>) stays a stand-in once its last dead have
+    /// left it (their bodies gone), rather than being dropped as an emptied platoon is (<c>PopulationSystem.RemoveWiped</c>), which lost its shop
+    /// for good: the option on, the platoon pinned and marked, its shop waiting.
+    /// </summary>
+    internal static bool KeepsEmptied(World world, Platoon p, Squad squad) =>
+        world.VendorRespawn && p is { Regenerate: true, Pinned: true } && squad.Shop is { VendorAway: true };
+
+    /// <summary>
     /// Whether a platoon marked to be made afresh stays out of the world for now: its shop (as it left the world) has waited for a new vendor less
     /// than <see cref="GoneHours"/>. Made afresh from its template once the day is up, its new vendor with it, and the old one retired
     /// (<see cref="Remade"/>).
     /// </summary>
     internal bool Holds(World world, Platoon p) =>
-        p.Regenerate && world.VendorRespawn && (p.Stored?.Shop ?? p.Saved?.Shop) is { VendorAway: true } shop
+        p.Regenerate && world.VendorRespawn && population.KeptShop(world, p) is { VendorAway: true } shop
         && world.GameHours - shop.VendorGoneHours < GoneHours;
+
+    #endregion
+
+    #region Operator
+
+    /// <summary>
+    /// The operator's early respawn (RCON <c>respawnvendor</c>, serial): every shop of town site <paramref name="site"/> without its vendor has its
+    /// wait cut short. A watched squad in the world gets its new vendor now (<see cref="Respawn"/>), else at the next roam check that can make it
+    /// (its town loaded, its unique record free); a wiped one kept out of the world (<see cref="Holds"/>) is made afresh at its town's next load.
+    /// Returns each such shop's squad template and whether its vendor came now. Nothing while the option is off.
+    /// </summary>
+    internal List<(string TemplateId, bool Now)> Hasten(World world, int site)
+    {
+        var hastened = new List<(string TemplateId, bool Now)>();
+        if (!world.VendorRespawn || world.SystemOf<Dialogue.DialogueSystem>() is not { } talk) return hastened;
+
+        HastenInWorld(world, talk, site, hastened);
+        HastenKept(world, site, hastened);
+        return hastened;
+    }
+
+    /// <summary>
+    /// <see cref="Hasten"/> for the watched shop squads of the town in the world whose vendor is off duty: the wait starts if no look started it,
+    /// is made <see cref="GoneHours"/> old, and the new vendor is made when it can be; one made ends the wait.
+    /// </summary>
+    void HastenInWorld(World world, Dialogue.DialogueSystem talk, int site, List<(string TemplateId, bool Now)> hastened)
+    {
+        foreach (var squad in world.Squads.All.ToArray())
+        {
+            if (squad.Town != site || squad.Shop is not { } shop || !Watched(world, squad)) continue;
+
+            var posts = PostsOf(talk, squad.TemplateId);
+            if (posts.Count == 0 || OnDuty(world, squad, posts)) continue;
+
+            if (!shop.VendorAway) StartWait(world, squad, shop, posts);
+            shop.VendorGoneHours = world.GameHours - GoneHours;
+            Respawn(world, squad, shop, posts);
+            hastened.Add((squad.TemplateId, !shop.VendorAway));
+        }
+    }
+
+    /// <summary>
+    /// <see cref="Hasten"/> for the town's wiped shop squads kept out of the world for their new vendor (<see cref="Holds"/>): the wait is made
+    /// <see cref="GoneHours"/> old, so the town's next load makes them afresh.
+    /// </summary>
+    void HastenKept(World world, int site, List<(string TemplateId, bool Now)> hastened)
+    {
+        foreach (var p in world.Platoons.All)
+        {
+            if (p.Origin != site || p.State != PlatoonState.Unloaded || !Holds(world, p)) continue;
+
+            population.KeptShop(world, p)!.VendorGoneHours = world.GameHours - GoneHours;
+            hastened.Add((p.TemplateId, false));
+        }
+    }
 
     #endregion
 

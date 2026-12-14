@@ -441,6 +441,27 @@ public sealed partial class PopulationSystem
         KeptWiped(squad.TemplateId, site) || TownAlive(site) && _vendors.Awaits(world, squad);
 
     /// <summary>
+    /// The vendor clause of <see cref="KeptWiped(World, Platoon, Squad)"/> for a save's town platoon that comes in with nobody to make
+    /// (<see cref="HoldsAwaited"/>; Meitou, the server's vendor respawn): the option on and the shop it was saved with waiting for a new vendor
+    /// (<see cref="Saving.ShopSave.WaitsForVendor"/>, read by <see cref="KeptShop"/>).
+    /// </summary>
+    bool KeptForVendor(World world, Platoon p) =>
+        world.VendorRespawn && p.Pinned && TownAlive(p.Origin) && p.Saved is { } saved && Saving.ShopSave.WaitsForVendor(saved.Source.Record)
+        && KeptShop(world, p) is { VendorAway: true };
+
+    /// <summary>
+    /// The shop a town platoon out of the world keeps for its squad: the stored one, else a save's, read from its record once and kept on it
+    /// (<see cref="OldShop"/>); null: none.
+    /// </summary>
+    internal Trading.Shop? KeptShop(World world, Platoon p)
+    {
+        if (p.Stored is not null) return p.Stored.Shop;
+        if (p.Saved is not { } saved || (uint)p.Origin >= (uint)_data.Sites.Count) return null;
+
+        return saved.Shop ??= OldShop(world, p, HomeOf(world, p, _data.Sites[p.Origin]));
+    }
+
+    /// <summary>
     /// Whether a squad of <paramref name="templateId"/> of a living nest is made again (its template's <c>regenerates</c>; <c>Platoon::declareDead</c>
     /// asks the platoon's town, a nest's being its nest).
     /// </summary>
@@ -646,6 +667,12 @@ public sealed partial class PopulationSystem
     }
 
     /// <summary>
+    /// The operator's early vendor respawn in town site <paramref name="site"/> (<see cref="ShopVendorRespawn.Hasten"/>): each shop that waited for
+    /// a vendor, by squad template, and whether its vendor came now. Operator steps only (<see cref="World.RunOperatorStep"/>).
+    /// </summary>
+    internal List<(string TemplateId, bool Now)> HastenVendors(World world, int site) => _vendors.Hasten(world, site);
+
+    /// <summary>
     /// One new member of the town squad <paramref name="squad"/> (the server's vendor respawn): a character of CHARACTER record
     /// <paramref name="recordId"/> in squad role <paramref name="role"/>, made as a resident of its home is (<see cref="SpawnMember"/>: a look
     /// rolled for its faction and template, body, kit, name) at a node of its home building, else round the squad's spot, leading the squad when it
@@ -843,16 +870,23 @@ public sealed partial class PopulationSystem
     /// </summary>
     Trading.Shop? SettleOldShop(World world, Platoon p, TownBuilding? home)
     {
-        var oldShop = p.Stored?.Shop ?? (p.Saved is { } saved
-            ? saved.Shop ?? Saving.ShopSave.Read(world,
-                new Squad { Id = -1, TemplateId = p.TemplateId, Faction = p.Faction, Town = p.Origin, HomeBuilding = home }, saved.Source.Record,
-                _data)
-            : null);
-        if (oldShop is null) return null;
+        if (OldShop(world, p, home) is not { } oldShop) return null;
 
         world.Fixtures.RegisterSite(world, _data, p.Origin);   // the containers, if the town has not loaded them yet (once)
         Trading.TradeSystem.Settle(world, oldShop);
         return oldShop;
+    }
+
+    /// <summary>
+    /// An unloaded town platoon's shop: the one it kept when it left the world, else a save's (read from its record for a squad at
+    /// <paramref name="home"/>); null: none.
+    /// </summary>
+    Trading.Shop? OldShop(World world, Platoon p, TownBuilding? home)
+    {
+        if (p.Stored is not null || p.Saved is not { } saved) return p.Stored?.Shop;
+
+        var squad = new Squad { Id = -1, TemplateId = p.TemplateId, Faction = p.Faction, Town = p.Origin, HomeBuilding = home };
+        return saved.Shop ?? Saving.ShopSave.Read(world, squad, saved.Source.Record, _data);
     }
 
     /// <summary>

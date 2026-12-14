@@ -7634,6 +7634,12 @@ msgstr "缩小元素比例。"
 msgid "Increase element scale."
 msgstr "放大元素比例。"
 
+msgid "Decrease element opacity."
+msgstr "降低元素不透明度。"
+
+msgid "Increase element opacity."
+msgstr "提高元素不透明度。"
+
 msgid "Align top"
 msgstr "顶部对齐"
 
@@ -10480,3 +10486,10 @@ msgstr "来自 {1} 的邀请"
 
 msgid "{1} brought {2,num} cats."
 msgstr "{1} 带来了 {2,num} 开币。"
+
+msgid "Your faction already holds {1,num} houses in this town, the most this server allows."
+msgstr "你的派系在这座城镇已拥有 {1,num} 座房屋，已达本服务器允许的上限。"
+
+msgid "{1}: {2,num} player shop"
+msgid_plural "{1}: {2,num} player shops"
+msgstr[0] "{1}：{2,num} 家玩家商店"

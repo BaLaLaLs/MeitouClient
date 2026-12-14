@@ -7234,6 +7234,12 @@ msgstr "Diminuir a escala do elemento."
 msgid "Increase element scale."
 msgstr "Aumentar a escala do elemento."
 
+msgid "Decrease element opacity."
+msgstr "Diminuir a opacidade do elemento."
+
+msgid "Increase element opacity."
+msgstr "Aumentar a opacidade do elemento."
+
 msgid "Align top"
 msgstr "Alinhar acima"
 
@@ -10086,3 +10092,11 @@ msgstr "Convidado por {1}"
 
 msgid "{1} brought {2,num} cats."
 msgstr "{1} trouxe {2,num} cats."
+
+msgid "Your faction already holds {1,num} houses in this town, the most this server allows."
+msgstr "Sua facção já tem {1,num} casas nesta cidade, o máximo que este servidor permite."
+
+msgid "{1}: {2,num} player shop"
+msgid_plural "{1}: {2,num} player shops"
+msgstr[0] "{1}: {2,num} loja de jogador"
+msgstr[1] "{1}: {2,num} lojas de jogadores"

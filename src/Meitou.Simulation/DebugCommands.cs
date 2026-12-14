@@ -247,6 +247,21 @@ public sealed record DebugGiveItem(CharacterId Character, string Record, int Qua
     public bool Equip { get; init; }
 
     /// <summary>
+    /// The most items one give makes (the F10 menu, the dev console, RCON); fewer than 1 make 1.
+    /// </summary>
+    public const int MaxQuantity = 1000;
+
+    /// <summary>
+    /// <paramref name="quantity"/> cut to 1 to <see cref="MaxQuantity"/>.
+    /// </summary>
+    public static int ClampQuantity(int quantity) => Math.Clamp(quantity, 1, MaxQuantity);
+
+    /// <summary>
+    /// <paramref name="quality"/> cut to 0 to 100.
+    /// </summary>
+    public static int ClampQuality(int quality) => Math.Clamp(quality, 0, 100);
+
+    /// <summary>
     /// The record types whose items have a quality (grade): armour's is <see cref="Items.ItemInstance.Quality"/>, the others' the
     /// <see cref="Items.ItemInstance.Level"/> their stats read. A weapon gets the model of <see cref="Grade"/> instead, so its name shows the grade.
     /// </summary>
@@ -292,6 +307,43 @@ public sealed record DebugGiveItem(CharacterId Character, string Record, int Qua
     public static readonly FcsRecordType[] ItemTypes =
         [FcsRecordType.Weapon, FcsRecordType.Armour, FcsRecordType.Item, FcsRecordType.Container, FcsRecordType.Blueprint, FcsRecordType.MapItem,
             FcsRecordType.Crossbow, FcsRecordType.LimbReplacement];
+}
+
+/// <summary>
+/// The record a debug command's typed name means (the F10 menu, the dev console, RCON): the record id, else the name in any case, else the shortest
+/// name containing the text (then by name), among the records whose type fits.
+/// </summary>
+static class DebugRecords
+{
+    /// <summary>
+    /// The character or animal record (<paramref name="character"/>), else the item record (<see cref="DebugGiveItem.ItemTypes"/>), that
+    /// <paramref name="text"/> means; null for none.
+    /// </summary>
+    public static GameRecord? Find(GameDatabase db, string text, bool character) =>
+        Find(db, text, character ? IsCharacter : DebugGiveItem.ItemTypes.Contains);
+
+    /// <summary>
+    /// The record of a type <paramref name="fits"/> takes that <paramref name="text"/> means; null for none.
+    /// </summary>
+    public static GameRecord? Find(GameDatabase db, string text, Func<FcsRecordType, bool> fits)
+    {
+        text = text.Trim();
+        if (text.Length == 0) return null;
+        if (db.Find(text) is { } exact && fits(exact.Type)) return exact;
+
+        var candidates = db.Records.Values.Where(r => fits(r.Type));
+        return candidates.FirstOrDefault(r => string.Equals(r.Name, text, StringComparison.OrdinalIgnoreCase))
+            ?? candidates
+                .Where(r => r.Name.Contains(text, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(r => r.Name.Length)
+                .ThenBy(r => r.Name, StringComparer.Ordinal)
+                .FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Whether records of <paramref name="type"/> are characters a debug spawn makes.
+    /// </summary>
+    static bool IsCharacter(FcsRecordType type) => type is FcsRecordType.Character or FcsRecordType.AnimalCharacter;
 }
 
 /// <summary>
@@ -390,9 +442,10 @@ public sealed record DebugResearch(DebugResearchAction Action, string? ResearchI
 /// <summary>
 /// Spawns a character of record <see cref="Record"/> (of the RACE <see cref="Race"/> when given: control channel `spawn-at --race`) at
 /// <see cref="At"/>: into the player's active squad (else a led squad with room, else a new blank squad) as a player character when
-/// <see cref="Faction"/> (or the record's own faction) is the player's ("player", its id or its name), else alone in a squad of
-/// <see cref="Faction"/> (<see cref="HostileFaction"/>: the first faction hostile to the player's; else a faction id or name), else of the
-/// faction its record lists (the first hostile one for a record that lists none). <see cref="PopulationSystem"/> applies it.
+/// <see cref="Faction"/> (or the record's own faction) is the player's ("player", its id or its name; "player" from another seat than the first:
+/// that seat's faction and squads, a server admin's or an RCON target's clan), else alone in a squad of <see cref="Faction"/>
+/// (<see cref="HostileFaction"/>: the first faction hostile to the player's; else a faction id or name), else of the faction its record lists (the
+/// first hostile one for a record that lists none). <see cref="PopulationSystem"/> applies it.
 /// </summary>
 public sealed record DebugSpawn(string Record, Vector2 At, string? Faction = null, string? Race = null) : DebugCommand
 {
@@ -1349,7 +1402,9 @@ static class DebugCheats
             return;
         }
 
-        bool worn = Items.InventoryCommands.TryEquip(inventory, item.WithQuantity(1), wearer);
+        // With equip a prosthetic is fitted onto its stump (a limb still there stays: remove it first).
+        bool fitted = give.Equip && Items.InventoryCommands.TryFitLimb(inventory, item.WithQuantity(1), wearer!, data.Items) == true;
+        bool worn = fitted || Items.InventoryCommands.TryEquip(inventory, item.WithQuantity(1), wearer);
         if (!worn && give.Equip && item.Type is FcsRecordType.Armour or FcsRecordType.Item
             && Items.InventoryCommands.IsEquipmentSection(item.EquipmentSection)
             && item.EquipmentSection is not ("back" or "hip" or "backpack_attach")

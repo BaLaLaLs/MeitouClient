@@ -50,7 +50,7 @@ a file that is not JSON (comments and trailing commas are allowed) ends the star
 Keys: `listen`, `transport`, `playerMode`, `maxPlayers`, `pauseWhenEmpty`, `releaseNormalSpeed`, `sendTicks`, `motd`, `freezeOffline`, `noOfflineRaids`, `offlineCagesOpen`,
 `forceCameraLeash`, `noCameraLeash`, `mutualWar`, `pvpZone`, `learnInPlace`, `interactionTime`, `navPrebake`, `navPrebakeRadius`, `ragdollProxy`,
 `vendorRespawn`, `dailyRestock`, `bossRespawn`, `nestRespawn`, `lootRespawn`,
-`uniqueRespawn`, `reclaimNotice`, `noLandlords`, `blueprintRecovery`, `noTakeovers`, `noPlayerShops`, `adminPort`, `adminBind`, `rconPort`, `rconBind` ([launch options](launch-options.md)).
+`uniqueRespawn`, `reclaimNotice`, `noLandlords`, `blueprintRecovery`, `noTakeovers`, `noPlayerShops`, `maxHousesPerTown`, `chatLocalRadius`, `adminPort`, `adminBind`, `rconPort`, `rconBind` ([launch options](launch-options.md)).
 
 ```json
 { "playerMode": "clans", "maxPlayers": 8, "freezeOffline": true, "interactionTime": 0.5, "motd": "Welcome!" }
@@ -84,6 +84,8 @@ Web administration records player characters from the first observed tick in `ch
 The initial entry describes the character at load or first sight. Later entries record tasks, names, combat entry and exit, loss and recovery
 of consciousness, and death. Each includes real time, game time, faction and X/Z. The server assigns saved `LastingId` values so selecting a
 name follows the same character across renames and subsequent saves. History spans saves in that folder and has no automatic expiry.
+Every cheat or world edit an operator carries out ([RCON](#rcon) or the web console; not the read-only `characters` and `towns`) is an `Admin`
+entry naming no character, its detail the command line.
 
 `GET /api/history` accepts `q` (literal text, case-insensitive), `kind`, `character` (lasting ID) and `before` (exclusive row ID).
 The page shows 50 entries newest first. A 51st result indicates another page. Writes queue off the simulation thread and drain on graceful
@@ -91,13 +93,14 @@ shutdown. An exhausted queue or repeated database errors can lose events and are
 
 ## RCON
 
-**Engine** (not in the original). Code: `src/Meitou.Game/Multiplayer/RconServer.cs`, `src/Meitou.Game/Multiplayer/RconCommands.cs`.
+**Engine** (not in the original). Code: `src/Meitou.Game/Multiplayer/RconServer.cs`, `RconCommands.cs`, `RconCheats.cs`, `RconWorldEdits.cs`,
+`RconTargets.cs` in the same folder.
 
 A standard Valve Source RCON TCP listener (`mcrcon`, `rcon-cli`, game-server panels) enabled on `--server --listen` when both `--rcon-port <port>`
 (or `rconPort` in `meitou.server.json`) and `MEITOU_RCON_PASSWORD` are set. Binds to `127.0.0.1` by default (`--rcon-bind` / `rconBind` changes the
 bind IP; Source RCON sends its password in plaintext, so expose it only over loopback, SSH tunnel or VPN). Up to 8 concurrent connections, 5-minute
 idle timeout, and per-IP brute-force lockout (5 wrong passwords lock the IP for 5 minutes, matching the F10 admin login). Commands execute on the
-frame thread and expose only operator actions (no debug cheats):
+frame thread. The web console runs the same commands:
 
 - `help [command]`, `status [--json]`, `players [--json]`, `bans [search] [--json]`, `saves [--json]`
 - `say <text...>`: announces to every player in chat and on screen (admins in game can also type `/announce <text>` or `/say <text>`)
@@ -106,3 +109,50 @@ frame thread and expose only operator actions (no debug cheats):
 - `save [name]`: saves (default: `quicksave`) and waits until written to disk before replying
 - `load [name]`: validates and queues a save load (default: `quicksave`)
 - `stop`: saves the world (as `shutdown`) and exits cleanly
+
+Cheats and world edits (the F10 menu's and the dev console's, always on). They apply at once, also while the server is paused (`World.ApplyOperatorCommands`,
+no time passes), as the seat of the player they name, so a faction cheat reaches that player's faction and never falls back to the first one. A player
+is an identity or a name, as above; `<who>` is `<player>` (their selection), `<player> --char <name>`, `<player> --all`, or `--id <c:slot.gen>` (any
+character, ids from `characters`). A place is `<x> <z>`, a town's number or name (`towns`), or `@<player>` (their lead character). The reply comes from
+the checks before applying (`tp` counts who moved, `give` the units that arrived, `build` the new site); what the cheat itself reports goes to the
+player's message log. A clan still making its first character is held out of the world, so its characters can't be targeted until it is done.
+Seats are not saved: after a load a player is found only once they have joined again (their faction waits in the roster's bindings).
+
+- `characters <player>`: ids, names, state and positions of a player's characters
+- `heal <who> [--limbs]`, `resuscitate <who>`, `kill <who>`, `ko <who> [seconds]`, `wake <who>`, `maxstats <who>`, `setstat <who> <stat> <value>`
+  (a `StatsEnumerated` name), `hunger <who> <1-300>`, `damage <who> <cut>`, `removelimb <who> [part id]`, `strip <who> [--backpack]`,
+  `bounties <who>`, `tp <who> <place>`
+- `kill --radius <m> <place> [--animals]`: everyone living within the radius (at most 2000 m) but player characters; animals only when asked
+- `give <who> "<item>" [qty] [quality] [--equip]`: each target gets the items (quantity 1-1000, quality 0-100); `--equip` wears one and fits a
+  robotic limb onto the stump of its slot (`removelimb` first; the dev console's `give --equip` does the same)
+- `remove <who>`: takes characters out of the world at once, living or dead, with what they carry, as a decayed corpse goes (no removal veto
+  is asked: it is no engine removal)
+- `recruit <player> --id <c:slot.gen>`: the character joins the player's faction (refused with the game's reason, as the F10 Recruit row)
+- `money <player> [delta]`, `research <player> all|reset|"<tech>" [--forget]`, `cheat <player> <switch> <on|off>` (`stats1000`, `autoheal`,
+  `gigachad`, `onepunch`, `nostumble`, `guard [--radius <m>] [--animals]`): per faction. Not Move instantly: a client takes it only in an admin's
+  session
+- `spawn "<record>" <place> [--count <n>] [--faction <id|name|hostile> | --player <p>]`: a character, animal or squad template; with `--player`
+  they join that player's squads (`DebugSpawn`'s `player` faction is the giving seat's, so a server admin's F10 spawns in the player faction join
+  their own clan)
+- `drop "<item>" <place> [--qty <n>] [--quality <n>]`: items on the ground (on the floor a character stands on for `@<player>`);
+  `containers <place> [--radius <m>]`: up to 50 containers (id, name, owner, distance; default 50 m); `put <container id> "<item>" [--qty <n>]`
+- `explode <place> [--level <1-5|name>]`: hits everyone around the point, player squads too
+- `relation <faction> <other|all> [value]`, `damagemult <0-100>`, `weather-sim <none|dust|acid|off>`: world-wide, as their F10 rows and
+  console commands
+- `time <hh:mm>|+<hours>`: moves the clock forward only (to the next hh:mm), so nothing stamped with game hours sees time run back
+- `speed <pause|0.25-10|auto>`: holds the clock over every vote, an admin's forced speed and `--pause-when-empty` until `speed auto`, which
+  puts it back to 1x for the votes to set; not saved
+- `towns [text]`: numbers, names, owners and positions (no nest markers); `property <building id|town number|outpost name> <player>`: gives a
+  house, outpost building or outpost to the player's faction, as an accepted offer does (refused while an offer, sale or reclaim holds it)
+- `reclaim <house id> | --player <player|clan> [town] [--list]`: reclaims town houses for their towns by
+  [eminent domain](simulation.md#eminent-domain), as an admin's Reclaim on the house panel: one house, or every house the player's faction (or a
+  clan by id or name, for a player not seated since the load) holds in towns no human faction owns, in one town when named; the town pays the
+  holder the compensation after the server's `reclaimNotice`. `--list` lists them with ids and compensations instead
+- `ruin <house id>`: makes a town house no player holds a ruin again (a reclaimed one: a clan's rebuild site goes, as
+  a code mod's `SetRuined` ruins one: fixtures, item slots and their contents with it); refused while a player holds it
+- `respawnvendor <town>` (`vendorRespawn` on): every shop of the town without its vendor skips the rest of its day
+  ([vendor respawn](simulation.md#vendor-respawn-meitou-only)): a shop squad in the world gets its new vendor now, or once its town is loaded and
+  its unique record free; a wiped one kept out of the world is made afresh at the town's next load. A squad already declared dead is not reached
+- `build "<building>" <x> <z> --player <p> [--yaw <deg>]`: a finished building owned by the player's faction, as the level editor places one;
+  `unbuild <building id>`: removes a player-built one and what is mounted in it, without refund
+- `restartclan <player>` (free clans): restarts the player in a new clan, as the title menu's restart does; a clan they were alone in dies and is dissolved
