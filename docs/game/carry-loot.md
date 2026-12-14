@@ -52,7 +52,7 @@ body, **awake or not** (no consciousness test): it sets `+0x3d4`, clears the bed
 special action `AnimationClass +0x228`). The per-frame update `FUN_140520500` with that action set plays it alone (`FUN_1405203b0` by name each frame) and skips the movement, idle and combat picks, so
 a conscious carried character holds the same `carry me` pose as a knocked-out one; category 3 (CARRIED) is only the record's own tag (the only record with `being carried`). Meitou: `AnimationSystem.Update` plays
 `carry me` for any carried body (it did so only for a downed one before, so an awake carried mate fell through to the standing picks, none of which fits `being carried`, and showed the binding pose), and
-a carried body plays no technique, stumble, lift or knock-out clip. Awake carrying exists for the player's standing squad mates (`CarrySystem.AwakeMate`) and for another faction's standing character that regards
+a carried body plays no technique, stumble, lift or knock-out clip. Awake carrying exists for the player's standing squad mates (`CarrySystem.AwakeMate`; Meitou: of the carrier's own human faction only, so another clan's character is lifted only once down, as an NPC) and for another faction's standing character that regards
 the carrier as friendly (a freed prisoner's TEMP_ALLY too; `CarrySystem.AwakeFriend`, #1012), lifted only by one of the player's own characters:
 the lift task's start (`FUN_14034f990`, **Verified**) tests only that the target is not the carrier, a flag of its race and, unless snatching, that
 it is not carried, and row 225 has no need on its target. Whether an awake body rides on and whether the put-down knocks it out read the carrier's
@@ -410,7 +410,7 @@ arrival (vfunc 1, `FUN_14034ffa0`) first rolls:
   sense terms. Roll uniform 0..100; taken when roll <= chance.
 - **Taken**: a victim neither dead nor unconscious is knocked out for lerp(2, 300, kidnapper assassination x 0.01) s (raw stat); assassination
   XP 100 is given only in that case (**Verified**, `FUN_14034ffa0`: the same `+0x5b9`/`+0x5bc` test guards both; a hit on a down victim gives none); then the lift.
-- **Failed**: the victim perceives the kidnapper (the kidnapper's status `+0x110` = 250, the recently-wanted marker); its town's alarm is raised at the
+- **Failed**: the victim perceives the kidnapper (the kidnapper's status `+0x110` = 250, the recently-wanted marker); the alarm of the town it stands in is raised at the
   kidnapper (code 15, [town alarms](economy.md#town-alarms)); a sleeper (state 1) gets order 116 Getting out of bed; its squad tags the
   kidnapper TEMP ENEMY and long-term 1 (intruder) and says event 8 to it; assassination XP 300; the task ends; a sleeper wakes (state 0).
 - **What the victim does** (**Verified**, `FUN_14034ffa0`): every victim gets the forced sense of the kidnapper (`FUN_140858f40`, seen). A sleeper gets order 116 through `FUN_1405d20d0` with
@@ -567,8 +567,7 @@ What state 3 does elsewhere (**Observed**, the 64 callers of the getter `FUN_140
 test is `!= 0` / `> 0` (a police carrier's cage desire 1.4 `FUN_1405a0f10`, the refugee package `FUN_140288ed0`, slave processing `FUN_1408cd630`, prison hunger 1.15 `FUN_1405c9ca0`) and as
 neither slave nor escapee elsewhere. Its own branches: the looks-like-slave level is kept at least 0.01 (`FUN_1405a51e0`, [UI](ui-screens.md)); the status panel shows "Ex-slave"
 (`FUN_1405d4260`); a looker that recognises one while the status `+0x110` is above 0 fires event 40 ESCAPED_EX_SLAVE_SPOTTED (`FUN_140859680`) and then sees through it as through an escapee
-(`FUN_140856f00`, with the line test 40 in place of 36). Meitou fires event 40 from its sight pass (`SightCrimes.Slaves`); the see-through of an escaped or
-ex-slave (`FUN_140856f00`'s branch with m = 1 - looks-like-slave) is not modelled.
+(`FUN_140856f00`, with `Dialogue::hasDialogueEvent(40)` in place of `36`, and only while the looker stands in a friendly non-player real town; **Verified**, 1.0.68 disassembly). Meitou fires event 40 from its sight pass (`SightCrimes.Slaves`) and runs the escaped/ex-slave see-through branch in `ArrestSystem.Disguise`.
 
 Meitou: `FixtureRegistry.LayLow` runs from the crime sweep (engine choice) and also clears the owner on the first path. The stamp is `CharacterCold.SlaveSince`, and `SlaveSave` reads and writes `ssct`.
 

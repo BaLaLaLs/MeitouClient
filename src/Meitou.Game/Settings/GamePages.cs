@@ -96,6 +96,11 @@ sealed class GamePages(SettingsMenu menu)
     Slider? _squadXpSlider, _othersXpSlider;
 
     /// <summary>
+    /// The healing rate slider, made on first use.
+    /// </summary>
+    Slider? _healingRateSlider;
+
+    /// <summary>
     /// The skills' own Squad XP sliders, in <see cref="SkillXp.Skills"/>' order, made on first use.
     /// </summary>
     Slider[]? _skillXpSliders;
@@ -109,6 +114,16 @@ sealed class GamePages(SettingsMenu menu)
     /// The dropped items kept slider, made on first use.
     /// </summary>
     Slider? _groundItemsSlider;
+
+    /// <summary>
+    /// The highlight range slider, made on first use.
+    /// </summary>
+    Slider? _highlightReachSlider;
+
+    /// <summary>
+    /// The multiplayer player tag range slider, made on first use.
+    /// </summary>
+    Slider? _playerTagRangeSlider;
 
     /// <summary>
     /// The follow camera offset's height and side sliders, made on first use.
@@ -318,6 +333,22 @@ sealed class GamePages(SettingsMenu menu)
     Slider OthersXpSlider => _othersXpSlider ??= XpRate("Others' XP", () => menu.Config.OthersXp, v => menu.Config.OthersXp = v);
 
     /// <summary>
+    /// The healing rate slider, marked at the game's rate; a change reaches the running world at once.
+    /// </summary>
+    Slider HealingRateSlider => _healingRateSlider ??=
+        new("Healing rate", UserConfig.MinHealingRate, UserConfig.MaxHealingRate, () => menu.Config.HealingRate, SetHealingRate,
+            "0.##", Text: v => $"{v:0.##}x", Faithful: 1, Step: 0.25f);
+
+    /// <summary>
+    /// Sets the healing rate in hundredths within its range and applies it to the running world.
+    /// </summary>
+    void SetHealingRate(float value)
+    {
+        menu.Config.HealingRate = Math.Clamp(MathF.Round(value * 100) / 100, UserConfig.MinHealingRate, UserConfig.MaxHealingRate);
+        menu.GameplayChanged?.Invoke();
+    }
+
+    /// <summary>
     /// The skills' own Squad XP sliders, folded under Squad XP (<see cref="FeatureGrouping.FeatureGroups"/>).
     /// </summary>
     Slider[] SkillXpSliders => _skillXpSliders ??= [.. SkillXp.Skills.Select(s => SkillXpRate(s.Label, SkillXp.Key(s.Stat)))];
@@ -427,7 +458,28 @@ sealed class GamePages(SettingsMenu menu)
         Meitou: Simulation.Items.GroundItems.DefaultLimit);
 
     /// <summary>
-    /// The Interface page: UI style, units, floaters, font size, interface scale, names, markers and the mouse.
+    /// The highlight range slider in steps of 250, marked at Meitou's default.
+    /// </summary>
+    Slider HighlightReachSlider => _highlightReachSlider ??= new("Highlight range", Simulation.Player.PlayerSeat.MinHighlightReach,
+        Simulation.Player.PlayerSeat.MaxHighlightReach, () => menu.Config.HighlightReach,
+        v => menu.Config.HighlightReach = Simulation.Player.PlayerSeat.ClampHighlightReach(MathF.Round(v / 250) * 250), "0",
+        Meitou: Simulation.Player.PlayerSeat.DefaultHighlightReach, Step: 250);
+
+    /// <summary>
+    /// The multiplayer player tag range slider in steps of 100, marked at Meitou's default.
+    /// </summary>
+    Slider PlayerTagRangeSlider => _playerTagRangeSlider ??= new("Player tag range", UserConfig.MinPlayerTagRange, UserConfig.MaxPlayerTagRange,
+        () => menu.Config.PlayerTagRange, SetPlayerTagRange, "0", Text: v => v <= 0 ? Loc.Tr("Off") : $"{v:0}",
+        Meitou: UserConfig.DefaultPlayerTagRange, Step: 100);
+
+    /// <summary>
+    /// Sets the multiplayer player tag range in steps of 100 within its bounds and applies it to the interface.
+    /// </summary>
+    void SetPlayerTagRange(float v) =>
+        menu.Player.PlayerTagRange = menu.Config.PlayerTagRange = UserConfig.ClampPlayerTagRange(MathF.Round(v / 100) * 100);
+
+    /// <summary>
+    /// The Interface page: UI style, units, floaters, font size, interface scale, animations, names, markers and the mouse.
     /// </summary>
     internal void InterfaceRows(List<SettingsMenu.Entry> result)
     {
@@ -436,6 +488,13 @@ sealed class GamePages(SettingsMenu menu)
         if (menu.Player.UiMode == UiMode.Meitou) AddMeitouHudRows(result);
         result.Add(new("Main menu style", "Choose the original Kenshi title screen or the Meitou main menu over a live world scene, whatever the UI style.",
             Choice: new(() => ["Faithful", "Meitou"], () => menu.Player.MeitouMainMenu ? 1 : 0, i => menu.Player.MeitouMainMenu = menu.Config.MeitouMainMenu = i == 1)));
+        if (menu.Player.MeitouMainMenu)
+        {
+            result.Add(new("Main menu scene", "The world scene behind the Meitou main menu: the default view, or where your squad was in the "
+                + "save Continue loads (the nearest of the title's views, else one in its region, else the default). Takes effect at the next start.",
+                Choice: new(() => ["Default", "Where you left off"], () => menu.Config.MainMenuSceneFromSave ? 1 : 0,
+                    i => menu.Config.MainMenuSceneFromSave = i == 1)));
+        }
         result.Add(new("Speed units", "The unit of the run speed in the character's information panel, and with it of weapon ranges and "
             + "bolt speeds: yards and ft/s with mph, metres and m/s with km/h (the game: mph, the weapons metric).",
             Choice: new(() => ["mph", "km/h"], () => (int)menu.Config.SpeedUnit, i => menu.Player.SpeedUnit = menu.Config.SpeedUnit = (SpeedUnit)i)));
@@ -454,11 +513,25 @@ sealed class GamePages(SettingsMenu menu)
         result.Add(new("Interface scale", "The size of the whole interface: text, buttons and windows (100%: as the window's height makes it).",
             Slider: new("Interface scale", UserConfig.MinInterfaceScale, UserConfig.MaxInterfaceScale, () => menu.Config.InterfaceScale,
                 SetInterfaceScale, "0.00", Text: v => $"{v * 100:0}%", Faithful: 1, Scale: 100, Step: 0.05f)));
+        result.Add(new("No animations",
+            "Windows, menus and the HUD open and close without sliding or fading, hover glows and bars change at once, lists scroll without "
+            + "easing and alert pulses hold steady.",
+            Toggle: new("No animations", () => menu.Config.NoAnimations, v => menu.Player.NoAnimations = menu.Config.NoAnimations = v, OnOff: true)));
         result.Add(new("Settings window opacity", "How opaque the in-game settings window is (lower to see the world behind it while adjusting settings).",
             Slider: menu.Window.OpacitySlider));
         result.Add(new("Show names",
             "The name over each of your characters (the game's Show names option). Off, only the stealth and light icons stay.",
             Toggle: new("Show names", () => menu.Config.ShowNames, v => menu.Player.ShowNames = menu.Config.ShowNames = v, OnOff: true)));
+        if (menu.Config.ShowNames)
+        {
+            result.Add(new(PlayerTagRangeSlider.Label,
+                "How far horizontally from your characters other players' overhead name tags show in multiplayer. Off hides them.",
+                Slider: PlayerTagRangeSlider, Depth: 1));
+        }
+        result.Add(new("Highlight idle portraits",
+            "Highlights a squad member's portrait when the character is idle with no active task.",
+            Toggle: new("Highlight idle portraits", () => menu.Config.HighlightIdlePortraits,
+                v => menu.Player.PortraitBar.HighlightIdlePortraits = menu.Config.HighlightIdlePortraits = v, OnOff: true)));
         result.Add(new("Show movement marker", "The green marker where a move order sends your characters (the game: on).",
             Toggle: new("Show movement marker", () => menu.Config.MovementMarker != false,
                 v => menu.Player.MovementMarker = (menu.Config.MovementMarker = v) == true, OnOff: true)));
@@ -471,6 +544,9 @@ sealed class GamePages(SettingsMenu menu)
             "The FEEDBACK button at the top right during play. Off, it still shows on the title screen and in the Esc menu.",
             Toggle: new("Feedback button", () => menu.Config.FeedbackButton, v => menu.Player.FeedbackButtonInPlay = menu.Config.FeedbackButton = v,
                 OnOff: true)));
+        result.Add(new("Chat pings",
+            "A multiplayer chat message with @ and your name plays a sound and flashes the chat. Off, only an admin's still does.",
+            Toggle: new("Chat pings", () => menu.Config.ChatPings, v => menu.Player.Chat.Pings.Enabled = menu.Config.ChatPings = v, OnOff: true)));
         result.Add(new("Low video memory warning",
             "The warning at the top left when video memory runs low. Off, the game still lowers the draw distances to fit, without telling you.",
             Toggle: new("Low video memory warning", () => menu.Config.MemoryWarning,
@@ -543,7 +619,13 @@ sealed class GamePages(SettingsMenu menu)
         result.Add(new("Copy HUD layout code", "Copies a compact MH1 share code of your current HUD dock layout to the clipboard.",
             Run: () =>
             {
-                var layout = menu.Config.HudLayout ?? new();
+                var layout = menu.Config.HudLayout ?? composer?.Layout;
+                if (layout is null)
+                {
+                    layout = new();
+                    layout.ApplyBuiltInPreset("Default");
+                }
+
                 menu.Player.ClipboardWrite?.Invoke(layout.ToShareCode());
             },
             Depth: 1));
@@ -552,7 +634,11 @@ sealed class GamePages(SettingsMenu menu)
             Run: () =>
             {
                 string? code = menu.Player.ClipboardRead?.Invoke();
-                if (Ui.Hud.HudLayoutConfig.FromShareCode(code) is { } parsed) menu.Config.HudLayout = parsed;
+                if (Ui.Hud.HudLayoutConfig.FromShareCode(code) is { } parsed)
+                {
+                    menu.Config.HudLayout = parsed;
+                    menu.Config.Save();
+                }
             },
             Depth: 1));
 
@@ -1215,6 +1301,10 @@ sealed class GamePages(SettingsMenu menu)
 
         result.Add(new(OthersXpSlider.Label,
             "The same for everyone outside your faction: other factions, enemies and wild animals (the game: 1x).", Slider: OthersXpSlider));
+        result.Add(new(HealingRateSlider.Label,
+            "How fast every character recovers: treated wounds heal, stun wears off and lost blood comes back this many times faster (the game: 1x). "
+            + "Bleeding, untreated wounds and repair beds are unchanged.",
+            Slider: HealingRateSlider));
         result.Add(new(MaxFactionSizeSlider.Label,
             "The faction's recruitment limit: how many characters and animals your faction may hold (the game: 30). Existing members stay if you lower "
             + "it. Click the number to type an exact value.",
@@ -1267,6 +1357,11 @@ sealed class GamePages(SettingsMenu menu)
             + "Meitou: as much as the storage has room for and the worker can carry.",
             Toggle: new("Haulers carry full loads", () => menu.Config.FullHaulLoads,
                 v => menu.SetWorldSwitch(WorldSwitch.FullHaulLoads, v), Remaster: true)));
+        result.Add(new("Workers carry what no storage takes",
+            "Faithful, as in the game: a worker stops at a full farm, mine or machine when no storage takes its output. "
+            + "Meitou: it carries the output and keeps working until its inventory is full.",
+            Toggle: new("Workers carry what no storage takes", () => menu.Config.CarryUnstoredOutput,
+                v => menu.SetWorldSwitch(WorldSwitch.CarryUnstoredOutput, v), Remaster: true)));
         result.Add(new("Clothes keep blood stains",
             "With Blood on weapons and gear on, blood soaks into worn clothes and armour slowly, stays when the wound heals, and washes out in "
             + "water and rain or fades with time. Off, the clothes show only the blood of the wound under them.",
@@ -1284,6 +1379,13 @@ sealed class GamePages(SettingsMenu menu)
                 v => menu.SetWorldSwitch(WorldSwitch.DropFromLoot, v), Remaster: true, OnOff: true)));
         result.Add(new("Hover outline", "Outline and tint the character under the cursor, in the colour of what a right click would do.",
             Toggle: new("Hover outline", () => menu.Config.HoverOutline, v => menu.Config.HoverOutline = v, Remaster: true, OnOff: true)));
+        if (menu.Config.HoverOutline)
+        {
+            result.Add(new(HighlightReachSlider.Label,
+                "How far from the camera's focus holding the Highlight key outlines characters, so it still helps when zoomed out. "
+                + "A longer range outlines more characters at once and can lower the frame rate, most in crowded towns.",
+                Slider: HighlightReachSlider, Depth: 1));
+        }
         result.Add(new("Building outline",
             "Outline and tint the selected building, and the building under the cursor in the colour of what a right click would do, "
             + "like a character under the cursor, except while its interior is shown.",
@@ -1344,6 +1446,12 @@ sealed class GamePages(SettingsMenu menu)
             + "distance limit.",
             Toggle: new("Limit building move distance", () => menu.Config.LimitBuildMoveDistance, SetLimitBuildMoveDistance, OnOff: true)));
         AddHideHatsRows(result);
+        result.Add(new("Dye all colourable player gear",
+            "Player faction armour and backpacks whose material has a colour map take faction and character dyes even when their record has "
+            + "dont colorise set, such as Samurai Armour, Armoured Rags, Cargopants and standard backpacks. Off, items marked dont colorise stay "
+            + "undyed as in the game.",
+            Toggle: new("Dye all colourable player gear", () => menu.Config.DyeAllPlayerGear,
+                v => menu.Config.DyeAllPlayerGear = Data.Gameplay.ItemColours.ColouriseAll = v, OnOff: true)));
     }
 
     /// <summary>
@@ -1400,6 +1508,7 @@ sealed class GamePages(SettingsMenu menu)
         (menu.Config.FollowCameraOffset, menu.Config.FollowCameraHeadLock) = (false, false);
         (menu.Config.FollowCameraRaise, menu.Config.FollowCameraSide) = (FollowFocus.DefaultRaise, 0);
         (menu.Config.HideHats, menu.Config.HideHatsOfOthers) = (HideHats.Off, false);
+        menu.Config.DyeAllPlayerGear = Data.Gameplay.ItemColours.ColouriseAll = false;
     }
 
     /// <summary>

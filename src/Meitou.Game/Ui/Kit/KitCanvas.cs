@@ -170,6 +170,11 @@ internal sealed class KitCanvas
     }
 
     /// <summary>
+    /// The one ink of a disabled control's text (a disabled button's, a choice that cannot be picked).
+    /// </summary>
+    public Vector4 DisabledInk => Tokens.GreyedBright with { W = 0.6f };
+
+    /// <summary>
     /// Draws the chrome and handles input for a forged 9-slice button (<c>.m-btn</c>), returning interaction state,
     /// the press-shifted interior rectangle, and the resolved foreground colour for custom button content.
     /// </summary>
@@ -185,29 +190,39 @@ internal sealed class KitCanvas
         var drawR = new UiRect(r.X, r.Y + sink, r.Width, r.Height);
         float rad = Tokens.RadiusButton * Scale;
 
-        float bright = disabled ? 0.50f : (pressed || selected ? 0.88f : 0.76f + 0.16f * hover);
+        ForgedPlate(drawR, rad, hover, hovered, pressed || selected, danger, disabled);
+
+        var textCol = disabled ? DisabledInk
+            : danger ? Tokens.BadBright
+            : selected || hovered ? Tokens.PaperLight
+            : Tokens.Main;
+
+        FocusRingIfFocused(id, drawR, rad);
+        return (clicked, hovered, pressed, drawR, textCol);
+    }
+
+    /// <summary>
+    /// Draws a forged button plate: the raised skin brightening with <paramref name="hover"/>, the sunken one when <paramref name="sunk"/> (pressed or
+    /// selected).
+    /// </summary>
+    void ForgedPlate(UiRect drawR, float rad, float hover, bool hovered, bool sunk, bool danger, bool disabled)
+    {
+        float bright = disabled ? 0.50f : (sunk ? 0.88f : 0.76f + 0.16f * hover);
         var tint = danger
             ? new Vector4(bright * 1.05f, bright * 0.84f, bright * 0.82f, disabled ? 0.50f : 1f)
             : new Vector4(bright, bright, bright, disabled ? 0.50f : 1f);
-        var rim = selected || pressed
+        var rim = sunk
             ? Tokens.PaperLight with { W = 0.34f }
             : hovered
                 ? Tokens.PaperLight with { W = 0.28f }
                 : Tokens.Main with { W = 0.16f };
 
         var atlas = Renderer.Atlas;
-        var skin = pressed || selected ? atlas.ButtonPressed : atlas.ButtonRaised;
+        var skin = sunk ? atlas.ButtonPressed : atlas.ButtonRaised;
         if (atlas.HasAtlas && skin.Valid)
-            Renderer.NineSlice(skin, drawR, 6f * Scale, 6f * Scale, rad, tint, rim, 1f, pressed ? 0f : 0.08f);
+            Renderer.NineSlice(skin, drawR, 6f * Scale, 6f * Scale, rad, tint, rim, 1f, sunk ? 0f : 0.08f);
         else
             Renderer.Rect(drawR, Tokens.Plate with { W = disabled ? 0.50f : 0.92f }, rad, rim, 1f, 0.08f);
-
-        var textCol = disabled ? Tokens.GreyedBright with { W = 0.6f }
-            : danger ? Tokens.BadBright
-            : (selected || hovered ? Tokens.PaperLight : Tokens.Main);
-
-        FocusRingIfFocused(id, drawR, rad);
-        return (clicked, hovered, pressed, drawR, textCol);
     }
 
     /// <summary>
@@ -301,9 +316,16 @@ internal sealed class KitCanvas
     }
 
     /// <summary>
-    /// Draws a horizontal stepper pill (<c>◂ label ▸</c>); returns <c>-1</c>, <c>0</c>, or <c>+1</c>.
+    /// Draws a horizontal stepper pill (<c>◂ label ▸</c>) with its label in capitals; returns <c>-1</c>, <c>0</c>, or <c>+1</c>.
     /// </summary>
-    public int StepperPill(ulong id, UiRect r, string label, bool canPrev = true, bool canNext = true, string? tooltip = null)
+    public int StepperPill(ulong id, UiRect r, string label, bool canPrev = true, bool canNext = true, string? tooltip = null) =>
+        StepperPill(id, r, label, canPrev, canNext, tooltip, uppercase: true);
+
+    /// <summary>
+    /// Draws a horizontal stepper pill (<c>◂ label ▸</c>), its label in capitals when <paramref name="uppercase"/>; returns <c>-1</c>, <c>0</c>, or
+    /// <c>+1</c>.
+    /// </summary>
+    public int StepperPill(ulong id, UiRect r, string label, bool canPrev, bool canNext, string? tooltip, bool uppercase)
     {
         Plate(r, Tokens.RadiusCard, dropShadow: true);
         float btnW = MathF.Min(22f * Scale, r.Height - 4f * Scale);
@@ -315,7 +337,7 @@ internal sealed class KitCanvas
         int delta = 0;
         if (ForgedButton(id ^ 0x11UL, prevR, "<", disabled: !canPrev, fontSize: 11f, uppercase: false)) delta = -1;
         PaperCard(midR, 3f, dropShadow: false);
-        DrawCenteredText(label, midR, 11f * Scale, Tokens.Secondary, 0.5f * Scale, uppercase: true);
+        DrawCenteredText(label, midR, 11f * Scale, Tokens.Secondary, 0.5f * Scale, uppercase);
         if (ForgedButton(id ^ 0x22UL, nextR, ">", disabled: !canNext, fontSize: 11f, uppercase: false)) delta = 1;
 
         if (!string.IsNullOrEmpty(tooltip) && Input.Hovers(r)) Input.SetTooltip(r, tooltip);
@@ -339,34 +361,6 @@ internal sealed class KitCanvas
         }
 
         return result;
-    }
-
-    /// <summary>
-    /// Draws a draggable horizontal forged slider (<c>min..max</c>); returns the updated value.
-    /// </summary>
-    public float ForgedSlider(ulong id, UiRect r, float value, float min, float max, string? tooltip = null)
-    {
-        var (hovered, pressed, _, _, _) = Input.Interact(id, r, tooltip, focusable: true, silent: true);
-        float frac = max > min ? Math.Clamp((value - min) / (max - min), 0f, 1f) : 0f;
-
-        float trackH = 6f * Scale;
-        var trackR = new UiRect(r.X, r.Y + (r.Height - trackH) * 0.5f, r.Width, trackH);
-        Well(trackR, 2f);
-        if (frac > 0.001f)
-            Renderer.Rect(new UiRect(trackR.X + 1f, trackR.Y + 1f, (trackR.Width - 2f) * frac, trackR.Height - 2f), Tokens.BrassLight, 1.5f * Scale);
-
-        float thumbW = 10f * Scale, thumbH = MathF.Min(r.Height, 16f * Scale);
-        float thumbX = r.X + frac * (r.Width - thumbW);
-        var thumbR = new UiRect(thumbX, r.Y + (r.Height - thumbH) * 0.5f, thumbW, thumbH);
-        Renderer.Rect(thumbR, hovered || pressed ? Tokens.PaperLight : Tokens.Main, 3f * Scale, Tokens.MetalEdge, 1f);
-
-        if (pressed && r.Width > thumbW)
-        {
-            float nextFrac = Math.Clamp((Input.Pointer.X - r.X - thumbW * 0.5f) / (r.Width - thumbW), 0f, 1f);
-            value = min + nextFrac * (max - min);
-        }
-
-        return value;
     }
 
     /// <summary>
@@ -405,6 +399,175 @@ internal sealed class KitCanvas
         Renderer.Rect(new UiRect(trackX, thumbY, trackW, thumbH), thumbCol, rad);
     }
 
+    /// <summary>
+    /// Draws a user-friendly HSV colour picker (<see cref="KitColorPicker"/>) inside <paramref name="r"/> for 24-bit RGB colour
+    /// <paramref name="rgb"/> (<c>0xRRGGBB</c>).
+    /// </summary>
+    public ColorPickerResult ColorPicker(ulong id, UiRect r, int rgb, bool showPresets = true) =>
+        KitColorPicker.Draw(this, id, r, rgb, showPresets);
+
+    #endregion
+
+    #region Sliders
+
+    /// <summary>
+    /// Draws a draggable horizontal slider (<c>min..max</c>) in the Meitou slider look (<see cref="SliderLook"/>); returns the updated value.
+    /// </summary>
+    public float ForgedSlider(ulong id, UiRect r, float value, float min, float max, string? tooltip = null) =>
+        Slide(id, r, value, min, max, null, tooltip).Value;
+
+    /// <summary>
+    /// Draws the Meitou slider control across <paramref name="r"/>: <c>&lt;</c>/<c>&gt;</c> steppers around the slider (notched at
+    /// <paramref name="mid"/>, the default, when given) and the recessed value box at the right showing the value through <paramref name="format"/>.
+    /// Returns the value moved by a step or a drag, snapped to <paramref name="step"/> and kept in <c>min..max</c>; an untouched value comes back
+    /// as it was.
+    /// </summary>
+    internal float SteppedSlider(ulong id, UiRect r, float value, float min, float max, float step, Func<float, string> format,
+        float? mid = null, Vector4? valueInk = null, float valueWidth = SliderLook.ValueWidth)
+    {
+        var (lessR, trackR, moreR, valueR) = SteppedSliderLayout(r, valueWidth);
+        float next = value;
+        if (ForgedButton(id ^ 0x11UL, lessR, "<", disabled: value <= min, fontSize: 10.5f, uppercase: false)) next -= step;
+        if (ForgedButton(id ^ 0x33UL, moreR, ">", disabled: value >= max, fontSize: 10.5f, uppercase: false)) next += step;
+
+        var (moved, active) = Slide(id ^ 0x22UL, trackR, next, min, max, mid, null);
+        float result = moved == value ? value : Math.Clamp(SnapToStep(moved, step), min, max);
+
+        SliderValueBox(valueR, format(result), active ? Tokens.PaperLight : valueInk ?? Tokens.Main);
+        return result;
+    }
+
+    /// <summary>
+    /// Draws a slider's groove centred in <paramref name="r"/>, filled up to <paramref name="fraction"/>, with a notch at <paramref name="notch"/>
+    /// (a fraction of the track) when given.
+    /// </summary>
+    internal void SliderGroove(UiRect r, float fraction, float? notch = null)
+    {
+        float h = MathF.Min(r.Height, SliderLook.GrooveHeight * Scale);
+        var grooveR = new UiRect(r.X, r.Y + (r.Height - h) * 0.5f, r.Width, h);
+        Renderer.Rect(grooveR, SliderLook.GrooveFill, SliderLook.GrooveRadius * Scale, Tokens.PlateRim, 1f);
+        var shadowR = new UiRect(grooveR.X + 1f, grooveR.Y + 1f, MathF.Max(0f, grooveR.Width - 2f), SliderLook.GrooveShadowHeight * Scale);
+        Renderer.Rect(shadowR, SliderLook.GrooveShadow);
+
+        if (fraction > 0.005f) SliderFill(grooveR, fraction);
+        if (notch is { } n) SliderNotch(grooveR, n);
+    }
+
+    /// <summary>
+    /// Draws a slider's knob at <paramref name="fraction"/> of the track <paramref name="r"/>, centred on its value and kept inside the track.
+    /// </summary>
+    internal void SliderKnob(UiRect r, float fraction, bool active)
+    {
+        float w = SliderLook.KnobWidth * Scale;
+        float h = MathF.Min(r.Height, SliderLook.KnobHeight * Scale);
+        float x = SliderLook.KnobX(r.X, r.Width, fraction, w);
+        SliderKnobAt(new UiRect(x, r.Y + (r.Height - h) * 0.5f, w, h), active);
+    }
+
+    /// <summary>
+    /// Draws a slider knob filling <paramref name="knobR"/>: the raised button skin, brighter with a light rim when <paramref name="active"/>
+    /// (hovered or dragged), and a recessed grip line down its middle.
+    /// </summary>
+    internal void SliderKnobAt(UiRect knobR, bool active)
+    {
+        float bright = active ? SliderLook.KnobActive : SliderLook.KnobRest;
+        var rim = active ? Tokens.BrassLight : Tokens.Main with { W = 0.35f };
+        var atlas = Renderer.Atlas;
+        float slice = SliderLook.KnobSlice * Scale;
+        if (atlas.HasAtlas && atlas.ButtonRaised.Valid)
+            Renderer.NineSlice(atlas.ButtonRaised, knobR, slice, slice, 2f * Scale, new Vector4(bright, bright, bright, 1f), rim, 1f, 0.14f);
+        else
+            Renderer.Rect(knobR, active ? Tokens.PaperLight : Tokens.BrassLight, 2f * Scale, rim, 1f);
+
+        float inset = SliderLook.GripInset * Scale;
+        var gripR = new UiRect(knobR.X + knobR.Width * 0.5f - 0.5f, knobR.Y + inset, 1f, MathF.Max(0f, knobR.Height - inset * 2f));
+        Renderer.Rect(gripR, SliderLook.Grip);
+    }
+
+    /// <summary>
+    /// Draws a slider's recessed value box with <paramref name="text"/> centred in <paramref name="ink"/>.
+    /// </summary>
+    internal void SliderValueBox(UiRect r, string text, Vector4 ink)
+    {
+        Renderer.Rect(r, SliderLook.ValueFill, 3f * Scale, Tokens.PlateRimSoft, 1f);
+        DrawCenteredText(text, r, 12f * Scale, ink);
+    }
+
+    /// <summary>
+    /// Draws a slider stepper's face (<c>&lt;</c> or <c>&gt;</c>) for a control whose input is handled elsewhere (a MyGUI slider's ends).
+    /// </summary>
+    internal void SliderStepperFace(UiRect r, string label, bool hovered)
+    {
+        ForgedPlate(r, Tokens.RadiusButton * Scale, hovered ? 1f : 0f, hovered, sunk: false, danger: false, disabled: false);
+        DrawCenteredText(label, r, 10.5f * Scale, hovered ? Tokens.PaperLight : Tokens.Main);
+    }
+
+    /// <summary>
+    /// Handles a slider's drag across <paramref name="r"/> and draws its groove and knob; returns the dragged value and whether the slider is
+    /// hovered or dragged.
+    /// </summary>
+    (float Value, bool Active) Slide(ulong id, UiRect r, float value, float min, float max, float? mid, string? tooltip)
+    {
+        var (hovered, pressed, _, _, _) = Input.Interact(id, r, tooltip, focusable: true, silent: true);
+        if (pressed && r.Width > 0f && max > min)
+            value = min + Math.Clamp((Input.Pointer.X - r.X) / r.Width, 0f, 1f) * (max - min);
+
+        float fraction = SliderLook.Fraction(value, min, max);
+        float? notch = mid is { } m && m > min && m < max ? SliderLook.Fraction(m, min, max) : null;
+        SliderGroove(r, fraction, notch);
+        SliderKnob(r, fraction, hovered || pressed);
+        return (value, hovered || pressed);
+    }
+
+    /// <summary>
+    /// Splits a stepped slider's row into its left stepper, track, right stepper and value box (<paramref name="valueWidth"/> units wide).
+    /// </summary>
+    (UiRect Less, UiRect Track, UiRect More, UiRect Value) SteppedSliderLayout(UiRect r, float valueWidth)
+    {
+        float size = MathF.Min(r.Height, SliderLook.StepperSize * Scale);
+        float gap = SliderLook.Gap * Scale;
+        float y = r.Y + (r.Height - size) * 0.5f;
+        var valueR = new UiRect(r.X + r.Width - valueWidth * Scale, y, valueWidth * Scale, size);
+        var moreR = new UiRect(valueR.X - gap - size, y, size, size);
+        var lessR = new UiRect(r.X, y, size, size);
+
+        float trackX = lessR.X + size + gap;
+        var trackR = new UiRect(trackX, r.Y, MathF.Max(1f, moreR.X - gap - trackX), r.Height);
+        return (lessR, trackR, moreR, valueR);
+    }
+
+    /// <summary>
+    /// <paramref name="value"/> rounded to a whole number of <paramref name="step"/>s (unchanged without a step).
+    /// </summary>
+    static float SnapToStep(float value, float step)
+    {
+        if (step <= 0f) return value;
+
+        // Multiplying by the steps per unit (20 for 0.05) rounds cleaner than dividing by the step.
+        float perUnit = 1f / step;
+        return MathF.Round(value * perUnit) / perUnit;
+    }
+
+    /// <summary>
+    /// Fills a slider's groove from its left end up to <paramref name="fraction"/>.
+    /// </summary>
+    void SliderFill(UiRect grooveR, float fraction)
+    {
+        float w = MathF.Max(0f, (grooveR.Width - 4f) * Math.Clamp(fraction, 0f, 1f));
+        var fillR = new UiRect(grooveR.X + 2f, grooveR.Y + 2f, w, MathF.Max(2f, grooveR.Height - 4f));
+        Renderer.Rect(fillR, SliderLook.Fill, 1.5f * Scale);
+    }
+
+    /// <summary>
+    /// Draws the notch across a slider's groove at <paramref name="fraction"/> marking the default value.
+    /// </summary>
+    void SliderNotch(UiRect grooveR, float fraction)
+    {
+        float x = MathF.Round(grooveR.X + fraction * grooveR.Width);
+        var notchR = new UiRect(x - 0.5f, grooveR.Y - 2f * Scale, MathF.Max(1.2f, 1.5f * Scale), grooveR.Height + 4f * Scale);
+        Renderer.Rect(notchR, Tokens.PlateRim with { W = SliderLook.NotchAlpha });
+    }
+
     #endregion
 
     #region Data Visualization (Bars, Stat Rows, Portraits, Editable)
@@ -414,7 +577,7 @@ internal sealed class KitCanvas
     /// </summary>
     public void ProgressBar(ulong id, UiRect r, float fraction, bool smooth = true)
     {
-        float f = smooth ? Motion.Approach(id, Math.Clamp(fraction, 0f, 1f), KitMotion.BarTau) : Math.Clamp(fraction, 0f, 1f);
+        float f = smooth ? Motion.Bar(id, Math.Clamp(fraction, 0f, 1f)) : Math.Clamp(fraction, 0f, 1f);
         float rad = Tokens.RadiusBar * Scale;
         var atlas = Renderer.Atlas;
 
@@ -441,67 +604,202 @@ internal sealed class KitCanvas
 
     /// <summary>
     /// Draws a multi-layer Kenshi medical/limb bar (Clean Bars or Rib Cage trough) with right-anchored stun/wear cap,
-    /// smoothed damage trail, rate chevrons, and auto dark/light label contrast.
+    /// smoothed damage trail, rate chevrons, and auto dark/light label contrast. With <paramref name="colour"/> the layers are flat token fills
+    /// (the inspector's <c>Bar colours: Colour</c>) instead of the game's paper bar textures; <paramref name="hungerRow"/> draws the row's middle
+    /// layer, the Hunger below its penalty line, in <see cref="UiTokens.BarColourHunger"/> there.
     /// </summary>
-    public void MedicalBar(ulong id, UiRect trackR, UiRect valueR, in MedicalBarSpec spec, bool cleanStyle, bool drawText = true)
+    public void MedicalBar(ulong id, UiRect trackR, UiRect valueR, in MedicalBarSpec spec, bool cleanStyle, bool drawText = true,
+        bool colour = false, bool hungerRow = false)
     {
-        var atlas = Renderer.Atlas;
         float rad = cleanStyle ? Tokens.RadiusBar * Scale : 0f;
         Renderer.Rect(trackR, UiTokens.Rgba(14, 11, 10, 0.85f), rad, cleanStyle ? Tokens.MetalEdge : null, cleanStyle ? 1f : 0f);
 
         var (life, trail) = Motion.BarWithTrail(id, spec.LifeFrac);
-        float innerX = trackR.X + (cleanStyle ? 1f : 0f);
-        float innerY = trackR.Y + (cleanStyle ? 1f : 0f);
-        float innerW = MathF.Max(0f, trackR.Width - (cleanStyle ? 2f : 0f));
-        float innerH = MathF.Max(0f, trackR.Height - (cleanStyle ? 2f : 0f));
+        float inset = cleanStyle ? 1f : 0f;
+        float innerW = MathF.Max(0f, trackR.Width - inset * 2f);
+        float innerH = MathF.Max(0f, trackR.Height - inset * 2f);
+        var innerR = new UiRect(trackR.X + inset, trackR.Y + inset, innerW, innerH);
 
-        // 1. Cut / hurt base layer
-        if (spec.HurtFrac > 0.002f)
-            DrawBarLayer(innerX, innerY, innerW, innerH, spec.HurtFrac, spec.IsCrushed ? atlas.BarCrushed : atlas.BarHurt, Tokens.BarHurt);
-
-        // 2. Damage trail flash (brief bright crimson-amber flash when HP just dropped)
-        if (trail > life + 0.005f)
-            Renderer.Rect(new UiRect(innerX + innerW * life, innerY, innerW * (trail - life), innerH), Tokens.BadBright with { W = 0.68f });
-
-        // 3. Stunned / bandaged / splint layers
-        if (spec.StunFrac > 0.002f)
-            DrawBarLayer(innerX, innerY, innerW, innerH, spec.StunFrac, atlas.BarStunned, Tokens.BarStunned);
-        if (spec.HealedFrac > 0.002f)
-            DrawBarLayer(innerX, innerY, innerW, innerH, spec.HealedFrac, atlas.BarHealed, Tokens.BarHealed);
-        if (spec.SplintFrac > 0.002f)
-            DrawBarLayer(innerX, innerY, innerW, innerH, spec.SplintFrac, atlas.BarSplint, Tokens.BarHealed);
-
-        // 4. Primary life or robotic fill
-        if (life > 0.002f)
-            DrawBarLayer(innerX, innerY, innerW, innerH, life, spec.IsRobot ? atlas.BarRobot : atlas.BarLife,
-                spec.IsRobot ? Tokens.BarRobot : Tokens.BarLife);
-
-        // 5. Right-anchored wear / stun cap
-        if (spec.WearCapFrac > 0.002f)
+        // The Rib Cage track reaches 1px above its hole, under the cage, so the Colour fills' top edge sits 1px lower there.
+        float edgeInset = cleanStyle ? 0f : 1f;
+        Span<MedicalBarFill> layers = stackalloc MedicalBarFill[MedicalBarLayers.Max];
+        int count = MedicalBarLayers.Plan(spec, life, layers);
+        for (int i = 0; i < count; i++)
         {
-            float capW = innerW * Math.Clamp(spec.WearCapFrac, 0f, 1f);
-            var capR = new UiRect(innerX + innerW - capW, innerY, capW, innerH);
-            if (atlas.HasAtlas && atlas.BarStunned.Valid)
-                Renderer.Sprite(atlas.BarStunned, capR, new Vector4(1f, 1f, 1f, 0.92f));
-            else
-                Renderer.Rect(capR, Tokens.BarStunned with { W = 0.92f });
-            Renderer.Rect(new UiRect(capR.X, innerY, 1f, innerH), UiTokens.Rgba(10, 8, 7, 0.85f));
+            if (colour) DrawColourBarLayer(innerR, layers[i], spec.IsRobot, trail, hungerRow, edgeInset);
+            else DrawPaperBarLayer(innerR, layers[i], spec.IsRobot, trail);
         }
 
-        if (drawText) MedicalBarText(trackR, valueR, spec, life, cleanStyle);
+        if (drawText) MedicalBarText(trackR, valueR, spec, life, cleanStyle, colour);
     }
 
     /// <summary>
-    /// Draws the label, rate chevron, and tabular value for a medical bar (called after the rib-cage overlay in Rib Cage mode).
-    /// Splits label ink at the bright-fill edge (life, bandaged, or splint) so dark ink sits on bright fill and light ink sits on dark track.
+    /// Draws one layer in the paper look: the game's bar texture (its token colour while the atlas lacks it).
     /// </summary>
-    public void MedicalBarText(UiRect trackR, UiRect valueR, in MedicalBarSpec spec, float life, bool cleanStyle)
+    void DrawPaperBarLayer(UiRect innerR, MedicalBarFill fill, bool robot, float trail)
+    {
+        var atlas = Renderer.Atlas;
+        switch (fill.Layer)
+        {
+            case MedicalBarLayer.Hurt:
+                DrawBarLayer(innerR, fill.Frac, atlas.BarHurt, Tokens.BarHurt);
+                break;
+            case MedicalBarLayer.Trail:
+                DrawDamageTrail(innerR, fill.Frac, trail);
+                break;
+            case MedicalBarLayer.Stunned:
+                DrawBarLayer(innerR, fill.Frac, atlas.BarStunned, Tokens.BarStunned);
+                break;
+            case MedicalBarLayer.Healed:
+                DrawBarLayer(innerR, fill.Frac, atlas.BarHealed, Tokens.BarHealed);
+                break;
+            case MedicalBarLayer.Splint:
+                DrawBarLayer(innerR, fill.Frac, atlas.BarSplint, Tokens.BarHealed);
+                break;
+            case MedicalBarLayer.Life:
+                DrawBarLayer(innerR, fill.Frac, robot ? atlas.BarRobot : atlas.BarLife, robot ? Tokens.BarRobot : Tokens.BarLife);
+                break;
+            case MedicalBarLayer.WearCap:
+                DrawWearCap(innerR, fill.Frac, false);
+                break;
+            case MedicalBarLayer.Crushed:
+                DrawCrushedOverlay(innerR);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Draws one layer in the Colour look: flat paper tokens (the Hunger row's middle layer <see cref="UiTokens.BarColourHunger"/>), the life
+    /// fill green, or blue for a robotic part, with a lighter top edge <paramref name="edgeInset"/> below the bar's top; the crushed X pattern
+    /// keeps the game's texture, so a stump still reads apart from a cut.
+    /// </summary>
+    void DrawColourBarLayer(UiRect innerR, MedicalBarFill fill, bool robot, float trail, bool hungerRow, float edgeInset)
+    {
+        switch (fill.Layer)
+        {
+            case MedicalBarLayer.Hurt:
+                Renderer.Rect(FillRect(innerR, fill.Frac), Tokens.BarHurt);
+                break;
+            case MedicalBarLayer.Trail:
+                DrawDamageTrail(innerR, fill.Frac, trail);
+                break;
+            case MedicalBarLayer.Stunned:
+                Renderer.Rect(FillRect(innerR, fill.Frac), Tokens.BarStunned);
+                break;
+            case MedicalBarLayer.Healed:
+                DrawFlatFill(innerR, fill.Frac, hungerRow ? Tokens.BarColourHunger : Tokens.BarHealed, edgeInset);
+                break;
+            case MedicalBarLayer.Splint:
+                Renderer.Rect(FillRect(innerR, fill.Frac), Tokens.BarHealed);
+                break;
+            case MedicalBarLayer.Life:
+                DrawFlatFill(innerR, fill.Frac, robot ? Tokens.BarColourRobot : Tokens.BarColourLife, edgeInset);
+                break;
+            case MedicalBarLayer.WearCap:
+                DrawWearCap(innerR, fill.Frac, true);
+                break;
+            case MedicalBarLayer.Crushed:
+                DrawCrushedOverlay(innerR);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Draws the crushed skin's X pattern over the whole bar, or dark diagonal crosses while the atlas lacks it.
+    /// </summary>
+    void DrawCrushedOverlay(UiRect innerR)
+    {
+        var region = Renderer.Atlas.BarCrushed;
+        if (Renderer.Atlas.HasAtlas && region.Valid)
+        {
+            Renderer.Sprite(region, innerR, Vector4.One);
+            return;
+        }
+
+        // One cross per bar height, as the skin's pattern (300 x 26 with 12 crosses).
+        var ink = UiTokens.Rgba(54, 54, 54, 1f);
+        int crosses = Math.Max(1, (int)MathF.Round(innerR.Width / MathF.Max(1f, innerR.Height)));
+        float cell = innerR.Width / crosses;
+        for (int i = 0; i < crosses; i++)
+        {
+            var cellR = new UiRect(innerR.X + cell * i, innerR.Y, cell, innerR.Height);
+            DrawCross(cellR, MathF.Max(1f, Scale * 1.5f), ink);
+        }
+    }
+
+    /// <summary>
+    /// Draws a diagonal X spanning <paramref name="r"/>.
+    /// </summary>
+    void DrawCross(UiRect r, float thickness, Vector4 colour)
+    {
+        var a = new Vector2(r.X, r.Y);
+        var b = new Vector2(r.X + r.Width, r.Y + r.Height);
+        Renderer.Line(a, b, thickness, colour);
+        Renderer.Line(new Vector2(a.X, b.Y), new Vector2(b.X, a.Y), thickness, colour);
+    }
+
+    /// <summary>
+    /// A brief bright crimson-amber flash over the part of the bar the life just lost.
+    /// </summary>
+    void DrawDamageTrail(UiRect innerR, float life, float trail)
+    {
+        if (trail <= life + 0.005f) return;
+
+        var flashR = new UiRect(innerR.X + innerR.Width * life, innerR.Y, innerR.Width * (trail - life), innerR.Height);
+        Renderer.Rect(flashR, Tokens.BadBright with { W = 0.68f });
+    }
+
+    /// <summary>
+    /// Draws the right-anchored wear / stun cap and its dark seam: the stunned texture, or its flat token in the Colour look.
+    /// </summary>
+    void DrawWearCap(UiRect innerR, float wearCapFrac, bool colour)
+    {
+        if (wearCapFrac <= 0.002f) return;
+
+        float capW = innerR.Width * Math.Clamp(wearCapFrac, 0f, 1f);
+        var capR = new UiRect(innerR.X + innerR.Width - capW, innerR.Y, capW, innerR.Height);
+        var atlas = Renderer.Atlas;
+        if (!colour && atlas.HasAtlas && atlas.BarStunned.Valid)
+            Renderer.Sprite(atlas.BarStunned, capR, new Vector4(1f, 1f, 1f, 0.92f));
+        else
+            Renderer.Rect(capR, Tokens.BarStunned with { W = 0.92f });
+
+        Renderer.Rect(new UiRect(capR.X, innerR.Y, 1f, innerR.Height), UiTokens.Rgba(10, 8, 7, 0.85f));
+    }
+
+    /// <summary>
+    /// Draws a flat fill of <paramref name="fill"/> over <paramref name="frac"/> of the bar with a slightly lighter edge <paramref name="edgeInset"/>
+    /// below its top.
+    /// </summary>
+    void DrawFlatFill(UiRect innerR, float frac, Vector4 fill, float edgeInset)
+    {
+        var fillR = FillRect(innerR, frac);
+        Renderer.Rect(fillR, fill);
+
+        float edgeH = MathF.Min(MathF.Max(0f, fillR.Height - edgeInset), MathF.Max(1f, MathF.Round(Scale)));
+        var edge = Vector4.Lerp(fill, Vector4.One, 0.28f) with { W = fill.W };
+        Renderer.Rect(new UiRect(fillR.X, fillR.Y + edgeInset, fillR.Width, edgeH), edge);
+    }
+
+    /// <summary>
+    /// The left <paramref name="frac"/> (clamped to <c>0..1</c>) of a bar's inner rectangle.
+    /// </summary>
+    static UiRect FillRect(UiRect innerR, float frac) =>
+        new(innerR.X, innerR.Y, innerR.Width * Math.Clamp(frac, 0f, 1f), innerR.Height);
+
+    /// <summary>
+    /// Draws the label, rate chevron, and tabular value for a medical bar (called after the rib-cage overlay in Rib Cage mode).
+    /// Splits label ink at the bright-fill edge (life, bandaged, or splint) so dark ink sits on bright fill and light ink sits on dark track;
+    /// in the Colour look (<paramref name="colour"/>) the ink on the fill is whichever of the dark and light inks contrasts more with its green.
+    /// </summary>
+    public void MedicalBarText(UiRect trackR, UiRect valueR, in MedicalBarSpec spec, float life, bool cleanStyle, bool colour = false)
     {
         float innerX = trackR.X + (cleanStyle ? 1f : 0f);
         float innerW = MathF.Max(0f, trackR.Width - (cleanStyle ? 2f : 0f));
 
         float brightFrac = spec.IsRobot ? 0f : Math.Clamp(MathF.Max(life, MathF.Max(spec.HealedFrac, spec.SplintFrac)), 0f, 1f);
         float brightEndX = innerX + innerW * brightFrac;
+        var fillInk = colour ? PaperInk.Contrasting(Tokens.BarColourLife, Tokens.Secondary, Tokens.PaperLight) : Tokens.Secondary;
 
         float fontPx = 12.5f * Scale;
         string displayLabel = cleanStyle && !string.IsNullOrEmpty(spec.RateText)
@@ -524,12 +822,12 @@ internal sealed class KitCanvas
         }
         else if (brightEndX >= tx + textW)
         {
-            Renderer.DrawText(displayLabel, tx, ty, fontPx, Tokens.Secondary);
+            Renderer.DrawText(displayLabel, tx, ty, fontPx, fillInk);
         }
         else
         {
             Renderer.PushClip(new UiRect(trackR.X, trackR.Y, MathF.Max(0f, brightEndX - trackR.X), trackR.Height));
-            Renderer.DrawText(displayLabel, tx, ty, fontPx, Tokens.Secondary);
+            Renderer.DrawText(displayLabel, tx, ty, fontPx, fillInk);
             Renderer.PopClip();
 
             Renderer.PushClip(new UiRect(brightEndX, trackR.Y, MathF.Max(0f, trackR.X + trackR.Width - brightEndX), trackR.Height));
@@ -542,7 +840,7 @@ internal sealed class KitCanvas
             float rateW = Renderer.MeasureText(spec.RateText, 11f * Scale);
             float rx = innerX + innerW - rateW - 4f * Scale;
             float ry = MathF.Round(trackR.Y + (trackR.Height - Renderer.LineHeight(11f * Scale)) * 0.5f - 0.5f * Scale);
-            var rateCol = !spec.IsRobot && rx < brightEndX ? Tokens.Secondary : Tokens.PaperLight;
+            var rateCol = !spec.IsRobot && rx < brightEndX ? fillInk : Tokens.PaperLight;
             Renderer.DrawText(spec.RateText, rx, ry, 11f * Scale, rateCol);
         }
 
@@ -563,12 +861,13 @@ internal sealed class KitCanvas
     {
         float px = fontSize * Scale;
         float ty = r.Y + (r.Height - Renderer.LineHeight(px)) * 0.5f;
-        float valW = Renderer.MeasureText(value, px);
-        float maxLblW = MathF.Max(10f, r.Width - valW - 8f * Scale);
-        string fittedLbl = Renderer.FitText(label, maxLblW, px);
+        string fittedVal = Renderer.FitText(value, r.Width, px);
+        float valW = Renderer.MeasureText(fittedVal, px);
+        string fittedLbl = Renderer.FitText(label, r.Width - valW - 8f * Scale, px);
 
-        Renderer.DrawText(fittedLbl, r.X, ty, px, Tokens.Main);
-        Renderer.DrawText(value, r.X + r.Width - valW, ty, px, valueColour ?? Tokens.PaperLight);
+        // A label cut down to the ellipsis alone says nothing: a long value takes the whole row.
+        if (fittedLbl != "...") Renderer.DrawText(fittedLbl, r.X, ty, px, Tokens.Main);
+        Renderer.DrawText(fittedVal, r.X + r.Width - valW, ty, px, valueColour ?? Tokens.PaperLight);
 
         if (!string.IsNullOrEmpty(tooltip) && r.Contains(Input.Pointer.X, Input.Pointer.Y))
         {
@@ -631,7 +930,7 @@ internal sealed class KitCanvas
     public (bool Clicked, bool DoubleClicked, bool RightClicked) PortraitTile(
         ulong id, UiRect tileR, float frameH, SampledTexture? portraitTex, Vector4 portraitUv, bool flipV,
         string name, bool selected, bool solidDock, bool isHurt, bool isCombat, bool isDowned,
-        string portraitEdgeMode = "fade", string? tooltip = null)
+        string portraitEdgeMode = "fade", string? tooltip = null, bool isIdle = false)
     {
         var (hovered, _, clicked, dbl, right) = Input.Interact(id, tileR, tooltip, focusable: true);
         float hoverT = Motion.Approach(id, hovered ? 1f : 0f, KitMotion.HoverTau);
@@ -650,18 +949,24 @@ internal sealed class KitCanvas
                     ? UiTokens.Rgba(239, 90, 66, 0.72f + 0.28f * Motion.Pulse(2.0f))
                     : isHurt
                         ? Tokens.BadBright with { W = 0.65f }
-                        : hovered
-                            ? Tokens.PaperLight with { W = 0.45f }
-                            : Tokens.Main with { W = 0.20f };
+                        : isIdle
+                            ? UiTokens.Hex(0xe8a838, 0.92f)
+                            : hovered
+                                ? Tokens.PaperLight with { W = 0.45f }
+                                : Tokens.Main with { W = 0.20f };
+        float rimWidth = selected ? 2.2f * Scale : isIdle && !isCombat && !isHurt ? 1.8f * Scale : 1f;
 
         var atlas = Renderer.Atlas;
         if (solidDock)
         {
             var bgRegion = isHurt && atlas.PortraitBgHurt.Valid ? atlas.PortraitBgHurt : atlas.PortraitBgNormal;
             if (atlas.HasAtlas && bgRegion.Valid)
-                Renderer.Sprite(bgRegion, frameR, Vector4.One, rad, isOverflow ? rimCol : null, isOverflow ? (selected ? 2.2f * Scale : 1f) : 0f);
+                Renderer.Sprite(bgRegion, frameR, Vector4.One, rad, isOverflow ? rimCol : null, isOverflow ? rimWidth : 0f);
             else
                 Renderer.RadialGradient(frameR, UiTokens.Rgba(68, 58, 48, 0.94f), UiTokens.Rgba(38, 32, 26, 0.96f), rad);
+
+            if (isIdle && !isCombat && !isHurt)
+                Renderer.RadialGradient(frameR, UiTokens.Rgba(232, 168, 56, 0.22f), UiTokens.Rgba(232, 168, 56, 0f), rad);
         }
         else if (isCombat)
         {
@@ -671,6 +976,10 @@ internal sealed class KitCanvas
         else if (selected)
         {
             Renderer.RadialGradient(frameR, UiTokens.Rgba(232, 213, 168, 0.30f), UiTokens.Rgba(232, 213, 168, 0f));
+        }
+        else if (isIdle)
+        {
+            Renderer.RadialGradient(frameR, UiTokens.Rgba(232, 168, 56, 0.34f), UiTokens.Rgba(232, 168, 56, 0f));
         }
 
         if (portraitTex is { } tex)
@@ -706,12 +1015,12 @@ internal sealed class KitCanvas
             var tint = isDowned ? new Vector4(0.55f, 0.52f, 0.50f, 0.85f) : Vector4.One;
             Renderer.Texture(tex, drawR, uv, tint, solidDock && !isOverflow ? rad : 0f, flipV,
                 solidDock && !isOverflow ? rimCol : null,
-                solidDock && !isOverflow ? (selected ? 2.2f * Scale : 1f) : 0f,
+                solidDock && !isOverflow ? rimWidth : 0f,
                 bottomFade: bottomFade, sideFade: sideFade, topFade: topFade);
         }
         else if (solidDock)
         {
-            Renderer.Rect(frameR, UiTokens.Rgba(44, 38, 32, 0.90f), rad, rimCol, selected ? 2.2f * Scale : 1f);
+            Renderer.Rect(frameR, UiTokens.Rgba(44, 38, 32, 0.90f), rad, rimCol, rimWidth);
         }
 
         // Clear selection indicator bar beneath portrait
@@ -724,10 +1033,10 @@ internal sealed class KitCanvas
             Renderer.Rect(new UiRect(barX, barY, barW, barH), UiTokens.Hex(0xe8d5a8, 0.94f), 1.25f * Scale);
         }
 
-        // Caption below portrait with optional hurt / combat pip
+        // Caption below portrait with optional hurt / combat / idle pip
         float capY = frameR.Y + frameR.Height + (solidDock ? 3f : 3f) * Scale;
         float fontPx = tileR.Width >= 90f * Scale ? 13f * Scale : 12f * Scale;
-        bool showPip = isCombat || isHurt;
+        bool showPip = isCombat || isHurt || isIdle;
         float pipSize = 5f * Scale;
         float pipSpace = showPip ? pipSize + 4f * Scale : 0f;
         string fitted = Renderer.FitText(name, MathF.Max(12f, tileR.Width - pipSpace), fontPx);
@@ -738,7 +1047,7 @@ internal sealed class KitCanvas
         if (showPip)
         {
             float py = capY + (Renderer.LineHeight(fontPx) - pipSize) * 0.5f;
-            var pipCol = isCombat ? UiTokens.Hex(0xef5a42) : Tokens.BadBright;
+            var pipCol = isCombat ? UiTokens.Hex(0xef5a42) : isHurt ? Tokens.BadBright : UiTokens.Hex(0xe8a838);
             if (isCombat)
                 Renderer.RadialGradient(new UiRect(startX - 3f * Scale, py - 3f * Scale, pipSize + 6f * Scale, pipSize + 6f * Scale),
                     pipCol with { W = 0.7f }, pipCol with { W = 0f }, pipSize);
@@ -746,7 +1055,7 @@ internal sealed class KitCanvas
             startX += pipSpace;
         }
 
-        var nameCol = selected ? UiTokens.Hex(0xfff5e0) : isHurt ? UiTokens.Hex(0xf2a291) : Tokens.Main;
+        var nameCol = selected ? UiTokens.Hex(0xfff5e0) : isHurt ? UiTokens.Hex(0xf2a291) : isIdle ? UiTokens.Hex(0xf2cf85) : Tokens.Main;
         Renderer.DrawText(fitted, startX, capY, fontPx, nameCol);
         FocusRingIfFocused(id, frameR, rad);
         return (clicked, dbl, right);
@@ -837,12 +1146,12 @@ internal sealed class KitCanvas
     }
 
     /// <summary>
-    /// Draws one medical bar fill layer cropped to <paramref name="frac"/> of <paramref name="innerW"/>.
+    /// Draws one medical bar fill layer cropped to <paramref name="frac"/> of <paramref name="innerR"/>'s width.
     /// </summary>
-    void DrawBarLayer(float x, float y, float innerW, float innerH, float frac, MeitouAtlas.AtlasRegion region, Vector4 fallback)
+    void DrawBarLayer(UiRect innerR, float frac, MeitouAtlas.AtlasRegion region, Vector4 fallback)
     {
         float f = Math.Clamp(frac, 0f, 1f);
-        var fillR = new UiRect(x, y, innerW * f, innerH);
+        var fillR = FillRect(innerR, f);
         if (Renderer.Atlas.HasAtlas && region.Valid)
         {
             var b = region.BoundsUv;

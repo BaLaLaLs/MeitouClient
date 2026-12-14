@@ -87,9 +87,9 @@ sealed class SceneTransitions(GameHost host)
         public readonly Stopwatch Clock = Stopwatch.StartNew();
 
         /// <summary>
-        /// The world running when the load started: a stage that fails after another was swapped in left that one half-made.
+        /// The epoch of the world running when the load started: a stage that fails after another was swapped in left that one half-made.
         /// </summary>
-        public required World From;
+        public required long From;
 
         /// <summary>
         /// The load is the main menu's (<see cref="NewGameLaunch.LeaveForMainMenu"/>).
@@ -179,7 +179,7 @@ sealed class SceneTransitions(GameHost host)
         if (ActiveSceneLoad is not null) return;
 
         host.DebugMenu.DebugMenuOpen = false;
-        ActiveSceneLoad = new() { From = host.Session.World };
+        ActiveSceneLoad = new() { From = host.Session.Epoch };
         // The sky arrival is a picture: a run without one (--no-gpu) loads at once.
         bool flies = host.Gpu is not null && (mainMenuTransition ? host.Player.MeitouMainMenu && host.Config.MainMenuTransitions
             : host.Player.UiMode == UiMode.Meitou && host.Config.InGameTransitions);
@@ -239,9 +239,18 @@ sealed class SceneTransitions(GameHost host)
 
             // A world swapped in before the failure (its first tick threw, #1198) stopped mid-phase: the main menu's world replaces it.
             // Otherwise restore any navmesh/terrain state pre-seeded for the failed load so the running world stays intact.
-            if (host.Session.World != load.From && !load.ToMainMenu) host.NewGame.LeaveForMainMenu();
-            else if (host.Session.World == load.From) load.Rollback?.Invoke();
+            if (host.Session.Epoch != load.From && !load.ToMainMenu) LeaveBrokenWorld();
+            else if (host.Session.Epoch == load.From) load.Rollback?.Invoke();
         }
+    }
+
+    /// <summary>
+    /// The title's world in place of one a failed load left half-made: the main menu's load, or leaving the server a failed join swapped in.
+    /// </summary>
+    void LeaveBrokenWorld()
+    {
+        if (host.Replica is not null) host.Servers.Leave(notice: null);
+        else host.NewGame.LeaveForMainMenu();
     }
 
     /// <summary>
@@ -292,7 +301,7 @@ sealed class SceneTransitions(GameHost host)
         }
         // A ready character mesh alone is insufficient: finish terrain, scenery and deferred textures too.
         // Content readiness has no pacing timeout that can expose missing NPCs or white stand-ins.
-        bool populationReady = host.TitleScreen.TitleVisible || host.Session.World.PreparePopulation(host.Session.Camera.Current.Target);
+        bool populationReady = host.TitleScreen.TitleVisible || host.LocalWorld is not { } preparing || preparing.PreparePopulation(host.Session.Camera.Current.Target);
         // A game's view waits for the characters round the camera's focus only (CharacterRenderer.LoadingFocus); the rest are prepared once the
         // screen lifts.
         var focus = host.Session.Camera.Current.Target;
@@ -316,12 +325,14 @@ sealed class SceneTransitions(GameHost host)
             || host.Player.CharacterEditor.EditorOpen && host.CharacterEditor.CreationWarmOwed;
         if (creationEditor && !host.TitleScreen.TitleVisible)
         {
-            // A new game shows the character editor before the world: keep the loading cover up until the edited squad is drawable (only editor
-            // characters are in the draw list while EditorOpen is true, so world NPCs must not block readiness) and, in the Meitou UI, the bar
-            // scene has finished streaming in.
-            bool editorCharactersReady = host.ActiveCharacters is not { } editorChars || !editorChars.ContentPending &&
-                !host.Player.CharacterEditor.EditorCharacters.Any(id =>
-                    host.Session.CurrentSnapshot.Characters.FirstOrDefault(c => c.Id == id) is { } c && AwaitsLook(c, editorChars));
+            // A new game shows the character editor before the world: keep the loading cover up until the characters the editor's scene draws are
+            // listed and drawable (the shown one, and in the bar the seated others: the rest of the squad and the world's NPCs are not drawn, so
+            // they must not block readiness; the draw list holds the look and place each is drawn with) and, in the Meitou UI, the bar scene has
+            // finished streaming in.
+            bool editorCharactersReady = host.ActiveCharacters is not { } editorChars || !editorChars.ContentPending
+                && host.Player.CharacterEditor.EditorFocus is { } edited && host.Player.CharacterEditor.EditorCharacters.All(id =>
+                    !host.Characters.EditorDraws(id, edited.Character, out _) || editorChars.Lists(host.Characters.DrawKey(id))
+                    || host.Session.CurrentSnapshot.Characters.FirstOrDefault(c => c.Id == id) is not { Appearance: not null });
             if (host.CharacterEditor.PendingCreation is not null || !editorCharactersReady || host.CharacterEditor.Bar.EditorBarPending)
                 return;
             (Warming, SkyArrival, PresentationHour) = (false, null, null);
@@ -387,14 +398,41 @@ sealed class SceneTransitions(GameHost host)
     /// </summary>
     internal void SettleNewWorld()
     {
+        SendCamera();
+        host.LocalSession.World.GameHours = host.Session.Clock.TotalHours;
+        host.LocalSession.World.Daytime = host.Session.Clock.IsDaytime;
+        host.Session.StorageLevelsApply = host.Player.UiMode == UiMode.Meitou;
+        host.LocalSession.World.StorageLevelsApply = host.Session.StorageLevelsApply;
+        RunCoveredTick();
+        ForgetShownWorld();
+    }
+
+    /// <summary>
+    /// The host's side of a server's world shown in place of the game's own (<see cref="Multiplayer.ServerSessions"/>): as <see cref="SettleNewWorld"/>,
+    /// without a world to tick (the server's frames carry the clock).
+    /// </summary>
+    internal void SettleServerWorld()
+    {
+        SendCamera();
+        host.Session.StorageLevelsApply = host.Player.UiMode == UiMode.Meitou;
+        ForgetShownWorld();
+    }
+
+    /// <summary>
+    /// The camera's focus and view sent again to a new world.
+    /// </summary>
+    void SendCamera()
+    {
         host.CameraSync.ResetFocusSent();
         host.CameraSync.SendFocus();
         host.CameraSync.SendView();
-        host.Session.World.GameHours = host.Session.Clock.TotalHours;
-        host.Session.World.Daytime = host.Session.Clock.IsDaytime;
-        host.Session.StorageLevelsApply = host.Player.UiMode == UiMode.Meitou;
-        host.Session.World.StorageLevelsApply = host.Session.StorageLevelsApply;
-        RunCoveredTick();
+    }
+
+    /// <summary>
+    /// What the host drew of the world before drops: the draw list's index and previous places, the mouse state, the menus.
+    /// </summary>
+    void ForgetShownWorld()
+    {
         host.Characters.IndexedFor = null;
         host.Characters.PreviousById.Clear();
         host.Player.Reset();
@@ -409,7 +447,7 @@ sealed class SceneTransitions(GameHost host)
     /// </summary>
     void RunCoveredTick()
     {
-        var world = host.Session.World;
+        var world = host.LocalSession.World;
         world.LoadingScreen = true;
         try
         {

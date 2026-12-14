@@ -53,29 +53,59 @@ public static class ZoneActivation
     /// A zone's test box (<c>FUN_140a09770</c>, <b>Verified</b>): its bounds widened by 10 on every side, then each side facing one of its four
     /// neighbours (not diagonals) that exists and is not active moved in by <paramref name="trim"/>.
     /// </summary>
-    public static (float MinX, float MinZ, float MaxX, float MaxZ) TrimmedBox(ZoneCoordinate zone, Func<ZoneCoordinate, bool> isActive, float trim)
+    public static (float MinX, float MinZ, float MaxX, float MaxZ) TrimmedBox(ZoneCoordinate zone, Func<ZoneCoordinate, bool> isActive, float trim) =>
+        Trimmed(zone, trim, Inactive(zone, -1, 0, isActive), Inactive(zone, 1, 0, isActive), Inactive(zone, 0, -1, isActive),
+            Inactive(zone, 0, 1, isActive));
+
+    /// <summary>
+    /// <see cref="TrimmedBox(ZoneCoordinate, Func{ZoneCoordinate, bool}, float)"/> over the set of <paramref name="active"/> zones, with no delegate
+    /// made: for callers that run every tick.
+    /// </summary>
+    public static (float MinX, float MinZ, float MaxX, float MaxZ) TrimmedBox(ZoneCoordinate zone, IReadOnlySet<ZoneCoordinate> active, float trim) =>
+        Trimmed(zone, trim, Inactive(zone, -1, 0, active), Inactive(zone, 1, 0, active), Inactive(zone, 0, -1, active), Inactive(zone, 0, 1, active));
+
+    /// <summary>
+    /// The box of <see cref="TrimmedBox(ZoneCoordinate, Func{ZoneCoordinate, bool}, float)"/>, given which of the four sides face an inactive zone.
+    /// </summary>
+    static (float MinX, float MinZ, float MaxX, float MaxZ) Trimmed(ZoneCoordinate zone, float trim, bool west, bool east, bool south, bool north)
     {
         var (x, z) = WorldLayout.ZoneOrigin(zone);
         float minX = (float)x - 10, minZ = (float)z - 10, maxX = (float)x + WorldLayout.ZoneSize + 10, maxZ = (float)z + WorldLayout.ZoneSize + 10;
-        bool Inactive(int dx, int dz) => new ZoneCoordinate(zone.X + dx, zone.Y + dz) is var n
-            && n.X is >= 0 and < WorldLayout.ZoneCount && n.Y is >= 0 and < WorldLayout.ZoneCount && !isActive(n);
-        if (Inactive(-1, 0)) minX += trim;
-        if (Inactive(1, 0)) maxX -= trim;
-        if (Inactive(0, -1)) minZ += trim;
-        if (Inactive(0, 1)) maxZ -= trim;
+        if (west) minX += trim;
+        if (east) maxX -= trim;
+        if (south) minZ += trim;
+        if (north) maxZ -= trim;
         return (minX, minZ, maxX, maxZ);
     }
 
     /// <summary>
+    /// Whether the neighbour of <paramref name="zone"/> at the offset exists on the grid and is not active.
+    /// </summary>
+    static bool Inactive(ZoneCoordinate zone, int dx, int dz, Func<ZoneCoordinate, bool> isActive) =>
+        Neighbour(zone, dx, dz) is { IsInsideGrid: true } n && !isActive(n);
+
+    /// <summary>
+    /// <see cref="Inactive(ZoneCoordinate, int, int, Func{ZoneCoordinate, bool})"/> over a set of active zones.
+    /// </summary>
+    static bool Inactive(ZoneCoordinate zone, int dx, int dz, IReadOnlySet<ZoneCoordinate> active) =>
+        Neighbour(zone, dx, dz) is { IsInsideGrid: true } n && !active.Contains(n);
+
+    /// <summary>
+    /// The zone at an offset from <paramref name="zone"/>.
+    /// </summary>
+    static ZoneCoordinate Neighbour(ZoneCoordinate zone, int dx, int dz) => new(zone.X + dx, zone.Y + dz);
+
+    /// <summary>
     /// Whether a position is inside the loaded box (<c>FUN_140a09770</c> as used by the relevance test <c>FUN_1404febd0</c>, <b>Verified</b>): the
-    /// zone at the position is active and the position lies in that zone's <see cref="TrimmedBox"/> (trim <see cref="ActivationTrim"/>, inclusive).
+    /// zone at the position is active and the position lies in that zone's
+    /// <see cref="TrimmedBox(ZoneCoordinate, IReadOnlySet{ZoneCoordinate}, float)"/> (trim <see cref="ActivationTrim"/>, inclusive).
     /// </summary>
     public static bool InLoadedBox(float x, float z, HashSet<ZoneCoordinate> active)
     {
         var zone = WorldLayout.ZoneOf(x, z);
         if (zone.X is < 0 or >= WorldLayout.ZoneCount || zone.Y is < 0 or >= WorldLayout.ZoneCount || !active.Contains(zone)) return false;
 
-        var (minX, minZ, maxX, maxZ) = TrimmedBox(zone, active.Contains, ActivationTrim);
+        var (minX, minZ, maxX, maxZ) = TrimmedBox(zone, active, ActivationTrim);
         return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
     }
 
@@ -104,12 +134,35 @@ public static class ZoneActivation
     /// </summary>
     public static void AddZonesAround(Vector3 p, int ring, HashSet<ZoneCoordinate> set)
     {
-        var lo = WorldLayout.ZoneOf(p.X - Box, p.Z - Box);
-        var hi = WorldLayout.ZoneOf(p.X + Box, p.Z + Box);
+        var (lo, hi) = AreaAround(p);
+        AddZones(lo, hi, ring, set);
+    }
+
+    /// <summary>
+    /// The corner zones of the block <see cref="AddZonesAround"/> adds for <paramref name="p"/> (before its ring): two points with the same area ask for
+    /// the same zones.
+    /// </summary>
+    public static (ZoneCoordinate Lo, ZoneCoordinate Hi) AreaAround(Vector3 p) =>
+        (WorldLayout.ZoneOf(p.X - Box, p.Z - Box), WorldLayout.ZoneOf(p.X + Box, p.Z + Box));
+
+    /// <summary>
+    /// Adds every zone from <paramref name="lo"/> to <paramref name="hi"/> (an <see cref="AreaAround"/>), plus <paramref name="ring"/> more on each side.
+    /// </summary>
+    public static void AddZones(ZoneCoordinate lo, ZoneCoordinate hi, int ring, HashSet<ZoneCoordinate> set)
+    {
         for (int x = lo.X - ring; x <= hi.X + ring; x++)
         {
             for (int y = lo.Y - ring; y <= hi.Y + ring; y++)
                 set.Add(new ZoneCoordinate(x, y));
         }
     }
+
+    /// <summary>
+    /// Whether the loaded block moves for a camera at <paramref name="camera"/>: it has no centre zone yet, or the camera is more than
+    /// <see cref="RecentreDistance"/> from the centre zone's middle on either axis (<c>FUN_140a0f820</c>, <b>Verified</b>).
+    /// </summary>
+    public static bool Recentres(ZoneCoordinate? centre, Vector3 camera) =>
+        centre is not { } c
+            || MathF.Abs(camera.X - CentreOf(c).X) > RecentreDistance
+            || MathF.Abs(camera.Z - CentreOf(c).Y) > RecentreDistance;
 }

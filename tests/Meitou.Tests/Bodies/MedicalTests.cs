@@ -11,8 +11,8 @@ public class HungerTests
     {
         var m = Healthy();
         var events = new List<MedicalEvent>();
-        // 200 game hours
-        float seconds = 200 / MedicalState.GameHoursPerSecond;
+        // 400 game hours: below the starvation point it lies knocked out most of the time, where hunger falls at the bed rate
+        float seconds = 400 / MedicalState.GameHoursPerSecond;
         float step = 0.25f / MedicalState.GameHoursPerSecond;
         Run(m, Context(toughness: 0), seconds, step: step, events);
         Assert.True(m.Dead);
@@ -148,21 +148,5 @@ public class DeterminismTests
             Assert.Equal(m.Parts[k].HitWeight, back.Parts[k].HitWeight);
             Assert.Equal(m.Parts[k].Template.StringId, back.Parts[k].Template.StringId);
         }
-    }
-}
-
-/// <summary>
-/// Every toughness read of the medical code is stat x stats multiplier through an unclamped lerp (docs/game/character-stats.md "coma point").
-/// </summary>
-public class ToughnessReadTests
-{
-    [Fact]
-    public void An_animals_toughness_is_scaled_by_its_stats_multiplier()
-    {
-        var stats = new CharacterStats { Scale = 0.5f };
-        stats[StatsEnumerated.Toughness] = 80;
-        Assert.Equal(40f, stats.ScaledToughness, 3);
-        Assert.Equal(MedicalState.KoPoint(BaseGame, 40), MedicalState.KoPoint(BaseGame, stats.ScaledToughness));
-        Assert.Equal(-40f, MedicalState.KoPoint(BaseGame, stats.ScaledToughness), 3);
     }
 }

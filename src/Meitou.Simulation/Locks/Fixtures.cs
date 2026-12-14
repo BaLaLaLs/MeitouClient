@@ -137,6 +137,12 @@ public sealed record ContainerSpot(string Id, string Record, Vector3 Position, i
     /// Its town (<see cref="FixtureTown"/>).
     /// </summary>
     public FixtureTown Town { get; init; } = FixtureTown.None;
+
+    /// <summary>
+    /// The game hour its building's stock is filled again and what lies in it is cleared (the server's loot respawn,
+    /// <see cref="Fixture.RefillDue"/>); 0: no refill is coming.
+    /// </summary>
+    public float RefillDue { get; init; }
 }
 
 /// <summary>
@@ -150,6 +156,11 @@ public sealed record CageSpot(string Id, string Record, Vector3 Position, int Ow
     /// Its town (<see cref="FixtureTown"/>).
     /// </summary>
     public FixtureTown Town { get; init; } = FixtureTown.None;
+    /// <summary>
+    /// Whether a torture rack is actively stripping armour or stretching its occupant (<see cref="Fixture.RackBusy"/>), driving its
+    /// ROTATION_OUTPUT parts.
+    /// </summary>
+    public bool RackBusy { get; init; }
 }
 
 /// <summary>
@@ -279,6 +290,13 @@ public sealed class LockState
 }
 
 /// <summary>
+/// The floor a fixture's object stands on as the building numbering its floors gives it: an interior layout object's layout floor in its house
+/// (<paramref name="Building"/> the house's key), a player's piece placed in or on a building its site's floor there (<paramref name="Building"/>
+/// the site's parent).
+/// </summary>
+public readonly record struct FixtureFloor(string Building, int Floor);
+
+/// <summary>
 /// A door, lockable container, cage or bed of a placed building, in the world's <see cref="FixtureRegistry"/>. <see cref="Id"/>: the building's
 /// instance id for its own lock (a placed cage or safe), <c>&lt;instance&gt;#&lt;i&gt;</c> for its door i, the
 /// <see cref="Meitou.Data.World.TownFixture.Id"/> for an interior cage or container, and <c>&lt;instance&gt;@bed&lt;k&gt;</c> for its k-th bed
@@ -309,6 +327,12 @@ public sealed class Fixture
     /// the save name.
     /// </summary>
     public required string Building { get; init; }
+    /// <summary>
+    /// The floor its object stands on when the object stores one (<see cref="FixtureFloor"/>), the one the interior view hides it by; null when its
+    /// floor is that of the surface under it (a camp's piece, a player's piece outside any building, a building's own lock or bed). A character in
+    /// a bed or cage is on it (docs/formats/collision.md "Floor number"). Derived from the level data or the site, so not saved or hashed.
+    /// </summary>
+    public FixtureFloor? Floor { get; internal set; }
     /// <summary>
     /// What kind of fixture it is.
     /// </summary>
@@ -354,7 +378,16 @@ public sealed class Fixture
     /// The building's position marker (<see cref="Meitou.Data.World.WorldObjectLayout.PositionMarker"/>) where it differs from
     /// <see cref="Position"/>: what <c>getPositionMarker</c> gives when the building has no use node.
     /// </summary>
-    public Vector3? Marker { get; init; }
+    public Vector3? Marker { get => _marker; init => _marker = value; }
+    /// <summary>
+    /// <see cref="Marker"/>'s value: it moves with the building (<see cref="MoveTo"/>).
+    /// </summary>
+    Vector3? _marker;
+    /// <summary>
+    /// How the fixture's own points (its use nodes, its marker) are turned into the world: by its whole rotation where it is known (a bed in a
+    /// tilted building has its nodes tilted with it, as the original's node instances are children of the building), else by its yaw about +Y.
+    /// </summary>
+    internal Matrix4x4 Turn => _rotation is { } whole ? Matrix4x4.CreateFromQuaternion(whole) : SimRotation.AroundY(_yaw);
     /// <summary>
     /// Null for beds, and for a container with no <c>has lock</c>.
     /// </summary>
@@ -364,6 +397,11 @@ public sealed class Fixture
     /// save holds for it.
     /// </summary>
     public Items.Inventory? Contents { get; init; }
+    /// <summary>
+    /// A town container: the game hour (<see cref="World.GameHours"/>) its building's stock is filled again by the server's loot respawn
+    /// (<see cref="Trading.HomeRefill"/>), published with its spot; 0: no refill is coming. Derived from the building's clock, so not saved or hashed.
+    /// </summary>
+    public float RefillDue { get; internal set; }
     /// <summary>
     /// The items a town container held as saved once the original's entry of it was read (<c>Saving/FurnitureInventorySave</c>; null: none
     /// read); a save that finds them unchanged leaves that entry's inventory as it was. Not hashed: it only mirrors the save.
@@ -449,9 +487,14 @@ public sealed class Fixture
     /// </summary>
     internal void MoveTo(Vector3 position, float yaw, Quaternion? rotation)
     {
+        // The marker is a point of the building: it moves and turns with it (left where it was, a moved bed's sleeper lay at the old place).
+        var local = _marker is { } marker && Matrix4x4.Invert(Turn, out var back) ? Vector3.Transform(marker - _position, back) : (Vector3?)null;
+
         _position = position;
         _yaw = yaw;
         _rotation = rotation;
+        if (local is { } point) _marker = position + Vector3.Transform(point, Turn);
+
         Spot = null;
         SpotAsked = false;
         BadNodes = null;
@@ -611,6 +654,7 @@ public sealed class Fixture
         {
             h.Add(RackTimer);
             h.Add(RackBusy);
+            if (!WantsLock) h.Add(false);
         }
 
         Contents?.Hash(ref h);
@@ -681,12 +725,28 @@ public sealed record BuildingDetail(string Instance, IReadOnlyList<DoorDetail> D
     /// The selected container's or cage's own lock (the panel's <c>Lock state:</c> and <c>Lock complexity:</c>); null for one without a lock.
     /// </summary>
     public LockDetail? Lock { get; init; }
+
+    /// <summary>
+    /// The custom name the owner gave this town building (<see cref="Construction.RenameSite"/>; null: none, default name shown).
+    /// </summary>
+    public string? CustomName { get; init; }
 }
 
 /// <summary>
 /// A selected fixture's lock for the panel: whether it is effectively locked and its level (0..100).
 /// </summary>
-public readonly record struct LockDetail(bool Locked, int Level);
+public readonly record struct LockDetail(bool Locked, int Level)
+{
+    /// <summary>
+    /// Whether the owner can toggle this lock on its building panel (a torture rack such as a Peeler Machine).
+    /// </summary>
+    public bool CanToggle { get; init; }
+
+    /// <summary>
+    /// Whether a toggleable lock (<see cref="CanToggle"/>) locks when someone enters it.
+    /// </summary>
+    public bool WantsLock { get; init; }
+}
 
 /// <summary>
 /// The selected bed's own panel data; cost uses the same faction rules as sleeping (-1 private, 0 free).

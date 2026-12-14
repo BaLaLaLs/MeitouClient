@@ -171,15 +171,16 @@ public sealed partial class CombatSystem
             Half = zone.Half,
             High = zone.High,
             Deep = zone.Deep,
-            HitsSlaves = Relations is { } rel && rel.Contains(cold.Faction) && cold.Faction != rel.PlayerFaction
-                && !rel.Factions[cold.Faction].AntiSlavery,
+            HitsSlaves = Relations is { } rel && rel.Knows(cold.Faction) && cold.Faction != rel.PlayerFaction
+                && world.Players.Of(cold.Faction) is null && !rel.Record(cold.Faction).AntiSlavery,
         };
         world.Grid.Query(scan.Centre.X, scan.Centre.Y, zone.Deep + scan.Half + RangedTuning.MaxBodyRadius, ref scan, static (int c, ref ZoneScan z) =>
         {
             if (c == z.Self || z.Count == ZoneCapacity) return;
 
             var state = z.Table.Previous;
-            if (!state[c].Alive || z.Read[c].Down || z.Table.Cold(c) is not { Medical.Incapacitated: false } tc) return;
+            if (!state[c].Alive || z.Read[c].Down
+                || z.Table.Cold(c) is not { Medical.Incapacitated: false, CarriedBy.IsNone: true, IsImprisoned: false } tc) return;
 
             if (c != z.Target)
             {

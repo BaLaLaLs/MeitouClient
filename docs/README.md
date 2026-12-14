@@ -12,6 +12,7 @@ Not built, by design: the original's in-game level editor and fog editor (`Kensh
 
 - [animation](animation.md)
 - [bench](bench.md)
+- [dedicated-server](dedicated-server.md): the dedicated server's Docker image on GHCR: mounts, port, arguments, persistence
 - [engine](engine.md)
 - [KenshiHarness](../tools/KenshiHarness/README.md): `kh`, driving the original game (screenshots, GUI as text, state JSON, input, Re_Dev) to check its behaviour
 - [faithful-ui-parity](faithful-ui-parity.md)
@@ -49,6 +50,7 @@ Not built, by design: the original's in-game level editor and fog editor (`Kensh
 - [render-title-dots](render-title-dots.md): unsolved light dots in the title scene, what was measured and ruled out
 - [render-water](render-water.md)
 - [renderer-native](renderer-native.md)
+- [replication](replication.md): zone-chunked replication of a server world to replica clients: which snapshot members are public, per faction or per seat; the wire format, the generic record codec, commands and their server gate; the client session seam; the transports (TCP, UDP), the hub that seats clients and fans frames out, bot clients; Steam, mod parity, responsiveness; player identity (keys, proofs, the allowlist); moderation (kick, ban, mute, the players window); text chat (Global, Local, Faction); hosting and joining from the title in the same process, and the host menu
 - [resource-layer](resource-layer.md): the resources and the commands between the renderers and the API - the proposed neutral vocabulary
 - [simulation](simulation.md)
 - [audio](audio.md): what the game sends to Wwise, Meitou's player, ambience rules
@@ -99,6 +101,7 @@ Not built, by design: the original's in-game level editor and fog editor (`Kensh
 - [birds](game/birds.md)
 - [buildings-production](game/buildings-production.md)
 - [carry-loot](game/carry-loot.md)
+- [loot-recovery](game/loot-recovery.md): Meitou's server-side lost blueprint recovery and the multiplayer Learn in place rule
 - [interior-editor](game/interior-editor.md): the original's layout editor, Meitou's read-only viewer (F10 Tools)
 - [level-editor](game/level-editor.md): the original's in-game level editor (top bar, buildings tool, Save Mod), Meitou's (F10 Tools)
 - [locks](game/locks.md): cages, beds, doors, lockable containers, lockpicking, shackles

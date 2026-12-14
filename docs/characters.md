@@ -10,7 +10,8 @@ Resolve race, sex, body/head/hair/beard, body sliders and clothing/weapon/backpa
 references and .bod2 overrides. Keep generated appearance/loadout seed separate from per-frame
 live stats. Record lists' weighted chances, forced equipment, quality/manufacturer rolls and
 race restrictions have distinct semantics; missing references do not imply a universal item.
-Worn records' lanterns (and an animal's backpack lantern) become `CharacterAppearance.Lights` ([lights](formats/lights.md#carried-lanterns)).
+Worn records' lanterns (and an animal's backpack lantern) become `CharacterAppearance.Lights` and parts held by a bone
+([lights](formats/lights.md#carried-lanterns)).
 **Original random sequence** (**Verified** by decompile 2026-10-21 unless marked): every draw is MSVCR100 `rand()` (unit `rand()/32768`,
 `FUN_1409b1c10`; range `a + unit·(b−a)`, `FUN_1409b1c80`; integer `clamp(a + (int)(unit·(b−a+1)), a, b)`, `FUN_1409b3b40`; weighted pick: one draw, first
 cumulative weight ≥ r, `FUN_14006e1a0`), seeded once with `srand(time())` at startup (`FUN_1409b1be0`) and reseeded by world streaming (buildings
@@ -57,7 +58,8 @@ are separate; .phs attachment points are data. Part scales/transforms must follo
 Worn ARMOUR is drawn from the inventory sections `head`, `shirt`, `armour`, `legs`, `boots` and `belt` (`SavedKit.Worn`); the section follows the
 record's `slot` (3 hat, 8 shirt, 5 body, 6 legs, 9 boots, 14 belt). **Observed** (merged data of a modded install): mods put masks, goggles and
 robes in slot 14 (845 ARMOUR records, 632 with a mesh), so a worn belt-slot ARMOUR must be drawn like any other (it was dropped until fixed: no goggles
-or mask showed). A worn ITEM in `belt` (lanterns) shows only its light (`Loadout.Carried`).
+or mask showed). A worn ITEM in `belt` (lanterns) shows its lantern: the light and the meshes of its physics attachment (`Loadout.Carried`,
+[lights](formats/lights.md#carried-lanterns)).
 A code mod's equipment slot ([modding](modding.md#registration-surface)) is drawn the same way: its ARMOUR as clothing, its ITEM as carried.
 
 **Verified** (decompilation, `AppearanceBase::setupItemMaterial` `FUN_140536210`): an attached item without a material record whose type is
@@ -237,7 +239,7 @@ Each item instance carries a COLOR_DATA (save key `color sid`). **Observed** (de
 `FUN_1405358a0`, `Character::getUniformColorScheme`, `Faction::getFactionColorScheme` from `Character::createComponents`):
 - A new item takes its record's first `color` reference.
 - Put on (attached) without a colour, it takes the wearer's scheme, CHARACTER `color`, else the faction's `color`, and keeps it. A looted uniform keeps its first wearer's colours.
-- Drawn: an ARMOUR or CONTAINER (the types fcs.def gives the field) whose `dont colorise` is true (default; every base record stores it) shows no colour, but its colour is still stored.
+- Drawn: an ARMOUR or CONTAINER (the types fcs.def gives the field) whose `dont colorise` is true (default; every base record stores it) shows no colour, but its colour is still stored. Under the optional Advanced setting "Dye all colourable player gear" (`UserConfig.DyeAllPlayerGear`, `ItemColours.ColouriseAll`, off by default; [optional-fixes.md](optional-fixes.md)), `dont colorise` is bypassed for player faction characters and their inventory icons so all 32 base `ARMOUR` and 3 base `CONTAINER` records (and mod items) whose material has a `color map` show their dye live.
 
 Limbs (**Verified**, decompile: `FUN_1400cfdd0` → `FUN_140535d50` → `FUN_1405358a0`; `FUN_140536210`): a fitted limb's item is attached like clothing, so a
 prosthetic takes and keeps its own colour, else the wearer's scheme. The `dont colorise` reset runs only for types 3, 46 and 6 (ARMOUR, CONTAINER, ATTACHMENT), so a
@@ -276,6 +278,14 @@ bolts (`CharacterCold.CrossbowShots`); the snapshot's
 `RangedDrawn` selects them (#36: a staff was shown firing while the crossbow stayed on the back). A generated character's crossbow takes row 0 of `back`
 (10 x 2); a two-row crossbow fills it, so a rolled back weapon goes to `hip` when free, else is left out, and the inventory never puts two weapons
 on the same cells (taken cells: `hip`, then the pockets).
+
+**Verified** (decompile: `CharacterHuman::setupInventorySections`, `FUN_140955210`, `FUN_14063cea0`; the field name read from the executable): a crossbow
+picked from the CHARACTER's `crossbows` list is made at a grade drawn right after the pick, from the same sequence: the weights of the squad template's
+`crossbow levels` (Platoon `+0x108`), as a shop's crossbows ([economy](game/economy.md)), one float draw in [0, total) against the running sums (no draw for
+grade 5); the grade's 5 / 20 / 40 / 60 / 80 / 95 is the crossbow's `level`. A crossbow from the `inventory` list is made at level 0. Meitou:
+`CharacterGenerator.CrossbowGrade`, the template's value through `CharacterOptions.CrossbowLevels`. The original reads the platoon's template with no
+test for none; **engine choice**: a character Meitou makes with no squad template (the player's start, debug spawns, a mod's addition to the player's
+squad) takes 1, the field's default.
 
 ### LOD of character meshes
 
@@ -351,7 +361,11 @@ exe decompile unless marked; Meitou: `CharacterDraft` (data), `EditCharacter` / 
 - **Races**: RACE_GROUP name on RACE, RACE name on SUBRACE; a race is listed if not an animal, in a group, has its editor limits XML, `playable`
   (mode 0) and, with a `force race` list, in it (none left: "Game start has no valid races", the list is unrestricted). Showing a character in
   mode 0 (`FUN_1405efd60`) whose race isn't listed switches it to the first group's first race (a race missing from its group: that group's
-  first), so The Hive Exile's raceless `Exile` becomes a hive race. Base data: Human
+  first), so The Hive Exile's raceless `Exile` becomes a hive race. The original keeps the arrows' place, a group index and a race index in that
+  group, set when a character is shown; RACE steps the group (wrapping) and takes its first race, SUBRACE steps the race within the group, and
+  a step landing on the race already shown changes nothing but the place (**Verified**, `FUN_1405efb40` / `FUN_1405efbc0` /
+  `FUN_1405efc40` / `FUN_1405efcd0`). The RACE caption is the kept group's name and the SUBRACE arrows hide when it holds one race
+  (`FUN_1405ee0c0`). So a race that several groups list (mods) never traps the arrows. Meitou: `EditorSession.RaceSlot`. Base data: Human
   {Greenlander, Scorchlander}, Shek, Hive {Prince, Soldier Drone, Worker Drone}, Skeleton (**Verified** by probe). Gender "-" when the race's gender list has fewer than two entries (**Verified**, `FUN_1405ee0c0`; Meitou: `single gender`); the
   subrace box always shows the RACE name. Description = RACE `description`. Stats panel (`FUN_1405ee0c0`, **Observed**):
   "Hit Points:" and the character's first medical part's maximum as an integer (Meitou, while the draft shows another race: that race's new medical state's), "No bleeding" below `bleed rate` 0.1, then the stat multipliers
@@ -374,7 +388,7 @@ exe decompile unless marked; Meitou: `CharacterDraft` (data), `EditCharacter` / 
   arrows, value name, "n/count"; captions "Face", "Hair", "Beard"), a slider `Kenshi_Slider` (name box, `Kenshi_ScrollBar` with arrows, value
   box), the hair colour one `Kenshi_MultiSlider` "Hair colour" with "Colour", "Saturation", "Brightness". Captions are catalog messages, not
   upper-cased. The rows scale with the screen (55 layout px = 73 px at 1440p in the vanilla screenshot). Meitou: a code mod's rows follow the
-  game's on their tab, in those templates ([modding](modding.md), "Character editor rows"). Meitou: the wheel over a list row steps its choice as
+  game's on their tab, in those templates and the window's own skins ([modding](modding.md), "Character editor rows"). Meitou: the wheel over a list row steps its choice as
   its arrows do (wheel down: the next); over a slider's bar it moves the bar, elsewhere on the rows it scrolls them.
 - **Tabs** (`FUN_1405ebd50`, Body first): FACE = head list (if more than one) + XML Face ranges + colours; BODY = "Idle stance" slider, then
   `Skin Tone` (vec3 interpolated; only with more than one colour), then XML Body ranges, then other colours (order also seen in the original's
@@ -428,7 +442,7 @@ exe decompile unless marked; Meitou: `CharacterDraft` (data), `EditCharacter` / 
   as the mix of the old and new values over 0.12 s, the interval of the throttled rebuild (`CharacterRenderer.Blend`): body shape, posture
   layers, face/body pose weights (morph set recomputed per frame in a scratch ring of `MorphArena`) and skin/hair colours; a look with another
   head, hair or clothes swaps at once.
-- **Meitou bar** (the `editorbar` switch, Meitou, off by default, else the platform; both hosts; `EditorBar`, `EditorBarScene`, `CharacterEditorHost`): instead of the stage, the world's whole pipeline, with the player's graphics settings, draws the base data's
+- **Meitou bar** (the `editorbar` switch, Meitou, on by default, else the platform; both hosts; `EditorBar`, `EditorBarScene`, `CharacterEditorHost`): instead of the stage, the world's whole pipeline, with the player's graphics settings, draws the base data's
   Storm House (`3384-TwoStorey.mod`) with interior layout `Bar`, from records alone (parts, furniture, lamps; a runtime placement keyed `meitou:editor-bar`, `BuildingPlacement.Standalone`: no town's material, the part variants of a fixed place; barman from residents `44856-rebirth.mod`, patrons from The Hub's `bar squads`), the frame holding nothing of the world (`WorldObjectRenderer.Isolated`, `GiScene.SkipWorld`), 3000 above the highest ground round the edited character, in the interior view with every floor, at
   23:00 under a clear sky without weather particles, the water and its reflection off and the frame cut at 2500 (`WorldGpu.ViewCap`: far plane and
   shadow cascades), short of the world 3000 below; headless 1280x960 Release: 4.0-4.2 ms a frame capped, 5-29 ms uncapped (**Observed**, noisy machine). The shown character stands at a fixed spot of the building's frame facing the counter; up to 5 other

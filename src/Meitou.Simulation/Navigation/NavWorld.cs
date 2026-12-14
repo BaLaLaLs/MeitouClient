@@ -39,14 +39,15 @@ public sealed class NavWorld
     /// </summary>
     readonly Dictionary<ZoneCoordinate, int> _slots;
     /// <summary>
-    /// The border links by the key of the polygon they leave from.
+    /// The border links by slot of the zone they leave from, then by the polygon they leave from; null for a zone with none. A table is never
+    /// changed once the world is made, and a world made from this one shares those of the zones the change did not reach.
     /// </summary>
-    readonly Dictionary<long, NavLink[]> _links;
+    readonly Dictionary<int, NavLink[]>?[] _links;
 
     /// <summary>
     /// A world of <paramref name="meshes"/> with their slots and links, made by <see cref="Empty"/> and the add and remove snapshots.
     /// </summary>
-    NavWorld(ZoneNavMesh[] meshes, Dictionary<ZoneCoordinate, int> slots, Dictionary<long, NavLink[]> links)
+    NavWorld(ZoneNavMesh[] meshes, Dictionary<ZoneCoordinate, int> slots, Dictionary<int, NavLink[]>?[] links)
     {
         this._meshes = meshes;
         this._slots = slots;
@@ -86,7 +87,8 @@ public sealed class NavWorld
     /// <summary>
     /// The links of a polygon across zone borders (empty for nearly all).
     /// </summary>
-    public ReadOnlySpan<NavLink> LinksOf(NavRef p) => _links.TryGetValue(p.Key, out var l) ? l : [];
+    public ReadOnlySpan<NavLink> LinksOf(NavRef p) =>
+        (uint)p.Zone < (uint)_links.Length && _links[p.Zone] is { } table && table.TryGetValue(p.Polygon, out var l) ? l : [];
 
     /// <summary>
     /// A new world with <paramref name="mesh"/> added (or replacing the zone's), linked to its loaded neighbours where the borders' heights differ by
@@ -95,39 +97,55 @@ public sealed class NavWorld
     public NavWorld With(ZoneNavMesh mesh, float maxStep = 5.5f)
     {
         var zone = new ZoneCoordinate(mesh.ZoneX, mesh.ZoneZ);
-        var list = _meshes.ToList();
-        var newSlots = new Dictionary<ZoneCoordinate, int>(_slots);
-        int slot;
-        if (newSlots.TryGetValue(zone, out slot))
-        {
-            list[slot] = mesh;
-        }
-        else
-        {
-            slot = list.Count;
-            list.Add(mesh);
-            newSlots[zone] = slot;
-        }
+        bool replaced = _slots.TryGetValue(zone, out int slot);
+        var meshes = replaced ? (ZoneNavMesh[])_meshes.Clone() : [.. _meshes, mesh];
+        var slots = replaced ? _slots : new Dictionary<ZoneCoordinate, int>(_slots) { [zone] = meshes.Length - 1 };
+        if (replaced) meshes[slot] = mesh; else slot = meshes.Length - 1;
 
-        // Links that touch the replaced zone are rebuilt; the rest carry over.
-        var newLinks = new Dictionary<long, NavLink[]>();
-        foreach (var (key, value) in _links)
-        {
-            int zoneOfKey = (int)(key >> 32);
-            if (zoneOfKey == slot) continue;
+        // Only the replaced zone's links and its neighbours' are made again; the other zones' tables carry over.
+        var links = new Dictionary<int, NavLink[]>?[meshes.Length];
+        Array.Copy(_links, links, _links.Length);
+        var world = new NavWorld(meshes, slots, links);
+        var neighbours = world.NeighbourSlots(zone);
+        links[slot] = null;
+        foreach (var (_, other) in neighbours)
+            links[other] = WithoutLinksTo(_links[other], slot);
 
-            var kept = value.Where(l => l.To.Zone != slot).ToArray();
-            if (kept.Length > 0) newLinks[key] = kept;
-        }
-
-        var world = new NavWorld([.. list], newSlots, newLinks);
-        foreach (var (dx, dz) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1) })
-        {
-            if (newSlots.TryGetValue(new ZoneCoordinate(zone.X + dx, zone.Y + dz), out int other))
-                world.LinkZones(slot, other, dx, dz, maxStep);
-        }
+        foreach (var ((dx, dz), other) in neighbours)
+            world.LinkZones(slot, other, dx, dz, maxStep);
 
         return world;
+    }
+
+    /// <summary>
+    /// The slots of the loaded neighbours of <paramref name="zone"/> with the direction (dx, dz) to each.
+    /// </summary>
+    List<((int Dx, int Dz) Side, int Slot)> NeighbourSlots(ZoneCoordinate zone)
+    {
+        var found = new List<((int, int), int)>();
+        foreach (var (dx, dz) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1) })
+        {
+            if (_slots.TryGetValue(new ZoneCoordinate(zone.X + dx, zone.Y + dz), out int other)) found.Add(((dx, dz), other));
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    /// A copy of a zone's link table without the links into zone slot <paramref name="slot"/> (null when none is left).
+    /// </summary>
+    static Dictionary<int, NavLink[]>? WithoutLinksTo(Dictionary<int, NavLink[]>? table, int slot)
+    {
+        if (table is null) return null;
+
+        var copy = new Dictionary<int, NavLink[]>();
+        foreach (var (polygon, value) in table)
+        {
+            var kept = value.Where(l => l.To.Zone != slot).ToArray();
+            if (kept.Length > 0) copy[polygon] = kept;
+        }
+
+        return copy.Count > 0 ? copy : null;
     }
 
     /// <summary>
@@ -148,20 +166,32 @@ public sealed class NavWorld
             newMeshes.Add(_meshes[old]);
         }
 
-        var newLinks = new Dictionary<long, NavLink[]>();
-        foreach (var (key, value) in _links)
-        {
-            int zoneOfKey = (int)(key >> 32);
-            if (zoneOfKey == removed) continue;
+        var newLinks = new Dictionary<int, NavLink[]>?[newMeshes.Count];
+        foreach (var (_, old) in kept)
+            newLinks[remap[old]] = WithRemappedLinks(_links[old], removed, remap);
 
+        return new NavWorld([.. newMeshes], newSlots, newLinks);
+    }
+
+    /// <summary>
+    /// A copy of a zone's link table without the links into slot <paramref name="removed"/>, the others' zone slots renumbered by
+    /// <paramref name="remap"/> (null when none is left).
+    /// </summary>
+    static Dictionary<int, NavLink[]>? WithRemappedLinks(Dictionary<int, NavLink[]>? table, int removed, Dictionary<int, int> remap)
+    {
+        if (table is null) return null;
+
+        var copy = new Dictionary<int, NavLink[]>();
+        foreach (var (polygon, value) in table)
+        {
             var ls = value
                 .Where(l => l.To.Zone != removed)
                 .Select(l => l with { To = new NavRef(remap[l.To.Zone], l.To.Polygon) })
                 .ToArray();
-            if (ls.Length > 0) newLinks[new NavRef(remap[zoneOfKey], (int)(key & 0xffffffff)).Key] = ls;
+            if (ls.Length > 0) copy[polygon] = ls;
         }
 
-        return new NavWorld([.. newMeshes], newSlots, newLinks);
+        return copy.Count > 0 ? copy : null;
     }
 
     /// <summary>
@@ -190,9 +220,10 @@ public sealed class NavWorld
 
     /// <summary>
     /// Whether the surfaces of the two polygons behind border edges <paramref name="ea"/> and <paramref name="eb"/> (<see cref="ZoneNavMesh.HeightAt"/>)
-    /// differ by no more than <paramref name="maxStep"/> all along the edges' overlap. A long simplified edge runs straight in height from a
-    /// stair's top to the floor far past its foot, so its own height is well off the floor beside it though both zones have the same stair and
-    /// floor there (Flats Lagoon's deck stair on the border of 35.42 and 36.42, #408; docs/game/pathfinding.md "Zone borders").
+    /// differ by no more than <paramref name="maxStep"/> at every cell of the edges' overlap where the edges themselves do not already meet. A long
+    /// simplified edge runs straight in height from a stair's top to the floor far past its foot, so its own height is well off the floor beside it
+    /// though both zones have the same stair and floor there (Flats Lagoon's deck stair on the border of 35.42 and 36.42, #408;
+    /// docs/game/pathfinding.md "Zone borders").
     /// </summary>
     static bool SurfacesMeet(ZoneNavMesh ma, (int Polygon, int Edge) ea, ZoneNavMesh mb, (int Polygon, int Edge) eb,
         (float From, float To, float YFrom, float YTo) sa, (float From, float To, float YFrom, float YTo) sb, bool alongX, float maxStep)
@@ -208,6 +239,10 @@ public sealed class NavWorld
         for (int k = 0; k <= steps; k++)
         {
             float t = float.Lerp(lo, hi, k / (float)steps);
+            float edgeA = NavGeometry.Lerp(sa.From, sa.To, sa.YFrom, sa.YTo, t);
+            float edgeB = NavGeometry.Lerp(sb.From, sb.To, sb.YFrom, sb.YTo, t);
+            if (MathF.Abs(edgeA - edgeB) <= maxStep) continue;
+
             float x = alongX ? t : corner.X;
             float z = alongX ? corner.Z : t;
             if (MathF.Abs(ma.HeightAt(ea.Polygon, x, z) - mb.HeightAt(eb.Polygon, x, z)) > maxStep) return false;
@@ -230,8 +265,9 @@ public sealed class NavWorld
     /// </summary>
     void Add(NavRef from, NavLink link)
     {
-        var existing = _links.TryGetValue(from.Key, out var l) ? l : [];
-        _links[from.Key] = [.. existing, link];
+        var table = _links[from.Zone] ??= [];
+        var existing = table.TryGetValue(from.Polygon, out var l) ? l : [];
+        table[from.Polygon] = [.. existing, link];
     }
 
     #region Point queries

@@ -181,6 +181,11 @@ sealed class UserConfig
     /// </summary>
     public const float MinCorpseFlyRange = 0.1f, MaxCorpseFlyRange = 2, DefaultCorpseFlyRange = 0.3f;
     /// <summary>
+    /// The range and default of <see cref="PlayerTagRange"/>: horizontal units from the viewer's living characters within which another clan's
+    /// overhead name tags show in multiplayer (0 hides them).
+    /// </summary>
+    public const float MinPlayerTagRange = 0, MaxPlayerTagRange = 3000, DefaultPlayerTagRange = 3000;
+    /// <summary>
     /// The Advanced settings' player squad and faction cap sliders: 1 to 256, with the base game's CONSTANTS values (30, 20, 10) as defaults.
     /// </summary>
     public const int MinSquadLimit = 1, MaxSquadLimit = 256,
@@ -345,6 +350,13 @@ sealed class UserConfig
     public string HudBarStyle { get; set; } = "cage";
 
     /// <summary>
+    /// Medical bar colours in the native Meitou HUD's inspector: <c>paper</c> (the game's paper bar textures, default) or <c>colour</c> (flat
+    /// green, blue and amber fills).
+    /// </summary>
+    [BenchmarkNeutral]
+    public string HudBarColours { get; set; } = "paper";
+
+    /// <summary>
     /// Rust grain blend opacity on Meitou HUD plates (<c>0.25..0.90</c>, default <c>0.65</c>).
     /// </summary>
     [BenchmarkNeutral]
@@ -474,6 +486,23 @@ sealed class UserConfig
     /// </summary>
     public bool ShowNames { get; set; } = true;
     /// <summary>
+    /// How far horizontally from the viewer's living characters another clan's overhead name tags show in multiplayer (Interface settings,
+    /// <see cref="MinPlayerTagRange"/> … <see cref="MaxPlayerTagRange"/>; 0 hides them).
+    /// </summary>
+    [BenchmarkNeutral]
+    public float PlayerTagRange { get; set; } = DefaultPlayerTagRange;
+    /// <summary>
+    /// Highlights a squad member's portrait while the character is idle (Interface settings, off by default).
+    /// </summary>
+    [BenchmarkNeutral]
+    public bool HighlightIdlePortraits { get; set; }
+    /// <summary>
+    /// The Meitou UI's windows, HUD and settings window open, close, slide, fade, glow and scroll at once and pulses hold steady (Interface
+    /// settings, No animations; off by default; <see cref="Ui.Kit.KitMotion.Instant"/>).
+    /// </summary>
+    [BenchmarkNeutral]
+    public bool NoAnimations { get; set; }
+    /// <summary>
     /// The FEEDBACK button at the top right during play (Interface settings, default on); off, it shows only on the title and with the game menu
     /// open.
     /// </summary>
@@ -482,6 +511,11 @@ sealed class UserConfig
     /// The low video memory warning at the top left during play (Interface settings, default on); off, the memory guard still acts, unannounced.
     /// </summary>
     public bool MemoryWarning { get; set; } = true;
+    /// <summary>
+    /// The multiplayer chat's pings (Interface settings, default on): a line naming this player with <c>@</c> plays a sound and flashes the chat; off,
+    /// only an admin's still does.
+    /// </summary>
+    public bool ChatPings { get; set; } = true;
     /// <summary>
     /// The Meitou load window's Hide Kenshi saves tick: the base game's saves are left out of the list (off by default).
     /// </summary>
@@ -535,6 +569,11 @@ sealed class UserConfig
     /// The title screen (Interface settings), independent of <see cref="UiMode"/>: on, Meitou's menu over the staged world scene; off, the original's picture.
     /// </summary>
     public bool MeitouMainMenu { get; set; } = true;
+    /// <summary>
+    /// The Meitou main menu's scene (Interface settings): off, Okran's Pride; on, where the player's squad was in the save Continue loads
+    /// (<see cref="Title.TitleSpots"/>). Read at boot. Off by default.
+    /// </summary>
+    public bool MainMenuSceneFromSave { get; set; }
     /// <summary>
     /// The sky arrival's flight over a load during play (Meitou UI only), on by default.
     /// </summary>
@@ -720,6 +759,15 @@ sealed class UserConfig
     /// The XP sliders' range (<see cref="SquadXp"/>, <see cref="OthersXp"/>): none to a thousand times the game's, as the XP mods allow.
     /// </summary>
     public const float MinXpRate = 0, MaxXpRate = 1000;
+    /// <summary>
+    /// What every character's healing, stun recovery and blood recovery is multiplied by (Advanced settings "Healing rate"; 1, as in the game;
+    /// docs/game/character-stats.md "Part tick").
+    /// </summary>
+    public float HealingRate { get; set; } = 1;
+    /// <summary>
+    /// The Healing rate slider's range (<see cref="HealingRate"/>): a quarter to ten times the game's.
+    /// </summary>
+    public const float MinHealingRate = 0.25f, MaxHealingRate = 10;
     /// <summary>
     /// How many characters and animals the player faction may recruit (Advanced settings "Max faction size", <see cref="MinSquadLimit"/> …
     /// <see cref="MaxSquadLimit"/>; null: the loaded CONSTANTS <c>max faction size</c>, 30 in the base game).
@@ -960,6 +1008,11 @@ sealed class UserConfig
     /// </summary>
     public bool FullHaulLoads { get; set; } = true;
     /// <summary>
+    /// An operator at a full machine whose output no storage takes carries it and works on (Advanced settings, a Faithful / Meitou switch;
+    /// Faithful: it stands idle, as the game does; <c>World.CarryUnstoredOutput</c>).
+    /// </summary>
+    public bool CarryUnstoredOutput { get; set; } = true;
+    /// <summary>
     /// Other buildings' parts (the Hub's wall in the Shinobi Thieves tower) are cut inside a building in the interior view (Fixes settings; off:
     /// drawn, as the game does; docs/render-interior-cut.md).
     /// </summary>
@@ -1132,6 +1185,11 @@ sealed class UserConfig
     /// </summary>
     public bool HoverOutline { get; set; } = true;
     /// <summary>
+    /// How far from the camera's focus the held Highlight key outlines characters (Advanced settings,
+    /// <see cref="Simulation.Player.PlayerSeat.MinHighlightReach"/> … <see cref="Simulation.Player.PlayerSeat.MaxHighlightReach"/>; Meitou only).
+    /// </summary>
+    public float HighlightReach { get; set; } = Simulation.Player.PlayerSeat.DefaultHighlightReach;
+    /// <summary>
     /// Outline and tint the selected building, and the one under the cursor, the same way, except while its interior is shown (Advanced settings;
     /// Meitou only).
     /// </summary>
@@ -1192,6 +1250,12 @@ sealed class UserConfig
     /// With <see cref="HideHats"/> on (not portraits only): the other factions' characters lose their hats the same way.
     /// </summary>
     public bool HideHatsOfOthers { get; set; }
+    /// <summary>
+    /// Player faction armour and backpacks whose material has a colour map show faction and character dyes even when their record has
+    /// <c>dont colorise</c> set (Advanced settings; optional, off by default; <see cref="Data.Gameplay.ItemColours.ColouriseAll"/>,
+    /// docs/optional-fixes.md).
+    /// </summary>
+    public bool DyeAllPlayerGear { get; set; }
     /// <summary>
     /// The second and third speed buttons' (and keys') game speeds (Advanced settings; the game's 2 and 5 by default; <see
     /// cref="Meitou.Simulation.Session.SimulationClock.SetFastSpeeds"/>).
@@ -1254,6 +1318,11 @@ sealed class UserConfig
     /// </summary>
     [BenchmarkNeutral]
     public FeedbackSettings? Feedback { get; set; }
+    /// <summary>
+    /// What the Multiplayer window remembers: the name, port, mode and save of the Host page and the servers joined; null until it first opens.
+    /// </summary>
+    [BenchmarkNeutral]
+    public Multiplayer.MultiplayerSettings? Multiplayer { get; set; }
     /// <summary>
     /// The Tab panel's graphics sliders, by label.
     /// </summary>
@@ -1342,6 +1411,13 @@ sealed class UserConfig
         camera.ShiftPanFactor = ShiftPanBoost ? ShiftPanMultiplier : 1;
     }
 
+    /// <summary>
+    /// A multiplayer player tag range inside <see cref="MinPlayerTagRange"/> … <see cref="MaxPlayerTagRange"/>; one that is not finite is the
+    /// default.
+    /// </summary>
+    public static float ClampPlayerTagRange(float range) =>
+        float.IsFinite(range) ? Math.Clamp(range, MinPlayerTagRange, MaxPlayerTagRange) : DefaultPlayerTagRange;
+
     #endregion
 
     #region File
@@ -1408,15 +1484,16 @@ sealed class UserConfig
     /// <summary>
     /// Reads the config from the working directory, else from next to the executable; without either file, the defaults, for the working directory.
     /// </summary>
-    public static UserConfig Load()
-    {
-        foreach (var dir in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
-        {
-            var file = System.IO.Path.Combine(dir, FileName);
-            if (File.Exists(file)) return Load(file);
-        }
-        return new UserConfig { Path = System.IO.Path.Combine(Directory.GetCurrentDirectory(), FileName) };
-    }
+    public static UserConfig Load() =>
+        FindFile(FileName) is { } file ? Load(file) : new UserConfig { Path = System.IO.Path.Combine(Directory.GetCurrentDirectory(), FileName) };
+
+    /// <summary>
+    /// The config file <paramref name="name"/> in the working directory, else next to the executable; null without either.
+    /// </summary>
+    internal static string? FindFile(string name) =>
+        new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory }
+            .Select(dir => System.IO.Path.Combine(dir, name))
+            .FirstOrDefault(File.Exists);
 
     /// <summary>
     /// Reads an existing <paramref name="file"/> (see <see cref="Read"/>); <see cref="Save"/> writes back to it.
@@ -1702,13 +1779,16 @@ sealed class UserConfig
         if (HudSquadVAlign is not ("top" or "center" or "bottom")) HudSquadVAlign = "center";
         if (HudSquadPortraitEdge is not ("fade" or "clip" or "overflow")) HudSquadPortraitEdge = "fade";
         if (string.IsNullOrWhiteSpace(UiTheme)) UiTheme = "meitou";
-        if (HudLayout is not null) foreach (var dock in HudLayout.Docks.Values) dock.Normalize();
+        HudLayout?.Normalize();
         MetalRenderDivisor = MetalRenderDivisor is { } divisor ? Math.Clamp(divisor, 1, MetalRenderDivisorMax) : null;
         ModSettings ??= [];
         ModSettingPresets ??= [];
         AdoptedMods ??= [];
         SquadXp = float.IsFinite(SquadXp) ? Math.Clamp(SquadXp, MinXpRate, MaxXpRate) : 1;
         OthersXp = float.IsFinite(OthersXp) ? Math.Clamp(OthersXp, MinXpRate, MaxXpRate) : 1;
+        HealingRate = float.IsFinite(HealingRate) ? Math.Clamp(HealingRate, MinHealingRate, MaxHealingRate) : 1;
+        HighlightReach = Simulation.Player.PlayerSeat.ClampHighlightReach(HighlightReach);
+        PlayerTagRange = ClampPlayerTagRange(PlayerTagRange);
         SquadSkillXp = SkillXp.Kept(SquadSkillXp);
         MaxFactionSize = MaxFactionSize is { } faction ? Math.Clamp(faction, MinSquadLimit, MaxSquadLimit) : null;
         MaxSquadSize = MaxSquadSize is { } squad ? Math.Clamp(squad, MinSquadLimit, MaxSquadLimit) : null;

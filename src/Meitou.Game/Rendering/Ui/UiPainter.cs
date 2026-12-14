@@ -540,14 +540,15 @@ public sealed partial class UiPainter : IDisposable
     void PaintControl(UiControl c, int width, int height, Vector2 mouse, string? active, float minimumTextPixels, DebugOverlay.OverlayPass pass)
     {
         var b = c.Bounds;
-        string widgetState = c.Properties.GetValueOrDefault("State") ?? DefaultWidgetState(c, b, mouse, active);
+        string widgetState = c.Properties.GetValueOrDefault("State") ?? DefaultWidgetState(c, b, mouse);
+        bool selected = IsSelected(c, active);
         var clip = (c.Clip ?? new(0, 0, width, height)).Intersect(new(0, 0, width, height));
         if (b.Intersect(clip).Width <= 0 || b.Intersect(clip).Height <= 0) return;
         if (b.Width <= 0 || b.Height <= 0) return;
 
         if (c.Properties.GetValueOrDefault(CaptionOnlyProperty) == "true")
         {
-            PaintCaption(c, b, clip, widgetState, width, height, minimumTextPixels, pass);
+            PaintCaption(c, b, clip, widgetState, selected, width, height, minimumTextPixels, pass);
             return;
         }
 
@@ -559,11 +560,11 @@ public sealed partial class UiPainter : IDisposable
 
         PaintBackground(c, b, clip, mouse, active, width, height, pass);
         PaintImage(c, b, clip, width, height, pass);
-        PaintSkin(c, b, clip, widgetState, width, height, pass);
+        PaintSkin(c, b, clip, widgetState, selected, width, height, pass);
         if (c.Type == "Button" && c.Enabled && c.Action == active && c.ActiveColour is { } accent)
             _overlay.Rect(b.X + 4, b.Y + b.Height - 4, b.X + b.Width - 4, b.Y + b.Height - 2, accent);
         _overlay.Flush(width, height, clip, pass);
-        PaintCaption(c, b, clip, widgetState, width, height, minimumTextPixels, pass);
+        PaintCaption(c, b, clip, widgetState, selected, width, height, minimumTextPixels, pass);
     }
 
     /// <summary>
@@ -580,15 +581,23 @@ public sealed partial class UiPainter : IDisposable
     }
 
     /// <summary>
-    /// The state a control without a <c>State</c> property is in: disabled, pushed (the active action), highlighted (under the mouse) or normal.
+    /// The state a control without a <c>State</c> property is in: disabled, highlighted (under the mouse) or normal. The button of the active
+    /// action is selected (<see cref="IsSelected"/>), not pushed.
     /// </summary>
-    static string DefaultWidgetState(UiControl c, UiRect b, Vector2 mouse, string? active)
+    internal static string DefaultWidgetState(UiControl c, UiRect b, Vector2 mouse)
     {
         if (!c.Enabled) return "disabled";
-        if (active == c.Action && active is not null) return "pushed";
 
         return b.Contains(mouse.X, mouse.Y) && c.Action.Length > 0 ? "highlighted" : "normal";
     }
+
+    /// <summary>
+    /// Whether <paramref name="c"/> is in MyGUI's selected state, drawn with its skin's <c>*_checked</c> states: a toggled control
+    /// (<c>Checked</c>), or the button of the <paramref name="active"/> action. The original selects the current speed's button, lit
+    /// (<c>normal_checked</c>) rather than pushed (<c>docs/game/ui-screens.md</c>, HUD speed buttons).
+    /// </summary>
+    internal static bool IsSelected(UiControl c, string? active) =>
+        c.Properties.GetValueOrDefault("Checked") == "true" || active is not null && c.Action == active;
 
     /// <summary>
     /// A control's background colour (a button's active or hover colour, dimmed when disabled), recorded as opaque when it is.
@@ -726,16 +735,16 @@ public sealed partial class UiPainter : IDisposable
     float ClampedScale(int height) => Math.Clamp(height / 1080f, 0.5f, 1.5f) * InterfaceScale;
 
     /// <summary>
-    /// The skin's image parts in the widget's state (MyGUI's SubSkin, MainSkin and TileRect).
+    /// The skin's image parts in the widget's state (MyGUI's SubSkin, MainSkin and TileRect); <paramref name="on"/>: selected
+    /// (<see cref="IsSelected"/>).
     /// </summary>
-    void PaintSkin(UiControl c, UiRect b, UiRect clip, string widgetState, int width, int height, DebugOverlay.OverlayPass pass)
+    void PaintSkin(UiControl c, UiRect b, UiRect clip, string widgetState, bool on, int width, int height, DebugOverlay.OverlayPass pass)
     {
         if (_resources.Skins.TryGetValue(c.Skin, out var skin) && Textures.TryGetOwnedTexture(skin.Texture, out var atlas))
         {
             Textures.TryGetMask(skin.Texture, out var atlasMask);
 
-            // A toggled button (Checked) uses MyGUI's *_checked states, else looks pushed.
-            bool on = c.Properties.GetValueOrDefault("Checked") == "true";
+            // A selected control uses MyGUI's *_checked states, else looks pushed.
             string state = on ? widgetState + "_checked" : widgetState;
             // A skin's pieces are fixed pixels in the files; Kenshi's MyGUI scales them when it loads the skin (ScaleManager: offsets floored,
             // sizes and the skin's size ceiled), so borders and radio buttons keep their size against the layout on a 4K screen (#495).
@@ -817,9 +826,9 @@ public sealed partial class UiPainter : IDisposable
     }
 
     /// <summary>
-    /// The caption: its font and size, the edit caret and selection, then its lines.
+    /// The caption: its font and size, the edit caret and selection, then its lines; <paramref name="on"/>: selected (<see cref="IsSelected"/>).
     /// </summary>
-    void PaintCaption(UiControl c, UiRect b, UiRect clip, string widgetState, int width, int height, float minimumTextPixels,
+    void PaintCaption(UiControl c, UiRect b, UiRect clip, string widgetState, bool on, int width, int height, float minimumTextPixels,
         DebugOverlay.OverlayPass pass)
     {
         bool focused = c.Properties.GetValueOrDefault("Focused") == "true";
@@ -835,8 +844,8 @@ public sealed partial class UiPainter : IDisposable
         string fontName = c.Properties.GetValueOrDefault("FontName") ?? TemplateFont(c.Skin) ?? "Kenshi_StandardFont_Medium";
         var font = CaptionFont(fontName);
 
-        // A toggled button's caption takes the skin's *_checked colour too (the editor's selected tab is brighter).
-        string textState = c.Properties.GetValueOrDefault("Checked") == "true" ? widgetState + "_checked" : widgetState;
+        // A selected control's caption takes the skin's *_checked colour too (the editor's selected tab is brighter).
+        string textState = on ? widgetState + "_checked" : widgetState;
         var textColour = MyGuiColours.Text(_resources, c, textState, c.Enabled ? DebugOverlay.TextColour : new(0.45f, 0.43f, 0.38f, 1));
         textColour.W *= Alpha(c.Properties);
         font.Target = _overlay.Target;
@@ -944,7 +953,7 @@ public sealed partial class UiPainter : IDisposable
         float space = Math.Max(0, textArea.Height - font.LineHeight * scale * lineCount);
         return -scrolled + textArea.Y
             + (align.Contains("Bottom", StringComparison.Ordinal) ? space
-                : HasWord(align, "Center", "VCenter") ? HalfSpace(space, original)
+                : UiTextLayout.HasAlignWord(align, "Center", "VCenter") ? HalfSpace(space, original)
                 : 0);
     }
 
@@ -963,7 +972,7 @@ public sealed partial class UiPainter : IDisposable
     /// Whether <paramref name="c"/> draws the text of an editable box: either an <c>EditBox</c> itself (without <c>SkipCaption</c>) or a
     /// template's client part carrying an <c>EditBox</c>'s caption (<c>EditCaption</c>).
     /// </summary>
-    static bool IsEditCaption(UiControl c) =>
+    internal static bool IsEditCaption(UiControl c) =>
         c.Type == "EditBox" && c.Properties.GetValueOrDefault("SkipCaption") != "true"
         || c.Properties.GetValueOrDefault("EditCaption") == "true";
 
@@ -982,7 +991,7 @@ public sealed partial class UiPainter : IDisposable
         if (laid.Lines.Count == 1 && !wrap)
         {
             string line = laid.Lines[0];
-            float origin = LineLeft(textArea, laid.Widths[0], align);
+            float origin = UiTextLayout.LineLeft(textArea, laid.Widths[0], align);
             if (length > 0)
             {
                 float start = origin + font.MeasureText(line[..Math.Min(selection, line.Length)], scale);
@@ -1010,7 +1019,7 @@ public sealed partial class UiPainter : IDisposable
             var (endLine, endCol) = IndexToLineCol(map, Math.Min(selection + length, laid.Text.Length));
             for (int l = startLine; l <= endLine; l++)
             {
-                float origin = LineLeft(textArea, laid.Widths[l], align);
+                float origin = UiTextLayout.LineLeft(textArea, laid.Widths[l], align);
                 int from = l == startLine ? startCol : 0;
                 int to = l == endLine ? endCol : laid.Lines[l].Length;
                 float x0 = origin + font.MeasureText(laid.Lines[l][..from], scale);
@@ -1024,7 +1033,8 @@ public sealed partial class UiPainter : IDisposable
 
         if (blink)
         {
-            float caretX = LineLeft(textArea, laid.Widths[caretLine], align) + font.MeasureText(laid.Lines[caretLine][..caretCol], scale);
+            float caretLeft = UiTextLayout.LineLeft(textArea, laid.Widths[caretLine], align);
+            float caretX = caretLeft + font.MeasureText(laid.Lines[caretLine][..caretCol], scale);
             float caretY = y + caretLine * lineHeight;
             _overlay.Rect(caretX, caretY, caretX + 1, caretY + lineHeight, frame.TextColour);
         }
@@ -1032,14 +1042,6 @@ public sealed partial class UiPainter : IDisposable
         _overlay.Flush(frame.Width, frame.Height, frame.TextClip, frame.Pass);
         return y;
     }
-
-    /// <summary>
-    /// A line's left edge in the text box, aligned by <paramref name="align"/> (left, centre or right).
-    /// </summary>
-    static float LineLeft(UiRect textArea, float textWidth, string align) =>
-        textArea.X + (align.Contains("Right", StringComparison.Ordinal) ? textArea.Width - textWidth
-            : HasWord(align, "Center", "HCenter") ? (textArea.Width - textWidth) / 2
-            : 0);
 
     /// <summary>
     /// The caption's lines, those in the clip drawn (shadowed when asked, in their colour runs).
@@ -1053,7 +1055,7 @@ public sealed partial class UiPainter : IDisposable
         {
             string line = lines[lineIndex];
             float textWidth = laid.Widths[lineIndex];
-            float x = LineLeft(frame.TextArea, textWidth, align);
+            float x = UiTextLayout.LineLeft(frame.TextArea, textWidth, align);
             if (new UiRect(x, y, textWidth, font.LineHeight * scale).Intersect(frame.TextClip).Width > 0)
             {
                 if (c.Properties.GetValueOrDefault("TextShadow") == "true") font.TextScaled(line, x + 1, y + 1, new(0, 0, 0, textColour.W), scale);
@@ -1207,17 +1209,6 @@ public sealed partial class UiPainter : IDisposable
     }
 
     /// <summary>
-    /// Whether the space-separated <paramref name="align"/> holds the word <paramref name="a"/> or <paramref name="b"/>.
-    /// </summary>
-    static bool HasWord(string align, string a, string b)
-    {
-        var text = align.AsSpan();
-        foreach (var range in text.Split(' '))
-            if (text[range] is var word && (word.SequenceEqual(a) || word.SequenceEqual(b))) return true;
-        return false;
-    }
-
-    /// <summary>
     /// A control's <c>Alpha</c> property, clamped to 0..1; 1 when it is missing or not a number.
     /// </summary>
     static float Alpha(IReadOnlyDictionary<string, string> properties) =>
@@ -1291,7 +1282,7 @@ public sealed partial class UiPainter : IDisposable
             ? 0
             : Math.Clamp((int)MathF.Floor((p.Y - edit.TopY) / MathF.Max(1f, edit.LineHeight)), 0, edit.Lines.Count - 1);
         string line = edit.Lines[lineIndex];
-        float x = LineLeft(edit.TextArea, edit.Widths[lineIndex], edit.Align);
+        float x = UiTextLayout.LineLeft(edit.TextArea, edit.Widths[lineIndex], edit.Align);
         int best = 0;
         float distance = MathF.Abs(p.X - x);
         for (int k = 1; k <= line.Length; k++)

@@ -2,6 +2,7 @@ using System.Numerics;
 using Meitou.Data.Gameplay.Ai;
 using Meitou.Simulation.Construction;
 using Meitou.Simulation.Items;
+using Meitou.Simulation.Towns;
 
 namespace Meitou.Simulation.Production;
 
@@ -69,15 +70,19 @@ public sealed partial class ProductionSystem
 
     /// <summary>
     /// An operator's take of its machine's output (row 92): a full one (with <paramref name="autoHaul"/> any) only when some storage or machine
-    /// takes it, and only as much as that target wants (<see cref="TakeCount"/>); without one the machine stays full. True when any moved.
+    /// takes it, and only as much as that target wants (<see cref="TakeCount"/>); without one the machine stays full, unless the operator carries
+    /// it (<see cref="CarriesUnstored"/>: all of it that fits, and it works on). True when any moved.
     /// </summary>
     bool TakeFullOutput(World world, CharacterCold cold, Inventory inv, Vector3 at, BuildSite site, Machine m, bool autoHaul)
     {
         if (m.Output is not { Count: > 0 } output || !(output.Full || autoHaul)) return false;
-        if (_items.Create(output.Recipe.Item, 1) is not { } unit || StorageFor(world, site, unit, cold, at) is not { } target) return false;
+        if (_items.Create(output.Recipe.Item, 1) is not { } unit) return false;
 
         int before = output.Count;
-        TakeOutput(m, unit.Record, TakeCount(world, cold, at, m, unit, target, before), inv);
+        var target = StorageFor(world, site, unit, cold, at);
+        if (target is not null) TakeOutput(m, unit.Record, TakeCount(world, cold, at, m, unit, target, before), inv);
+        else if (!autoHaul && CarriesUnstored(world, cold, unit)) TakeOutput(m, unit.Record, before, inv);
+
         return output.Count != before;
     }
 
@@ -598,7 +603,7 @@ public sealed partial class ProductionSystem
             : StoragePriority.Forbidden;
         bool Made(BuildSite s, Machine m) => !m.Data.IsStorage && Fetchable(s, m) && (OutputHolds(m, record) || BenchOffers(m, record));
 
-        return BestStore(world, from.Position, IsStore, Stored) ?? NearestSite(world, from.Position, float.MaxValue, IsMaker, Made);
+        return BestStore(world, fetcher, from.Position, IsStore, Stored) ?? NearestSite(world, fetcher, from.Position, float.MaxValue, IsMaker, Made);
     }
 
     /// <summary>
@@ -643,11 +648,12 @@ public sealed partial class ProductionSystem
     }
 
     /// <summary>
-    /// The storage finder's owner test (<c>FUN_14059acd0</c>, <b>Verified</b>): a storage of the character's own faction, or, for one of the player's
-    /// side (<c>FUN_140856bc0</c>: the player's faction, or a squad whose AI contract the player's faction runs), of the player's faction.
+    /// The storage finder's owner test (<c>FUN_14059acd0</c>, <b>Verified</b>): a storage of the character's own faction, or, for one with a human
+    /// faction (<c>FUN_140856bc0</c>, <see cref="Player.PlayerRoster.WithWhom"/>), of that faction.
     /// </summary>
     static bool StoresFor(World world, CharacterCold by, BuildSite storage) =>
-        storage.Owner == by.Faction || storage.Owner == world.Player.Faction && world.Player.Faction >= 0 && Ai.DecisionSystem.Decides(by);
+        storage.Owner == by.Faction
+        || world.Players.IsHuman(storage.Owner) && world.Players.WithWhom(world, by)?.Index == storage.Owner;
 
     /// <summary>
     /// Whether two points are within the squared 3D distance the original's storage and fill finders take in the default ROAM_FAR range mode
@@ -668,7 +674,7 @@ public sealed partial class ProductionSystem
     {
         if (!Enum.IsDefined(set.Level) || !Enum.IsDefined(set.Use)) return;
         if (world.Machines.Find(set.Site) is not { Data.IsStorage: true, Storage: not null } storage) return;
-        if (Site(world, set.Site) is not { Complete: true } site || site.Owner != world.Player.Faction) return;
+        if (Site(world, set.Site) is not { Complete: true } site || site.Owner != world.Players.FactionIndexOf(set)) return;
 
         world.Machines.SetPriority(storage, set.Use, set.Level);
     }

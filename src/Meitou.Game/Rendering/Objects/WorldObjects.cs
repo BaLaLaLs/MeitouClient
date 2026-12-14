@@ -37,6 +37,13 @@ sealed class ZoneObjects
     /// The hulls of gateway buildings: hit by the audio's indoor ray like any interior mask, but no room (<see cref="InteriorVolume.IsGateway"/>).
     /// </summary>
     public List<InteriorVolume> GateHulls { get; } = [];
+
+    /// <summary>
+    /// The volumes of the zone's destroyed buildings, floors on their destroyed collision: no room (no interior view), only the building a build
+    /// ghost stands in (the original finds that by the interior trigger whatever the building's state, docs/game/buildings-production.md
+    /// "Building in a building").
+    /// </summary>
+    public List<InteriorVolume> Ruins { get; } = [];
 }
 
 /// <summary>
@@ -298,6 +305,12 @@ sealed class WorldObjects : IDisposable
     }
 
     /// <summary>
+    /// Whether the level data laid out at load holds a building of <paramref name="key"/> in <paramref name="zone"/> (a runtime placement of that key
+    /// stands in its place: the level editor moved it).
+    /// </summary>
+    internal bool IsFixed(ZoneCoordinate zone, string key) => _buildingsByZone.GetValueOrDefault(zone)?.Any(b => b.Key == key) == true;
+
+    /// <summary>
     /// The level-data buildings of a zone that are not cleared.
     /// </summary>
     IEnumerable<BuildingPlacement> FixedIn(ZoneCoordinate zone)
@@ -431,7 +444,7 @@ sealed class WorldObjects : IDisposable
         foreach (var b in Levels.Buildings())
         {
             if (b.Position == Vector3.Zero || Database.Find(b.BuildingId) is not { } record) continue;
-            var state = b.StateId is not null && Levels.Zones.TryGetValue(b.Zone, out var zoneDb) ? zoneDb.Find(b.StateId) : null;
+            var state = b.StateId is not null && Levels.Zones.TryGetValue(b.StateZone ?? b.Zone, out var zoneDb) ? zoneDb.Find(b.StateId) : null;
             if (state is not null && state.GetBool("destroyed")) continue;
             bool incomplete = state is not null && state.Bools.TryGetValue("is complete", out bool complete) && !complete;
             bool sounds = !incomplete && record.GetReferences("sounds").Count > 0;
@@ -473,7 +486,7 @@ sealed class WorldObjects : IDisposable
         foreach (var b in Levels.Buildings())
         {
             if (b.Position == Vector3.Zero || Database.Find(b.BuildingId) is not { } record) continue;
-            var state = b.StateId is not null && Levels.Zones.TryGetValue(b.Zone, out var zoneDb) ? zoneDb.Find(b.StateId) : null;
+            var state = b.StateId is not null && Levels.Zones.TryGetValue(b.StateZone ?? b.Zone, out var zoneDb) ? zoneDb.Find(b.StateId) : null;
             if (state is not null && state.Bools.TryGetValue("is complete", out bool complete) && !complete) continue;
             float y = b.WorldY ?? map.HeightAt(b.Position.X, b.Position.Z) + b.Position.Y;
             var position = new Vector3(b.Position.X, y, b.Position.Z);
@@ -562,12 +575,11 @@ sealed class WorldObjects : IDisposable
         var buildingState = new BuildingState(isDestroyed, townMaterial) { WithInterior = !isDestroyed, Identity = b.Key };
         var parts = WorldObjectLayout.Building(Database, record, b.InstanceId, layAt, b.Rotation, buildingState);
 
-        // A destroyed building gets no interior view (game: the per-frame interior driver skips it).
+        // A destroyed building gets no interior view (game: the per-frame interior driver skips it), only a ruin's volume.
         float ground = map.HeightAt(b.Position.X, b.Position.Z);
-        var interior = isDestroyed
-            ? null
-            : InteriorVolume.For(Database, record, b.Key, position, b.Rotation, _interiorCollisions!, gateways: true, ground: ground);
-        if (interior is not null) (interior.IsGateway ? result.GateHulls : result.Interiors).Add(interior);
+        var interior = InteriorVolume.For(Database, record, b.Key, position, b.Rotation, _interiorCollisions!,
+            gateways: !isDestroyed, ground: ground, destroyed: isDestroyed);
+        if (interior is not null) (isDestroyed ? result.Ruins : interior.IsGateway ? result.GateHulls : result.Interiors).Add(interior);
 
         // Resource buildings ("is foliage", no parts) are drawn by the foliage system as a FOLIAGE_MESH naming them as "building type".
         if (parts.Count == 0 && record.GetBool("is foliage")) Interlocked.Increment(ref _foliage);

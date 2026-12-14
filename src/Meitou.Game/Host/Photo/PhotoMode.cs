@@ -5,6 +5,7 @@ using Meitou.Game.Host.Cameras;
 using Meitou.Game.Host.Input;
 using Meitou.Game.Rendering.Frame;
 using Meitou.Game.Rendering.Post;
+using Meitou.Game.Ui;
 using Meitou.Simulation;
 
 namespace Meitou.Game.Host.Photo;
@@ -104,6 +105,11 @@ sealed class PhotoMode
     /// The characters' speech bubbles are drawn (hidden on entering: a picture is of the scene).
     /// </summary>
     bool _dialogue;
+
+    /// <summary>
+    /// Large trees within the fade distance of the camera fade out round the middle of the view (off by default in photo mode).
+    /// </summary>
+    bool _nearTreeFade;
 
     /// <summary>
     /// Metres each side of the focus that are wholly sharp (several figures at different distances in focus at a wide aperture).
@@ -224,7 +230,7 @@ sealed class PhotoMode
     /// <summary>
     /// The transform gizmo over the chosen light or character.
     /// </summary>
-    public PhotoGizmo Gizmo { get; } = new();
+    public TransformGizmo Gizmo { get; } = new();
 
     /// <summary>
     /// What the gizmo acts on now: the chosen light on the Light tab, the chosen character on the Pose tab; null elsewhere or with the panel hidden.
@@ -382,7 +388,7 @@ sealed class PhotoMode
         (_dof, _autoFocus, _focusMetres, _aperture, _exposureStops) = (_entryDof, true, 10, _entryAperture, 0);
         UseGameTime();
         (Grid, Frame, _pictureSize) = (PhotoGrid.Thirds, PhotoFrame.Off, 0);
-        (_dialogue, _gameSpeed, _sharpZone, _focusSpot) = (false, 1, 0, new Vector2(0.5f));
+        (_dialogue, _nearTreeFade, _gameSpeed, _sharpZone, _focusSpot) = (false, false, 1, 0, new Vector2(0.5f));
         (_filter, _filterStrength, _saturation, _contrast, _temperature, _tint) = (FilterLook.None, 1, 1, 1, 0, 0);
         Lights.Clear();
         _controls.FlySpeed = 300;
@@ -424,6 +430,8 @@ sealed class PhotoMode
             Choices: ["screen", "x2", "x3"], Group: PictureGroup),
         new("speed", "Fly speed", 0.5f, 3000, () => _controls.FlySpeed / 10, v => _controls.FlySpeed = Math.Clamp(v * 10, PhotoControls.MinSpeed,
             PhotoControls.MaxSpeed), v => $"{v:0.#} m/s", Log: true, Group: CameraGroup),
+        new("nearfade", "Near tree fade", 0, 1, () => _nearTreeFade ? 1 : 0, v => _nearTreeFade = v >= 0.5f, v => v >= 0.5f ? "on" : "off",
+            Choices: ["off", "on"], Group: CameraGroup),
         new("live", "Simulation", 0, 1, () => Running ? 1 : 0, SetLive, v => v >= 0.5f ? "running" : "paused", Choices: ["paused", "running"],
             Group: TimeGroup),
         new("gamespeed", "Game speed", MinGameSpeed, MaxGameSpeed, () => _gameSpeed, SetGameSpeed, v => $"x{v:0.##}", Log: true, Group: TimeGroup),
@@ -658,6 +666,7 @@ sealed class PhotoMode
         (_host.PhotoHour, _host.PhotoLook) = (null, false);
         _host.Player.SpeechBubbles.Hidden = false;
         _host.Gpu.MarkersHidden = false;
+        if (_host.ActiveFoliage is { } foliage) foliage.NearFade.PhotoActive = false;
         (options.PhotoFilter, options.VignetteAspect, _host.Gpu.PhotoLights) = (null, 0, []);
         Poses.Clear();
         Lights.Clear();
@@ -712,6 +721,7 @@ sealed class PhotoMode
         _controls.LookScale = MathF.Tan(camera.FieldOfView * 0.5f) / MathF.Tan(Data.World.KenshiCamera.FieldOfView * 0.5f);
         _host.AgentChannel.InterfaceHidden = true;
         _host.Gpu.MarkersHidden = true;
+        if (_host.ActiveFoliage is { } foliage) foliage.NearFade.PhotoActive = _nearTreeFade;
     }
 
     #endregion
@@ -728,10 +738,10 @@ sealed class PhotoMode
     /// panel, Enter and F8 take the picture, PageUp and PageDown set the lens, V levels the roll, the camera's keys go on to the free camera and the
     /// rest are dropped (no order, load or window opens under it). False when the key is not for photo mode.
     /// </summary>
-    public bool KeyDown(Key key, bool escape = false)
+    public bool KeyDown(Key key, bool escape = false, KeyModifiers held = KeyModifiers.None)
     {
         var bindings = _host.Session.Bindings;
-        bool toggle = bindings.Get(InputAction.TogglePhotoMode).Contains(Binding.Of(key));
+        bool toggle = bindings.Matches(InputAction.TogglePhotoMode, key, held);
         if (!Active) return toggle && Enter();
 
         if (Naming is not null)
@@ -753,13 +763,13 @@ sealed class PhotoMode
         }
 
         if (toggle || escape) Leave();
-        else if (bindings.Get(InputAction.ToggleInterface).Contains(Binding.Of(key))) PanelShown = !PanelShown;
-        else if (key == Key.Enter || bindings.Get(InputAction.Screenshot).Contains(Binding.Of(key))) TakePicture();
+        else if (bindings.Matches(InputAction.ToggleInterface, key, held)) PanelShown = !PanelShown;
+        else if (key == Key.Enter || bindings.Matches(InputAction.Screenshot, key, held)) TakePicture();
         else if (key is Key.PageUp or Key.PageDown) StepLens(key == Key.PageUp ? -2.5f : 2.5f);
         else if (key == Key.V) _host.Session.Camera.Free.Roll = 0;
         else if (key is Key.Tab or Key.H) PanelShown = !PanelShown;
         else if (key == Key.G) Grid = (PhotoGrid)(((int)Grid + 1) % 5);
-        else if (bindings.Get(InputAction.Pause).Contains(Binding.Of(key))) SetLive(Running ? 0 : 1);
+        else if (bindings.Matches(InputAction.Pause, key, held)) SetLive(Running ? 0 : 1);
         else if (FliesCamera(key)) _host.Session.Input.SetKey(key, true);
         return true;
     }

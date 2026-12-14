@@ -7,6 +7,66 @@ msgstr ""
 "Language: ko_KR\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+msgid "Syncing mods"
+msgstr "모드 동기화 중"
+
+msgid "Asking Steam to download {1} Workshop item(s). The game restarts to join once they are installed."
+msgstr "Steam에 워크숍 아이템 {1}개의 다운로드를 요청하는 중입니다. 설치가 끝나면 게임이 다시 시작되어 접속합니다."
+
+msgid "Could not sync: {1}"
+msgstr "동기화하지 못했습니다: {1}"
+
+msgid "These are not the server's copies after the download: {1}"
+msgstr "다운로드 후에도 다음 항목이 서버의 사본과 일치하지 않습니다: {1}"
+
+msgid "Mods differ from the server's"
+msgstr "모드가 서버와 다릅니다"
+
+msgid "Sync from Steam Workshop and join"
+msgstr "Steam 워크숍에서 동기화하고 접속"
+
+msgid "Use the server's mods and join"
+msgstr "서버의 모드를 사용하고 접속"
+
+msgid "{1} runs other mods than you. To join, these must match:"
+msgstr "{1}은(는) 당신과 다른 모드를 사용합니다. 접속하려면 다음이 일치해야 합니다:"
+
+msgid "And {1} more."
+msgstr "그 외 {1}개."
+
+msgid "Steam Workshop items are fetched through Steam only. Install these yourself: {1}"
+msgstr "Steam 워크숍 아이템은 Steam을 통해서만 받습니다. 다음은 직접 설치하세요: {1}"
+
+msgid "{1} (code mod: it runs programs on your computer)"
+msgstr "{1} (코드 모드: 컴퓨터에서 프로그램을 실행합니다)"
+
+msgid "The server runs another version of the game ({1}, you run {2})."
+msgstr "서버가 다른 버전의 게임을 실행 중입니다({1}, 사용자는 {2})."
+
+msgid "{1}: the server has {2}, you have {3}"
+msgstr "{1}: 서버는 {2}, 사용자는 {3}"
+
+msgid "Code mods changed the game data differently."
+msgstr "코드 모드가 게임 데이터를 다르게 변경했습니다."
+
+msgid "Missing: {1}"
+msgstr "없음: {1}"
+
+msgid "Not on the server: {1}"
+msgstr "서버에 없음: {1}"
+
+msgid "Out of date: {1}"
+msgstr "오래됨: {1}"
+
+msgid "The load order is different."
+msgstr "로드 순서가 다릅니다."
+
+msgid "Steam's library was not found: {1}"
+msgstr "Steam 라이브러리를 찾을 수 없습니다: {1}"
+
+msgid "Steam is still downloading the items. Try again in a moment."
+msgstr "Steam이 아직 아이템을 다운로드하는 중입니다. 잠시 후 다시 시도하세요."
+
 msgid " (Vulkan loader missing)"
 msgstr " (Vulkan 로더 없음)"
 
@@ -1506,6 +1566,12 @@ msgstr "분대에서 멀리 떨어진 곳에서 만난 적대 분대는 전력�
 msgid "Hot and dry"
 msgstr "덥고 건조"
 
+msgid "Highlight range"
+msgstr "하이라이트 범위"
+
+msgid "How far from the camera's focus holding the Highlight key outlines characters, so it still helps when zoomed out. A longer range outlines more characters at once and can lower the frame rate, most in crowded towns."
+msgstr "하이라이트 키를 누르고 있을 때 카메라 초점에서 얼마나 먼 캐릭터까지 윤곽선을 그릴지 정합니다. 축소한 상태에서도 쓸 수 있게 해 줍니다. 범위가 넓을수록 한 번에 더 많은 캐릭터에 윤곽선을 그리며, 특히 붐비는 마을에서 프레임 속도가 떨어질 수 있습니다."
+
 msgid "Hover outline"
 msgstr "마우스 오버 윤곽선"
 
@@ -1674,8 +1740,29 @@ msgstr "{1} 설치"
 msgid "Installed"
 msgstr "설치됨"
 
-msgid "Installed · Play"
-msgstr "설치됨 · 플레이"
+msgid "Installed - Play"
+msgstr "설치됨 - 플레이"
+
+msgid "Nightly"
+msgstr "나이틀리"
+
+msgid "Stable"
+msgstr "안정판"
+
+msgid "Latest nightly"
+msgstr "최신 나이틀리"
+
+msgid "Latest stable"
+msgstr "최신 안정판"
+
+msgid "No stable release yet."
+msgstr "아직 안정판 릴리스가 없습니다."
+
+msgid "No nightly build yet."
+msgstr "아직 나이틀리 빌드가 없습니다."
+
+msgid "Tick Nightly builds beside Play to list the nightly builds."
+msgstr "플레이 옆의 나이틀리 빌드를 체크하면 나이틀리 빌드가 목록에 표시됩니다."
 
 msgid "Installing"
 msgstr "설치 중"
@@ -1953,6 +2040,15 @@ msgstr "메인 메뉴 장면 전환"
 msgid "Main menu style"
 msgstr "메인 메뉴 스타일"
 
+msgid "Main menu scene"
+msgstr "메인 메뉴 장면"
+
+msgid "The world scene behind the Meitou main menu: the default view, or where your squad was in the save Continue loads (the nearest of the title's views, else one in its region, else the default). Takes effect at the next start."
+msgstr "Meitou 메인 메뉴 뒤의 월드 장면: 기본 풍경, 또는 '계속'이 불러오는 저장에서 분대가 있던 곳(가장 가까운 타이틀 화면 풍경, 없으면 그 지역의 풍경, 없으면 기본값). 다음 실행부터 적용됩니다."
+
+msgid "Where you left off"
+msgstr "마지막으로 있던 곳"
+
 msgid "Main menu transition speed"
 msgstr "메인 메뉴 전환 속도"
 
@@ -2127,6 +2223,9 @@ msgstr "자동 저장 사이의 일시 정지하지 않은 플레이 시간(분)
 msgid "Mod Warning"
 msgstr "모드 경고"
 
+msgid "Mod folder '{1}' is skipped: Kenshi loads mods/<name>/<name>.mod, and it holds {2}. Rename the folder to the .mod file's name."
+msgstr "모드 폴더 '{1}'을(를) 건너뜁니다. Kenshi는 mods/<이름>/<이름>.mod를 불러오는데, 이 폴더에는 {2}이(가) 있습니다. 폴더 이름을 .mod 파일 이름으로 바꾸세요."
+
 msgid "Mod list saved: {1} enabled."
 msgstr "모드 목록 저장됨: {1}개 활성화."
 
@@ -2198,6 +2297,12 @@ msgstr "없음"
 
 msgid "Near tree fade"
 msgstr "가까운 나무 흐리기"
+
+msgid "Near tree fade distance"
+msgstr "가까운 나무 흐리기 거리"
+
+msgid "Near tree fade distance (m)"
+msgstr "가까운 나무 흐리기 거리 (m)"
 
 msgid "Needs a bench of tech level {1,num}"
 msgstr "기술 수준 {1,num} 작업대 필요"
@@ -3024,6 +3129,12 @@ msgstr "어깨"
 msgid "Show names"
 msgstr "이름 표시"
 
+msgid "Player tag range"
+msgstr "플레이어 태그 범위"
+
+msgid "How far horizontally from your characters other players' overhead name tags show in multiplayer. Off hides them."
+msgstr "멀티플레이에서 내 캐릭터로부터 수평 거리 얼마까지 다른 플레이어의 머리 위 이름표를 표시할지 정합니다. 끄면 숨깁니다."
+
 msgid "Show only the mods whose name or author holds this text"
 msgstr "이름이나 작성자에 이 텍스트가 있는 모드만 표시"
 
@@ -3523,8 +3634,11 @@ msgstr "레이 트레이싱 풀 그림자"
 msgid "Traced sun shadows"
 msgstr "레이 트레이싱 태양 그림자"
 
-msgid "Trees close to the camera fade out round the middle of the view (not in the free camera). Off: as the original."
-msgstr "카메라 가까이의 나무가 화면 가운데쯤에서 흐려져 사라집니다(자유 카메라 제외). 끔: 원작대로."
+msgid "How far from the camera large trees fade out round the middle of the view."
+msgstr "카메라에서 얼마나 떨어진 큰 나무까지 화면 가운데쯤에서 흐려져 사라질지 설정합니다."
+
+msgid "Trees within the fade distance of the camera fade out round the middle of the view (off by default in photo mode). Off: as the original."
+msgstr "카메라에서 흐리기 거리 안에 있는 나무가 화면 가운데쯤에서 흐려져 사라집니다(포토 모드에서는 기본 끔). 끔: 원작대로."
 
 msgid "Turn"
 msgstr "회전"
@@ -5376,6 +5490,7 @@ msgstr "벤치마크가 중단되었습니다."
 #. machine-translated
 msgid "{1} squad(s) given their own squad AI options by a mod that is not loaded follow yours again."
 msgstr "로드되지 않은 모드가 자체 분대 AI 옵션을 준 분대 {1}개가 다시 당신의 옵션을 따릅니다."
+
 msgid "Unavailable menu rows"
 msgstr "사용할 수 없는 메뉴 항목"
 
@@ -5787,6 +5902,7 @@ msgstr "모니터 {1}: {2}"
 #. machine-translated
 msgid "The monitor the game starts and goes full screen on. Automatic: the one its window is on (on Wayland, the first monitor)."
 msgstr "게임이 시작되고 전체 화면이 되는 모니터입니다. 자동: 창이 있는 모니터(Wayland에서는 첫 번째 모니터)."
+
 msgid "Put priority:"
 msgstr "넣기 우선순위:"
 
@@ -7216,6 +7332,372 @@ msgstr "배치된 가구 삭제"
 msgid "Days"
 msgstr "일차"
 
+msgid "Only the server's host can do this."
+msgstr "서버 호스트만 할 수 있습니다."
+
+msgid "Clans are only available while every player has a faction of their own."
+msgstr "클랜은 모든 플레이어가 각자 자신의 세력을 가진 동안에만 사용할 수 있습니다."
+
+msgid "The host's seat keeps its faction."
+msgstr "호스트의 자리는 자신의 세력에 머뭅니다."
+
+msgid "Select characters of your faction to found a clan with."
+msgstr "클랜을 세우려면 자신의 세력 캐릭터를 선택하세요."
+
+msgid "A faction named {1} exists already."
+msgstr "{1}(이)라는 이름의 세력이 이미 있습니다."
+
+msgid "{1} founded the clan {2}."
+msgstr "{1}이(가) 클랜 {2}을(를) 세웠습니다."
+
+msgid "{1} left to found the clan {2}."
+msgstr "{1}이(가) 클랜 {2}을(를) 세우기 위해 떠났습니다."
+
+msgid "You are the only player of your faction. Found a clan with some of its characters instead."
+msgstr "당신은 자신의 세력의 유일한 플레이어입니다. 대신 일부 캐릭터로 클랜을 세우세요."
+
+msgid "There is no such player to invite."
+msgstr "초대할 수 있는 해당 플레이어가 없습니다."
+
+msgid "{1} cannot join your faction."
+msgstr "{1}은(는) 당신의 세력에 가입할 수 없습니다."
+
+msgid "Invited {1} to play {2}."
+msgstr "{1}을(를) {2}에서 플레이하도록 초대했습니다."
+
+msgid "{1} invited you to play {2}."
+msgstr "{1}이(가) 당신을 {2}에서 플레이하도록 초대했습니다."
+
+msgid "There is no invitation to accept."
+msgstr "수락할 초대가 없습니다."
+
+msgid "The invitation is no longer open."
+msgstr "이 초대는 더 이상 유효하지 않습니다."
+
+msgid "{1} joined {2}."
+msgstr "{1}이(가) {2}에 가입했습니다."
+
+msgid "{1}'s Faction"
+msgstr "{1}의 세력"
+
+msgid "Not every character could join {1}."
+msgstr "일부 캐릭터는 {1}에 가입하지 못했습니다."
+
+msgid "Characters another player of your faction has selected stay behind."
+msgstr "같은 세력의 다른 플레이어가 선택한 캐릭터는 남습니다."
+
+msgid "Player {1}"
+msgstr "플레이어 {1}"
+
+msgid "---Clan---"
+msgstr "---클랜---"
+
+msgid "Clan"
+msgstr "클랜"
+
+msgid "CLAN"
+msgstr "클랜"
+
+msgid "Search faction or player..."
+msgstr "세력 또는 플레이어 검색..."
+
+msgid "Your faction"
+msgstr "당신의 세력"
+
+msgid "Players"
+msgstr "플레이어"
+
+msgid "Clans need the free clans mode."
+msgstr "클랜은 자유 클랜 모드가 필요합니다."
+
+msgid "Clan name"
+msgstr "클랜 이름"
+
+msgid "Found clan"
+msgstr "클랜 세우기"
+
+msgid "Leave faction"
+msgstr "세력 떠나기"
+
+msgid "Accept"
+msgstr "수락"
+
+msgid "Decline"
+msgstr "거절"
+
+msgid "Invite"
+msgstr "초대"
+
+msgid "Invited"
+msgstr "초대함"
+
+msgid "Bring selected characters"
+msgstr "선택한 캐릭터 데려가기"
+
+msgid "---Invitations---"
+msgstr "---초대---"
+
+msgid "---Invite a player---"
+msgstr "---플레이어 초대---"
+
+msgid "No player matches the search."
+msgstr "검색과 일치하는 플레이어가 없습니다."
+
+msgid "{1} more: search to find them."
+msgstr "{1}명 더: 검색해서 찾으세요."
+
+msgid "Invite to Faction"
+msgstr "세력에 초대"
+
+msgid "Invite {1} to Faction"
+msgstr "{1}님을 세력에 초대"
+
+msgid "Search player or faction..."
+msgstr "플레이어 또는 세력 검색..."
+
+msgid "Found a clan of the selected characters and play it."
+msgstr "선택한 캐릭터로 클랜을 세우고 그 클랜으로 플레이합니다."
+
+msgid "Leave this faction and found a clan of the selected characters."
+msgstr "이 세력을 떠나 선택한 캐릭터로 클랜을 세웁니다."
+
+msgid "Play this faction from now on, with the selected characters if ticked."
+msgstr "지금부터 이 세력으로 플레이합니다. 체크하면 선택한 캐릭터도 데려갑니다."
+
+msgid "Join links"
+msgstr "참가 링크"
+
+msgid "Open meitou://join/ links (from a friend, Discord or a web page) in Meitou: it starts the game and joins."
+msgstr "meitou://join/ 링크(친구, Discord, 웹 페이지 등)를 Meitou에서 엽니다. 게임을 시작하고 참가합니다."
+
+msgid "meitou://join/ links open in Meitou, which starts the game and joins."
+msgstr "meitou://join/ 링크는 Meitou에서 열리며, 게임을 시작하고 참가합니다."
+
+msgid "Register"
+msgstr "등록"
+
+msgid "Unregister"
+msgstr "등록 해제"
+
+msgid "Join links now open in Meitou."
+msgstr "이제 참가 링크가 Meitou에서 열립니다."
+
+msgid "Join links no longer open in Meitou."
+msgstr "이제 참가 링크가 Meitou에서 열리지 않습니다."
+
+msgid "Could not change the join link handler: {1}"
+msgstr "참가 링크 처리기를 변경할 수 없습니다: {1}"
+
+msgid "Invite link"
+msgstr "초대 링크"
+
+msgid "Copy the link of the game you are hosting now. Friends who open it join your game."
+msgstr "지금 호스팅 중인 게임의 링크를 복사합니다. 링크를 연 친구가 내 게임에 참가합니다."
+
+msgid "Copy invite link"
+msgstr "초대 링크 복사"
+
+msgid "No game is hosting right now."
+msgstr "지금 호스팅 중인 게임이 없습니다."
+
+msgid "Copied the invite link {1}."
+msgstr "초대 링크 {1}을(를) 복사했습니다."
+
+msgid " Joining {1}."
+msgstr " {1}에 참가하는 중입니다."
+
+msgid "That join link is not valid, so no game was started."
+msgstr "참가 링크가 올바르지 않아 게임을 시작하지 않았습니다."
+
+msgid "{1} (host)"
+msgstr "{1} (호스트)"
+
+msgid "{1} ms"
+msgstr "{1} ms"
+
+msgid "Address"
+msgstr "주소"
+
+msgid "An address (host:port), an invite link or a +connect text."
+msgstr "주소(호스트:포트), 초대 링크 또는 +connect 텍스트."
+
+msgid "away"
+msgstr "자리 비움"
+
+msgid "disconnected"
+msgstr "연결 끊김"
+
+msgid "[{1}] {2}"
+msgstr "[{1}] {2}"
+
+msgid "Connection"
+msgstr "연결"
+
+msgid "Could not join the game: {1}"
+msgstr "게임에 참가할 수 없습니다: {1}"
+
+msgid "Connecting to {1}..."
+msgstr "{1}에 연결하는 중..."
+
+msgid "Another join or a load is still running."
+msgstr "다른 참가 또는 불러오기가 아직 진행 중입니다."
+
+msgid "Join a friend's game"
+msgstr "친구의 게임에 참가"
+
+msgid "Leave the game in play to join {1}? Unsaved progress will be lost."
+msgstr "진행 중인 게임을 떠나 {1}에 참가하시겠습니까? 저장하지 않은 진행 상황은 사라집니다."
+
+msgid "Leave the game in play to join {1}? The server saves the game and stops, and the other players are disconnected."
+msgstr "진행 중인 게임을 떠나 {1}에 참가하시겠습니까? 서버가 게임을 저장한 뒤 종료되며, 다른 플레이어들의 연결이 끊깁니다."
+
+msgid "Connection lost"
+msgstr "연결 끊김"
+
+msgid "The connection to the server was lost: {1}. Joining it again, attempt {2} of {3}..."
+msgstr "서버와의 연결이 끊겼습니다: {1}. 다시 참가하는 중, {3}회 중 {2}번째 시도..."
+
+msgid "Hosted game {1}"
+msgstr "호스트한 게임 {1}"
+
+msgid "The server saves the game and stops, and the other players are disconnected."
+msgstr "서버가 게임을 저장한 뒤 종료되며, 다른 플레이어들의 연결이 끊깁니다."
+
+msgid "Are you sure you want to exit? The server saves the game and stops, and the other players are disconnected."
+msgstr "정말 종료하시겠습니까? 서버가 게임을 저장한 뒤 종료되며, 다른 플레이어들의 연결이 끊깁니다."
+
+msgid "Return to the main menu or quit the game? The server saves the game and stops, and the other players are disconnected."
+msgstr "메인 메뉴로 돌아가거나 게임을 종료하시겠습니까? 서버가 게임을 저장한 뒤 종료되며, 다른 플레이어들의 연결이 끊깁니다."
+
+msgid "The connection to the server ended: {1}"
+msgstr "서버와의 연결이 끊어졌습니다: {1}"
+
+msgid "Game to host"
+msgstr "호스트할 게임"
+
+msgid "Host menu"
+msgstr "호스트 메뉴"
+
+msgid "Joined"
+msgstr "참가함"
+
+msgid "Loading the save: the players join the loaded world."
+msgstr "저장 파일을 불러오는 중: 플레이어가 불러온 세계에 참가합니다."
+
+msgid "Mode"
+msgstr "모드"
+
+msgid "Multiplayer"
+msgstr "멀티플레이어"
+
+msgid "MULTIPLAYER"
+msgstr "멀티플레이어"
+
+msgid "Ping"
+msgstr "핑"
+
+msgid "Player"
+msgstr "플레이어"
+
+msgid "Port"
+msgstr "포트"
+
+msgid "Recent servers"
+msgstr "최근 서버"
+
+msgid "Save name"
+msgstr "저장 이름"
+
+msgid "Saves"
+msgstr "저장 파일"
+
+msgid "Saving the game."
+msgstr "게임을 저장하는 중입니다."
+
+msgid "Server address"
+msgstr "서버 주소"
+
+msgid "Starting the game..."
+msgstr "게임을 시작하는 중..."
+
+msgid "Starting the server: loading the world ({1} s)..."
+msgstr "서버를 시작하는 중: 세계를 불러오고 있습니다({1}초)..."
+
+msgid "That is not an address. Use host:port, an invite link or a +connect text."
+msgstr "주소가 아닙니다. 호스트:포트, 초대 링크 또는 +connect 텍스트를 사용하세요."
+
+msgid "That name cannot be used."
+msgstr "그 이름은 사용할 수 없습니다."
+
+msgid "That player is not connected."
+msgstr "그 플레이어는 연결되어 있지 않습니다."
+
+msgid "The game could not be started again."
+msgstr "게임을 다시 시작할 수 없었습니다."
+
+msgid "The name has 1 to 64 characters and no control characters."
+msgstr "이름은 1~64자이며 제어 문자를 포함할 수 없습니다."
+
+msgid "The players' mode is set."
+msgstr "플레이어 모드를 설정했습니다."
+
+msgid "The player was kicked."
+msgstr "플레이어를 추방했습니다."
+
+msgid "The port is a number from 1 to 65535."
+msgstr "포트는 1~65535 사이의 숫자입니다."
+
+msgid "There is no such save."
+msgstr "그런 저장 파일이 없습니다."
+
+msgid "The request could not be sent."
+msgstr "요청을 보낼 수 없었습니다."
+
+msgid "The server did not start listening in time."
+msgstr "서버가 제때 연결 대기를 시작하지 않았습니다."
+
+msgid "The server is busy saving or loading."
+msgstr "서버가 저장 또는 불러오기 중입니다."
+
+msgid "The server stopped with exit code {1}; server.log says why."
+msgstr "서버가 종료 코드 {1}(으)로 중지되었습니다. 이유는 server.log에 있습니다."
+
+msgid "Your name"
+msgstr "내 이름"
+
+msgid "Load this save for every player? Unsaved progress will be lost."
+msgstr "이 저장 파일을 모든 플레이어에게 불러올까요? 저장하지 않은 진행 상황은 사라집니다."
+
+msgid "Debug: admin login"
+msgstr "디버그: 관리자 로그인"
+
+msgid "Admin"
+msgstr "관리자"
+
+msgid "Admin password"
+msgstr "관리자 비밀번호"
+
+msgid "Type the password   Enter log in   Esc/{1} close"
+msgstr "비밀번호 입력   Enter 로그인   Esc/{1} 닫기"
+
+msgid "Type the server's admin password."
+msgstr "서버의 관리자 비밀번호를 입력하세요."
+
+msgid "Logging in..."
+msgstr "로그인 중..."
+
+msgid "The connection to the server is down."
+msgstr "서버와의 연결이 끊겼습니다."
+
+msgid "Wrong password."
+msgstr "비밀번호가 틀렸습니다."
+
+msgid "This server has no admin password: nobody can log in."
+msgstr "이 서버에는 관리자 비밀번호가 없습니다. 아무도 로그인할 수 없습니다."
+
+msgid "Too many wrong passwords: try again in a few minutes."
+msgstr "잘못된 비밀번호가 너무 많습니다. 몇 분 후에 다시 시도하세요."
+
 msgid "Shop restock clears all containers"
 msgstr "상점 재입고 시 모든 보관함 비우기"
 
@@ -7312,9 +7794,6 @@ msgstr "가능한 연구가 없습니다"
 msgid "No research queued. Double-click an available parchment node or use Queue Research."
 msgstr "예약된 연구가 없습니다. 연구 가능한 양피지 노드를 더블클릭하거나 연구 예약을 누르세요."
 
-msgid "Player"
-msgstr "플레이어"
-
 msgid "Queue"
 msgstr "대기열"
 
@@ -7410,3 +7889,1781 @@ msgstr "아이템 품질 테두리"
 
 msgid "Colors item borders with a subtle inward glow based on weapon and armor quality."
 msgstr "무기와 방어구 품질에 따라 아이템 테두리와 안쪽에 은은한 색상을 표시합니다."
+
+msgid "Custom start"
+msgstr "사용자 지정 시작"
+
+msgid "Your own squad, cash, town and gear"
+msgstr "분대, 자금, 마을, 장비를 직접 선택"
+
+msgid "Start setup"
+msgstr "시작 설정"
+
+msgid "World settings"
+msgstr "월드 설정"
+
+msgid "Start town"
+msgstr "시작 마을"
+
+msgid "Random friendly town"
+msgstr "무작위 우호 마을"
+
+msgid "As rolled"
+msgstr "무작위 그대로"
+
+msgid "Search..."
+msgstr "검색..."
+
+msgid "Every character wears the chosen gear in place of what they rolled for that slot."
+msgstr "모든 캐릭터가 해당 슬롯에 무작위로 정해진 장비 대신 선택한 장비를 착용합니다."
+
+msgid "Move selected:"
+msgstr "선택 항목 이동:"
+
+msgid "Move up 10 positions"
+msgstr "위로 10칸 이동"
+
+msgid "Move up 1 position"
+msgstr "위로 1칸 이동"
+
+msgid "Move down 1 position"
+msgstr "아래로 1칸 이동"
+
+msgid "Move down 10 positions"
+msgstr "아래로 10칸 이동"
+
+msgid "Meitou version"
+msgstr "Meitou 버전"
+
+msgid "Squad size"
+msgstr "분대 인원"
+
+msgid "Cats"
+msgstr "캣"
+
+msgid "Play time"
+msgstr "플레이 시간"
+
+msgid "{1} h {2} m"
+msgstr "{1}시간 {2}분"
+
+msgid "{1}x"
+msgstr "{1}배속"
+
+msgid "Bar colours: Paper"
+msgstr "바 색상: 종이"
+
+msgid "Bar colours: Colour"
+msgstr "바 색상: 컬러"
+
+msgid "The Left Inspector's health bars: the game's paper bars, or flat colours (green flesh, blue robotic limbs, amber hunger)."
+msgstr "왼쪽 인스펙터의 체력 바: 게임의 종이 바 또는 단색(생체는 초록, 로봇 팔다리는 파랑, 배고픔은 호박색)."
+
+msgid "Unconscious below {1}, dead at {2}."
+msgstr "{1} 미만에서 기절, {2}에서 사망."
+
+msgid "Vital part. Knocked out when hit below 0, down for good below {1}, dead at {2}."
+msgstr "급소. 0 미만에서 공격받으면 기절, {1} 미만이면 일어나지 못함, {2}에서 사망."
+
+msgid "If damaged or lost, may prevent certain actions."
+msgstr "손상되거나 잃으면 일부 행동을 할 수 없을 수 있습니다."
+
+msgid "If damaged, may slow running or prevent standing."
+msgstr "손상되면 달리기가 느려지거나 서 있지 못할 수 있습니다."
+
+msgid "Robot limb."
+msgstr "로봇 팔다리."
+
+msgid "Not fatal. Can be cut off below {1}."
+msgstr "치명적이지 않습니다. {1} 미만에서 절단될 수 있습니다."
+
+msgid "Not fatal."
+msgstr "치명적이지 않습니다."
+
+msgid "Stat penalty below {1}, passes out below {2}, starves at 0."
+msgstr "{1} 미만에서 능력치 감소, {2} 미만에서 기절, 0에서 굶어 죽음."
+
+msgid "Stat penalty below {1}, starves at 0."
+msgstr "{1} 미만에서 능력치 감소, 0에서 굶어 죽음."
+
+msgid "Remove mod"
+msgstr "모드 제거"
+
+msgid "Del"
+msgstr "Del"
+
+msgid "Remove this mod?"
+msgstr "이 모드를 제거할까요?"
+
+msgid "Remove {1} mods?"
+msgstr "모드 {1}개를 제거할까요?"
+
+msgid "Meitou asks Steam to unsubscribe from workshop mods; Steam then deletes their files."
+msgstr "Meitou가 Steam에 창작마당 모드의 구독 취소를 요청하고, 그다음 Steam이 파일을 삭제합니다."
+
+msgid "Local mods are deleted from Kenshi's mods folder."
+msgstr "로컬 모드는 Kenshi의 모드 폴더에서 삭제됩니다."
+
+msgid "Asking Steam to unsubscribe..."
+msgstr "Steam에 구독 취소를 요청하는 중..."
+
+msgid "Removed {1}."
+msgstr "{1}을(를) 제거했습니다."
+
+msgid "Removed {1} mods."
+msgstr "모드 {1}개를 제거했습니다."
+
+msgid "Could not remove"
+msgstr "제거하지 못했습니다"
+
+msgid "Wait for Steam to answer first."
+msgstr "먼저 Steam의 응답을 기다리세요."
+
+msgid "Meitou cannot ask Steam to unsubscribe here: unsubscribe on the mod's workshop page."
+msgstr "여기서는 Meitou가 Steam에 구독 취소를 요청할 수 없습니다. 모드의 창작마당 페이지에서 구독을 취소하세요."
+
+msgid "This mod is not in Kenshi's mods folder."
+msgstr "이 모드는 Kenshi의 모드 폴더에 없습니다."
+
+msgid "Unsubscribing could not be started."
+msgstr "구독 취소를 시작할 수 없습니다."
+
+msgid "Unsubscribing could not be started: {1}"
+msgstr "구독 취소를 시작할 수 없습니다: {1}"
+
+msgid "Unsubscribing ended unexpectedly (exit code {1})."
+msgstr "구독 취소가 예기치 않게 끝났습니다(종료 코드 {1})."
+
+msgid "Unable to complete action: {1}"
+msgstr "행동을 완료할 수 없습니다: {1}"
+
+msgid "The building is not finished."
+msgstr "건물이 완성되지 않았습니다."
+
+msgid "It is too far away."
+msgstr "너무 멉니다."
+
+msgid "No working arm."
+msgstr "쓸 수 있는 팔이 없습니다."
+
+msgid "It is broken."
+msgstr "고장 났습니다."
+
+msgid "Out of {1}."
+msgstr "{1}이(가) 떨어졌습니다."
+
+msgid "No room to carry {1}."
+msgstr "{1}을(를) 들 공간이 없습니다."
+
+msgid "Nowhere to store {1}."
+msgstr "{1}을(를) 보관할 곳이 없습니다."
+
+msgid "{1} storage is full."
+msgstr "{1} 저장고가 가득 찼습니다."
+
+msgid "Leftovers block an input."
+msgstr "남은 재료가 투입구를 막고 있습니다."
+
+msgid "There is no one to follow."
+msgstr "따라갈 대상이 없습니다."
+
+msgid "Paused by {1}"
+msgstr "일시 정지: {1}"
+
+msgid "Asked for by {1}"
+msgstr "요청: {1}"
+
+msgid "Speed forced by admin {1}"
+msgstr "관리자 {1}이(가) 속도를 고정함"
+
+msgid "Shift+click: force it for everyone (again to release)"
+msgstr "Shift+클릭: 모두에게 고정 (다시 누르면 해제)"
+
+msgid "Host game"
+msgstr "게임 호스트"
+
+msgid "Join game"
+msgstr "게임 참가"
+
+msgid "Co-op"
+msgstr "협동"
+
+msgid "Clans"
+msgstr "클랜"
+
+msgid "Host"
+msgstr "호스트"
+
+msgid "Join"
+msgstr "참가"
+
+msgid "No servers joined yet."
+msgstr "아직 참가한 서버가 없습니다."
+
+msgid "Joined {1}"
+msgstr "참가 {1}"
+
+msgid "Players who type it in the F10 menu may use the cheats. You are admin as the host."
+msgstr "F10 메뉴에서 입력한 플레이어는 치트를 사용할 수 있습니다. 호스트인 당신은 관리자입니다."
+
+msgid "Kick"
+msgstr "추방"
+
+msgid "Quick save"
+msgstr "빠른 저장"
+
+msgid "No saves yet."
+msgstr "아직 저장된 게임이 없습니다."
+
+msgid "Each player can found a clan of their own; the game runs at the slowest speed anyone votes for."
+msgstr "플레이어마다 자기 클랜을 세울 수 있습니다. 게임은 투표된 속도 중 가장 느린 속도로 진행됩니다."
+
+msgid "Everyone plays one faction; the game runs at the slowest speed anyone picks."
+msgstr "모두가 한 세력을 함께 플레이합니다. 게임은 누군가 고른 가장 느린 속도로 진행됩니다."
+
+msgid "Kick {1}? They cannot rejoin for 10 minutes."
+msgstr "{1}을(를) 추방할까요? 10분 동안 다시 참가할 수 없습니다."
+
+msgid "Allow"
+msgstr "허용"
+
+msgid "The player is on the allowlist."
+msgstr "플레이어가 허용 목록에 있습니다."
+
+msgid "The server's allowlist could not be written."
+msgstr "서버의 허용 목록을 기록할 수 없습니다."
+
+msgid "Add {1} to the allowlist? While the server has one, only the players on it can join."
+msgstr "{1}을(를) 허용 목록에 추가할까요? 서버에 허용 목록이 있는 동안에는 목록에 있는 플레이어만 참가할 수 있습니다."
+
+msgid "Give a faction"
+msgstr "세력 넘겨주기"
+
+msgid "Give"
+msgstr "넘겨주기"
+
+msgid "Give {1} to {2}? They play it from now on; the faction they play now keeps its characters."
+msgstr "{1}을(를) {2}에게 넘겨줄까요? 이제부터 그 세력으로 플레이하며, 지금 플레이하는 세력은 캐릭터를 그대로 유지합니다."
+
+msgid "The faction was given."
+msgstr "세력을 넘겨주었습니다."
+
+msgid "Kick, ban and mute players, add them to the allowlist or give one a faction."
+msgstr "플레이어를 추방, 차단, 음소거하거나 허용 목록에 추가하거나 세력을 넘겨줍니다."
+
+msgid "{1} · muted"
+msgstr "{1} · 음소거됨"
+
+msgid "Players ({1} online of {2})"
+msgstr "플레이어 ({2}명 중 {1}명 접속 중)"
+
+msgid "Select a player"
+msgstr "플레이어를 선택하세요"
+
+msgid "Ban"
+msgstr "차단"
+
+msgid "Kick (10 min)"
+msgstr "추방 (10분)"
+
+msgid "Unmute"
+msgstr "음소거 해제"
+
+msgid "Mute"
+msgstr "음소거"
+
+msgid "Reason"
+msgstr "사유"
+
+msgid "Give a faction: {1}"
+msgstr "세력 넘겨주기: {1}"
+
+msgid "Bans"
+msgstr "차단 목록"
+
+msgid "Unban"
+msgstr "차단 해제"
+
+msgid "No bans."
+msgstr "차단된 플레이어가 없습니다."
+
+msgid "no reason given"
+msgstr "사유 없음"
+
+msgid "{1} · {2} · by {3}"
+msgstr "{1} · {2} · {3} 처리"
+
+msgid "1 hour"
+msgstr "1시간"
+
+msgid "1 day"
+msgstr "1일"
+
+msgid "1 week"
+msgstr "1주"
+
+msgid "30 days"
+msgstr "30일"
+
+msgid "For good"
+msgstr "영구"
+
+msgid "Chat"
+msgstr "채팅"
+
+msgid "muted"
+msgstr "음소거됨"
+
+msgid "Ban for"
+msgstr "차단 기간"
+
+msgid "Until"
+msgstr "기한"
+
+msgid "Banned by"
+msgstr "처리자"
+
+msgid "for good"
+msgstr "영구"
+
+msgid "The player was kicked for 10 minutes."
+msgstr "플레이어를 10분 동안 추방했습니다."
+
+msgid "The player was banned."
+msgstr "플레이어를 차단했습니다."
+
+msgid "The ban was lifted."
+msgstr "차단을 해제했습니다."
+
+msgid "The player was muted."
+msgstr "플레이어를 음소거했습니다."
+
+msgid "The player can chat again."
+msgstr "플레이어가 다시 채팅할 수 있습니다."
+
+msgid "Global"
+msgstr "전체"
+
+msgid "Local"
+msgstr "근처"
+
+msgid "You are muted on this server."
+msgstr "이 서버에서 음소거되었습니다."
+
+msgid "Select one of your characters to speak in Local chat."
+msgstr "근처 채팅으로 말하려면 내 캐릭터 하나를 선택하세요."
+
+msgid "You are sending messages too fast."
+msgstr "메시지를 너무 빨리 보내고 있습니다."
+
+msgid "The message could not be sent."
+msgstr "메시지를 보낼 수 없습니다."
+
+msgid "No one named {1} has written in the chat."
+msgstr "{1}(이)라는 이름으로 채팅에 글을 쓴 사람이 없습니다."
+
+msgid "You ignore {1}."
+msgstr "{1}을(를) 무시합니다."
+
+msgid "You no longer ignore {1}."
+msgstr "더 이상 {1}을(를) 무시하지 않습니다."
+
+msgid "You do not ignore {1}."
+msgstr "{1}을(를) 무시하고 있지 않습니다."
+
+msgid "Ignored: {1}"
+msgstr "무시 중: {1}"
+
+msgid "You ignore no one."
+msgstr "아무도 무시하고 있지 않습니다."
+
+msgid "Enter sends, Tab changes the channel, Esc cancels."
+msgstr "Enter로 보내기, Tab으로 채널 변경, Esc로 취소."
+
+msgid "On a server: start typing a chat message (Enter sends it, Tab changes the channel, Esc cancels)."
+msgstr "서버에서: 채팅 메시지 입력 시작 (Enter로 보내기, Tab으로 채널 변경, Esc로 취소)."
+
+msgid "On a server: open or close the players window."
+msgstr "서버에서: 플레이어 창 열기/닫기."
+
+msgid "Only the server's host and its admins can do this."
+msgstr "서버 호스트와 관리자만 할 수 있습니다."
+
+msgid "Neither the host nor you yourself can be kicked, banned or muted."
+msgstr "호스트와 자기 자신은 추방, 차단, 음소거할 수 없습니다."
+
+msgid "The server's moderation file could not be read or written."
+msgstr "서버의 관리 파일을 읽거나 쓸 수 없습니다."
+
+msgid "That player is not banned or muted."
+msgstr "그 플레이어는 차단되거나 음소거되지 않았습니다."
+
+msgid "Ban {1} for good? They cannot rejoin until the ban is lifted."
+msgstr "{1}을(를) 영구 차단할까요? 차단이 해제될 때까지 다시 접속할 수 없습니다."
+
+msgid "Ban {1} for {2}? They cannot rejoin until the ban ends or is lifted."
+msgstr "{1}을(를) {2} 동안 차단할까요? 차단이 끝나거나 해제될 때까지 다시 접속할 수 없습니다."
+
+msgid "Lift the ban of {1}? They can join again at once."
+msgstr "{1}의 차단을 해제할까요? 바로 다시 접속할 수 있습니다."
+
+msgid "There is no other player faction to give it to."
+msgstr "넘겨줄 다른 플레이어 세력이 없습니다."
+
+msgid "Offered {1} to {2}."
+msgstr "{1}을(를) {2}에게 넘겨주겠다고 제안했습니다."
+
+msgid "{1} offers you {2}. Accept or decline on the Clan tab."
+msgstr "{1}이(가) {2}을(를) 넘겨주겠다고 제안합니다. 클랜 탭에서 수락하거나 거절하세요."
+
+msgid "There is no such offer to withdraw."
+msgstr "철회할 수 있는 제안이 없습니다."
+
+msgid "The offer of {1} was withdrawn."
+msgstr "{1}에 대한 제안이 철회되었습니다."
+
+msgid "There is no such offer to decline."
+msgstr "거절할 수 있는 제안이 없습니다."
+
+msgid "The offer of {1} was declined."
+msgstr "{1}에 대한 제안이 거절되었습니다."
+
+msgid "The offer is no longer open."
+msgstr "이 제안은 더 이상 유효하지 않습니다."
+
+msgid "The offer of {1} is void: the property changed."
+msgstr "{1}에 대한 제안이 무효가 되었습니다. 재산이 바뀌었습니다."
+
+msgid "{1} now belongs to {2}."
+msgstr "{1}은(는) 이제 {2}의 소유입니다."
+
+msgid "Your faction cannot give that away."
+msgstr "당신의 세력은 그것을 넘겨줄 수 없습니다."
+
+msgid "Give outpost:"
+msgstr "전초기지 넘겨주기:"
+
+msgid "Give house:"
+msgstr "집 넘겨주기:"
+
+msgid "Offered to {1}. Click to withdraw the offer."
+msgstr "{1}에게 제안했습니다. 클릭하면 제안을 철회합니다."
+
+msgid "Withdraw"
+msgstr "철회"
+
+msgid "Included: {1} buildings, {2} unfinished, {3} furniture, {4} storages holding {5} items, {6} worked rocks. Characters, squads, research and money stay with their faction."
+msgstr "포함: 건물 {1}개, 미완성 {2}개, 가구 {3}개, 물품 {5}개가 든 저장고 {4}개, 채굴 중인 바위 {6}개. 캐릭터, 분대, 연구, 돈은 원래 세력에 남습니다."
+
+msgid "Give {1} to {2}? A player of that faction has to accept the offer."
+msgstr "{1}을(를) {2}에게 넘겨주시겠습니까? 그 세력의 플레이어가 제안을 수락해야 합니다."
+
+msgid "Other faction"
+msgstr "다른 세력"
+
+msgid "Offer"
+msgstr "제안"
+
+msgid "---Property offers---"
+msgstr "---재산 제안---"
+
+msgid "The host gave this faction to {1}."
+msgstr "호스트가 이 세력을 {1}에게 넘겨주었습니다."
+
+msgid "{1} joined the game."
+msgstr "{1}이(가) 게임에 참가했습니다."
+
+msgid "{1} left the game."
+msgstr "{1}이(가) 게임을 떠났습니다."
+
+msgid "Multiplayer (experimental)"
+msgstr "멀티플레이어 (실험적)"
+
+msgid "MULTIPLAYER (EXPERIMENTAL)"
+msgstr "멀티플레이어 (실험적)"
+
+msgid "Multiplayer is experimental"
+msgstr "멀티플레이어는 실험적 기능입니다"
+
+msgid "Multiplayer is currently in development and will contain many issues.\n\nExpect desyncs, crashes, missing features and lost progress. Back up every save before you host it."
+msgstr "멀티플레이어는 현재 개발 중이며 많은 문제가 있습니다.\n\n동기화 오류, 충돌, 빠진 기능, 진행 상황 손실이 생길 수 있습니다. 호스트하기 전에 모든 저장 파일을 백업하세요."
+
+msgid "Click a placed building to move or rotate"
+msgstr "배치된 건물을 클릭하여 이동 또는 회전"
+
+msgid "Rotate"
+msgstr "회전"
+
+msgid "Delete placed building"
+msgstr "배치된 건물 삭제"
+
+msgid "Drag to pitch (X)"
+msgstr "드래그하여 피치 회전 (X)"
+
+msgid "Drag to roll (Z)"
+msgstr "드래그하여 롤 회전 (Z)"
+
+msgid "Max players"
+msgstr "최대 플레이어 수"
+
+msgid "No limit"
+msgstr "제한 없음"
+
+msgid "The player limit is a number from 0 (no limit) to {1}."
+msgstr "플레이어 수 제한은 0(제한 없음)부터 {1}까지의 숫자입니다."
+
+msgid "Offered peace to {1}."
+msgstr "{1}에 평화를 제안했습니다."
+
+msgid "There is no such player faction."
+msgstr "그런 플레이어 세력은 없습니다."
+
+msgid "You are already at war with {1}."
+msgstr "이미 {1}와(과) 전쟁 중입니다."
+
+msgid "You are not at war with {1}."
+msgstr "{1}와(과) 전쟁 중이 아닙니다."
+
+msgid "{1} and {2} made peace."
+msgstr "{1}와(과) {2}가 평화를 맺었습니다."
+
+msgid "{1} declared war on {2}."
+msgstr "{1}이(가) {2}에 전쟁을 선포했습니다."
+
+msgid "{1} declined peace with {2}."
+msgstr "{1}이(가) {2}와(과)의 평화를 거절했습니다."
+
+msgid "{1} offers peace. Accept or decline on the Faction tab."
+msgstr "{1}이(가) 평화를 제안합니다. 세력 탭에서 수락하거나 거절하세요."
+
+msgid "{1} withdrew its peace offer to {2}."
+msgstr "{1}이(가) {2}에 대한 평화 제안을 철회했습니다."
+
+msgid "Confirm war"
+msgstr "전쟁 확인"
+
+msgid "Declare war"
+msgstr "전쟁 선포"
+
+msgid "Declare war on this faction. Peace needs both sides to agree."
+msgstr "이 세력에 전쟁을 선포합니다. 평화는 양측의 동의가 필요합니다."
+
+msgid "At war"
+msgstr "전쟁 중"
+
+msgid "Accept peace"
+msgstr "평화 수락"
+
+msgid "Withdraw offer"
+msgstr "제안 철회"
+
+msgid "Offer peace"
+msgstr "평화 제안"
+
+msgid "Allied"
+msgstr "동맹"
+
+msgid "Hair style"
+msgstr "머리 모양"
+
+msgid "Hair saturation"
+msgstr "머리 채도"
+
+msgid "Hair brightness"
+msgstr "머리 명도"
+
+msgid "Restart"
+msgstr "다시 시작"
+
+msgid "Start a new clan? All your characters will die and leave corpses. The main faction and shared clans are spared."
+msgstr "새 클랜으로 시작하시겠습니까? 내 캐릭터가 모두 죽고 그 자리에 시체가 남습니다. 주 세력과 다른 플레이어와 함께하는 클랜에는 영향이 없습니다."
+
+msgid "Nobody is left in your faction. Start a new one?"
+msgstr "내 세력에 남은 사람이 없습니다. 새 세력을 시작하시겠습니까?"
+
+msgid "{1} and {2} are now at war."
+msgstr "{1}와(과) {2}이(가) 이제 전쟁 중입니다."
+
+msgid "Declared war on {1}. It starts when they declare war too."
+msgstr "{1}에 전쟁을 선포했습니다. 상대도 전쟁을 선포하면 시작됩니다."
+
+msgid "{1} declares war on you. Declare war back on the Faction tab to start it, or decline."
+msgstr "{1}이(가) 당신에게 전쟁을 선포합니다. 전쟁을 시작하려면 세력 탭에서 맞선포하고, 원하지 않으면 거절하세요."
+
+msgid "{1} withdrew its war declaration on {2}."
+msgstr "{1}이(가) {2}에 대한 전쟁 선포를 철회했습니다."
+
+msgid "{1} declined war with {2}."
+msgstr "{1}이(가) {2}와(과)의 전쟁을 거절했습니다."
+
+msgid "Mutual war is on: a war starts only when both factions declare it, and factions not at war cannot attack or rob each other."
+msgstr "상호 전쟁 켬: 두 세력이 모두 선포해야 전쟁이 시작되며, 전쟁 중이 아닌 세력끼리는 서로 공격하거나 훔칠 수 없습니다."
+
+msgid "Mutual war is off: a faction may declare war alone."
+msgstr "상호 전쟁 끔: 한 세력이 단독으로 전쟁을 선포할 수 있습니다."
+
+msgid "Mutual war"
+msgstr "상호 전쟁"
+
+msgid "Mutual war is set."
+msgstr "상호 전쟁이 설정되었습니다."
+
+msgid "Off"
+msgstr "끔"
+
+msgid "A war needs both factions to declare it; factions not at war cannot attack or rob each other."
+msgstr "전쟁은 두 세력이 모두 선포해야 합니다. 전쟁 중이 아닌 세력끼리는 서로 공격하거나 훔칠 수 없습니다."
+
+msgid "Withdraw war"
+msgstr "전쟁 선포 철회"
+
+msgid "Declare war back"
+msgstr "맞선포"
+
+msgid "Declare war on this faction. The war starts when they declare it too."
+msgstr "이 세력에 전쟁을 선포합니다. 상대도 선포하면 전쟁이 시작됩니다."
+
+msgid "{1} is carried by {2}"
+msgstr "{1}을(를) {2}이(가) 옮기는 중"
+
+msgid "Get dropped"
+msgstr "내려놓게 하기"
+
+msgid "Have the carrier put this character down. Factions not at war cannot keep each other's characters."
+msgstr "운반자가 이 캐릭터를 내려놓게 합니다. 전쟁 중이 아닌 세력은 서로의 캐릭터를 붙잡아 둘 수 없습니다."
+
+msgid "Search chat..."
+msgstr "채팅 검색..."
+
+msgid "No chat messages yet"
+msgstr "아직 채팅 메시지가 없습니다"
+
+msgid "Blueprints stay where they lie. Right-click one to learn it."
+msgstr "설계도는 놓인 자리에 남습니다. 오른쪽 클릭으로 습득하세요."
+
+msgid "---Members---"
+msgstr "---구성원---"
+
+msgid "A player"
+msgstr "한 플레이어"
+
+msgid "CONTROL"
+msgstr "통제"
+
+msgid "Choose which players of your faction may control this squad."
+msgstr "이 분대를 통제할 수 있는 세력의 플레이어를 고릅니다."
+
+msgid "Control:"
+msgstr "통제:"
+
+msgid "Demote"
+msgstr "강등"
+
+msgid "Leader"
+msgstr "지도자"
+
+msgid "Leaders only"
+msgstr "지도자만"
+
+msgid "Leave"
+msgstr "탈퇴"
+
+msgid "Let {1} control this squad."
+msgstr "{1}에게 이 분대의 통제를 허락합니다."
+
+msgid "Make this player a leader: leaders can declare war."
+msgstr "이 플레이어를 지도자로 만듭니다. 지도자는 전쟁을 선포할 수 있습니다."
+
+msgid "Make this player a member again: they can no longer declare war."
+msgstr "이 플레이어를 다시 구성원으로 만듭니다. 더 이상 전쟁을 선포할 수 없습니다."
+
+msgid "Member"
+msgstr "구성원"
+
+msgid "Only the owner of your faction can do that."
+msgstr "세력의 소유자만 할 수 있습니다."
+
+msgid "Only your faction's leaders can declare war."
+msgstr "세력의 지도자만 전쟁을 선포할 수 있습니다."
+
+msgid "Owner"
+msgstr "소유자"
+
+msgid "Promote"
+msgstr "승격"
+
+msgid "That player is not another member of your faction."
+msgstr "그 플레이어는 당신 세력의 다른 구성원이 아닙니다."
+
+msgid "That squad is not your faction's."
+msgstr "그 분대는 당신 세력의 것이 아닙니다."
+
+msgid "The faction's owner has not let you control this squad."
+msgstr "세력의 소유자가 이 분대의 통제를 허락하지 않았습니다."
+
+msgid "You do not control that squad."
+msgstr "당신은 그 분대를 통제하지 않습니다."
+
+msgid "nobody. Select the characters to take with you first."
+msgstr "아무도 없습니다. 먼저 데려갈 캐릭터를 선택하세요."
+
+msgid "{1} is no longer a leader of the faction."
+msgstr "{1}은(는) 더 이상 세력의 지도자가 아닙니다."
+
+msgid "{1} is now a leader of the faction."
+msgstr "{1}이(가) 이제 세력의 지도자입니다."
+
+msgid "{1} now owns the faction."
+msgstr "{1}이(가) 이제 세력의 소유자입니다."
+
+msgid "{1}: may control"
+msgstr "{1}: 통제 가능"
+
+msgid "{1}: may not control"
+msgstr "{1}: 통제 불가"
+
+msgid "Are you sure you want to exit the faction?\nYou will take: {1}"
+msgstr "정말 세력을 탈퇴하시겠습니까?\n데려갈 캐릭터: {1}"
+
+msgid "Healing rate"
+msgstr "치유 속도"
+
+msgid "How fast every character recovers: treated wounds heal, stun wears off and lost blood comes back this many times faster (the game: 1x). Bleeding, untreated wounds and repair beds are unchanged."
+msgstr "모든 캐릭터가 회복하는 속도: 치료한 상처가 낫고, 기절이 풀리고, 잃은 피가 이 배수만큼 빨리 돌아옵니다(게임: 1x). 출혈, 치료하지 않은 상처, 수리 침대는 그대로입니다."
+
+msgid "Message of the day"
+msgstr "오늘의 메시지"
+
+msgid "PvP zone: {1}"
+msgstr "PvP 구역: {1}"
+
+msgid "Characters standing in the PvP zone may attack and rob each other without a war, and doing so starts none."
+msgstr "PvP 구역에 서 있는 캐릭터들은 전쟁 없이도 서로 공격하고 약탈할 수 있으며, 그렇게 해도 전쟁이 시작되지 않습니다."
+
+msgid "Nobody can claim that."
+msgstr "아무도 그것을 차지할 수 없습니다."
+
+msgid "A character of your faction must be near it to claim it."
+msgstr "차지하려면 당신 세력의 캐릭터가 근처에 있어야 합니다."
+
+msgid "{1} claimed {2}."
+msgstr "{1}이(가) {2}을(를) 차지했습니다."
+
+msgid "The clan {1} is no more. What it owned lies abandoned for anyone to claim."
+msgstr "클랜 {1}이(가) 사라졌습니다. 그 소유물은 버려졌으며 누구나 차지할 수 있습니다."
+
+msgid "Abandoned by a clan nobody is left in. Claim it for your faction: a character of yours must be near it."
+msgstr "아무도 남지 않은 클랜이 버린 것입니다. 당신의 세력으로 차지하십시오: 당신의 캐릭터가 근처에 있어야 합니다."
+
+msgid "Abandoned:"
+msgstr "버려짐:"
+
+msgid "Claim"
+msgstr "차지하기"
+
+msgid "Trade"
+msgstr "거래"
+
+msgid "Buy"
+msgstr "구매"
+
+msgid "Sell"
+msgstr "판매"
+
+msgid "Buy order"
+msgstr "구매 주문"
+
+
+msgid "Add to offer"
+msgstr "제안에 추가"
+
+msgid "Set"
+msgstr "설정"
+
+msgid "Characters"
+msgstr "캐릭터"
+
+msgid "Property"
+msgstr "부동산"
+
+msgid "Item"
+msgstr "아이템"
+
+msgid "You give"
+msgstr "내 제안"
+
+msgid "{1} gives"
+msgstr "{1}의 제안"
+
+msgid "Accepted"
+msgstr "수락됨"
+
+msgid "Not ready"
+msgstr "준비 안 됨"
+
+msgid "Waiting"
+msgstr "대기 중"
+
+msgid "Nothing offered yet."
+msgstr "아직 제안된 항목이 없습니다."
+
+msgid "Select characters to offer them or their items."
+msgstr "캐릭터나 소지품을 제안하려면 캐릭터를 선택하세요."
+
+msgid "Both factions must accept to complete the trade. Any change resets approval."
+msgstr "거래를 완료하려면 양 세력이 모두 수락해야 합니다. 내용을 변경하면 수락이 초기화됩니다."
+
+msgid "Shop counter"
+msgstr "상점 카운터"
+
+msgid "Shop: Open"
+msgstr "상점: 영업 중"
+
+msgid "Shop: Closed"
+msgstr "상점: 닫힘"
+
+msgid "Configure items"
+msgstr "품목 설정"
+
+msgid "Price"
+msgstr "가격"
+
+msgid "Quantity"
+msgstr "수량"
+
+msgid "Active listings"
+msgstr "활성 목록"
+
+msgid "For sale"
+msgstr "판매 중"
+
+msgid "Buy orders"
+msgstr "구매 주문"
+
+msgid "No active listings."
+msgstr "활성화된 목록이 없습니다."
+
+msgid "Nothing for sale."
+msgstr "판매 중인 품목이 없습니다."
+
+msgid "This shop is closed."
+msgstr "이 상점은 닫혀 있습니다."
+
+msgid "No buy orders."
+msgstr "구매 주문이 없습니다."
+
+msgid "You can sell"
+msgstr "판매 가능"
+
+msgid "Place goods in the counter or select a character carrying items."
+msgstr "카운터에 물건을 두거나 아이템을 가진 캐릭터를 선택하세요."
+
+msgid "Restock in:"
+msgstr "재입고까지:"
+
+msgid "Refills in:"
+msgstr "다시 채워지기까지:"
+
+msgid "Items left inside are removed."
+msgstr "안에 남겨둔 아이템은 제거됩니다."
+
+msgid "Set username"
+msgstr "사용자 이름 설정"
+
+msgid "Choose a username for multiplayer."
+msgstr "멀티플레이에서 사용할 사용자 이름을 입력하세요."
+
+msgid "Faction colour"
+msgstr "세력 색상"
+
+msgid "Primary"
+msgstr "주 색상"
+
+msgid "Clear custom faction dye"
+msgstr "사용자 지정 세력 염료 초기화"
+
+msgid "Apply colour to faction uniforms"
+msgstr "세력 제복에 색상 적용"
+
+msgid "Drag to rotate preview"
+msgstr "드래그하여 미리보기 회전"
+
+msgid "Random NPC"
+msgstr "무작위 NPC"
+
+msgid "Roll a random NPC and outfit"
+msgstr "무작위 NPC와 복장 생성"
+
+msgid "Click to cycle preview item"
+msgstr "클릭하여 미리보기 아이템 변경"
+
+msgid "Next item"
+msgstr "다음 아이템"
+
+msgid "Preview another colourisable item"
+msgstr "다른 염색 가능 아이템 미리보기"
+
+msgid "Drag to adjust saturation and brightness"
+msgstr "드래그하여 채도와 명도 조정"
+
+msgid "Drag to adjust hue"
+msgstr "드래그하여 색조 조정"
+
+msgid "Server"
+msgstr "서버"
+
+msgid "Workers carry what no storage takes"
+msgstr "창고가 받지 않는 산출물도 작업자가 들고 있기"
+
+msgid "Faithful, as in the game: a worker stops at a full farm, mine or machine when no storage takes its output. Meitou: it carries the output and keeps working until its inventory is full."
+msgstr "Faithful(게임과 동일): 산출물을 받는 창고가 없으면 작업자는 가득 찬 농장, 광산, 기계 앞에서 멈춥니다. Meitou: 작업자가 산출물을 직접 들고 인벤토리가 가득 찰 때까지 계속 일합니다."
+
+msgid "Race"
+msgstr "종족"
+
+msgid "Sidearm"
+msgstr "보조 무기"
+
+msgid "Crossbow"
+msgstr "석궁"
+
+msgid "Cloth"
+msgstr "천"
+
+msgid "Character {1} of {2}"
+msgstr "캐릭터 {1} / {2}"
+
+
+msgid "{1} ({2}) has active buy orders."
+msgstr "{1}({2})에 활성 구매 주문이 있습니다."
+
+msgid "{1} ({2}) has items for sale and active buy orders."
+msgstr "{1}({2})에 판매 중인 물품과 활성 구매 주문이 있습니다."
+
+msgid "{1} ({2}) has items for sale."
+msgstr "{1}({2})에 판매 중인 물품이 있습니다."
+
+msgid "{1} and {2} are now allied."
+msgstr "{1}과(와) {2}이(가) 이제 동맹입니다."
+
+msgid "{1} declined an alliance with {2}."
+msgstr "{1}이(가) {2}과의 동맹을 거절했습니다."
+
+msgid "{1} ended the alliance with {2}."
+msgstr "{1}이(가) {2}과의 동맹을 종료했습니다."
+
+msgid "{1} more items: type to filter."
+msgstr "{1}개 더 있음: 입력하여 필터링하세요."
+
+msgid "{1} offers an alliance. Accept or decline on the Faction tab."
+msgstr "{1}이(가) 동맹을 제안합니다. 세력 탭에서 수락하거나 거절하세요."
+
+msgid "{1} orders across {2} outposts"
+msgstr "{2}개 전초기지에 {1}개 주문"
+
+msgid "{1} withdrew its alliance offer to {2}."
+msgstr "{1}이(가) {2}에 보낸 동맹 제안을 철회했습니다."
+
+msgid "+ Pin"
+msgstr "+ 핀"
+
+msgid "+{1} more orders"
+msgstr "+{1}개 주문 더 보기"
+
+msgid "Accept alliance"
+msgstr "동맹 수락"
+
+msgid "Accept this faction's alliance offer. Allies share allied outpost visibility and allied map pins."
+msgstr "이 세력의 동맹 제안을 수락합니다. 동맹은 동맹 전초기지 공개 및 동맹 지도 핀을 공유합니다."
+
+msgid "Add and configure items"
+msgstr "아이템 추가 및 설정"
+
+msgid "All items (Buy order)"
+msgstr "모든 아이템 (구매 주문)"
+
+msgid "Allies"
+msgstr "동맹"
+
+msgid "Allies only"
+msgstr "동맹만"
+
+msgid "Armour"
+msgstr "방어구"
+
+msgid "Bag"
+msgstr "가방"
+
+msgid "Break alliance"
+msgstr "동맹 파기"
+
+msgid "By:"
+msgstr "작성자:"
+
+msgid "Click anywhere on the map to place a pin (Right-click to cancel)"
+msgstr "지도 위를 클릭해 핀을 배치하세요 (우클릭으로 취소)"
+
+msgid "Controls whether everyone or only allied factions can see this outpost's location and shop orders in the Market tab."
+msgstr "시장 탭에서 이 전초기지의 위치와 상점 주문을 모두에게 공개할지 동맹 세력에게만 공개할지 설정합니다."
+
+msgid "Coords:"
+msgstr "좌표:"
+
+msgid "Edit"
+msgstr "편집"
+
+msgid "Edit map pin"
+msgstr "지도 핀 편집"
+
+msgid "End your alliance with this faction and return to neutral."
+msgstr "이 세력과의 동맹을 종료하고 중립 상태로 돌아갑니다."
+
+msgid "Everyone"
+msgstr "모두"
+
+msgid "In bag"
+msgstr "가방에 있음"
+
+msgid "In counter & bags"
+msgstr "카운터 및 가방"
+
+msgid "Limb"
+msgstr "의수/의족"
+
+msgid "Location: X {1}, Z {2}. Toggle map pin for {3}."
+msgstr "위치: X {1}, Z {2}. {3}의 지도 핀을 전환합니다."
+
+msgid "Make peace with {1} before offering an alliance."
+msgstr "동맹을 제안하기 전에 {1}과(와) 평화를 맺으세요."
+
+msgid "Map pin"
+msgstr "지도 핀"
+
+msgid "Map pins"
+msgstr "지도 핀"
+
+msgid "Market"
+msgstr "시장"
+
+msgid "MARKET"
+msgstr "시장"
+
+msgid "Market visibility"
+msgstr "시장 공개 범위"
+
+msgid "My faction"
+msgstr "내 세력"
+
+msgid "New map pin"
+msgstr "새 지도 핀"
+
+msgid "No items match your search."
+msgstr "검색과 일치하는 아이템이 없습니다."
+
+msgid "No map pins yet. Click '+ Pin' or Shift-click the map to add one."
+msgstr "아직 지도 핀이 없습니다. '+ 핀'을 클릭하거나 지도를 Shift+클릭하여 추가하세요."
+
+msgid "No visible shop orders or listings right now. Open a Shop Counter at an outpost to list items or post buy orders."
+msgstr "현재 표시되는 상점 주문이나 판매 품목이 없습니다. 전초기지에서 상점 카운터를 열어 물품을 등록하거나 구매 주문을 올리세요."
+
+msgid "Offer alliance"
+msgstr "동맹 제안"
+
+msgid "Offer an alliance to this faction. Both sides must accept."
+msgstr "이 세력에 동맹을 제안합니다. 양측 모두 수락해야 합니다."
+
+msgid "Offered an alliance to {1}."
+msgstr "{1}에 동맹을 제안했습니다."
+
+msgid "Only me"
+msgstr "나만 보기"
+
+msgid "Only your faction's leaders can end an alliance."
+msgstr "세력 지도자만 동맹을 종료할 수 있습니다."
+
+msgid "Open the shop so visiting players can buy stocked goods and fill your buy orders."
+msgstr "상점을 열어 방문한 플레이어가 재고를 구매하고 구매 주문에 물품을 판매할 수 있게 합니다."
+
+msgid "out of stock"
+msgstr "재고 없음"
+
+msgid "Owner:"
+msgstr "소유자:"
+
+msgid "Pin"
+msgstr "고정"
+
+msgid "Pin and center the Map on {1}."
+msgstr "{1}에 핀을 고정하고 지도를 중심으로 맞춥니다."
+
+msgid "Pin name..."
+msgstr "핀 이름..."
+
+msgid "Pin on map"
+msgstr "지도에 고정"
+
+msgid "Pinned"
+msgstr "고정됨"
+
+msgid "Pinned markets"
+msgstr "고정된 시장"
+
+msgid "Pins"
+msgstr "핀"
+
+msgid "Pins ({1})"
+msgstr "핀 ({1})"
+
+msgid "Place a custom map pin (or Shift-click anywhere on the map)."
+msgstr "사용자 지정 지도 핀을 배치합니다 (또는 지도 어디든 Shift+클릭)."
+
+msgid "Place pin"
+msgstr "핀 배치"
+
+msgid "Post a buy order for {1} x {2} at c.{3} each."
+msgstr "{1} x {2}을(를) 개당 c.{3}에 구매 주문으로 등록합니다."
+
+msgid "Price / Qty"
+msgstr "가격 / 수량"
+
+msgid "Search any item to place a buy order..."
+msgstr "구매 주문할 아이템 검색..."
+
+msgid "Search item, outpost, or owner..."
+msgstr "아이템, 전초기지 또는 소유자 검색..."
+
+msgid "Sell {1} at c.{2} each from this counter's storage."
+msgstr "이 카운터 보관함의 {1}을(를) 개당 c.{2}에 판매합니다."
+
+msgid "Sells"
+msgstr "판매"
+
+msgid "Set a unit price above 0 first."
+msgstr "먼저 단가를 0보다 높게 설정하세요."
+
+msgid "Set sell"
+msgstr "판매 설정"
+
+msgid "Shared:"
+msgstr "공유:"
+
+msgid "Shift-click to pin | Right-click to move"
+msgstr "Shift+클릭: 핀 | 우클릭: 이동"
+
+msgid "To request any item: switch to 'All items (Buy order)' above and search."
+msgstr "원하는 아이템을 요청하려면 위의 '모든 아이템 (구매 주문)'으로 전환해 검색하세요."
+
+msgid "To sell goods: drop items into this counter's Storage window, then set a price here."
+msgstr "물품을 판매하려면 이 카운터의 보관함 창에 아이템을 넣은 뒤 여기에서 가격을 설정하세요."
+
+msgid "Type"
+msgstr "유형"
+
+msgid "Unit price"
+msgstr "단가"
+
+msgid "Unpin"
+msgstr "해제"
+
+msgid "Wants"
+msgstr "구매"
+
+msgid "Withdraw alliance"
+msgstr "동맹 제안 철회"
+
+msgid "x{1} stocked"
+msgstr "재고 x{1}"
+
+msgid "You are already allied with {1}."
+msgstr "이미 {1}과(와) 동맹 상태입니다."
+
+msgid "You are not allied with {1}."
+msgstr "{1}과(와) 동맹 상태가 아닙니다."
+
+msgid "You have reached the maximum number of map pins ({1})."
+msgstr "최대 지도 핀 개수({1})에 도달했습니다."
+
+msgid "Tier {1}: any one of"
+msgstr "티어 {1}: 다음 중 하나"
+
+msgid "Tier {1}: a gate and any one of"
+msgstr "티어 {1}: 관문과 다음 중 하나"
+
+msgid "Tier {1}: a gate and all of"
+msgstr "티어 {1}: 관문과 다음 모두"
+
+msgid "Gates"
+msgstr "관문"
+
+msgid "Buildings with rooms"
+msgstr "내부가 있는 건물"
+
+msgid "Turrets"
+msgstr "포탑"
+
+msgid "Research bench level"
+msgstr "연구대 레벨"
+
+msgid "Reached"
+msgstr "달성"
+
+msgid "Some raids only come for outposts of a high enough tier."
+msgstr "일부 습격은 티어가 충분히 높은 전초기지만 노립니다."
+
+msgid "This town's tier is worked out again when you leave build mode."
+msgstr "이 마을의 티어는 건설 모드를 나갈 때 다시 계산됩니다."
+
+msgid "Chat pings"
+msgstr "채팅 멘션 알림"
+
+msgid "A multiplayer chat message with @ and your name plays a sound and flashes the chat. Off, only an admin's still does."
+msgstr "멀티플레이 채팅에서 @와 당신의 이름이 들어간 메시지가 오면 소리가 나고 채팅창이 깜박입니다. 끄면 관리자의 메시지만 알립니다."
+
+msgid "No matching factions"
+msgstr "일치하는 세력이 없습니다"
+
+msgid "All factions"
+msgstr "모든 세력"
+
+msgid "Player factions"
+msgstr "플레이어 세력"
+
+msgid "No players currently seated."
+msgstr "현재 참여 중인 플레이어가 없습니다."
+
+msgid "Away"
+msgstr "자리 비움"
+
+msgid "Click to view players in this faction"
+msgstr "클릭하여 이 세력의 플레이어 보기"
+
+msgid "You"
+msgstr "나"
+
+msgid "Unstuck"
+msgstr "끼임 해제"
+
+msgid "Unstucking"
+msgstr "끼임 해제 중"
+
+msgid "Select a character to unstuck."
+msgstr "끼임 해제할 캐릭터를 선택하세요."
+
+msgid "{1} cannot unstuck while dead."
+msgstr "{1}은(는) 사망 상태에서는 끼임 해제할 수 없습니다."
+
+msgid "{1} cannot unstuck while imprisoned."
+msgstr "{1}은(는) 구금 상태에서는 끼임 해제할 수 없습니다."
+
+msgid "{1} cannot unstuck while being carried."
+msgstr "{1}은(는) 업혀 있는 동안에는 끼임 해제할 수 없습니다."
+
+msgid "{1} cannot unstuck while in combat."
+msgstr "{1}은(는) 전투 중에는 끼임 해제할 수 없습니다."
+
+msgid "{1} cannot unstuck yet ({2} remaining)."
+msgstr "{1}은(는) 아직 끼임 해제할 수 없습니다 ({2} 남음)."
+
+msgid "Unstucking {1} in {2}s..."
+msgstr "{2}초 후 {1}의 끼임을 해제합니다..."
+
+msgid "Unstuck cancelled for {1}."
+msgstr "{1}의 끼임 해제가 취소되었습니다."
+
+msgid "{1} has been unstuck."
+msgstr "{1}의 끼임이 해제되었습니다."
+
+msgid "Could not find a safe spot to unstuck {1}."
+msgstr "{1}을(를) 이동할 안전한 위치를 찾을 수 없습니다."
+
+msgid "{1} has been unstuck by the server."
+msgstr "서버가 {1}의 끼임을 해제했습니다."
+
+msgid "Pick Up (Admin only)"
+msgstr "들어 올리기 (관리자 전용)"
+
+msgid "Rusted"
+msgstr "녹슨"
+
+msgid "Refitted"
+msgstr "개조"
+
+msgid "Catun"
+msgstr "카툰"
+
+msgid "Mk"
+msgstr "Mk"
+
+msgid "Edge"
+msgstr "엣지"
+
+msgid "Any"
+msgstr "무관"
+
+msgid "Buy order quality"
+msgstr "구매 주문 품질"
+
+msgid "Exact only"
+msgstr "일치만"
+
+msgid "or higher"
+msgstr "이상"
+
+msgid "Switch between accepting this quality or higher, or only this exact quality."
+msgstr "이 품질 이상을 허용할지, 이 품질만 정확히 일치시킬지 전환합니다."
+
+msgid "Minimum or exact quality required for gear buy orders (ignored for non-gear items)."
+msgstr "장비 구매 주문에 필요한 최소 또는 정확한 품질입니다 (일반 아이템에는 무시됩니다)."
+
+msgid "Post a buy order for {1} x {2} ({3}) at c.{4} each."
+msgstr "{1} x {2} ({3})을(를) 개당 c.{4}에 구매 주문합니다."
+
+msgid "Profile"
+msgstr "프로필"
+
+msgid "Save profile"
+msgstr "프로필 저장"
+
+msgid "Delete profile"
+msgstr "프로필 삭제"
+
+msgid "Profile name..."
+msgstr "프로필 이름..."
+
+msgid "---Leave faction---"
+msgstr "---세력 탈퇴---"
+
+msgid "---Characters to take---"
+msgstr "---데려갈 캐릭터---"
+
+msgid "Leave this faction and choose which characters to take into your new clan."
+msgstr "이 세력을 떠나 새 클랜으로 데려갈 캐릭터를 선택합니다."
+
+msgid "Confirm leave"
+msgstr "탈퇴 확인"
+
+msgid "Leave this faction with the picked characters and found your new clan."
+msgstr "선택한 캐릭터와 함께 이 세력을 떠나 새 클랜을 창설합니다."
+
+msgid "Taking"
+msgstr "선택됨"
+
+msgid "Take squad"
+msgstr "분대 선택"
+
+msgid "In use"
+msgstr "사용 중"
+
+msgid "Selected by another player of your faction."
+msgstr "같은 세력의 다른 플레이어가 선택 중입니다."
+
+msgid "Your faction must keep at least one character."
+msgstr "세력에 최소 한 명의 캐릭터가 남아야 합니다."
+
+msgid "Pick at least one character to take with you."
+msgstr "데려갈 캐릭터를 최소 한 명 선택하세요."
+
+msgid "You can take at most {1} characters."
+msgstr "최대 {1}명의 캐릭터만 데려갈 수 있습니다."
+
+msgid "No characters available to take."
+msgstr "데려갈 수 있는 캐릭터가 없습니다."
+
+msgid "No character matches the search."
+msgstr "검색과 일치하는 캐릭터가 없습니다."
+
+msgid "Pick your delegated squads, or your selected characters."
+msgstr "위임받은 분대 또는 현재 선택한 캐릭터를 선택합니다."
+
+msgid "Unpick every character."
+msgstr "모든 캐릭터 선택을 해제합니다."
+
+msgid "{1} (delegated)"
+msgstr "{1} (위임됨)"
+
+msgid "You are the only player of your faction."
+msgstr "이 세력의 유일한 플레이어입니다."
+
+msgid "Search squad or character..."
+msgstr "분대 또는 캐릭터 검색..."
+
+msgid "No animations"
+msgstr "애니메이션 없음"
+
+msgid "Windows, menus and the HUD open and close without sliding or fading, hover glows and bars change at once, lists scroll without easing and alert pulses hold steady."
+msgstr "창, 메뉴, HUD가 슬라이드나 페이드 없이 열리고 닫히며, 마우스 오버 강조와 막대가 즉시 바뀌고, 목록은 부드러운 효과 없이 스크롤되며, 경고가 더 이상 깜빡이지 않습니다."
+
+msgid "Highlight idle portraits"
+msgstr "대기 중인 초상화 강조"
+
+msgid "Highlights a squad member's portrait when the character is idle with no active task."
+msgstr "캐릭터가 진행 중인 작업 없이 대기 상태일 때 분대원의 초상화를 강조 표시합니다."
+
+msgid "Trade offer"
+msgstr "거래 제안"
+
+msgid "Negotiating"
+msgstr "협상 중"
+
+msgid "Waiting for {1}"
+msgstr "{1} 대기 중"
+
+msgid "{1} accepted"
+msgstr "{1} 수락함"
+
+msgid "Opening trade..."
+msgstr "거래 여는 중..."
+
+msgid "Hide"
+msgstr "숨기기"
+
+msgid "Dye all colourable player gear"
+msgstr "플레이어 세력의 염색 가능한 장비 모두 염색"
+
+msgid "Player faction armour and backpacks whose material has a colour map take faction and character dyes even when their record has dont colorise set, such as Samurai Armour, Armoured Rags, Cargopants and standard backpacks. Off, items marked dont colorise stay undyed as in the game."
+msgstr "플레이어 세력의 방어구와 배낭 중 머티리얼에 컬러 맵이 있는 장비는 레코드에 dont colorise가 설정되어 있어도 세력 및 캐릭터 색상을 적용합니다(사무라이 갑옷, 장갑 누더기, 카고 바지, 일반 배낭 등). 끄면 dont colorise가 표시된 아이템은 원작처럼 염색되지 않습니다."
+
+msgid "Removed {1} from the market."
+msgstr "{1}을(를) 시장에서 내렸습니다."
+
+msgid "Your faction cannot list that house for sale."
+msgstr "당신의 세력은 그 건물을 판매 등록할 수 없습니다."
+
+msgid "Listed {1} for sale at c.{2,num}."
+msgstr "{1}을(를) c.{2,num}에 판매 등록했습니다."
+
+msgid "That house is no longer for sale at that price."
+msgstr "해당 건물은 더 이상 그 가격에 판매되지 않습니다."
+
+msgid "The listing for {1} expired: the property changed."
+msgstr "{1}의 판매 등록이 만료되었습니다: 부동산 상태가 변경되었습니다."
+
+msgid "Bought {1} for c.{2,num}."
+msgstr "{1}을(를) c.{2,num}에 구매했습니다."
+
+msgid "{1} bought {2} for c.{3,num}."
+msgstr "{1}이(가) {2}을(를) c.{3,num}에 구매했습니다."
+
+msgid "Listed by {1}. Click to buy this house."
+msgstr "판매자: {1}. 클릭하여 이 건물을 구매합니다."
+
+msgid "Market listing:"
+msgstr "시장 등록:"
+
+msgid "Unlist"
+msgstr "등록 취소"
+
+msgid "Listed for c.{1,num}. Click to remove from the market."
+msgstr "c.{1,num}에 등록됨. 클릭하여 시장에서 내립니다."
+
+msgid "Market:"
+msgstr "시장:"
+
+msgid "List this house on the global market so any player faction can buy it."
+msgstr "이 건물을 전체 시장에 등록하여 다른 플레이어 세력이 구매할 수 있게 합니다."
+
+msgid "Sell house"
+msgstr "건물 판매"
+
+msgid "Enter asking price in cats (1 to 1,000,000,000)."
+msgstr "희망 판매가를 캣 단위로 입력하세요 (1 ~ 1,000,000,000)."
+
+msgid "Price in cats"
+msgstr "가격 (캣)"
+
+msgid "List"
+msgstr "등록"
+
+msgid "Enter a price between 1 and {1,num} cats."
+msgstr "1에서 {1,num} 캣 사이의 가격을 입력하세요."
+
+msgid "Buy {1} from {2} for c.{3,num}?"
+msgstr "{2}에게서 {1}을(를) c.{3,num}에 구매하시겠습니까?"
+
+msgid "Houses"
+msgstr "건물"
+
+msgid "{1} houses for sale"
+msgstr "판매 중인 건물 {1}채"
+
+msgid "{1} orders, {2} houses"
+msgstr "주문 {1}건, 건물 {2}채"
+
+msgid "House"
+msgstr "건물"
+
+msgid "Center the Map on {1}."
+msgstr "지도를 {1}(으)로 이동합니다."
+
+msgid "No houses are currently listed for sale."
+msgstr "현재 판매 등록된 건물이 없습니다."
+
+msgid "Buy c.{1,num}"
+msgstr "구매 c.{1,num}"
+
+msgid "Nobody can reclaim that."
+msgstr "그것은 아무도 수용할 수 없습니다."
+
+msgid "Only the leaders of the town's faction can reclaim its houses."
+msgstr "마을 세력의 지도자만 그 집을 수용할 수 있습니다."
+
+msgid "The compensation for {1} changed to c.{2,num}."
+msgstr "{1}의 보상금이 c.{2,num}(으)로 바뀌었습니다."
+
+msgid "{1} will be reclaimed by eminent domain in {2,num} hours, paying you c.{3,num}. Empty it before then."
+msgstr "{1}은(는) {2,num}시간 후 수용되며 c.{3,num}을(를) 받습니다. 그 전에 비워 두십시오."
+
+msgid "Reclaiming {1} in {2,num} hours for c.{3,num}."
+msgstr "{2,num}시간 후 c.{3,num}에 {1}을(를) 수용합니다."
+
+msgid "Reclaiming {1} for its town in {2,num} hours."
+msgstr "{2,num}시간 후 마을을 위해 {1}을(를) 수용합니다."
+
+msgid "The reclaim of {1} was called off."
+msgstr "{1}의 수용이 취소되었습니다."
+
+msgid "The reclaim of {1} is void: the house changed hands."
+msgstr "{1}의 수용은 무효입니다: 집의 주인이 바뀌었습니다."
+
+msgid "The reclaim of {1} failed: the compensation of c.{2,num} could not be paid."
+msgstr "{1}의 수용에 실패했습니다: 보상금 c.{2,num}을(를) 지급할 수 없었습니다."
+
+msgid "{1} was reclaimed by eminent domain for c.{2,num}."
+msgstr "{1}이(가) c.{2,num}에 수용되었습니다."
+
+msgid "Your faction holds a building in this outpost, so it may open and close its gates."
+msgstr "당신의 세력은 이 전초기지에 건물을 가지고 있어 그 성문을 열고 닫을 수 있습니다."
+
+msgid "Gate:"
+msgstr "성문:"
+
+msgid "Reclaimed by eminent domain in {1,num} hours; your faction is paid c.{2,num}. Empty it before then."
+msgstr "{1,num}시간 후 수용되며 당신의 세력이 c.{2,num}을(를) 받습니다. 그 전에 비워 두십시오."
+
+msgid "Reclaimed in:"
+msgstr "수용까지:"
+
+msgid "{1,num} h"
+msgstr "{1,num}시간"
+
+msgid "Reclaiming in {1,num} hours for c.{2,num}. Click to call it off."
+msgstr "{1,num}시간 후 c.{2,num}에 수용합니다. 클릭하면 취소합니다."
+
+msgid "Eminent domain:"
+msgstr "수용:"
+
+msgid "Call off"
+msgstr "취소하기"
+
+msgid "Take it back from {1} by eminent domain: c.{2,num} in compensation, after {3,num} hours' notice."
+msgstr "수용으로 {1}에게서 되찾습니다: 보상금 c.{2,num}, {3,num}시간의 유예 후."
+
+msgid "Reclaim"
+msgstr "수용하기"
+
+msgid "The town pays it."
+msgstr "마을이 지급합니다."
+
+msgid "Your faction pays it when the notice runs out."
+msgstr "유예가 끝나면 당신의 세력이 지급합니다."
+
+msgid "Reclaim {1} from {2} by eminent domain? They get {3,num} hours' notice and c.{4,num} in compensation."
+msgstr "{2}에게서 {1}을(를) 수용하시겠습니까? 그들은 {3,num}시간의 유예와 c.{4,num}의 보상금을 받습니다."
+
+msgid "Reclaimed by eminent domain in {1,num} hours; the lease ends then and the unused rent is refunded. Empty it before then."
+msgstr "{1,num}시간 후 수용됩니다. 그때 임대 계약이 끝나고 사용하지 않은 임대료는 환불됩니다. 그 전에 비워 주세요."
+
+msgid "For rent:"
+msgstr "임대:"
+
+msgid "Listed by {1}. Click to rent this house: the first day is paid now, each later day when it falls due."
+msgstr "{1}이(가) 등록함. 클릭하여 이 건물을 임차합니다. 첫날 임대료는 지금 내고, 이후는 기한마다 냅니다."
+
+msgid "c.{1,num} a day"
+msgstr "하루 c.{1,num}"
+
+msgid "Listed for rent at c.{1,num} a day. Click to remove from the market."
+msgstr "하루 c.{1,num}에 임대 등록됨. 클릭하여 시장에서 내립니다."
+
+msgid "List this house for rent on the global market: the tenant pays a rent each game day and the house comes back to you when the lease ends, with what is in it."
+msgstr "이 건물을 전체 시장에 임대로 등록합니다. 세입자는 게임 내 하루마다 임대료를 내고, 계약이 끝나면 건물은 안의 물건과 함께 당신에게 돌아옵니다."
+
+msgid "Rent out:"
+msgstr "임대 등록:"
+
+msgid "Rent out"
+msgstr "임대 등록"
+
+msgid "Rent out house"
+msgstr "건물 임대 등록"
+
+msgid "Enter the rent per game day in cats (1 to 1,000,000,000)."
+msgstr "게임 내 하루당 임대료를 캣 단위로 입력하세요 (1 ~ 1,000,000,000)."
+
+msgid "Rent in cats"
+msgstr "임대료 (캣)"
+
+msgid "Rent {1} from {2} for c.{3,num} a day? The first day is paid now. If a rent can't be paid for a day after it falls due, or the lease ends, the house goes back with what is in it."
+msgstr "{2}에게서 {1}을(를) 하루 c.{3,num}에 임차하시겠습니까? 첫날 임대료는 지금 냅니다. 기한 후 하루가 지나도 임대료를 못 내거나 계약이 끝나면 건물은 안의 물건과 함께 반환됩니다."
+
+msgid "Rent"
+msgstr "임차"
+
+msgid "For rent"
+msgstr "임대"
+
+msgid "Rent c.{1,num} a day"
+msgstr "임차 하루 c.{1,num}"
+
+msgid "That house is rented out; it can't be changed while the lease lasts."
+msgstr "그 건물은 임대 중입니다. 계약 기간 동안에는 변경할 수 없습니다."
+
+msgid "Your faction cannot rent out that house."
+msgstr "당신의 세력은 그 건물을 임대 등록할 수 없습니다."
+
+msgid "Listed {1} for rent at c.{2,num} a day."
+msgstr "{1}을(를) 하루 c.{2,num}에 임대 등록했습니다."
+
+msgid "Rented {1} for c.{2,num} a day."
+msgstr "{1}을(를) 하루 c.{2,num}에 임차했습니다."
+
+msgid "{1} rented {2} for c.{3,num} a day."
+msgstr "{1}이(가) {2}을(를) 하루 c.{3,num}에 임차했습니다."
+
+msgid "That house is no longer for rent at that price."
+msgstr "그 건물은 더 이상 그 가격에 임대되지 않습니다."
+
+msgid "The lease of {1} was ended by its tenant."
+msgstr "{1}의 임대 계약을 세입자가 끝냈습니다."
+
+msgid "The lease of {1} ends in {2,num} hours on its landlord's notice. Empty it before then."
+msgstr "임대인의 통지로 {1}의 임대 계약이 {2,num}시간 후 끝납니다. 그 전에 비워 주세요."
+
+msgid "The lease of {1} ended: its landlord is gone. It is yours now."
+msgstr "{1}의 임대 계약이 끝났습니다. 임대인이 사라져 이제 당신의 것입니다."
+
+msgid "The lease of {1} ended: its tenant is gone."
+msgstr "{1}의 임대 계약이 끝났습니다. 세입자가 사라졌습니다."
+
+msgid "The lease of {1} ended."
+msgstr "{1}의 임대 계약이 끝났습니다."
+
+msgid "The lease of {1} ended: the rent was not paid."
+msgstr "{1}의 임대 계약이 끝났습니다. 임대료가 지불되지 않았습니다."
+
+msgid "The rent of c.{1,num} for {2} is overdue; the house goes back to its landlord in {3,num} hours unless it is paid."
+msgstr "{2}의 임대료 c.{1,num}이(가) 연체되었습니다. 지불하지 않으면 {3,num}시간 후 건물이 임대인에게 돌아갑니다."
+
+msgid "Next rent due in {1,num} hours."
+msgstr "다음 임대료는 {1,num}시간 후 납부 기한입니다."
+
+msgid "The rent is overdue; the house goes back to its landlord a day after it fell due unless it is paid."
+msgstr "임대료가 연체되었습니다. 지불하지 않으면 기한 하루 뒤 건물이 임대인에게 돌아갑니다."
+
+msgid "Rented from {1}:"
+msgstr "{1}에게서 임차:"
+
+msgid "Rented to {1}:"
+msgstr "{1}에게 임대:"
+
+msgid "Lease ends in:"
+msgstr "계약 종료까지:"
+
+msgid "Hand the house back to its landlord now, with what is in it. Rent already paid is not refunded."
+msgstr "지금 건물을 안의 물건과 함께 임대인에게 돌려줍니다. 이미 낸 임대료는 환불되지 않습니다."
+
+msgid "Give the tenant notice: the house comes back after {1,num} hours and the unused part of the day's rent is refunded."
+msgstr "세입자에게 통지합니다. {1,num}시간 후 건물이 돌아오고, 그날 임대료 중 사용하지 않은 부분은 환불됩니다."
+
+msgid "Lease:"
+msgstr "임대 계약:"
+
+msgid "End lease"
+msgstr "계약 종료"
+
+msgid "End the lease of {1} and hand it back now, with what is in it? Rent already paid is not refunded."
+msgstr "{1}의 임대 계약을 끝내고 지금 안의 물건과 함께 돌려주시겠습니까? 이미 낸 임대료는 환불되지 않습니다."
+
+msgid "Give the tenant of {1} notice to leave?"
+msgstr "{1}의 세입자에게 퇴거를 통지하시겠습니까?"
+
+msgid "{1} will be reclaimed by eminent domain in {2,num} hours; the lease ends then and the unused rent is refunded. Empty it before then."
+msgstr "{1}은(는) {2,num}시간 후 수용됩니다. 그때 임대 계약이 끝나고 사용하지 않은 임대료는 환불됩니다. 그 전에 비워 주세요."
+
+msgid "New offer"
+msgstr "새 제안"
+
+msgid "Click for war and peace with this faction."
+msgstr "클릭하여 이 세력과의 전쟁과 평화 보기."
+
+msgid "Click to view players in this faction and war and peace with it"
+msgstr "클릭하여 이 세력의 플레이어와 이 세력과의 전쟁과 평화 보기"
+
+msgid "{1}'s outpost"
+msgstr "{1}의 전초기지"
+
+msgid "Reset name to original"
+msgstr "원래 이름으로 초기화"
+
+msgid "Equipped"
+msgstr "장착됨"
+
+msgid "Outpost"
+msgstr "전초기지"
+
+msgid "Near {1}"
+msgstr "{1} 근처"
+
+msgid "Location"
+msgstr "위치"
+
+msgid "Buildings"
+msgstr "건물"
+
+msgid "Drop item here to add it to your offer."
+msgstr "여기에 놓아 제안에 추가하세요."
+
+msgid "Drag and drop items from your inventory here to offer them."
+msgstr "인벤토리에서 아이템을 여기로 드래그 앤 드롭하여 제안할 수 있습니다."
+
+msgid "No offerable characters, items, or property in this squad."
+msgstr "이 분대에 제안할 수 있는 캐릭터, 아이템 또는 건물이 없습니다."
+
+msgid "Info"
+msgstr "정보"
+
+msgid "Chat: @name pings a player, @location shares where your camera is, /help lists every command."
+msgstr "채팅: @이름 으로 플레이어를 멘션하고, @location 으로 카메라 위치를 공유하고, /help 로 모든 명령을 봅니다."
+
+msgid "Chat commands:"
+msgstr "채팅 명령:"
+
+msgid "@name pings that player (Tab completes the name)."
+msgstr "@이름 으로 그 플레이어를 멘션합니다(Tab으로 이름 완성)."
+
+msgid "@location puts your camera's map position in the message."
+msgstr "@location 은 카메라의 지도 위치를 메시지에 넣습니다."
+
+msgid "/players opens the list of players."
+msgstr "/players 는 플레이어 목록을 엽니다."
+
+msgid "/unstuck frees your selected characters when they are stuck."
+msgstr "/unstuck 은 끼어서 움직이지 못하는 선택한 캐릭터를 풀어 줍니다."
+
+msgid "/ignore name hides a player's messages, /unignore name shows them again, /ignored lists whom you ignore."
+msgstr "/ignore 이름 은 플레이어의 메시지를 숨기고, /unignore 이름 은 다시 보이며, /ignored 는 무시 중인 사람을 보여 줍니다."
+
+msgid "/help shows this list."
+msgstr "/help 는 이 목록을 보여 줍니다."
+
+msgid "/announce text or /say text announces to every player as the server."
+msgstr "/announce 텍스트 또는 /say 텍스트 는 서버 이름으로 모든 플레이어에게 알립니다."
+
+msgid "Faction invite"
+msgstr "세력 초대"
+
+msgid "Invited by {1}"
+msgstr "{1}의 초대"
+
+msgid "{1} brought {2,num} cats."
+msgstr "{1}님이 {2,num} 캣을 가져왔습니다."

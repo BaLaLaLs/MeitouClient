@@ -153,11 +153,16 @@ with 2×2 oversampling, kerning and fractional glyph positioning for small text 
 Wheel/PageUp/PageDown scrolling eases toward a clamped target independently of frame rate;
 clicking stops the glide. Opening/closing takes 140/100ms, page changes 120ms, hover
 brightening eases in/out over 160ms and dropdowns fade over 100ms. Hover keeps the raised
-button artwork; the sunken surface indicates a press or selection.
+button artwork. Pressed buttons, toggled HUD buttons and selected settings use the sunken skin.
+A group (a feature’s header or a row with settings under it, and those settings) is one box with a faint warm tint inside
+one rim (`main` at 30%), a hairline under the header; a standalone setting is a darker card with a fainter rim.
 Motion changes opacity/position, keeping type size fixed and input aligned.
+Interface > No animations (`UserConfig.NoAnimations`) makes every Meitou UI transition land at once: opens and closes, slides,
+fades, hover glows, bars and damage trails, scroll easing (`KitMotion.Instant`, the settings window's `MenuMotion`, the title hovers);
+pulses hold steady, text cursors still blink. The original's own fades (biome banner, squad tab alerts, combo lists, move marker) stay.
 Window art is a continuous surface baked at 2x the logical size;
-only buttons use nine-slice scaling. The dialog is 1120×720 logical pixels; selection uses
-pressed surfaces without yellow focus rings/underlines. Weather/time previews are omitted.
+only buttons use nine-slice scaling. The dialog is 1120×720 logical pixels; no yellow focus rings/underlines.
+Weather/time previews are omitted.
 Advanced contains cache actions.
 Pages omit descriptive blurbs; field hints explain the setting's effect and useful constraints.
 The sidebar shows the build's nearest Git tag and short commit, embedded during compilation

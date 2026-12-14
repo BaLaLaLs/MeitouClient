@@ -307,7 +307,7 @@ public sealed partial class PopulationSystem
                 | (state.Bools.GetValueOrDefault("explored") ? TownKnowledge.Explored : 0)
                 | (state.Bools.GetValueOrDefault("recently discovered") ? TownKnowledge.Recent : 0);
             if (flags == 0 || !byInstance.TryGetValue(nest.Instance, out int site) || _wildSites[site].Nest is not { } town) continue;
-            var faction = _wildSites[site].Faction >= 0 ? _data.Factions[_wildSites[site].Faction] : null;
+            var faction = _wildSites[site].Faction >= 0 ? _data.FactionRecord(_wildSites[site].Faction) : null;
             world.Player.KnowCamp(new CampView(site, town.Id, town.Name, faction?.Id ?? town.Faction ?? "", faction?.NotReal ?? false, nest.Position,
                 flags), flags);
         }
@@ -857,7 +857,7 @@ public sealed partial class PopulationSystem
         foreach (int id in state.Squads)
         {
             if (world.Squads.Find(id) is not { } squad) continue;
-            var stored = new StoredSquad { Name = squad.Name, Shop = squad.Shop, NextHomeFillTick = squad.NextHomeFillTick,
+            var stored = new StoredSquad { Name = squad.Name, Shop = squad.Shop, HomeFilled = squad.HomeFilled,
                 Package = squad.Ai?.Current?.Id, Ai = Saving.AiSave.Of(squad.Ai) ?? squad.SavedAi, Memory = Memory?.Take(squad.Id) };
             Store(world, squad, stored);
             world.Squads.Remove(id);
@@ -1200,7 +1200,7 @@ public sealed partial class PopulationSystem
         var centre = new Vector2((minX + maxX) / 2, (minZ + maxZ) / 2);
 
         // A sector whose nearest town is the player's makes nothing (6.2).
-        if (NearestTown(centre, out _) is { } nearest && _data.PlayerFaction >= 0 && _data.SiteFactions[nearest.Index] == _data.PlayerFaction)
+        if (NearestTown(centre, out _) is { } nearest && _data.PlayerFaction >= 0 && _data.FactionOfSite(nearest.Index) == _data.PlayerFaction)
             return new BuiltWild(site.Index, loadId, centre, squads, TopUp: topUp >= 0);
 
         // A sector a town stands in is never drawn by the area tick (Town::setup's flag +0x30, FUN_1408f9240), so its load-time fill makes none
@@ -1234,7 +1234,7 @@ public sealed partial class PopulationSystem
             var template = SquadTemplate.From(_data.Db.Find(group.HomelessSpawns[e].Id)!);
             int faction = _data.SpawnFactionOf(template);
             if (PlaceInSector(minX, minZ, maxX, maxZ, faction, seed, key, walk, regions, players, spawn: true) is not { } spot) continue;
-            var owner = faction >= 0 ? _data.Factions[faction] : null;
+            var owner = faction >= 0 ? _data.FactionRecord(faction) : null;
             if (BuildOne(template, faction, owner, key, seed, spot) is { } one) squads.Add(one with { Grounded = true });
         }
 
@@ -1386,7 +1386,7 @@ public sealed partial class PopulationSystem
         foreach (var s in data.Sites)
         {
             if (s.Town.Type is TownType.NestMarker or TownType.PointOfInterest or TownType.Null) continue;
-            if (data.SiteFactions[s.Index] != faction) p = PushOut(p, s, otherShare);
+            if (data.FactionOfSite(s.Index) != faction) p = PushOut(p, s, otherShare);
         }
 
         return p;
@@ -1476,7 +1476,7 @@ public sealed partial class PopulationSystem
             }
 
             if (spot is null) continue;
-            if (BuildOne(template, faction, faction >= 0 ? _data.Factions[faction] : null, key, seed, spot.Value) is not { } one) continue;
+            if (BuildOne(template, faction, faction >= 0 ? _data.FactionRecord(faction) : null, key, seed, spot.Value) is not { } one) continue;
             squads.Add(one with { Grounded = true });
             members += one.Plan.TotalMembers;
         }

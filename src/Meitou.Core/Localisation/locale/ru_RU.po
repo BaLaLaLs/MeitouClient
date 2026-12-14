@@ -7,6 +7,66 @@ msgstr ""
 "Language: ru_RU\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+msgid "Syncing mods"
+msgstr "Синхронизация модов"
+
+msgid "Asking Steam to download {1} Workshop item(s). The game restarts to join once they are installed."
+msgstr "Steam просят загрузить элементы мастерской ({1} шт.). Игра перезапустится и присоединится, как только они будут установлены."
+
+msgid "Could not sync: {1}"
+msgstr "Не удалось синхронизировать: {1}"
+
+msgid "These are not the server's copies after the download: {1}"
+msgstr "После загрузки это не копии сервера: {1}"
+
+msgid "Mods differ from the server's"
+msgstr "Моды отличаются от серверных"
+
+msgid "Sync from Steam Workshop and join"
+msgstr "Синхронизировать через мастерскую Steam и присоединиться"
+
+msgid "Use the server's mods and join"
+msgstr "Использовать моды сервера и присоединиться"
+
+msgid "{1} runs other mods than you. To join, these must match:"
+msgstr "{1} использует другие моды, чем у вас. Чтобы присоединиться, они должны совпадать:"
+
+msgid "And {1} more."
+msgstr "И ещё {1}."
+
+msgid "Steam Workshop items are fetched through Steam only. Install these yourself: {1}"
+msgstr "Элементы мастерской Steam загружаются только через Steam. Установите эти моды самостоятельно: {1}"
+
+msgid "{1} (code mod: it runs programs on your computer)"
+msgstr "{1} (мод с кодом: запускает программы на вашем компьютере)"
+
+msgid "The server runs another version of the game ({1}, you run {2})."
+msgstr "Сервер работает на другой версии игры ({1}, у вас {2})."
+
+msgid "{1}: the server has {2}, you have {3}"
+msgstr "{1}: на сервере {2}, у вас {3}"
+
+msgid "Code mods changed the game data differently."
+msgstr "Моды с кодом изменили данные игры по-разному."
+
+msgid "Missing: {1}"
+msgstr "Отсутствует: {1}"
+
+msgid "Not on the server: {1}"
+msgstr "Нет на сервере: {1}"
+
+msgid "Out of date: {1}"
+msgstr "Устарел: {1}"
+
+msgid "The load order is different."
+msgstr "Порядок загрузки отличается."
+
+msgid "Steam's library was not found: {1}"
+msgstr "Библиотека Steam не найдена: {1}"
+
+msgid "Steam is still downloading the items. Try again in a moment."
+msgstr "Steam ещё загружает элементы. Повторите попытку через минуту."
+
 msgid " (Vulkan loader missing)"
 msgstr " (нет загрузчика Vulkan)"
 
@@ -1506,6 +1566,12 @@ msgstr "Враждебные отряды, встретившиеся далек
 msgid "Hot and dry"
 msgstr "Жарко и сухо"
 
+msgid "Highlight range"
+msgstr "Дальность подсветки"
+
+msgid "How far from the camera's focus holding the Highlight key outlines characters, so it still helps when zoomed out. A longer range outlines more characters at once and can lower the frame rate, most in crowded towns."
+msgstr "Насколько далеко от точки фокуса камеры удержание клавиши подсветки обводит персонажей, чтобы она помогала и при отдалённой камере. Большая дальность обводит больше персонажей сразу и может снизить частоту кадров, особенно в многолюдных городах."
+
 msgid "Hover outline"
 msgstr "Контур при наведении"
 
@@ -1674,8 +1740,29 @@ msgstr "Установить {1}"
 msgid "Installed"
 msgstr "Установлено"
 
-msgid "Installed · Play"
-msgstr "Установлено · Играть"
+msgid "Installed - Play"
+msgstr "Установлено - Играть"
+
+msgid "Nightly"
+msgstr "Ночные"
+
+msgid "Stable"
+msgstr "Стабильные"
+
+msgid "Latest nightly"
+msgstr "Последняя ночная"
+
+msgid "Latest stable"
+msgstr "Последняя стабильная"
+
+msgid "No stable release yet."
+msgstr "Стабильных выпусков пока нет."
+
+msgid "No nightly build yet."
+msgstr "Ночных сборок пока нет."
+
+msgid "Tick Nightly builds beside Play to list the nightly builds."
+msgstr "Отметьте «Ночные сборки» рядом с «Играть», чтобы увидеть ночные сборки."
 
 msgid "Installing"
 msgstr "Установка"
@@ -1953,6 +2040,15 @@ msgstr "Переходы между сценами в главном меню"
 msgid "Main menu style"
 msgstr "Стиль главного меню"
 
+msgid "Main menu scene"
+msgstr "Сцена главного меню"
+
+msgid "The world scene behind the Meitou main menu: the default view, or where your squad was in the save Continue loads (the nearest of the title's views, else one in its region, else the default). Takes effect at the next start."
+msgstr "Сцена мира за главным меню Meitou: вид по умолчанию или место, где был ваш отряд в сохранении, которое загружает «Продолжить» (ближайший вид титульного экрана, иначе один из видов его региона, иначе вид по умолчанию). Действует со следующего запуска."
+
+msgid "Where you left off"
+msgstr "Где вы остановились"
+
 msgid "Main menu transition speed"
 msgstr "Скорость переходов в главном меню"
 
@@ -2127,6 +2223,9 @@ msgstr "Минут игры без паузы между автосохране�
 msgid "Mod Warning"
 msgstr "Предупреждение мода"
 
+msgid "Mod folder '{1}' is skipped: Kenshi loads mods/<name>/<name>.mod, and it holds {2}. Rename the folder to the .mod file's name."
+msgstr "Папка мода «{1}» пропущена: Kenshi загружает mods/<имя>/<имя>.mod, а в ней лежит {2}. Переименуйте папку по имени файла .mod."
+
 msgid "Mod list saved: {1} enabled."
 msgstr "Список модов сохранён: включено {1}."
 
@@ -2198,6 +2297,12 @@ msgstr "НЕТ"
 
 msgid "Near tree fade"
 msgstr "Растворение близких деревьев"
+
+msgid "Near tree fade distance"
+msgstr "Дистанция растворения близких деревьев"
+
+msgid "Near tree fade distance (m)"
+msgstr "Дистанция растворения близких деревьев (м)"
 
 msgid "Needs a bench of tech level {1,num}"
 msgstr "Нужен верстак тех. уровня {1,num}"
@@ -3024,6 +3129,12 @@ msgstr "Плечо"
 msgid "Show names"
 msgstr "Показывать имена"
 
+msgid "Player tag range"
+msgstr "Дальность имён игроков"
+
+msgid "How far horizontally from your characters other players' overhead name tags show in multiplayer. Off hides them."
+msgstr "На каком расстоянии по горизонтали от ваших персонажей видны имена над головами других игроков в мультиплеере. Выкл скрывает их."
+
 msgid "Show only the mods whose name or author holds this text"
 msgstr "Показывать только моды, в имени или авторе которых есть этот текст"
 
@@ -3523,8 +3634,11 @@ msgstr "Трассированные тени травы"
 msgid "Traced sun shadows"
 msgstr "Трассированные тени от солнца"
 
-msgid "Trees close to the camera fade out round the middle of the view (not in the free camera). Off: as the original."
-msgstr "Деревья рядом с камерой растворяются около центра вида (не в свободной камере). Выкл: как в оригинале."
+msgid "How far from the camera large trees fade out round the middle of the view."
+msgstr "На каком расстоянии от камеры крупные деревья растворяются около центра вида."
+
+msgid "Trees within the fade distance of the camera fade out round the middle of the view (off by default in photo mode). Off: as the original."
+msgstr "Деревья в пределах дистанции растворения от камеры растворяются около центра вида (в фоторежиме по умолчанию выключено). Выкл: как в оригинале."
 
 msgid "Turn"
 msgstr "Поворот"
@@ -5380,6 +5494,7 @@ msgstr "Бенчмарк остановлен."
 #. machine-translated
 msgid "{1} squad(s) given their own squad AI options by a mod that is not loaded follow yours again."
 msgstr "Отряды, которым незагруженный мод задал собственные настройки ИИ отряда, снова следуют вашим: {1}."
+
 msgid "Unavailable menu rows"
 msgstr "Недоступные пункты меню"
 
@@ -5793,6 +5908,7 @@ msgstr "Монитор {1}: {2}"
 #. machine-translated
 msgid "The monitor the game starts and goes full screen on. Automatic: the one its window is on (on Wayland, the first monitor)."
 msgstr "Монитор, на котором игра запускается и переходит в полный экран. Автоматически: тот, на котором находится её окно (в Wayland — первый монитор)."
+
 msgid "Put priority:"
 msgstr "Приоритет закладки:"
 
@@ -7222,6 +7338,372 @@ msgstr "Удалить размещённую мебель"
 msgid "Days"
 msgstr "Дни"
 
+msgid "Only the server's host can do this."
+msgstr "Это может сделать только хост сервера."
+
+msgid "Clans are only available while every player has a faction of their own."
+msgstr "Кланы доступны, только пока у каждого игрока своя фракция."
+
+msgid "The host's seat keeps its faction."
+msgstr "Место хоста остаётся в его фракции."
+
+msgid "Select characters of your faction to found a clan with."
+msgstr "Выберите персонажей своей фракции, чтобы основать клан."
+
+msgid "A faction named {1} exists already."
+msgstr "Фракция с названием {1} уже существует."
+
+msgid "{1} founded the clan {2}."
+msgstr "{1} основал клан {2}."
+
+msgid "{1} left to found the clan {2}."
+msgstr "{1} ушёл, чтобы основать клан {2}."
+
+msgid "You are the only player of your faction. Found a clan with some of its characters instead."
+msgstr "Вы единственный игрок своей фракции. Вместо этого основайте клан из части её персонажей."
+
+msgid "There is no such player to invite."
+msgstr "Такого игрока для приглашения нет."
+
+msgid "{1} cannot join your faction."
+msgstr "{1} не может вступить в вашу фракцию."
+
+msgid "Invited {1} to play {2}."
+msgstr "{1} приглашён играть за {2}."
+
+msgid "{1} invited you to play {2}."
+msgstr "{1} приглашает вас играть за {2}."
+
+msgid "There is no invitation to accept."
+msgstr "Нет приглашения, которое можно принять."
+
+msgid "The invitation is no longer open."
+msgstr "Приглашение больше не действует."
+
+msgid "{1} joined {2}."
+msgstr "{1} вступил в {2}."
+
+msgid "{1}'s Faction"
+msgstr "Фракция {1}"
+
+msgid "Not every character could join {1}."
+msgstr "Не все персонажи смогли вступить в {1}."
+
+msgid "Characters another player of your faction has selected stay behind."
+msgstr "Персонажи, выбранные другим игроком вашей фракции, остаются."
+
+msgid "Player {1}"
+msgstr "Игрок {1}"
+
+msgid "---Clan---"
+msgstr "---Клан---"
+
+msgid "Clan"
+msgstr "Клан"
+
+msgid "CLAN"
+msgstr "КЛАН"
+
+msgid "Search faction or player..."
+msgstr "Поиск фракции или игрока..."
+
+msgid "Your faction"
+msgstr "Ваша фракция"
+
+msgid "Players"
+msgstr "Игроки"
+
+msgid "Clans need the free clans mode."
+msgstr "Для кланов нужен режим свободных кланов."
+
+msgid "Clan name"
+msgstr "Название клана"
+
+msgid "Found clan"
+msgstr "Основать клан"
+
+msgid "Leave faction"
+msgstr "Покинуть фракцию"
+
+msgid "Accept"
+msgstr "Принять"
+
+msgid "Decline"
+msgstr "Отклонить"
+
+msgid "Invite"
+msgstr "Пригласить"
+
+msgid "Invited"
+msgstr "Приглашён"
+
+msgid "Bring selected characters"
+msgstr "Взять выбранных персонажей"
+
+msgid "---Invitations---"
+msgstr "---Приглашения---"
+
+msgid "---Invite a player---"
+msgstr "---Пригласить игрока---"
+
+msgid "No player matches the search."
+msgstr "Ни один игрок не подходит под поиск."
+
+msgid "{1} more: search to find them."
+msgstr "Ещё {1}: найдите их поиском."
+
+msgid "Invite to Faction"
+msgstr "Пригласить во фракцию"
+
+msgid "Invite {1} to Faction"
+msgstr "Пригласить {1} во фракцию"
+
+msgid "Search player or faction..."
+msgstr "Поиск игрока или фракции..."
+
+msgid "Found a clan of the selected characters and play it."
+msgstr "Основать клан из выбранных персонажей и играть за него."
+
+msgid "Leave this faction and found a clan of the selected characters."
+msgstr "Покинуть эту фракцию и основать клан из выбранных персонажей."
+
+msgid "Play this faction from now on, with the selected characters if ticked."
+msgstr "Играть за эту фракцию с этого момента, с выбранными персонажами, если отмечено."
+
+msgid "Join links"
+msgstr "Ссылки для входа"
+
+msgid "Open meitou://join/ links (from a friend, Discord or a web page) in Meitou: it starts the game and joins."
+msgstr "Открывать ссылки meitou://join/ (от друга, из Discord или с веб-страницы) в Meitou: он запустит игру и подключится."
+
+msgid "meitou://join/ links open in Meitou, which starts the game and joins."
+msgstr "Ссылки meitou://join/ открываются в Meitou, который запускает игру и подключается."
+
+msgid "Register"
+msgstr "Зарегистрировать"
+
+msgid "Unregister"
+msgstr "Отменить регистрацию"
+
+msgid "Join links now open in Meitou."
+msgstr "Ссылки для входа теперь открываются в Meitou."
+
+msgid "Join links no longer open in Meitou."
+msgstr "Ссылки для входа больше не открываются в Meitou."
+
+msgid "Could not change the join link handler: {1}"
+msgstr "Не удалось изменить обработчик ссылок для входа: {1}"
+
+msgid "Invite link"
+msgstr "Ссылка-приглашение"
+
+msgid "Copy the link of the game you are hosting now. Friends who open it join your game."
+msgstr "Копирует ссылку на игру, которую вы сейчас ведёте. Друзья, открывшие её, присоединятся к вашей игре."
+
+msgid "Copy invite link"
+msgstr "Копировать ссылку-приглашение"
+
+msgid "No game is hosting right now."
+msgstr "Сейчас никакая игра не размещается."
+
+msgid "Copied the invite link {1}."
+msgstr "Ссылка-приглашение {1} скопирована."
+
+msgid " Joining {1}."
+msgstr " Подключение к {1}."
+
+msgid "That join link is not valid, so no game was started."
+msgstr "Эта ссылка для входа недействительна, поэтому игра не была запущена."
+
+msgid "{1} (host)"
+msgstr "{1} (хозяин)"
+
+msgid "{1} ms"
+msgstr "{1} мс"
+
+msgid "Address"
+msgstr "Адрес"
+
+msgid "An address (host:port), an invite link or a +connect text."
+msgstr "Адрес (хост:порт), ссылка-приглашение или строка +connect."
+
+msgid "away"
+msgstr "отсутствует"
+
+msgid "disconnected"
+msgstr "отключён"
+
+msgid "[{1}] {2}"
+msgstr "[{1}] {2}"
+
+msgid "Connection"
+msgstr "Соединение"
+
+msgid "Could not join the game: {1}"
+msgstr "Не удалось присоединиться к игре: {1}"
+
+msgid "Connecting to {1}..."
+msgstr "Подключение к {1}..."
+
+msgid "Another join or a load is still running."
+msgstr "Другое подключение или загрузка ещё не завершены."
+
+msgid "Join a friend's game"
+msgstr "Присоединиться к игре друга"
+
+msgid "Leave the game in play to join {1}? Unsaved progress will be lost."
+msgstr "Покинуть текущую игру, чтобы присоединиться к {1}? Несохранённый прогресс будет потерян."
+
+msgid "Leave the game in play to join {1}? The server saves the game and stops, and the other players are disconnected."
+msgstr "Покинуть текущую игру, чтобы присоединиться к {1}? Сервер сохранит игру и остановится, а остальные игроки будут отключены."
+
+msgid "Connection lost"
+msgstr "Соединение потеряно"
+
+msgid "The connection to the server was lost: {1}. Joining it again, attempt {2} of {3}..."
+msgstr "Соединение с сервером потеряно: {1}. Повторное подключение, попытка {2} из {3}..."
+
+msgid "Hosted game {1}"
+msgstr "Размещённая игра {1}"
+
+msgid "The server saves the game and stops, and the other players are disconnected."
+msgstr "Сервер сохранит игру и остановится, а остальные игроки будут отключены."
+
+msgid "Are you sure you want to exit? The server saves the game and stops, and the other players are disconnected."
+msgstr "Вы уверены, что хотите выйти? Сервер сохранит игру и остановится, а остальные игроки будут отключены."
+
+msgid "Return to the main menu or quit the game? The server saves the game and stops, and the other players are disconnected."
+msgstr "Вернуться в главное меню или выйти из игры? Сервер сохранит игру и остановится, а остальные игроки будут отключены."
+
+msgid "The connection to the server ended: {1}"
+msgstr "Соединение с сервером прервано: {1}"
+
+msgid "Game to host"
+msgstr "Игра для проведения"
+
+msgid "Host menu"
+msgstr "Меню хозяина"
+
+msgid "Joined"
+msgstr "Заходил"
+
+msgid "Loading the save: the players join the loaded world."
+msgstr "Загрузка сохранения: игроки присоединятся к загруженному миру."
+
+msgid "Mode"
+msgstr "Режим"
+
+msgid "Multiplayer"
+msgstr "Сетевая игра"
+
+msgid "MULTIPLAYER"
+msgstr "СЕТЕВАЯ ИГРА"
+
+msgid "Ping"
+msgstr "Пинг"
+
+msgid "Player"
+msgstr "Игрок"
+
+msgid "Port"
+msgstr "Порт"
+
+msgid "Recent servers"
+msgstr "Недавние серверы"
+
+msgid "Save name"
+msgstr "Имя сохранения"
+
+msgid "Saves"
+msgstr "Сохранения"
+
+msgid "Saving the game."
+msgstr "Игра сохраняется."
+
+msgid "Server address"
+msgstr "Адрес сервера"
+
+msgid "Starting the game..."
+msgstr "Запуск игры..."
+
+msgid "Starting the server: loading the world ({1} s)..."
+msgstr "Запуск сервера: загрузка мира ({1} с)..."
+
+msgid "That is not an address. Use host:port, an invite link or a +connect text."
+msgstr "Это не адрес. Используйте хост:порт, ссылку-приглашение или строку +connect."
+
+msgid "That name cannot be used."
+msgstr "Это имя использовать нельзя."
+
+msgid "That player is not connected."
+msgstr "Этот игрок не подключён."
+
+msgid "The game could not be started again."
+msgstr "Не удалось перезапустить игру."
+
+msgid "The name has 1 to 64 characters and no control characters."
+msgstr "Имя должно содержать от 1 до 64 символов, без управляющих символов."
+
+msgid "The players' mode is set."
+msgstr "Режим игроков установлен."
+
+msgid "The player was kicked."
+msgstr "Игрок исключён."
+
+msgid "The port is a number from 1 to 65535."
+msgstr "Порт — число от 1 до 65535."
+
+msgid "There is no such save."
+msgstr "Такого сохранения нет."
+
+msgid "The request could not be sent."
+msgstr "Не удалось отправить запрос."
+
+msgid "The server did not start listening in time."
+msgstr "Сервер не начал принимать подключения вовремя."
+
+msgid "The server is busy saving or loading."
+msgstr "Сервер занят сохранением или загрузкой."
+
+msgid "The server stopped with exit code {1}; server.log says why."
+msgstr "Сервер остановился с кодом выхода {1}; причина указана в server.log."
+
+msgid "Your name"
+msgstr "Ваше имя"
+
+msgid "Load this save for every player? Unsaved progress will be lost."
+msgstr "Загрузить это сохранение для всех игроков? Несохранённый прогресс будет потерян."
+
+msgid "Debug: admin login"
+msgstr "Отладка: вход администратора"
+
+msgid "Admin"
+msgstr "Админ"
+
+msgid "Admin password"
+msgstr "Пароль администратора"
+
+msgid "Type the password   Enter log in   Esc/{1} close"
+msgstr "Введите пароль   Enter войти   Esc/{1} закрыть"
+
+msgid "Type the server's admin password."
+msgstr "Введите пароль администратора сервера."
+
+msgid "Logging in..."
+msgstr "Вход..."
+
+msgid "The connection to the server is down."
+msgstr "Соединение с сервером прервано."
+
+msgid "Wrong password."
+msgstr "Неверный пароль."
+
+msgid "This server has no admin password: nobody can log in."
+msgstr "У этого сервера нет пароля администратора: войти никто не может."
+
+msgid "Too many wrong passwords: try again in a few minutes."
+msgstr "Слишком много неверных паролей: попробуйте снова через несколько минут."
+
 msgid "Shop restock clears all containers"
 msgstr "Пополнение магазина очищает все контейнеры"
 
@@ -7318,9 +7800,6 @@ msgstr "Нет доступных исследований"
 msgid "No research queued. Double-click an available parchment node or use Queue Research."
 msgstr "Очередь исследований пуста. Дважды нажмите на доступный узел или кнопку добавления в очередь."
 
-msgid "Player"
-msgstr "Игрок"
-
 msgid "Queue"
 msgstr "Очередь"
 
@@ -7416,3 +7895,1781 @@ msgstr "Рамки качества предметов"
 
 msgid "Colors item borders with a subtle inward glow based on weapon and armor quality."
 msgstr "Окрашивает рамки предметов с мягким внутренним свечением в зависимости от качества оружия и брони."
+
+msgid "Custom start"
+msgstr "Свой старт"
+
+msgid "Your own squad, cash, town and gear"
+msgstr "Свой отряд, деньги, город и снаряжение"
+
+msgid "Start setup"
+msgstr "Настройка старта"
+
+msgid "World settings"
+msgstr "Настройки мира"
+
+msgid "Start town"
+msgstr "Стартовый город"
+
+msgid "Random friendly town"
+msgstr "Случайный дружественный город"
+
+msgid "As rolled"
+msgstr "Как выпало"
+
+msgid "Search..."
+msgstr "Поиск..."
+
+msgid "Every character wears the chosen gear in place of what they rolled for that slot."
+msgstr "Каждый персонаж носит выбранное снаряжение вместо выпавшего для этого слота."
+
+msgid "Move selected:"
+msgstr "Переместить выбранные:"
+
+msgid "Move up 10 positions"
+msgstr "Переместить на 10 позиций вверх"
+
+msgid "Move up 1 position"
+msgstr "Переместить на 1 позицию вверх"
+
+msgid "Move down 1 position"
+msgstr "Переместить на 1 позицию вниз"
+
+msgid "Move down 10 positions"
+msgstr "Переместить на 10 позиций вниз"
+
+msgid "Meitou version"
+msgstr "Версия Meitou"
+
+msgid "Squad size"
+msgstr "Размер отряда"
+
+msgid "Cats"
+msgstr "Кэты"
+
+msgid "Play time"
+msgstr "Время в игре"
+
+msgid "{1} h {2} m"
+msgstr "{1} ч {2} мин"
+
+msgid "{1}x"
+msgstr "{1}x"
+
+msgid "Bar colours: Paper"
+msgstr "Цвета полос: бумага"
+
+msgid "Bar colours: Colour"
+msgstr "Цвета полос: цвет"
+
+msgid "The Left Inspector's health bars: the game's paper bars, or flat colours (green flesh, blue robotic limbs, amber hunger)."
+msgstr "Полосы здоровья левого инспектора: бумажные полосы игры или сплошные цвета (плоть зелёная, роботизированные конечности синие, голод янтарный)."
+
+msgid "Unconscious below {1}, dead at {2}."
+msgstr "Без сознания ниже {1}, смерть при {2}."
+
+msgid "Vital part. Knocked out when hit below 0, down for good below {1}, dead at {2}."
+msgstr "Жизненно важная часть. Удар ниже 0 оглушает, ниже {1} уже не встать, смерть при {2}."
+
+msgid "If damaged or lost, may prevent certain actions."
+msgstr "При повреждении или потере может мешать некоторым действиям."
+
+msgid "If damaged, may slow running or prevent standing."
+msgstr "При повреждении может замедлять бег или не давать стоять."
+
+msgid "Robot limb."
+msgstr "Роботизированная конечность."
+
+msgid "Not fatal. Can be cut off below {1}."
+msgstr "Не смертельно. Может быть отрублена ниже {1}."
+
+msgid "Not fatal."
+msgstr "Не смертельно."
+
+msgid "Stat penalty below {1}, passes out below {2}, starves at 0."
+msgstr "Штраф к характеристикам ниже {1}, обморок ниже {2}, смерть от голода при 0."
+
+msgid "Stat penalty below {1}, starves at 0."
+msgstr "Штраф к характеристикам ниже {1}, смерть от голода при 0."
+
+msgid "Remove mod"
+msgstr "Удалить мод"
+
+msgid "Del"
+msgstr "Del"
+
+msgid "Remove this mod?"
+msgstr "Удалить этот мод?"
+
+msgid "Remove {1} mods?"
+msgstr "Удалить моды ({1})?"
+
+msgid "Meitou asks Steam to unsubscribe from workshop mods; Steam then deletes their files."
+msgstr "Meitou попросит Steam отменить подписку на моды из мастерской, после чего Steam удалит их файлы."
+
+msgid "Local mods are deleted from Kenshi's mods folder."
+msgstr "Локальные моды удаляются из папки модов Kenshi."
+
+msgid "Asking Steam to unsubscribe..."
+msgstr "Запрос отмены подписки у Steam..."
+
+msgid "Removed {1}."
+msgstr "Удалено: {1}."
+
+msgid "Removed {1} mods."
+msgstr "Удалено модов: {1}."
+
+msgid "Could not remove"
+msgstr "Не удалось удалить"
+
+msgid "Wait for Steam to answer first."
+msgstr "Сначала дождитесь ответа Steam."
+
+msgid "Meitou cannot ask Steam to unsubscribe here: unsubscribe on the mod's workshop page."
+msgstr "Здесь Meitou не может попросить Steam отменить подписку: отмените её на странице мода в мастерской."
+
+msgid "This mod is not in Kenshi's mods folder."
+msgstr "Этот мод не находится в папке модов Kenshi."
+
+msgid "Unsubscribing could not be started."
+msgstr "Не удалось начать отмену подписки."
+
+msgid "Unsubscribing could not be started: {1}"
+msgstr "Не удалось начать отмену подписки: {1}"
+
+msgid "Unsubscribing ended unexpectedly (exit code {1})."
+msgstr "Отмена подписки неожиданно завершилась (код выхода {1})."
+
+msgid "Unable to complete action: {1}"
+msgstr "Невозможно выполнить действие: {1}"
+
+msgid "The building is not finished."
+msgstr "Здание не достроено."
+
+msgid "It is too far away."
+msgstr "Это слишком далеко."
+
+msgid "No working arm."
+msgstr "Нет рабочей руки."
+
+msgid "It is broken."
+msgstr "Сломано."
+
+msgid "Out of {1}."
+msgstr "Закончилось: {1}."
+
+msgid "No room to carry {1}."
+msgstr "Нет места, чтобы нести: {1}."
+
+msgid "Nowhere to store {1}."
+msgstr "Негде хранить: {1}."
+
+msgid "{1} storage is full."
+msgstr "Хранилище для «{1}» заполнено."
+
+msgid "Leftovers block an input."
+msgstr "Остатки блокируют вход."
+
+msgid "There is no one to follow."
+msgstr "Не за кем следовать."
+
+msgid "Paused by {1}"
+msgstr "Пауза: {1}"
+
+msgid "Asked for by {1}"
+msgstr "Просят: {1}"
+
+msgid "Speed forced by admin {1}"
+msgstr "Скорость задана админом {1}"
+
+msgid "Shift+click: force it for everyone (again to release)"
+msgstr "Shift+щелчок: задать для всех (повторно, чтобы отменить)"
+
+msgid "Host game"
+msgstr "Создать игру"
+
+msgid "Join game"
+msgstr "Присоединиться к игре"
+
+msgid "Co-op"
+msgstr "Кооператив"
+
+msgid "Clans"
+msgstr "Кланы"
+
+msgid "Host"
+msgstr "Создать"
+
+msgid "Join"
+msgstr "Войти"
+
+msgid "No servers joined yet."
+msgstr "Вы ещё не подключались к серверам."
+
+msgid "Joined {1}"
+msgstr "Подключение: {1}"
+
+msgid "Players who type it in the F10 menu may use the cheats. You are admin as the host."
+msgstr "Игроки, введя его в меню F10, могут пользоваться читами. Как хост, вы администратор."
+
+msgid "Kick"
+msgstr "Выгнать"
+
+msgid "Quick save"
+msgstr "Быстрое сохранение"
+
+msgid "No saves yet."
+msgstr "Сохранений пока нет."
+
+msgid "Each player can found a clan of their own; the game runs at the slowest speed anyone votes for."
+msgstr "Каждый игрок может основать свой клан; игра идёт с самой низкой скоростью, за которую кто-то проголосовал."
+
+msgid "Everyone plays one faction; the game runs at the slowest speed anyone picks."
+msgstr "Все играют за одну фракцию; игра идёт с самой медленной выбранной скоростью."
+
+msgid "Kick {1}? They cannot rejoin for 10 minutes."
+msgstr "Выгнать {1}? Игрок не сможет вернуться 10 минут."
+
+msgid "Allow"
+msgstr "Разрешить"
+
+msgid "The player is on the allowlist."
+msgstr "Игрок в списке разрешённых."
+
+msgid "The server's allowlist could not be written."
+msgstr "Не удалось записать список разрешённых сервера."
+
+msgid "Add {1} to the allowlist? While the server has one, only the players on it can join."
+msgstr "Добавить {1} в список разрешённых? Пока он есть у сервера, присоединиться могут только игроки из него."
+
+msgid "Give a faction"
+msgstr "Передать фракцию"
+
+msgid "Give"
+msgstr "Передать"
+
+msgid "Give {1} to {2}? They play it from now on; the faction they play now keeps its characters."
+msgstr "Передать {1} игроку {2}? Теперь он будет играть за неё; фракция, за которую он играет сейчас, сохранит своих персонажей."
+
+msgid "The faction was given."
+msgstr "Фракция передана."
+
+msgid "Kick, ban and mute players, add them to the allowlist or give one a faction."
+msgstr "Выгнать, забанить и заглушить игроков, добавить их в список допуска или передать одному из них фракцию."
+
+msgid "{1} · muted"
+msgstr "{1} · заглушён"
+
+msgid "Players ({1} online of {2})"
+msgstr "Игроки ({1} в сети из {2})"
+
+msgid "Select a player"
+msgstr "Выберите игрока"
+
+msgid "Ban"
+msgstr "Забанить"
+
+msgid "Kick (10 min)"
+msgstr "Выгнать (10 мин)"
+
+msgid "Unmute"
+msgstr "Снять заглушку"
+
+msgid "Mute"
+msgstr "Заглушить"
+
+msgid "Reason"
+msgstr "Причина"
+
+msgid "Give a faction: {1}"
+msgstr "Передать фракцию: {1}"
+
+msgid "Bans"
+msgstr "Баны"
+
+msgid "Unban"
+msgstr "Снять бан"
+
+msgid "No bans."
+msgstr "Банов нет."
+
+msgid "no reason given"
+msgstr "причина не указана"
+
+msgid "{1} · {2} · by {3}"
+msgstr "{1} · {2} · выдал {3}"
+
+msgid "1 hour"
+msgstr "1 час"
+
+msgid "1 day"
+msgstr "1 день"
+
+msgid "1 week"
+msgstr "1 неделю"
+
+msgid "30 days"
+msgstr "30 дней"
+
+msgid "For good"
+msgstr "Навсегда"
+
+msgid "Chat"
+msgstr "Чат"
+
+msgid "muted"
+msgstr "заглушён"
+
+msgid "Ban for"
+msgstr "Бан на"
+
+msgid "Until"
+msgstr "До"
+
+msgid "Banned by"
+msgstr "Кто выдал"
+
+msgid "for good"
+msgstr "навсегда"
+
+msgid "The player was kicked for 10 minutes."
+msgstr "Игрок выгнан на 10 минут."
+
+msgid "The player was banned."
+msgstr "Игрок забанен."
+
+msgid "The ban was lifted."
+msgstr "Бан снят."
+
+msgid "The player was muted."
+msgstr "Игрок заглушён."
+
+msgid "The player can chat again."
+msgstr "Игрок снова может писать в чат."
+
+msgid "Global"
+msgstr "Общий"
+
+msgid "Local"
+msgstr "Рядом"
+
+msgid "You are muted on this server."
+msgstr "Вы заглушены на этом сервере."
+
+msgid "Select one of your characters to speak in Local chat."
+msgstr "Выберите одного из своих персонажей, чтобы говорить в чате «Рядом»."
+
+msgid "You are sending messages too fast."
+msgstr "Вы отправляете сообщения слишком часто."
+
+msgid "The message could not be sent."
+msgstr "Не удалось отправить сообщение."
+
+msgid "No one named {1} has written in the chat."
+msgstr "Никто по имени {1} не писал в чат."
+
+msgid "You ignore {1}."
+msgstr "Вы игнорируете {1}."
+
+msgid "You no longer ignore {1}."
+msgstr "Вы больше не игнорируете {1}."
+
+msgid "You do not ignore {1}."
+msgstr "Вы не игнорируете {1}."
+
+msgid "Ignored: {1}"
+msgstr "Игнорируются: {1}"
+
+msgid "You ignore no one."
+msgstr "Вы никого не игнорируете."
+
+msgid "Enter sends, Tab changes the channel, Esc cancels."
+msgstr "Enter — отправить, Tab — сменить канал, Esc — отмена."
+
+msgid "On a server: start typing a chat message (Enter sends it, Tab changes the channel, Esc cancels)."
+msgstr "На сервере: начать писать сообщение в чат (Enter — отправить, Tab — сменить канал, Esc — отмена)."
+
+msgid "On a server: open or close the players window."
+msgstr "На сервере: открыть или закрыть окно игроков."
+
+msgid "Only the server's host and its admins can do this."
+msgstr "Это могут только хост сервера и его администраторы."
+
+msgid "Neither the host nor you yourself can be kicked, banned or muted."
+msgstr "Ни хоста, ни самого себя нельзя выгнать, забанить или заглушить."
+
+msgid "The server's moderation file could not be read or written."
+msgstr "Не удалось прочитать или записать файл модерации сервера."
+
+msgid "That player is not banned or muted."
+msgstr "Этот игрок не забанен и не заглушён."
+
+msgid "Ban {1} for good? They cannot rejoin until the ban is lifted."
+msgstr "Забанить {1} навсегда? Игрок не сможет вернуться, пока бан не снимут."
+
+msgid "Ban {1} for {2}? They cannot rejoin until the ban ends or is lifted."
+msgstr "Забанить {1} на {2}? Игрок не сможет вернуться, пока бан не закончится или его не снимут."
+
+msgid "Lift the ban of {1}? They can join again at once."
+msgstr "Снять бан с {1}? Игрок сможет сразу вернуться."
+
+msgid "There is no other player faction to give it to."
+msgstr "Нет другой фракции игроков, которой это можно передать."
+
+msgid "Offered {1} to {2}."
+msgstr "{1}: предложено фракции {2}."
+
+msgid "{1} offers you {2}. Accept or decline on the Clan tab."
+msgstr "{1} предлагает вам {2}. Примите или отклоните предложение на вкладке «Клан»."
+
+msgid "There is no such offer to withdraw."
+msgstr "Нет такого предложения, которое можно отозвать."
+
+msgid "The offer of {1} was withdrawn."
+msgstr "Предложение «{1}» отозвано."
+
+msgid "There is no such offer to decline."
+msgstr "Нет такого предложения, которое можно отклонить."
+
+msgid "The offer of {1} was declined."
+msgstr "Предложение «{1}» отклонено."
+
+msgid "The offer is no longer open."
+msgstr "Предложение больше не действует."
+
+msgid "The offer of {1} is void: the property changed."
+msgstr "Предложение «{1}» недействительно: имущество изменилось."
+
+msgid "{1} now belongs to {2}."
+msgstr "{1} теперь принадлежит фракции {2}."
+
+msgid "Your faction cannot give that away."
+msgstr "Ваша фракция не может это передать."
+
+msgid "Give outpost:"
+msgstr "Передать аванпост:"
+
+msgid "Give house:"
+msgstr "Передать дом:"
+
+msgid "Offered to {1}. Click to withdraw the offer."
+msgstr "Предложено фракции {1}. Нажмите, чтобы отозвать предложение."
+
+msgid "Withdraw"
+msgstr "Отозвать"
+
+msgid "Included: {1} buildings, {2} unfinished, {3} furniture, {4} storages holding {5} items, {6} worked rocks. Characters, squads, research and money stay with their faction."
+msgstr "Входит: зданий — {1}, недостроенных — {2}, мебели — {3}, хранилищ — {4} (в них предметов — {5}), разрабатываемых скал — {6}. Персонажи, отряды, исследования и деньги остаются у своей фракции."
+
+msgid "Give {1} to {2}? A player of that faction has to accept the offer."
+msgstr "Передать {1} фракции {2}? Игрок этой фракции должен принять предложение."
+
+msgid "Other faction"
+msgstr "Другая фракция"
+
+msgid "Offer"
+msgstr "Предложить"
+
+msgid "---Property offers---"
+msgstr "---Предложения имущества---"
+
+msgid "The host gave this faction to {1}."
+msgstr "Хост передал эту фракцию игроку {1}."
+
+msgid "{1} joined the game."
+msgstr "{1} присоединился к игре."
+
+msgid "{1} left the game."
+msgstr "{1} покинул игру."
+
+msgid "Multiplayer (experimental)"
+msgstr "Сетевая игра (экспериментально)"
+
+msgid "MULTIPLAYER (EXPERIMENTAL)"
+msgstr "СЕТЕВАЯ ИГРА (ЭКСПЕРИМЕНТАЛЬНО)"
+
+msgid "Multiplayer is experimental"
+msgstr "Сетевая игра — экспериментальная функция"
+
+msgid "Multiplayer is currently in development and will contain many issues.\n\nExpect desyncs, crashes, missing features and lost progress. Back up every save before you host it."
+msgstr "Сетевая игра пока в разработке и будет содержать много ошибок.\n\nВозможны рассинхронизация, вылеты, недостающие функции и потеря прогресса. Делайте резервную копию сохранения, прежде чем запускать его на сервере."
+
+msgid "Click a placed building to move or rotate"
+msgstr "Нажмите на здание, чтобы переместить или повернуть его"
+
+msgid "Rotate"
+msgstr "Поворот"
+
+msgid "Delete placed building"
+msgstr "Удалить размещённое здание"
+
+msgid "Drag to pitch (X)"
+msgstr "Перетащите для наклона (X)"
+
+msgid "Drag to roll (Z)"
+msgstr "Перетащите для крена (Z)"
+
+msgid "Max players"
+msgstr "Макс. игроков"
+
+msgid "No limit"
+msgstr "Без ограничений"
+
+msgid "The player limit is a number from 0 (no limit) to {1}."
+msgstr "Лимит игроков — число от 0 (без ограничений) до {1}."
+
+msgid "Offered peace to {1}."
+msgstr "Мир предложен: {1}."
+
+msgid "There is no such player faction."
+msgstr "Такой фракции игроков нет."
+
+msgid "You are already at war with {1}."
+msgstr "Вы уже воюете с {1}."
+
+msgid "You are not at war with {1}."
+msgstr "Вы не воюете с {1}."
+
+msgid "{1} and {2} made peace."
+msgstr "{1} и {2} заключили мир."
+
+msgid "{1} declared war on {2}."
+msgstr "{1} объявляет войну: {2}."
+
+msgid "{1} declined peace with {2}."
+msgstr "{1} отклоняет мир с {2}."
+
+msgid "{1} offers peace. Accept or decline on the Faction tab."
+msgstr "{1} предлагает мир. Примите или отклоните на вкладке «Фракция»."
+
+msgid "{1} withdrew its peace offer to {2}."
+msgstr "{1} отзывает предложение мира для {2}."
+
+msgid "Confirm war"
+msgstr "Подтвердить войну"
+
+msgid "Declare war"
+msgstr "Объявить войну"
+
+msgid "Declare war on this faction. Peace needs both sides to agree."
+msgstr "Объявить войну этой фракции. Для мира нужно согласие обеих сторон."
+
+msgid "At war"
+msgstr "В состоянии войны"
+
+msgid "Accept peace"
+msgstr "Принять мир"
+
+msgid "Withdraw offer"
+msgstr "Отозвать предложение"
+
+msgid "Offer peace"
+msgstr "Предложить мир"
+
+msgid "Allied"
+msgstr "Союзники"
+
+msgid "Hair style"
+msgstr "Причёска"
+
+msgid "Hair saturation"
+msgstr "Насыщенность волос"
+
+msgid "Hair brightness"
+msgstr "Яркость волос"
+
+msgid "Restart"
+msgstr "Начать заново"
+
+msgid "Start a new clan? All your characters will die and leave corpses. The main faction and shared clans are spared."
+msgstr "Создать новый клан? Все ваши персонажи погибнут, а их тела останутся на месте. Основная фракция и общие кланы не пострадают."
+
+msgid "Nobody is left in your faction. Start a new one?"
+msgstr "В вашей фракции никого не осталось. Создать новую?"
+
+msgid "{1} and {2} are now at war."
+msgstr "{1} и {2} теперь воюют."
+
+msgid "Declared war on {1}. It starts when they declare war too."
+msgstr "Война объявлена: {1}. Она начнётся, когда они тоже объявят войну."
+
+msgid "{1} declares war on you. Declare war back on the Faction tab to start it, or decline."
+msgstr "{1} объявляет вам войну. Объявите войну в ответ на вкладке «Фракция», чтобы начать её, или отклоните."
+
+msgid "{1} withdrew its war declaration on {2}."
+msgstr "{1} отзывает объявление войны для {2}."
+
+msgid "{1} declined war with {2}."
+msgstr "{1} отклоняет войну с {2}."
+
+msgid "Mutual war is on: a war starts only when both factions declare it, and factions not at war cannot attack or rob each other."
+msgstr "Взаимная война включена: война начинается, только когда обе фракции её объявят, а фракции, которые не воюют, не могут нападать друг на друга и грабить."
+
+msgid "Mutual war is off: a faction may declare war alone."
+msgstr "Взаимная война выключена: фракция может объявить войну в одиночку."
+
+msgid "Mutual war"
+msgstr "Взаимная война"
+
+msgid "Mutual war is set."
+msgstr "Взаимная война настроена."
+
+msgid "Off"
+msgstr "Выкл"
+
+msgid "A war needs both factions to declare it; factions not at war cannot attack or rob each other."
+msgstr "Для войны нужно, чтобы её объявили обе фракции; фракции, которые не воюют, не могут нападать друг на друга и грабить."
+
+msgid "Withdraw war"
+msgstr "Отозвать войну"
+
+msgid "Declare war back"
+msgstr "Объявить войну в ответ"
+
+msgid "Declare war on this faction. The war starts when they declare it too."
+msgstr "Объявить войну этой фракции. Война начнётся, когда они тоже её объявят."
+
+msgid "{1} is carried by {2}"
+msgstr "{1}: несёт {2}"
+
+msgid "Get dropped"
+msgstr "Пусть опустят"
+
+msgid "Have the carrier put this character down. Factions not at war cannot keep each other's characters."
+msgstr "Заставить носильщика опустить этого персонажа. Фракции, которые не воюют, не могут удерживать персонажей друг друга."
+
+msgid "Search chat..."
+msgstr "Поиск по чату..."
+
+msgid "No chat messages yet"
+msgstr "Сообщений в чате пока нет"
+
+msgid "Blueprints stay where they lie. Right-click one to learn it."
+msgstr "Чертежи остаются на месте. Щёлкните по одному правой кнопкой, чтобы изучить его."
+
+msgid "---Members---"
+msgstr "---Участники---"
+
+msgid "A player"
+msgstr "Игрок"
+
+msgid "CONTROL"
+msgstr "УПРАВЛЕНИЕ"
+
+msgid "Choose which players of your faction may control this squad."
+msgstr "Выберите, какие игроки вашей фракции могут управлять этим отрядом."
+
+msgid "Control:"
+msgstr "Управление:"
+
+msgid "Demote"
+msgstr "Понизить"
+
+msgid "Leader"
+msgstr "Лидер"
+
+msgid "Leaders only"
+msgstr "Только лидеры"
+
+msgid "Leave"
+msgstr "Выйти"
+
+msgid "Let {1} control this squad."
+msgstr "Разрешить {1} управлять этим отрядом."
+
+msgid "Make this player a leader: leaders can declare war."
+msgstr "Сделать этого игрока лидером: лидеры могут объявлять войну."
+
+msgid "Make this player a member again: they can no longer declare war."
+msgstr "Снова сделать этого игрока участником: он больше не сможет объявлять войну."
+
+msgid "Member"
+msgstr "Участник"
+
+msgid "Only the owner of your faction can do that."
+msgstr "Это может сделать только владелец вашей фракции."
+
+msgid "Only your faction's leaders can declare war."
+msgstr "Объявлять войну могут только лидеры вашей фракции."
+
+msgid "Owner"
+msgstr "Владелец"
+
+msgid "Promote"
+msgstr "Повысить"
+
+msgid "That player is not another member of your faction."
+msgstr "Этот игрок не является другим участником вашей фракции."
+
+msgid "That squad is not your faction's."
+msgstr "Этот отряд не принадлежит вашей фракции."
+
+msgid "The faction's owner has not let you control this squad."
+msgstr "Владелец фракции не разрешил вам управлять этим отрядом."
+
+msgid "You do not control that squad."
+msgstr "Вы не управляете этим отрядом."
+
+msgid "nobody. Select the characters to take with you first."
+msgstr "никого. Сначала выберите персонажей, которых возьмёте с собой."
+
+msgid "{1} is no longer a leader of the faction."
+msgstr "{1} больше не лидер фракции."
+
+msgid "{1} is now a leader of the faction."
+msgstr "{1} теперь лидер фракции."
+
+msgid "{1} now owns the faction."
+msgstr "{1} теперь владеет фракцией."
+
+msgid "{1}: may control"
+msgstr "{1}: может управлять"
+
+msgid "{1}: may not control"
+msgstr "{1}: не может управлять"
+
+msgid "Are you sure you want to exit the faction?\nYou will take: {1}"
+msgstr "Вы уверены, что хотите выйти из фракции?\nВы возьмёте с собой: {1}"
+
+msgid "Healing rate"
+msgstr "Скорость лечения"
+
+msgid "How fast every character recovers: treated wounds heal, stun wears off and lost blood comes back this many times faster (the game: 1x). Bleeding, untreated wounds and repair beds are unchanged."
+msgstr "Как быстро восстанавливается каждый персонаж: обработанные раны заживают, оглушение проходит, а потерянная кровь возвращается во столько раз быстрее (в игре: 1x). Кровотечение, необработанные раны и ремонтные кровати не меняются."
+
+msgid "Message of the day"
+msgstr "Сообщение дня"
+
+msgid "PvP zone: {1}"
+msgstr "PvP-зона: {1}"
+
+msgid "Characters standing in the PvP zone may attack and rob each other without a war, and doing so starts none."
+msgstr "Персонажи в PvP-зоне могут нападать друг на друга и грабить без войны, и это не начинает войну."
+
+msgid "Nobody can claim that."
+msgstr "Никто не может это занять."
+
+msgid "A character of your faction must be near it to claim it."
+msgstr "Чтобы занять это, рядом должен быть персонаж вашей фракции."
+
+msgid "{1} claimed {2}."
+msgstr "{1} занимает {2}."
+
+msgid "The clan {1} is no more. What it owned lies abandoned for anyone to claim."
+msgstr "Клана {1} больше нет. Всё, чем он владел, брошено, и любой может это занять."
+
+msgid "Abandoned by a clan nobody is left in. Claim it for your faction: a character of yours must be near it."
+msgstr "Брошено кланом, в котором никого не осталось. Займите это для своей фракции: рядом должен быть ваш персонаж."
+
+msgid "Abandoned:"
+msgstr "Брошено:"
+
+msgid "Claim"
+msgstr "Занять"
+
+msgid "Trade"
+msgstr "Торговля"
+
+msgid "Buy"
+msgstr "Купить"
+
+msgid "Sell"
+msgstr "Продать"
+
+msgid "Buy order"
+msgstr "Заявка на покупку"
+
+
+msgid "Add to offer"
+msgstr "Добавить к предложению"
+
+msgid "Set"
+msgstr "Задать"
+
+msgid "Characters"
+msgstr "Персонажи"
+
+msgid "Property"
+msgstr "Недвижимость"
+
+msgid "Item"
+msgstr "Предмет"
+
+msgid "You give"
+msgstr "Вы отдаёте"
+
+msgid "{1} gives"
+msgstr "{1} отдаёт"
+
+msgid "Accepted"
+msgstr "Принято"
+
+msgid "Not ready"
+msgstr "Не готово"
+
+msgid "Waiting"
+msgstr "Ожидание"
+
+msgid "Nothing offered yet."
+msgstr "Пока ничего не предложено."
+
+msgid "Select characters to offer them or their items."
+msgstr "Выберите персонажей, чтобы предложить их или их предметы."
+
+msgid "Both factions must accept to complete the trade. Any change resets approval."
+msgstr "Для завершения обмена обе фракции должны согласиться. Любое изменение сбрасывает согласие."
+
+msgid "Shop counter"
+msgstr "Прилавок"
+
+msgid "Shop: Open"
+msgstr "Лавка: открыта"
+
+msgid "Shop: Closed"
+msgstr "Лавка: закрыта"
+
+msgid "Configure items"
+msgstr "Настройка товаров"
+
+msgid "Price"
+msgstr "Цена"
+
+msgid "Quantity"
+msgstr "Количество"
+
+msgid "Active listings"
+msgstr "Активные позиции"
+
+msgid "For sale"
+msgstr "В продаже"
+
+msgid "Buy orders"
+msgstr "Заказы на покупку"
+
+msgid "No active listings."
+msgstr "Нет активных позиций."
+
+msgid "Nothing for sale."
+msgstr "В продаже ничего нет."
+
+msgid "This shop is closed."
+msgstr "Эта лавка закрыта."
+
+msgid "No buy orders."
+msgstr "Нет заказов на покупку."
+
+msgid "You can sell"
+msgstr "Вы можете продать"
+
+msgid "Place goods in the counter or select a character carrying items."
+msgstr "Положите товары на прилавок или выберите персонажа с предметами."
+
+msgid "Restock in:"
+msgstr "Пополнение через:"
+
+msgid "Refills in:"
+msgstr "Пополнится через:"
+
+msgid "Items left inside are removed."
+msgstr "Оставленные внутри предметы будут удалены."
+
+msgid "Set username"
+msgstr "Задать имя пользователя"
+
+msgid "Choose a username for multiplayer."
+msgstr "Выберите имя пользователя для сетевой игры."
+
+msgid "Faction colour"
+msgstr "Цвет фракции"
+
+msgid "Primary"
+msgstr "Основной"
+
+msgid "Clear custom faction dye"
+msgstr "Сбросить свой цвет фракции"
+
+msgid "Apply colour to faction uniforms"
+msgstr "Применить цвет к форме фракции"
+
+msgid "Drag to rotate preview"
+msgstr "Потяните, чтобы повернуть модель"
+
+msgid "Random NPC"
+msgstr "Случайный НИП"
+
+msgid "Roll a random NPC and outfit"
+msgstr "Выбрать случайного НИП и снаряжение"
+
+msgid "Click to cycle preview item"
+msgstr "Нажмите, чтобы сменить предмет"
+
+msgid "Next item"
+msgstr "След. предмет"
+
+msgid "Preview another colourisable item"
+msgstr "Показать другой окрашиваемый предмет"
+
+msgid "Drag to adjust saturation and brightness"
+msgstr "Потяните, чтобы изменить насыщенность и яркость"
+
+msgid "Drag to adjust hue"
+msgstr "Потяните, чтобы изменить оттенок"
+
+msgid "Server"
+msgstr "Сервер"
+
+msgid "Workers carry what no storage takes"
+msgstr "Работники носят то, что не берёт ни один склад"
+
+msgid "Faithful, as in the game: a worker stops at a full farm, mine or machine when no storage takes its output. Meitou: it carries the output and keeps working until its inventory is full."
+msgstr "Faithful, как в игре: работник останавливается у заполненной фермы, шахты или машины, если её продукцию не берёт ни один склад. Meitou: он сам носит продукцию и продолжает работать, пока инвентарь не заполнится."
+
+msgid "Race"
+msgstr "Раса"
+
+msgid "Sidearm"
+msgstr "Доп. оружие"
+
+msgid "Crossbow"
+msgstr "Арбалет"
+
+msgid "Cloth"
+msgstr "Ткань"
+
+msgid "Character {1} of {2}"
+msgstr "Персонаж {1} из {2}"
+
+
+msgid "{1} ({2}) has active buy orders."
+msgstr "У поселения {1} ({2}) есть активные заказы на покупку."
+
+msgid "{1} ({2}) has items for sale and active buy orders."
+msgstr "В поселении {1} ({2}) есть товары на продажу и заказы на покупку."
+
+msgid "{1} ({2}) has items for sale."
+msgstr "В поселении {1} ({2}) есть товары на продажу."
+
+msgid "{1} and {2} are now allied."
+msgstr "{1} и {2} теперь союзники."
+
+msgid "{1} declined an alliance with {2}."
+msgstr "{1} отклоняет предложение союза от {2}."
+
+msgid "{1} ended the alliance with {2}."
+msgstr "{1} расторгает союз с {2}."
+
+msgid "{1} more items: type to filter."
+msgstr "Ещё {1} предметов: введите текст для фильтра."
+
+msgid "{1} offers an alliance. Accept or decline on the Faction tab."
+msgstr "{1} предлагает союз. Примите или отклоните на вкладке «Фракция»."
+
+msgid "{1} orders across {2} outposts"
+msgstr "{1} предложений в {2} аванпостах"
+
+msgid "{1} withdrew its alliance offer to {2}."
+msgstr "{1} отзывает предложение союза для {2}."
+
+msgid "+ Pin"
+msgstr "+ Метка"
+
+msgid "+{1} more orders"
+msgstr "Ещё +{1} заказов"
+
+msgid "Accept alliance"
+msgstr "Принять союз"
+
+msgid "Accept this faction's alliance offer. Allies share allied outpost visibility and allied map pins."
+msgstr "Принять предложение союза от этой фракции. Союзники видят союзные аванпосты и союзные метки на карте."
+
+msgid "Add and configure items"
+msgstr "Добавить и настроить товары"
+
+msgid "All items (Buy order)"
+msgstr "Все предметы (Покупка)"
+
+msgid "Allies"
+msgstr "Союзники"
+
+msgid "Allies only"
+msgstr "Только союзники"
+
+msgid "Armour"
+msgstr "Броня"
+
+msgid "Bag"
+msgstr "Сумка"
+
+msgid "Break alliance"
+msgstr "Разорвать союз"
+
+msgid "By:"
+msgstr "Автор:"
+
+msgid "Click anywhere on the map to place a pin (Right-click to cancel)"
+msgstr "Нажмите на карту, чтобы поставить метку (ПКМ для отмены)"
+
+msgid "Controls whether everyone or only allied factions can see this outpost's location and shop orders in the Market tab."
+msgstr "Определяет, могут ли все или только союзные фракции видеть расположение и заказы этого аванпоста во вкладке Рынок."
+
+msgid "Coords:"
+msgstr "Коорд.:"
+
+msgid "Edit"
+msgstr "Изменить"
+
+msgid "Edit map pin"
+msgstr "Изменить метку"
+
+msgid "End your alliance with this faction and return to neutral."
+msgstr "Разорвать союз с этой фракцией и вернуться к нейтралитету."
+
+msgid "Everyone"
+msgstr "Все"
+
+msgid "In bag"
+msgstr "В сумке"
+
+msgid "In counter & bags"
+msgstr "Прилавок и сумки"
+
+msgid "Limb"
+msgstr "Конечность"
+
+msgid "Location: X {1}, Z {2}. Toggle map pin for {3}."
+msgstr "Координаты: X {1}, Z {2}. Переключить метку на карте для {3}."
+
+msgid "Make peace with {1} before offering an alliance."
+msgstr "Заключите мир с {1}, прежде чем предлагать союз."
+
+msgid "Map pin"
+msgstr "Метка"
+
+msgid "Map pins"
+msgstr "Метки на карте"
+
+msgid "Market"
+msgstr "Рынок"
+
+msgid "MARKET"
+msgstr "РЫНОК"
+
+msgid "Market visibility"
+msgstr "Видимость на рынке"
+
+msgid "My faction"
+msgstr "Моя фракция"
+
+msgid "New map pin"
+msgstr "Новая метка"
+
+msgid "No items match your search."
+msgstr "По вашему запросу ничего не найдено."
+
+msgid "No map pins yet. Click '+ Pin' or Shift-click the map to add one."
+msgstr "Меток пока нет. Нажмите '+ Метка' или Shift+ЛКМ по карте, чтобы добавить."
+
+msgid "No visible shop orders or listings right now. Open a Shop Counter at an outpost to list items or post buy orders."
+msgstr "Сейчас нет видимых торговых предложений. Откройте торговый прилавок на аванпосте, чтобы выставить товары или создать заказы на покупку."
+
+msgid "Offer alliance"
+msgstr "Предложить союз"
+
+msgid "Offer an alliance to this faction. Both sides must accept."
+msgstr "Предложить союз этой фракции. Обе стороны должны согласиться."
+
+msgid "Offered an alliance to {1}."
+msgstr "Предложен союз фракции {1}."
+
+msgid "Only me"
+msgstr "Только я"
+
+msgid "Only your faction's leaders can end an alliance."
+msgstr "Только лидеры вашей фракции могут разорвать союз."
+
+msgid "Open the shop so visiting players can buy stocked goods and fill your buy orders."
+msgstr "Откройте магазин, чтобы посетители могли покупать товары со склада и выполнять ваши заказы на покупку."
+
+msgid "out of stock"
+msgstr "нет в наличии"
+
+msgid "Owner:"
+msgstr "Владелец:"
+
+msgid "Pin"
+msgstr "Закрепить"
+
+msgid "Pin and center the Map on {1}."
+msgstr "Закрепить и показать {1} на карте."
+
+msgid "Pin name..."
+msgstr "Название метки..."
+
+msgid "Pin on map"
+msgstr "На карту"
+
+msgid "Pinned"
+msgstr "На карте"
+
+msgid "Pinned markets"
+msgstr "Закреплённые рынки"
+
+msgid "Pins"
+msgstr "Метки"
+
+msgid "Pins ({1})"
+msgstr "Метки ({1})"
+
+msgid "Place a custom map pin (or Shift-click anywhere on the map)."
+msgstr "Поставить пользовательскую метку (или Shift+ЛКМ по любому месту на карте)."
+
+msgid "Place pin"
+msgstr "Поставить"
+
+msgid "Post a buy order for {1} x {2} at c.{3} each."
+msgstr "Разместить заказ на покупку {1} x {2} по c.{3} за шт."
+
+msgid "Price / Qty"
+msgstr "Цена / Кол-во"
+
+msgid "Search any item to place a buy order..."
+msgstr "Поиск любого предмета для заказа на покупку..."
+
+msgid "Search item, outpost, or owner..."
+msgstr "Поиск предмета, аванпоста или владельца..."
+
+msgid "Sell {1} at c.{2} each from this counter's storage."
+msgstr "Продавать {1} по c.{2} за шт. со склада этого прилавка."
+
+msgid "Sells"
+msgstr "Продаёт"
+
+msgid "Set a unit price above 0 first."
+msgstr "Сначала укажите цену за единицу выше 0."
+
+msgid "Set sell"
+msgstr "Продажа"
+
+msgid "Shared:"
+msgstr "Доступ:"
+
+msgid "Shift-click to pin | Right-click to move"
+msgstr "Shift+ЛКМ: метка | ПКМ: движение"
+
+msgid "To request any item: switch to 'All items (Buy order)' above and search."
+msgstr "Чтобы заказать любой предмет: переключитесь выше на «Все предметы (Покупка)»."
+
+msgid "To sell goods: drop items into this counter's Storage window, then set a price here."
+msgstr "Чтобы продавать товары: положите их в хранилище прилавка, затем укажите цену здесь."
+
+msgid "Type"
+msgstr "Тип"
+
+msgid "Unit price"
+msgstr "Цена за шт."
+
+msgid "Unpin"
+msgstr "Снять"
+
+msgid "Wants"
+msgstr "Купит"
+
+msgid "Withdraw alliance"
+msgstr "Отозвать союз"
+
+msgid "x{1} stocked"
+msgstr "в наличии x{1}"
+
+msgid "You are already allied with {1}."
+msgstr "Вы уже в союзе с {1}."
+
+msgid "You are not allied with {1}."
+msgstr "Вы не в союзе с {1}."
+
+msgid "You have reached the maximum number of map pins ({1})."
+msgstr "Вы достигли максимального числа меток на карте ({1})."
+
+msgid "Tier {1}: any one of"
+msgstr "Уровень {1}: любое из"
+
+msgid "Tier {1}: a gate and any one of"
+msgstr "Уровень {1}: ворота и любое из"
+
+msgid "Tier {1}: a gate and all of"
+msgstr "Уровень {1}: ворота и всё из"
+
+msgid "Gates"
+msgstr "Ворота"
+
+msgid "Buildings with rooms"
+msgstr "Здания с помещениями"
+
+msgid "Turrets"
+msgstr "Турели"
+
+msgid "Research bench level"
+msgstr "Уровень исследовательского стола"
+
+msgid "Reached"
+msgstr "Достигнут"
+
+msgid "Some raids only come for outposts of a high enough tier."
+msgstr "Некоторые набеги идут только на аванпосты достаточно высокого уровня."
+
+msgid "This town's tier is worked out again when you leave build mode."
+msgstr "Уровень этого города пересчитывается при выходе из режима строительства."
+
+msgid "Chat pings"
+msgstr "Упоминания в чате"
+
+msgid "A multiplayer chat message with @ and your name plays a sound and flashes the chat. Off, only an admin's still does."
+msgstr "Сообщение в сетевом чате с @ и вашим именем издаёт звук и заставляет чат мигать. Если выключено, так делают только сообщения администратора."
+
+msgid "No matching factions"
+msgstr "Подходящих фракций не найдено"
+
+msgid "All factions"
+msgstr "Все фракции"
+
+msgid "Player factions"
+msgstr "Фракции игроков"
+
+msgid "No players currently seated."
+msgstr "Сейчас в этой фракции нет игроков."
+
+msgid "Away"
+msgstr "Отошёл"
+
+msgid "Click to view players in this faction"
+msgstr "Нажмите, чтобы увидеть игроков этой фракции"
+
+msgid "You"
+msgstr "Вы"
+
+msgid "Unstuck"
+msgstr "Вызволить"
+
+msgid "Unstucking"
+msgstr "Вызволение"
+
+msgid "Select a character to unstuck."
+msgstr "Выберите персонажа для вызволения."
+
+msgid "{1} cannot unstuck while dead."
+msgstr "{1} не может вызволиться в смерти."
+
+msgid "{1} cannot unstuck while imprisoned."
+msgstr "{1} не может вызволиться в заточении."
+
+msgid "{1} cannot unstuck while being carried."
+msgstr "{1} не может вызволиться, пока его несут."
+
+msgid "{1} cannot unstuck while in combat."
+msgstr "{1} не может вызволиться в бою."
+
+msgid "{1} cannot unstuck yet ({2} remaining)."
+msgstr "{1} пока не может вызволиться (осталось {2})."
+
+msgid "Unstucking {1} in {2}s..."
+msgstr "Вызволение {1} через {2}с..."
+
+msgid "Unstuck cancelled for {1}."
+msgstr "Вызволение для {1} отменено."
+
+msgid "{1} has been unstuck."
+msgstr "{1} вызволен."
+
+msgid "Could not find a safe spot to unstuck {1}."
+msgstr "Не удалось найти безопасное место для вызволения {1}."
+
+msgid "{1} has been unstuck by the server."
+msgstr "{1} вызволен сервером."
+
+msgid "Pick Up (Admin only)"
+msgstr "Поднять (только админ)"
+
+msgid "Rusted"
+msgstr "Ржавое"
+
+msgid "Refitted"
+msgstr "Переделанное"
+
+msgid "Catun"
+msgstr "Катун"
+
+msgid "Mk"
+msgstr "Mk"
+
+msgid "Edge"
+msgstr "Лезвие"
+
+msgid "Any"
+msgstr "Любое"
+
+msgid "Buy order quality"
+msgstr "Качество закупки"
+
+msgid "Exact only"
+msgstr "Точно"
+
+msgid "or higher"
+msgstr "и выше"
+
+msgid "Switch between accepting this quality or higher, or only this exact quality."
+msgstr "Переключить между приёмом этого качества и выше или только точно этого качества."
+
+msgid "Minimum or exact quality required for gear buy orders (ignored for non-gear items)."
+msgstr "Минимальное или точное качество для заявок на покупку снаряжения (для прочих предметов не учитывается)."
+
+msgid "Post a buy order for {1} x {2} ({3}) at c.{4} each."
+msgstr "Разместить заявку на покупку {1} x {2} ({3}) по c.{4} за шт."
+
+msgid "Profile"
+msgstr "Профиль"
+
+msgid "Save profile"
+msgstr "Сохранить профиль"
+
+msgid "Delete profile"
+msgstr "Удалить профиль"
+
+msgid "Profile name..."
+msgstr "Название профиля..."
+
+msgid "---Leave faction---"
+msgstr "---Покинуть фракцию---"
+
+msgid "---Characters to take---"
+msgstr "---Кого забрать---"
+
+msgid "Leave this faction and choose which characters to take into your new clan."
+msgstr "Покиньте эту фракцию и выберите, каких персонажей забрать в свой новый клан."
+
+msgid "Confirm leave"
+msgstr "Подтвердить выход"
+
+msgid "Leave this faction with the picked characters and found your new clan."
+msgstr "Покинуть эту фракцию с выбранными персонажами и основать новый клан."
+
+msgid "Taking"
+msgstr "Выбран"
+
+msgid "Take squad"
+msgstr "Взять отряд"
+
+msgid "In use"
+msgstr "Занят"
+
+msgid "Selected by another player of your faction."
+msgstr "Выбран другим игроком вашей фракции."
+
+msgid "Your faction must keep at least one character."
+msgstr "Во фракции должен остаться хотя бы один персонаж."
+
+msgid "Pick at least one character to take with you."
+msgstr "Выберите хотя бы одного персонажа, чтобы забрать с собой."
+
+msgid "You can take at most {1} characters."
+msgstr "Можно забрать не более {1} персонажей."
+
+msgid "No characters available to take."
+msgstr "Нет доступных персонажей."
+
+msgid "No character matches the search."
+msgstr "Ни один персонаж не подходит под поиск."
+
+msgid "Pick your delegated squads, or your selected characters."
+msgstr "Выбрать назначенные вам отряды или текущее выделение."
+
+msgid "Unpick every character."
+msgstr "Снять выбор со всех персонажей."
+
+msgid "{1} (delegated)"
+msgstr "{1} (назначен)"
+
+msgid "You are the only player of your faction."
+msgstr "Вы единственный игрок в этой фракции."
+
+msgid "Search squad or character..."
+msgstr "Поиск отряда или персонажа..."
+
+msgid "No animations"
+msgstr "Без анимаций"
+
+msgid "Windows, menus and the HUD open and close without sliding or fading, hover glows and bars change at once, lists scroll without easing and alert pulses hold steady."
+msgstr "Окна, меню и HUD открываются и закрываются без скольжения и затухания, подсветка и полосы меняются сразу, списки прокручиваются без сглаживания, а предупреждения перестают пульсировать."
+
+msgid "Highlight idle portraits"
+msgstr "Подсвечивать портреты бездействующих"
+
+msgid "Highlights a squad member's portrait when the character is idle with no active task."
+msgstr "Подсвечивает портрет бойца отряда, когда персонаж бездействует и не занят задачей."
+
+msgid "Trade offer"
+msgstr "Предложение обмена"
+
+msgid "Negotiating"
+msgstr "Идут переговоры"
+
+msgid "Waiting for {1}"
+msgstr "Ожидание: {1}"
+
+msgid "{1} accepted"
+msgstr "{1} подтвердил(а)"
+
+msgid "Opening trade..."
+msgstr "Открытие обмена..."
+
+msgid "Hide"
+msgstr "Скрыть"
+
+msgid "Dye all colourable player gear"
+msgstr "Окрашивать всё окрашиваемое снаряжение игрока"
+
+msgid "Player faction armour and backpacks whose material has a colour map take faction and character dyes even when their record has dont colorise set, such as Samurai Armour, Armoured Rags, Cargopants and standard backpacks. Off, items marked dont colorise stay undyed as in the game."
+msgstr "Броня и рюкзаки фракции игрока, у материала которых есть карта цветов, принимают окраску фракции и персонажа даже при включённом флаге dont colorise, например Доспехи самурая, Бронированные лохмотья, Штаны-карго и обычные рюкзаки. При выключении предметы с dont colorise остаются неокрашенными, как в оригинальной игре."
+
+msgid "Removed {1} from the market."
+msgstr "Объявление о продаже {1} снято с рынка."
+
+msgid "Your faction cannot list that house for sale."
+msgstr "Ваша фракция не может выставить этот дом на продажу."
+
+msgid "Listed {1} for sale at c.{2,num}."
+msgstr "{1} выставлен на продажу за c.{2,num}."
+
+msgid "That house is no longer for sale at that price."
+msgstr "Этот дом больше не продаётся по такой цене."
+
+msgid "The listing for {1} expired: the property changed."
+msgstr "Объявление для {1} истекло: состояние имущества изменилось."
+
+msgid "Bought {1} for c.{2,num}."
+msgstr "Куплен дом {1} за c.{2,num}."
+
+msgid "{1} bought {2} for c.{3,num}."
+msgstr "{1} купила {2} за c.{3,num}."
+
+msgid "Listed by {1}. Click to buy this house."
+msgstr "Продавец: {1}. Нажмите, чтобы купить этот дом."
+
+msgid "Market listing:"
+msgstr "На рынке:"
+
+msgid "Unlist"
+msgstr "Снять"
+
+msgid "Listed for c.{1,num}. Click to remove from the market."
+msgstr "Выставлено за c.{1,num}. Нажмите, чтобы снять с рынка."
+
+msgid "Market:"
+msgstr "Рынок:"
+
+msgid "List this house on the global market so any player faction can buy it."
+msgstr "Выставить этот дом на глобальный рынок, чтобы его могла купить любая фракция игроков."
+
+msgid "Sell house"
+msgstr "Продать дом"
+
+msgid "Enter asking price in cats (1 to 1,000,000,000)."
+msgstr "Введите цену в катах (от 1 до 1 000 000 000)."
+
+msgid "Price in cats"
+msgstr "Цена в катах"
+
+msgid "List"
+msgstr "Выставить"
+
+msgid "Enter a price between 1 and {1,num} cats."
+msgstr "Введите цену от 1 до {1,num} катов."
+
+msgid "Buy {1} from {2} for c.{3,num}?"
+msgstr "Купить {1} у {2} за c.{3,num}?"
+
+msgid "Houses"
+msgstr "Дома"
+
+msgid "{1} houses for sale"
+msgstr "Домов на продаже: {1}"
+
+msgid "{1} orders, {2} houses"
+msgstr "Заказов: {1}, домов: {2}"
+
+msgid "House"
+msgstr "Дом"
+
+msgid "Center the Map on {1}."
+msgstr "Центрировать карту на {1}."
+
+msgid "No houses are currently listed for sale."
+msgstr "Сейчас нет домов на продаже."
+
+msgid "Buy c.{1,num}"
+msgstr "Купить c.{1,num}"
+
+msgid "Nobody can reclaim that."
+msgstr "Это никто не может изъять."
+
+msgid "Only the leaders of the town's faction can reclaim its houses."
+msgstr "Изымать дома города могут только лидеры его фракции."
+
+msgid "The compensation for {1} changed to c.{2,num}."
+msgstr "Компенсация за {1} изменилась: c.{2,num}."
+
+msgid "{1} will be reclaimed by eminent domain in {2,num} hours, paying you c.{3,num}. Empty it before then."
+msgstr "{1} будет изъят через {2,num} ч., вам заплатят c.{3,num}. Освободите его до этого."
+
+msgid "Reclaiming {1} in {2,num} hours for c.{3,num}."
+msgstr "Изъятие {1} через {2,num} ч. за c.{3,num}."
+
+msgid "Reclaiming {1} for its town in {2,num} hours."
+msgstr "Изъятие {1} в пользу города через {2,num} ч."
+
+msgid "The reclaim of {1} was called off."
+msgstr "Изъятие {1} отменено."
+
+msgid "The reclaim of {1} is void: the house changed hands."
+msgstr "Изъятие {1} недействительно: дом сменил владельца."
+
+msgid "The reclaim of {1} failed: the compensation of c.{2,num} could not be paid."
+msgstr "Изъятие {1} не удалось: компенсацию c.{2,num} не смогли выплатить."
+
+msgid "{1} was reclaimed by eminent domain for c.{2,num}."
+msgstr "{1} изъят за c.{2,num}."
+
+msgid "Your faction holds a building in this outpost, so it may open and close its gates."
+msgstr "Ваша фракция владеет зданием в этом аванпосте, поэтому может открывать и закрывать его ворота."
+
+msgid "Gate:"
+msgstr "Ворота:"
+
+msgid "Reclaimed by eminent domain in {1,num} hours; your faction is paid c.{2,num}. Empty it before then."
+msgstr "Будет изъят через {1,num} ч.; ваша фракция получит c.{2,num}. Освободите его до этого."
+
+msgid "Reclaimed in:"
+msgstr "Изъятие через:"
+
+msgid "{1,num} h"
+msgstr "{1,num} ч."
+
+msgid "Reclaiming in {1,num} hours for c.{2,num}. Click to call it off."
+msgstr "Изъятие через {1,num} ч. за c.{2,num}. Нажмите, чтобы отменить."
+
+msgid "Eminent domain:"
+msgstr "Изъятие:"
+
+msgid "Call off"
+msgstr "Отменить"
+
+msgid "Take it back from {1} by eminent domain: c.{2,num} in compensation, after {3,num} hours' notice."
+msgstr "Изъять у {1}: компенсация c.{2,num}, после предупреждения за {3,num} ч."
+
+msgid "Reclaim"
+msgstr "Изъять"
+
+msgid "The town pays it."
+msgstr "Платит город."
+
+msgid "Your faction pays it when the notice runs out."
+msgstr "Ваша фракция платит, когда срок истечёт."
+
+msgid "Reclaim {1} from {2} by eminent domain? They get {3,num} hours' notice and c.{4,num} in compensation."
+msgstr "Изъять {1} у {2}? Они получат предупреждение за {3,num} ч. и компенсацию c.{4,num}."
+
+msgid "Reclaimed by eminent domain in {1,num} hours; the lease ends then and the unused rent is refunded. Empty it before then."
+msgstr "Будет изъят через {1,num} ч; тогда аренда закончится, а неиспользованная плата вернётся. Освободите его заранее."
+
+msgid "For rent:"
+msgstr "Сдаётся:"
+
+msgid "Listed by {1}. Click to rent this house: the first day is paid now, each later day when it falls due."
+msgstr "Сдаёт {1}. Нажмите, чтобы арендовать этот дом: первый день оплачивается сейчас, каждый следующий — в срок."
+
+msgid "c.{1,num} a day"
+msgstr "c.{1,num} в день"
+
+msgid "Listed for rent at c.{1,num} a day. Click to remove from the market."
+msgstr "Сдаётся за c.{1,num} в день. Нажмите, чтобы снять с рынка."
+
+msgid "List this house for rent on the global market: the tenant pays a rent each game day and the house comes back to you when the lease ends, with what is in it."
+msgstr "Сдать этот дом через общий рынок: арендатор платит каждый игровой день, а по окончании аренды дом вернётся к вам со всем содержимым."
+
+msgid "Rent out:"
+msgstr "Сдать:"
+
+msgid "Rent out"
+msgstr "Сдать"
+
+msgid "Rent out house"
+msgstr "Сдать дом"
+
+msgid "Enter the rent per game day in cats (1 to 1,000,000,000)."
+msgstr "Введите арендную плату за игровой день в катах (от 1 до 1 000 000 000)."
+
+msgid "Rent in cats"
+msgstr "Плата в катах"
+
+msgid "Rent {1} from {2} for c.{3,num} a day? The first day is paid now. If a rent can't be paid for a day after it falls due, or the lease ends, the house goes back with what is in it."
+msgstr "Арендовать {1} у {2} за c.{3,num} в день? Первый день оплачивается сейчас. Если плату не удастся внести в течение дня после срока или аренда закончится, дом вернётся со всем содержимым."
+
+msgid "Rent"
+msgstr "Арендовать"
+
+msgid "For rent"
+msgstr "Аренда"
+
+msgid "Rent c.{1,num} a day"
+msgstr "Арендовать c.{1,num} в день"
+
+msgid "That house is rented out; it can't be changed while the lease lasts."
+msgstr "Этот дом сдан в аренду; пока она длится, его нельзя изменять."
+
+msgid "Your faction cannot rent out that house."
+msgstr "Ваша фракция не может сдать этот дом."
+
+msgid "Listed {1} for rent at c.{2,num} a day."
+msgstr "{1} сдаётся за c.{2,num} в день."
+
+msgid "Rented {1} for c.{2,num} a day."
+msgstr "{1} арендован за c.{2,num} в день."
+
+msgid "{1} rented {2} for c.{3,num} a day."
+msgstr "{1} арендует {2} за c.{3,num} в день."
+
+msgid "That house is no longer for rent at that price."
+msgstr "Этот дом больше не сдаётся по этой цене."
+
+msgid "The lease of {1} was ended by its tenant."
+msgstr "Арендатор прекратил аренду {1}."
+
+msgid "The lease of {1} ends in {2,num} hours on its landlord's notice. Empty it before then."
+msgstr "Аренда {1} закончится через {2,num} ч по уведомлению арендодателя. Освободите его заранее."
+
+msgid "The lease of {1} ended: its landlord is gone. It is yours now."
+msgstr "Аренда {1} закончилась: арендодателя больше нет. Теперь дом ваш."
+
+msgid "The lease of {1} ended: its tenant is gone."
+msgstr "Аренда {1} закончилась: арендатора больше нет."
+
+msgid "The lease of {1} ended."
+msgstr "Аренда {1} закончилась."
+
+msgid "The lease of {1} ended: the rent was not paid."
+msgstr "Аренда {1} закончилась: плата не внесена."
+
+msgid "The rent of c.{1,num} for {2} is overdue; the house goes back to its landlord in {3,num} hours unless it is paid."
+msgstr "Плата c.{1,num} за {2} просрочена; если её не внести, через {3,num} ч дом вернётся арендодателю."
+
+msgid "Next rent due in {1,num} hours."
+msgstr "Следующая плата через {1,num} ч."
+
+msgid "The rent is overdue; the house goes back to its landlord a day after it fell due unless it is paid."
+msgstr "Плата просрочена; если её не внести, дом вернётся арендодателю через день после срока."
+
+msgid "Rented from {1}:"
+msgstr "Арендодатель {1}:"
+
+msgid "Rented to {1}:"
+msgstr "Арендатор {1}:"
+
+msgid "Lease ends in:"
+msgstr "Аренда закончится через:"
+
+msgid "Hand the house back to its landlord now, with what is in it. Rent already paid is not refunded."
+msgstr "Вернуть дом арендодателю сейчас со всем содержимым. Уже внесённая плата не возвращается."
+
+msgid "Give the tenant notice: the house comes back after {1,num} hours and the unused part of the day's rent is refunded."
+msgstr "Уведомить арендатора: дом вернётся через {1,num} ч, а неиспользованная часть дневной платы будет возвращена."
+
+msgid "Lease:"
+msgstr "Аренда:"
+
+msgid "End lease"
+msgstr "Прекратить аренду"
+
+msgid "End the lease of {1} and hand it back now, with what is in it? Rent already paid is not refunded."
+msgstr "Прекратить аренду {1} и вернуть дом сейчас со всем содержимым? Уже внесённая плата не возвращается."
+
+msgid "Give the tenant of {1} notice to leave?"
+msgstr "Уведомить арендатора {1} о выселении?"
+
+msgid "{1} will be reclaimed by eminent domain in {2,num} hours; the lease ends then and the unused rent is refunded. Empty it before then."
+msgstr "{1} будет изъят через {2,num} ч; тогда аренда закончится, а неиспользованная плата вернётся. Освободите его заранее."
+
+msgid "New offer"
+msgstr "Новое предложение"
+
+msgid "Click for war and peace with this faction."
+msgstr "Нажмите, чтобы открыть войну и мир с этой фракцией."
+
+msgid "Click to view players in this faction and war and peace with it"
+msgstr "Нажмите, чтобы увидеть игроков этой фракции и войну и мир с ней"
+
+msgid "{1}'s outpost"
+msgstr "Аванпост {1}"
+
+msgid "Reset name to original"
+msgstr "Сбросить название"
+
+msgid "Equipped"
+msgstr "Надето"
+
+msgid "Outpost"
+msgstr "Аванпост"
+
+msgid "Near {1}"
+msgstr "Рядом с {1}"
+
+msgid "Location"
+msgstr "Местоположение"
+
+msgid "Buildings"
+msgstr "Постройки"
+
+msgid "Drop item here to add it to your offer."
+msgstr "Перетащите предмет сюда, чтобы добавить его к предложению."
+
+msgid "Drag and drop items from your inventory here to offer them."
+msgstr "Перетаскивайте предметы из инвентаря сюда, чтобы предложить их."
+
+msgid "No offerable characters, items, or property in this squad."
+msgstr "В этом отряде нет персонажей, предметов или построек для предложения."
+
+msgid "Info"
+msgstr "Инфо"
+
+msgid "Chat: @name pings a player, @location shares where your camera is, /help lists every command."
+msgstr "Чат: @имя упоминает игрока, @location делится положением вашей камеры, /help показывает все команды."
+
+msgid "Chat commands:"
+msgstr "Команды чата:"
+
+msgid "@name pings that player (Tab completes the name)."
+msgstr "@имя упоминает этого игрока (Tab дополняет имя)."
+
+msgid "@location puts your camera's map position in the message."
+msgstr "@location вставляет в сообщение положение вашей камеры на карте."
+
+msgid "/players opens the list of players."
+msgstr "/players открывает список игроков."
+
+msgid "/unstuck frees your selected characters when they are stuck."
+msgstr "/unstuck освобождает выбранных персонажей, если они застряли."
+
+msgid "/ignore name hides a player's messages, /unignore name shows them again, /ignored lists whom you ignore."
+msgstr "/ignore имя скрывает сообщения игрока, /unignore имя снова их показывает, /ignored показывает, кого вы игнорируете."
+
+msgid "/help shows this list."
+msgstr "/help показывает этот список."
+
+msgid "/announce text or /say text announces to every player as the server."
+msgstr "/announce текст или /say текст объявляет его всем игрокам от имени сервера."
+
+msgid "Faction invite"
+msgstr "Приглашение во фракцию"
+
+msgid "Invited by {1}"
+msgstr "Приглашение от {1}"
+
+msgid "{1} brought {2,num} cats."
+msgstr "{1} принёс {2,num} катов."

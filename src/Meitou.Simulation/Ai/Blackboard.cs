@@ -1359,10 +1359,27 @@ public sealed class AiMind
     public string? SitClip { get; set; }
 
     /// <summary>
+    /// That chair's held tool (<see cref="HomeSpot.SitTool"/>), which <c>Task_OperateMachine</c> attaches for every seated user
+    /// (docs/game/buildings-production.md "Held tool"); null when not seated or the seat has none. Held only while the AI's own rest row runs
+    /// (<see cref="CharacterCold.Running"/>), as a player's rest order leaves it behind. Set with <see cref="SitClip"/>, so not hashed.
+    /// </summary>
+    public string? SitTool { get; set; }
+
+    /// <summary>
     /// That chair's functionality <c>hunger rate</c> (<see cref="HomeSpot.HungerRate"/>; 1 when not seated). Set with <see cref="SitClip"/>, so not
     /// hashed.
     /// </summary>
     public float SitHungerRate { get; set; } = 1;
+
+    /// <summary>
+    /// Clears the chair sitting clip, held tool and hunger rate; the one place that resets an AI seat pose.
+    /// </summary>
+    public void ClearSeatPose()
+    {
+        SitClip = null;
+        SitTool = null;
+        SitHungerRate = 1;
+    }
 
     /// <summary>
     /// The work goals' pick of building (<see cref="AiBehaviour.Work"/>): the number of picks made since it last stopped working, so the plan's

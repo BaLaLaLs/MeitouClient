@@ -73,8 +73,8 @@ Save sample (one of the owner's games, 51 zone files): `lock lvl` values span 0.
   `p = 0.9` if `s >= L`, else `p = 0.9 / 2^((L - s) / 10)`. A character imprisoned in a cage (`Character+0x2f8 == 2`) uses
   `s - 10` for the roll and the shown chance; the skill condition does not subtract it (**Verified**).
 - **Allowed** (conditions 166 `iHaveSufficientLockSkill`, 167 `...ForShackles`; `FUN_1408ca230`, `FUN_1408ca120`):
-  `p > minimum lockpick chance x 0.01` (CONSTANTS 5 -> 0.05; strict). Otherwise "I'm not skilled enough..." (**Verified**).
-  At 0.05 the cutoff is `L - s > 41.7`.
+  `p > minimum lockpick chance x 0.01` (CONSTANTS 5 -> 0.05; strict). Otherwise "I'm not skilled enough..." (**Verified**, `AI::_setupGOAPFuncs` `0x140610250`).
+  At 0.05 the cutoff is `L - s > 41.7`. State 38 `hasOneWorkingArm` (`FUN_140998470`, **Verified**) checks conscious, alive and at least one usable arm (otherwise "My arms are messed up..."). Neither rows 76/201/185/285/186/286 nor their tasks test carrying (`!47`), so a character carrying someone can pick or cut a lock (**Verified**).
 - **Rolls** (`FUN_140297e50`, **Verified**): each task update adds the character's update time (`Character+0xc4`, the
   game-speed-scaled seconds since its last full update, see [game-loop](game-loop.md#the-character-update-budget)) to the accumulator. When it passes the
   next-roll time it resets to 0 and rolls `rand() < p`: success clears the locked flag; failure draws the next interval uniform
@@ -132,7 +132,7 @@ Save sample (one of the owner's games, 51 zone files): `lock lvl` values span 0.
 - **No opening** (**Observed**, decompile): a picked container's window does not open. The order is the one task 76 (another faction's locked UseableStuff answers 76 from
   slot 131 `FUN_140299230`, the order `FUN_1405d20d0` queues nothing after it), and Task_PickLock's update and end (slots 2, 3: `FUN_140359160`, `FUN_140337fe0`) open no window
   (the loot window `FUN_140791830` is Task_Loot_Order's); the player then opens it as an unlocked one. Meitou likewise (`LockSystem` picking).
-- **Success side effects**: the picker's own squad's "house locked" flag is cleared when the door is of its own home (**Observed**, `FUN_140359160`: a stranger's pick leaves the owners' flag set); a freed character gets relation event 0xd from
+- **Success side effects**: the picker's own squad's "house locked" flag is cleared when the door is of its own home (**Observed**, `FUN_140359160`: a stranger's pick leaves the owners' flag set, until a non-player's Task_OpenDoor on its way in clears it, [Doors](#doors) "Residents"); a freed character gets relation event 0xd from
   the picker (0xe on every failed roll, spoken by the captive or the shackle wearer, no player-only test; **Verified**, `FUN_140359160` event code defaults to 0xe, 0xd only on success). Event 13's memory side effect does not run for 14.
 
 ## Cutting and breaking (285 / 185 cut, 286 / 186 break)
@@ -147,6 +147,8 @@ Same targets as picking; Task_CutLock / Task_BruteForceLock share the shackle ta
   best tool is consumed (a tool: ITEM `item function` 9, e.g. Hacksaw; `hasTools` `FUN_1405989e0` tests item `+0x124 == 9`, **Verified**) (aborts if none), the lock's broken flag is set, "Shackles broken!" (also for locks).
   **Animation** (**Verified** `FUN_140359f80`): every update first plays the clip Task_PickLock picks (`FUN_140520bc0`: the cage's `animation lockpick`, else `medic`) at the same lockpicking-skill speed, through the record's own layer (`FUN_1405b7ac0`), so a cutter plays the picker's clip. Meitou: `LockSystem.StampCutWork` on all three cut paths (an order, shackles, a door on the way; #2090).
   The bar's caption is "Cutting: {1,num}" with the hardness x 10 as a whole number, set each update like the pick's (`FUN_1406e4910`, **Verified** `FUN_140359f80`; no fill is set there). Meitou: `World.CutBar`, the fill empty, for locks and shackles (#656: a safe of hardness 60 takes 270 s at strength 11 and showed nothing). Same crime rule as picking (2 for own-target / buildings, 7 for another character).
+- **Interaction time** (Meitou, multiplayer only): a server's `--interaction-time` divides the time each update of a pick or a cut works the
+  lock by ([server rules](../replication.md#server-rules)); 1 without a server.
 - **Break** (`Task_BruteForceShackles` slot 2, **Observed**): instant; succeeds when effective strength x stat scale > 3 x hardness,
   else "I'm not strong enough to do that". Sets broken and the hardness to 0, plays Character_Unlock_Success, logs "Shackles broken!" and floats "*Crunck*" (both, **Verified** `FUN_140352c50`), and fires event 13 UNLOCK_MY_CAGE_OR_SHACKLES at the freed character (a cage's occupant, the shackles' wearer) from the breaker (`LockSystem.BruteForced`).
 - **Taking off** (`Task_TakeOffCuffs` 219, **Verified**): its update (slot 2, `FUN_140349d00`) queues a world event (kind 5, the
@@ -339,6 +341,10 @@ damaged one (`DoorView.Damaged`: progress below 1, not broken) Repair before Unl
   "Unlocking" emptying from 1 (`FUN_140352140`; Task_UnlockDoor update `FUN_14033d420` takes 0.3 x dt off and hands the rest to the bar), also on
   the way through its own door and in a pursuit (Meitou: `CharacterCold.LockWork`, `WorldPublish.LockBar`). Task_LockDoor update `FUN_140337670` (**Verified**): work += dt x 0.3; on reaching 1 it starts the door closing (`FUN_140298c50`,
   only from open), sets the lock's locked byte at once (`wants lock` is not touched), plays `Character_Lock` and sets the squad's house flag. The context menu's own-door verbs are these two orders: Lock 77 on an unlocked own door, Unlock 140 (0x8c) on a locked own door (`FUN_1407a6bc0` door branch, **Verified**); an own cage gets Lock 77 / Unlock 78 (cage branch, **Verified**; the update has no door to close there; Meitou runs the cage's unlock as row 140, same conditions); the panel's buttons are the instant toggle below.
+  Either given to a character carrying someone, on an own empty cage, puts the carried one in as Put in 108 does, and the cage ends locked after Unlock too
+  (**Observed**, 1.0.68, a Prisoner Cage: a carried goat and a carried person; Task_PutInSomething `FUN_140358670` sets the lock byte after the entry,
+  **Verified**), so a carried animal, which gets no Put in row, is caged this way. Meitou: `LockSystem.CagesCarried` gives the carrier the put-in order
+  (`ArrestSystem.GiveCaging`) instead of the lock work.
   Row 77 (lock) lists `!DOOR_IS_BROKEN` in list B, so it is never planned on a smashed door (rows 79/162/198 have none; a lock on a broken door is not shown). The close acts only on an open, whole door (a closing, opening or smashed door is left as it is).
   Meitou: `DoorLockOrder` (nearest selected character walks to the door's work spot, `LockSystem.DoorLockJobs`); the job (`CharacterCold.DoorJob`) is hashed while set and not saved. The lock-up act-out ([wardens' goals](#wardens-goals)) does the same: `FixtureRegistry.CloseDoor` then the lock at once; rows 162 / 198 have no `!DOOR_IS_BROKEN`, so a smashed door is worked too: Meitou leaves it open and unlocked (engine choice) and still runs the house-flag test.
 - **Residents** (`allDoorsLocked` 87, **Verified**, `FUN_140596bd0`): true in bed. A character inside its own home reads its squad's
@@ -355,8 +361,10 @@ damaged one (`DoorView.Damaged`: progress below 1, not broken) Repair before Unl
   Dialogue condition 11 `BUILDING_IS_CLOSED_AND_SECURED` reads the flag directly (**Verified**, `FUN_140676950` case 0xb).
   Task_LockDoor sets it after locking a door of the worker's faction, and Task_CloseDoor after closing a door with a working lock, when no door
   of the home is open or opening (**Verified**, `FUN_1407933a0`; one locked door is enough). Unlocking or picking a door of the worker's own home
-  clears the worker's squad's flag (**Verified**, `FUN_14033d420` and `FUN_140359160`; Meitou `LockSystem.UnlockAndOpen`). A non-player opening
-  an unlocked door clears it on each update (**Verified**, `FUN_1403370f0`; Meitou `LockSystem.NoteDoorOpened`).
+  clears the worker's squad's flag (**Verified**, `FUN_14033d420` and `FUN_140359160`; Meitou `LockSystem.UnlockAndOpen`). A non-player's
+  Task_OpenDoor clears the door's home's flag when it starts, whatever the door's state, and on each update at an unlocked door (**Verified**,
+  `FUN_140337000` / `FUN_1403370f0`, the opener's faction tested before `FUN_1407933a0(home, 0)`), so a non-player stranger's pick or cut on its way
+  in, which 72 Opening door follows, ends with the flag cleared. Meitou `LockSystem.OpenBy` (the door way, the rounds) and the door walk (`DoorWalkStep`).
   Base AI_PACKAGE hours (**Verified** data):
 
 | Package | Task | Hours |
@@ -648,13 +656,13 @@ The house keeps, from the squads housed in it (**Verified**, decompile): designa
 - The base class then runs with `+0x1a4` (output value) zeroed each frame, so the machine's own production adds nothing, and the "has operators" byte `+0x3a9` holds the busy flag. Not modelled: the user object's `+0xe8` virtual 7 call and the global byte
   `DAT_1421349c9` that blanks the frame.
 
-Meitou: `CaptiveSystem.StepRacks` (every tick, `CaptiveSystem.Rack.cs`), `MedicalState.StretchLimbs`; the machine (status, output) exists for a player-built rack only. Not hashed unless a rack exists; not saved.
+Meitou: `CaptiveSystem.StepRacks` (every tick, `CaptiveSystem.Rack.cs`), `MedicalState.StretchLimbs`; the machine (status, output) exists for a player-built rack only. Not hashed unless a rack exists; not saved. **Engine addition**: a rack keeps `WantsLock` (default true, saved as `wants lock` when false) toggled from the owner's selected-building panel (`ToggleDoorLocksOrder`) or its Unlock/Lock order (`DoorLockOrder`); while false, entering the rack leaves it unlocked so occupants can leave voluntarily (or be freed or lifted out) without the escaped flag or prison-escape/terrorism crimes.
 
 ## Containers (Meitou)
 
 Interior items with `has inventory` (grid as for a [storage](buildings-production.md), 18 x 18 by default) are container fixtures with their own grid, locked or not (`has lock`).
 A resident squad with `vendors` has its home's stock containers filled by the building filler, trader or not, and those holding something locked (the others unlocked) ([building shops](economy.md#building-shops-observed-decompile));
-re-locking a picked one is that filler's alone (**Observed**, decompile): each restock (`FUN_1404ff5e0`, every `vendors refresh time` hours, waiting while a player character is in or on the
+re-locking a picked one is that filler's alone (**Observed**, decompile): each fill, and each trader's restock (`FUN_1404ff5e0`, every `vendors refresh time` hours, waiting while a player character is in or on the
 home or within 10 game seconds of leaving: [restock](economy.md#building-shops-observed-decompile)) unlocks every stock container (`FUN_14095b210`) and locks
 those the spread left holding something (`FUN_1409565e0`), so one a restock leaves empty stays unlocked. The other functions that lock through the lock getter (vfunc `0x400`) are the town's
 [artifact](economy.md#artifacts) distribution (`FUN_140931a90`, at the town's setup), the initial door state (`FUN_140553210`), Task_LockDoor (`FUN_140337670`, the home's doors for
@@ -705,7 +713,6 @@ Shackles: the item's INVENTORY_ITEM_STATE record carries the same four keys (`Lo
 | Gap | Engine choice |
 | --- | --- |
 | Noise or witness alert from a failed pick (nothing traced besides the pending crime and sounds) | none beyond the pending crime |
-| Whether KO'd, carried or restrained characters may pick (no explicit test besides task conditions) | require conscious, free arms. A pole (restraint) prisoner may: the rows are registered for the chained repertoire and `FUN_1408ca230` has no restraint test (**Verified**; #642: the original's Rebirth start picks its own pole) |
 | Which tool cutting consumes when several are carried | the highest-quality one |
 | Exact strength terms of cut/break | settled (**Verified** `FUN_140338090`, `FUN_140641480`): multiplier flags hunger, limbs, limb items, gear (no light, no dust) x strength x CharStats scale `+0x34` (1 for people, the age for animals); Meitou `Lockpicking.Strength` |
 | What else sets or clears the squad "house locked" flag | the rules above |

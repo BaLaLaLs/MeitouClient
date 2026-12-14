@@ -1,0 +1,666 @@
+using System.Diagnostics;
+using System.Numerics;
+using Meitou.Data.World;
+using Meitou.Game.Host;
+using Meitou.Game.Host.Replica;
+using Meitou.Simulation;
+
+namespace Meitou.Game.Multiplayer;
+
+/// <summary>
+/// Joining a server, playing on it and leaving it in this process (docs/replication.md "Host and join"). The window, the device, the game data and the
+/// mods stay; under the loading screen the session is swapped, the title's world for the server's replica and back. One attempt at a time connects on
+/// a worker and can be given up, a connection it makes after that being closed. The main menu, or a link that ends while the game plays, loads the
+/// title's world again. A server this game started for its host (<see cref="HostLauncher"/>) is this game's: it ends with the hosted game, which
+/// waits for it, so its port is free again on the title.
+/// </summary>
+sealed class ServerSessions(GameHost host) : IServerJoin
+{
+    #region Joining
+
+    /// <summary>
+    /// The attempt connecting: its cancellation, its work and the join it makes; null when none.
+    /// </summary>
+    (CancellationTokenSource Cancel, Task<ReplicaAttempt> Work, PlayedJoin Join)? _attempt;
+
+    /// <summary>
+    /// The epoch of the title's world the attempt started over (<see cref="ClientSession.Epoch"/>): entering drops that world, never another.
+    /// </summary>
+    long _attemptWorld;
+
+    /// <summary>
+    /// Why the last attempt failed, until the Multiplayer window takes it.
+    /// </summary>
+    string? _failure;
+
+    /// <inheritdoc/>
+    public bool Connecting => _attempt is not null;
+
+    /// <summary>
+    /// Why the last attempt failed, until the Multiplayer window takes it (<see cref="TakeFailure"/>); null when it did not.
+    /// </summary>
+    internal string? LastFailure => _failure;
+
+    /// <inheritdoc/>
+    public bool Start(JoinRequest request, string playerId) => StartAttempt(request, playerId, hostToken: null);
+
+    /// <inheritdoc/>
+    public void Cancel()
+    {
+        if (_reconnect is not null || !DropAttempt()) return;   // the window's Cancel: a reconnect has a box of its own
+
+        EndHostedServer();
+        Console.WriteLine("multiplayer  join cancelled");
+    }
+
+    /// <summary>
+    /// Gives up the attempt that connects, its late connection closed; false when none runs.
+    /// </summary>
+    bool DropAttempt()
+    {
+        if (_attempt is not { } attempt) return false;
+
+        _attempt = null;
+        attempt.Cancel.Cancel();
+        attempt.Work.ContinueWith(_ => CloseLate(attempt.Cancel, attempt.Work), TaskScheduler.Default);
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public string? TakeFailure()
+    {
+        string? failure = _failure;
+        _failure = null;
+        return failure;
+    }
+
+    /// <summary>
+    /// Once a frame between ticks: a reconnect's next attempt starts when due; an attempt that ended is taken once no load runs: its server entered, its
+    /// mods offered to fix (<see cref="ModParityPrompt"/>) or its failure kept for the window (a reconnect's tries again or gives up). An attempt is
+    /// given up when another world replaced the one it started over meanwhile (a new game or a save started), since entering would drop that game.
+    /// </summary>
+    internal void Step()
+    {
+        if (host.Transitions.ActiveSceneLoad is not null) return;
+
+        StepReconnect();
+        StepFriendJoin();
+        if (_attempt is null) return;
+        if (host.Session.Epoch != _attemptWorld)
+        {
+            Cancel();
+            return;
+        }
+
+        if (_attempt is not { Work.IsCompleted: true } attempt) return;
+
+        _attempt = null;
+        attempt.Cancel.Dispose();
+        var result = attempt.Work.IsCompletedSuccessfully
+            ? attempt.Work.Result
+            : new ReplicaAttempt(null, attempt.Work.Exception?.GetBaseException().Message, 3, null);
+        if (result.Connection is { } connection)
+        {
+            Enter(connection, result.Join, attempt.Join);
+            return;
+        }
+
+        if (_reconnect is not null)
+        {
+            RetryFailed(result);
+            return;
+        }
+
+        EndHostedServer();
+        if (result.Refusal is { } refusal) OfferModSync(refusal);
+        else _failure = Loc.Tr("Could not join the game: {1}", result.Failure ?? "?");
+    }
+
+    /// <summary>
+    /// Starts an attempt on a worker; <paramref name="hostToken"/> goes only to this server: the token of the server this game started, else null.
+    /// False, with the reason kept for the window, when an attempt cannot start now.
+    /// </summary>
+    bool StartAttempt(JoinRequest request, string playerId, string? hostToken)
+    {
+        if (!CanJoin())
+        {
+            _failure = Loc.Tr("Another join or a load is still running.");
+            return false;
+        }
+
+        Launch(new(request, playerId, hostToken));
+        return true;
+    }
+
+    /// <summary>
+    /// Starts connecting on a worker to the server <paramref name="join"/> names, over the world in play.
+    /// </summary>
+    void Launch(PlayedJoin join)
+    {
+        var db = host.Scene.Database!;
+        var (options, _) = GameOptions.Split([.. join.Request.Arguments, "--player-id", join.PlayerId]);
+        options.NetImpairment = host.GameOptions.NetImpairment;
+        var cancel = new CancellationTokenSource();
+        var levels = host.SaveLevels;
+        if (options.Join is { IsLobby: true }) SteamSession.StartOnlineLate(host.Install, host.GameOptions);   // the lobby and its transport
+
+        var work = Task.Run(() => Open(db, levels, options, join.HostToken, cancel.Token));
+        (_attempt, _attemptWorld, _failure) = ((cancel, work, join), host.Session.Epoch, null);
+        Console.WriteLine($"multiplayer  joining {join.Request.Display} as {join.PlayerId}{(join.HostToken is null ? "" : " (host)")}");
+    }
+
+    /// <summary>
+    /// The attempt's work, on the worker: a Steam lobby resolved to its host, then the connection made and seated (<see cref="ReplicaStart.Open"/>).
+    /// </summary>
+    ReplicaAttempt Open(Data.GameDatabase db, WorldLevelData? levels, GameOptions options, string? hostToken, CancellationToken cancel)
+    {
+        if (ReplicaStart.ResolveLobby(options) is { } problem) return new(null, problem, 3, null);
+
+        return ReplicaStart.Open(host.Install, db, Records(db, levels), options, hostToken, cancel);
+    }
+
+    /// <summary>
+    /// Whether an attempt can start: none is connecting, the game shows the title over its own world (whose game a join may drop) and no load runs.
+    /// </summary>
+    bool CanJoin() => _attempt is null && host.Replica is null && host.Player.TitleOpen && host.Transitions.ActiveSceneLoad is null
+        && host.Scene.Database is not null;
+
+    /// <summary>
+    /// The records the server's frames name: the game data, then the level data's zone databases (the host's, read with the world, else read here).
+    /// </summary>
+    WorldRecords Records(Data.GameDatabase db, WorldLevelData? levels) => new(db, levels ?? WorldLevelData.Load(host.Install));
+
+    /// <summary>
+    /// Closes the connection of an attempt that was given up, once its work ended.
+    /// </summary>
+    static void CloseLate(CancellationTokenSource cancel, Task<ReplicaAttempt> work)
+    {
+        if (work.IsCompletedSuccessfully) work.Result.Connection?.Dispose();
+
+        cancel.Dispose();
+    }
+
+    /// <summary>
+    /// The server refused this game's mods: the window closes and the title offers to fix them (a sync or a mod switch starts the game again).
+    /// </summary>
+    void OfferModSync(ModParityRefusal refusal)
+    {
+        host.Player.MultiplayerDialog.Close();
+        ModParityPrompt.Set(refusal, fromTitle: true);
+    }
+
+    #endregion
+
+    #region Entering
+
+    /// <summary>
+    /// Whether the game plays on a server it joined from its own title (not one a <c>--connect</c> run started on).
+    /// </summary>
+    bool _joined;
+
+    /// <summary>
+    /// Shows the server <paramref name="connection"/> is seated on (joined as <paramref name="played"/>), under the loading screen: the navmesh's runtime
+    /// state of the world in play cleared round the seat's characters (a reconnect's: where the camera looked), then the session swapped and
+    /// <paramref name="join"/> shown to the friends.
+    /// </summary>
+    void Enter(ReplicaConnection connection, Meitou.Join.JoinTarget? join, PlayedJoin played)
+    {
+        host.Player.MultiplayerDialog.Close();
+        host.Sound.AudioGameStarts();
+        var reconnectFocus = _reconnect?.Focus;
+        var focus = reconnectFocus ?? ReplicaStart.SeatLeader(connection.Latest!.Current)?.Position;
+        Vector3? FocusNow() => focus ?? ReplicaStart.SeatLeader(connection.Latest!.Current)?.Position;
+        host.Transitions.StartSceneLoad(host.Player.TitleOpen, null,
+            SceneTransitions.Stage("navmesh", () => PrepareNavmesh(connection, FocusNow())),
+            SceneTransitions.Stage("build", () =>
+            {
+                SwapToServer(connection, reconnectFocus, focus, played);
+                ShareJoin(join);
+                return null;
+            }));
+        host.Transitions.SkyArrival?.ClimbAtOnce();   // from the Meitou title the flight waits to be told, as a new game's does
+    }
+
+    /// <summary>
+    /// Clears the navmesh's runtime state and the ground patches of the title's world and loads the zones round <paramref name="leader"/>; a load that
+    /// fails before the swap puts them back and closes <paramref name="connection"/>.
+    /// </summary>
+    Task PrepareNavmesh(ReplicaConnection connection, Vector3? focus)
+    {
+        var load = host.Transitions.ActiveSceneLoad;
+        if (load is not null) load.Rollback = connection.Dispose;
+
+        var task = host.Saves.PrepareEmptyNavmesh(focus, out var rollback);
+        if (load is not null)
+        {
+            load.Rollback = () =>
+            {
+                host.Saves.RestoreNavmesh(rollback);
+                connection.Dispose();
+            };
+        }
+
+        return task;
+    }
+
+    /// <summary>
+    /// The swap: the replica session over <paramref name="connection"/> in place of the world in play, the host's world state dropped, the camera on
+    /// <paramref name="reconnectFocus"/> (where a reconnect's camera looked), else the seat's leader in the latest snapshot (or
+    /// <paramref name="focus"/>), else kept at the current view until the seat's characters arrive.
+    /// </summary>
+    void SwapToServer(ReplicaConnection connection, Vector3? reconnectFocus, Vector3? focus, PlayedJoin played)
+    {
+        var view = host.Session.Camera.Current;
+        var (ground, walkability) = host.BootHost.SessionBase;
+        var session = host.BootHost.MakeReplicaSession(connection, ground, walkability, host.Session.Bindings);
+        if (host.Transitions.ActiveSceneLoad is { } load) load.Rollback = null;
+
+        host.Replica = connection;
+        (_joined, _played) = (true, played);
+        EndReconnect();
+        Swap(session);
+        host.BootHost.ConfigureSession();
+        host.BootHost.ConfigureLevelEditor();
+        host.Player.HostMenu.Connection = connection;
+        ForgetOwnWorld();
+
+        var target = reconnectFocus ?? ReplicaStart.SeatLeader(session.CurrentSnapshot)?.Position ?? focus;
+        if (target is { } at)
+        {
+            host.Session.Camera.Place(new Vector2(at.X, at.Z), view.Yaw, view.Pitch, view.Distance, at.Y);
+            session.MarkCameraPlaced();
+        }
+        else
+        {
+            // Keep the previous view rather than leaving the fresh rig at the origin (the Deadlands) until the seat's characters arrive.
+            host.Session.Camera.Place(new Vector2(view.Target.X, view.Target.Z), view.Yaw, view.Pitch, view.Distance, view.Target.Y);
+        }
+
+        host.Transitions.SettleServerWorld();
+        Console.WriteLine($"multiplayer  playing on {connection.Remote}");
+    }
+
+    /// <summary>
+    /// Shows the friends the server this game now plays on (Rich Presence, the invite file), the connection to the Steam client started for it when the
+    /// run has none yet; the title takes it back (<see cref="InstallTitleSession"/>).
+    /// </summary>
+    void ShareJoin(Meitou.Join.JoinTarget? join)
+    {
+        if (join is null) return;
+
+        SteamSession.StartOnlineLate(host.Install, host.GameOptions);
+        ReplicaStart.Share(join);
+    }
+
+    /// <summary>
+    /// What the host kept of its own world, which a replica has none of: the population, the squad, the save in use.
+    /// </summary>
+    void ForgetOwnWorld()
+    {
+        host.Population = null;
+        host.PlayerSquad = null;
+        host.Saves.StartedNew();
+    }
+
+    /// <summary>
+    /// Puts <paramref name="next"/> in the old session's place: the control tick's handlers, the interface and the camera's settings follow it; the old
+    /// session is disposed (a replica's closes its connection).
+    /// </summary>
+    void Swap(ClientSession next)
+    {
+        var old = host.Session;
+        old.HandTo(next);
+        host.Session = next;
+        host.Player.UseSession(next);
+        SettingsLink.ApplyUserConfig(host, null);
+        old.Dispose();
+    }
+
+    #endregion
+
+    #region Leaving
+
+    /// <summary>
+    /// Whether the title's world is loading in place of the server's.
+    /// </summary>
+    bool _leaving;
+
+    /// <summary>
+    /// Leaves the server for the title (the main menu, or the link lost): the title's world loads under the loading screen, then the replica session is
+    /// swapped for it and closed; <paramref name="notice"/> then shows in a message box. Waits while another load runs.
+    /// </summary>
+    internal void Leave(string? notice)
+    {
+        if (_leaving || host.Replica is null || host.Transitions.ActiveSceneLoad is not null) return;
+
+        EndReconnect();
+        DropAttempt();
+        _leaving = true;
+        host.NewGame.LoadTitleWorld(InstallTitleSession, notice, AwaitHostedServer);
+        if (host.Transitions.ActiveSceneLoad is { } load) load.Rollback = () => _leaving = false;
+    }
+
+    /// <summary>
+    /// A link that ended while the game plays (<see cref="GameHost.RunStopping"/>): true when this process goes back to the title (a server joined from
+    /// the title, or a game the Multiplayer window started, <see cref="GameRelaunch.ReturnToTitleVariable"/>), so the run goes on; false when the run
+    /// ends as a <c>--connect</c> run does (exit code 3).
+    /// </summary>
+    internal bool TakeEndedLink(ReplicaConnection connection)
+    {
+        if (_leaving || _reconnect is not null) return true;
+        if (!_joined && Environment.GetEnvironmentVariable(GameRelaunch.ReturnToTitleVariable) is not "1") return false;
+        if (host.Transitions.ActiveSceneLoad is not null) return true;
+        if (TryReconnect(connection)) return true;
+
+        Console.WriteLine($"replica   {connection.EndReason}");
+        Leave(Loc.Tr("The connection to the server ended: {1}", connection.EndReason));
+        return true;
+    }
+
+    /// <summary>
+    /// The title's world session in place of the replica's: made of <paramref name="built"/>'s systems on the boot's ground, the host's link to the
+    /// server dropped and no longer shown to the friends.
+    /// </summary>
+    void InstallTitleSession(StandardSystemSet built)
+    {
+        var view = host.Session.Camera.Current;
+        var (ground, walkability) = host.BootHost.SessionBase;
+        var constants = host.PopData?.Bodies.Constants;
+        var session = host.BootHost.MakeWorldSession(ground, walkability, built.Systems, constants, host.Session.Bindings);
+        if (host.Transitions.ActiveSceneLoad is { } load) load.Rollback = null;
+
+        host.Replica = null;
+        host.Player.HostMenu.Connection = null;
+        (_leaving, _joined, _played) = (false, false, null);
+        SteamSession.Current?.Unshare();
+        Swap(session);
+        host.Session.Camera.Place(new Vector2(view.Target.X, view.Target.Z), view.Yaw, view.Pitch, view.Distance, view.Target.Y);
+        host.BootHost.ConfigureWorldSession();
+        host.BootHost.ConfigureLevelEditor();
+        Console.WriteLine("multiplayer  left the server");
+    }
+
+    #endregion
+
+    #region Reconnecting
+
+    /// <summary>
+    /// The waits before each attempt to join again after a lost link (docs/replication.md "Same process"): five attempts over about half a minute.
+    /// </summary>
+    static readonly TimeSpan[] RetryWaits = [.. new[] { 1, 2, 4, 8, 15 }.Select(s => TimeSpan.FromSeconds(s))];
+
+    /// <summary>
+    /// The server played on, as it was joined: what joining again repeats; null off a server joined in this game.
+    /// </summary>
+    PlayedJoin? _played;
+
+    /// <summary>
+    /// The reconnect under way: the attempts made, the clock when the next is due, where the camera looked and why the link was lost; null when none.
+    /// </summary>
+    (int Attempts, long NextAt, Vector3 Focus, string Reason)? _reconnect;
+
+    /// <summary>
+    /// The box that says the game is joining again, with its Cancel; null when none.
+    /// </summary>
+    Title.FrontendScreens.Confirmation? _reconnectBox;
+
+    /// <summary>
+    /// Whether the game is joining its server again after a lost link.
+    /// </summary>
+    internal bool Reconnecting => _reconnect is not null;
+
+    /// <summary>
+    /// A link that ended while the game plays a server it joined: when it was lost (<see cref="ReplicaConnection.Lost"/>: not refused, not closed by
+    /// the server) and a server this game hosts still runs, joining it again starts, the world shown as it was meanwhile; false otherwise.
+    /// </summary>
+    bool TryReconnect(ReplicaConnection connection)
+    {
+        if (!connection.Lost || _played is null || _hostedServer is { HasExited: true }) return false;
+
+        _reconnect = (0, Due(RetryWaits[0]), host.Session.Camera.Current.Target, connection.EndReason);
+        Console.WriteLine($"multiplayer  the link was lost ({connection.EndReason}): joining again");
+        ShowReconnect();
+        return true;
+    }
+
+    /// <summary>
+    /// While reconnecting and no attempt runs: the next attempt once its wait is over, or giving up after the last.
+    /// </summary>
+    void StepReconnect()
+    {
+        if (_reconnect is not { } reconnect || _attempt is not null || Stopwatch.GetTimestamp() < reconnect.NextAt) return;
+        if (reconnect.Attempts >= RetryWaits.Length)
+        {
+            GiveUp(reconnect.Reason, null);
+            return;
+        }
+
+        _reconnect = reconnect with { Attempts = reconnect.Attempts + 1 };
+        Launch(_played!.Value);
+        ShowReconnect();
+    }
+
+    /// <summary>
+    /// An attempt to join again failed: a refusal (a kick, a ban, the mods) or a server this game hosts that has stopped gives up, as the last attempt
+    /// does; else the next waits.
+    /// </summary>
+    void RetryFailed(ReplicaAttempt result)
+    {
+        var reconnect = _reconnect!.Value;
+        bool final = result.Rejected || result.Refusal is not null || _hostedServer is { HasExited: true } || reconnect.Attempts >= RetryWaits.Length;
+        if (final)
+        {
+            GiveUp(result.Failure ?? reconnect.Reason, result.Refusal);
+            return;
+        }
+
+        _reconnect = reconnect with { NextAt = Due(RetryWaits[reconnect.Attempts]) };
+    }
+
+    /// <summary>
+    /// The box's Cancel (and the control channel's <c>join --cancel</c>): joining again stops and the title loads, saying why the link was lost.
+    /// </summary>
+    internal void CancelReconnect()
+    {
+        if (_reconnect is not { } reconnect) return;
+
+        Console.WriteLine("multiplayer  joining again cancelled");
+        GiveUp(reconnect.Reason, null);
+    }
+
+    /// <summary>
+    /// Stops joining again and leaves for the title with <paramref name="reason"/>, or with the mod prompt for a server that refused the mods.
+    /// </summary>
+    void GiveUp(string reason, ModParityRefusal? refusal)
+    {
+        EndReconnect();
+        DropAttempt();
+        if (refusal is not null) ModParityPrompt.Set(refusal, fromTitle: true);
+
+        Leave(refusal is null ? Loc.Tr("The connection to the server ended: {1}", reason) : null);
+    }
+
+    /// <summary>
+    /// The reconnect is over (the server entered again, or left): its box closes.
+    /// </summary>
+    void EndReconnect()
+    {
+        _reconnect = null;
+        host.Player.CloseMessageBox(_reconnectBox);
+        _reconnectBox = null;
+    }
+
+    /// <summary>
+    /// Puts up the box with the reason, the attempt and Cancel.
+    /// </summary>
+    void ShowReconnect()
+    {
+        var reconnect = _reconnect!.Value;
+        int attempt = Math.Max(reconnect.Attempts, 1);
+        string text = Loc.Tr("The connection to the server was lost: {1}. Joining it again, attempt {2} of {3}...", reconnect.Reason, attempt,
+            RetryWaits.Length);
+        host.Player.MessageBox("Connection lost", text, CancelReconnect, button: "Cancel");
+        _reconnectBox = host.Player.Frontend.PendingConfirmation;
+    }
+
+    /// <summary>
+    /// The clock <paramref name="wait"/> from now.
+    /// </summary>
+    static long Due(TimeSpan wait) => Stopwatch.GetTimestamp() + (long)(wait.TotalSeconds * Stopwatch.Frequency);
+
+    #endregion
+
+    #region Friends' joins
+
+    /// <summary>
+    /// How long a friend's join waits for the title after the player left the game in play for it.
+    /// </summary>
+    static readonly TimeSpan FriendJoinWait = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// The friend's join waiting for the title (the game in play is being left for it), and the clock when it was asked; null when none.
+    /// </summary>
+    (PlayedJoin Join, long At)? _friendJoin;
+
+    /// <summary>
+    /// A friend's Join Game or an accepted invite (<see cref="SteamSession.JoinHandler"/>): at the title the join starts in the Multiplayer window; in a
+    /// game the player is asked first, and the join starts once that game was left for the title. Ignored while a join or a load runs.
+    /// </summary>
+    internal void JoinFriend(Meitou.Join.JoinTarget target)
+    {
+        var request = JoinInput.FromInvite(target);
+        var join = new PlayedJoin(request, host.Player.MultiplayerDialog.PlayerId, null);
+        if (CanJoin())
+        {
+            StartFriendJoin(join);
+            return;
+        }
+
+        if (_attempt is not null || _reconnect is not null || host.Transitions.ActiveSceneLoad is not null) return;
+
+        string text = host.Player.HostsServer
+            ? Loc.Tr("Leave the game in play to join {1}? The server saves the game and stops, and the other players are disconnected.", request.Display)
+            : Loc.Tr("Leave the game in play to join {1}? Unsaved progress will be lost.", request.Display);
+        host.Player.Confirm("Join a friend's game", text, () => LeaveFor(join), "Join");
+    }
+
+    /// <summary>
+    /// The player's yes: the game in play is left for the title (a server's as Main menu leaves it), where <see cref="StepFriendJoin"/> joins.
+    /// </summary>
+    void LeaveFor(PlayedJoin join)
+    {
+        _friendJoin = (join, Stopwatch.GetTimestamp());
+        if (host.Replica is not null) Leave(notice: null);
+        else host.NewGame.MainMenuRequested = true;
+    }
+
+    /// <summary>
+    /// Once the title is back, the friend's join starts; one the title did not come back for in <see cref="FriendJoinWait"/> is dropped.
+    /// </summary>
+    void StepFriendJoin()
+    {
+        if (_friendJoin is not { } pending) return;
+        if (Stopwatch.GetElapsedTime(pending.At) > FriendJoinWait)
+        {
+            _friendJoin = null;
+            return;
+        }
+
+        if (!CanJoin()) return;
+
+        _friendJoin = null;
+        StartFriendJoin(pending.Join);
+    }
+
+    /// <summary>
+    /// Starts the friend's join and shows it in the Multiplayer window.
+    /// </summary>
+    void StartFriendJoin(PlayedJoin join)
+    {
+        Launch(join);
+        host.Player.MultiplayerDialog.ShowJoining(join.Request.Display);
+    }
+
+    #endregion
+
+    #region Hosted server
+
+    /// <summary>
+    /// How long a hosted server has to stop by itself once the host's connection closed: it stops at once on the host's goodbye (8 s after a lost
+    /// link), saving its game first (<see cref="Multiplayer.HostedServerStop.SaveLimit"/>).
+    /// </summary>
+    static readonly TimeSpan HostedServerWait = Multiplayer.HostedServerStop.SaveLimit + TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// The server this game started and plays on as its host; null when none.
+    /// </summary>
+    Process? _hostedServer;
+
+    /// <inheritdoc/>
+    public bool HostsServer => _hostedServer is not null;
+
+    /// <inheritdoc/>
+    public bool StartHosted(JoinRequest request, string playerId, Process server, string hostToken)
+    {
+        _hostedServer = server;
+        if (StartAttempt(request, playerId, hostToken)) return true;
+
+        EndHostedServer();
+        return false;
+    }
+
+    /// <summary>
+    /// After leaving a server this game hosts, under the loading screen: waits for the server to save its game and stop (the host's connection said
+    /// goodbye), ending it after <see cref="HostedServerWait"/>; null when the game hosts none.
+    /// </summary>
+    Task? AwaitHostedServer()
+    {
+        if (_hostedServer is not { } server) return null;
+
+        _hostedServer = null;
+        return Task.Run(() =>
+        {
+            if (!server.WaitForExit(HostedServerWait)) HostLauncher.Kill(server);
+            Console.WriteLine("multiplayer  the hosted server stopped");
+            server.Dispose();
+        });
+    }
+
+    /// <summary>
+    /// At the end of the run (Exit, the window closed), once the session said goodbye: waits for a server this game hosts to save its game and stop, as
+    /// leaving for the title does, so it is not left running without its host and the goodbye reaches it.
+    /// </summary>
+    internal void AwaitHostedServerAtExit()
+    {
+        if (DropAttempt())
+        {
+            EndHostedServer();   // still joining: nothing to save, and a server waiting for its host would keep the game for minutes
+            return;
+        }
+
+        if (AwaitHostedServer() is not { } stop) return;
+
+        Console.WriteLine("multiplayer  waiting for the hosted server to save and stop");
+        stop.Wait();
+    }
+
+    /// <summary>
+    /// Ends the server this game started for a join that failed or was given up.
+    /// </summary>
+    void EndHostedServer()
+    {
+        if (_hostedServer is not { } server) return;
+
+        _hostedServer = null;
+        if (!server.HasExited) HostLauncher.Kill(server);
+        server.Dispose();
+    }
+
+    #endregion
+}
+
+/// <summary>
+/// A join as it was made: the server's request, the player id and the host token of a server this game hosts (null for any other), so joining again
+/// repeats it.
+/// </summary>
+readonly record struct PlayedJoin(JoinRequest Request, string PlayerId, string? HostToken);

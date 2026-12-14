@@ -4,6 +4,7 @@ using Meitou.Data.Gameplay;
 using Meitou.Data.World;
 using Meitou.Simulation.Bodies;
 using Meitou.Simulation.Factions;
+using Meitou.Simulation.Towns;
 
 namespace Meitou.Simulation.Population;
 
@@ -71,6 +72,39 @@ public sealed class SitePools
     /// <c>tod</c>: the game hour it was wiped out.
     /// </summary>
     public float DiedAt { get; set; }
+    /// <summary>
+    /// The game hour (<see cref="World.GameHours"/>) the server's nest respawn first found the nest wiped out (<see cref="NestRespawn"/>; Meitou,
+    /// saved as <see cref="WipedSinceKey"/> while set); below 0: not timed.
+    /// </summary>
+    public double WipedSince { get; set; } = -1;
+
+    /// <summary>
+    /// The save key of <see cref="WipedSince"/> in a nest's state (float, Meitou's own; docs/formats/save.md).
+    /// </summary>
+    public const string WipedSinceKey = "meitou wiped since";
+
+    /// <summary>
+    /// The game hour (<see cref="World.GameHours"/>) the server's loot respawn first found one of the site's camp items gone
+    /// (<see cref="CampLootRespawn"/>; Meitou, saved as <see cref="LootSinceKey"/> while set); below 0: none is missing, or not looked at yet.
+    /// </summary>
+    public double LootSince { get; set; } = -1;
+
+    /// <summary>
+    /// The save key of <see cref="LootSince"/> in a nest's or town's state (float, Meitou's own; docs/formats/save.md).
+    /// </summary>
+    public const string LootSinceKey = "meitou loot since";
+
+    /// <summary>
+    /// The game hour (<see cref="World.GameHours"/>) the server's unique respawn first found one of the town's unique items gone from its
+    /// containers (<see cref="Trading.UniqueRespawn"/>; Meitou, saved as <see cref="UniquesSinceKey"/> while set); below 0: none is missing, or
+    /// not looked at yet.
+    /// </summary>
+    public double UniquesSince { get; set; } = -1;
+
+    /// <summary>
+    /// The save key of <see cref="UniquesSince"/> in a town's state (float, Meitou's own; docs/formats/save.md).
+    /// </summary>
+    public const string UniquesSinceKey = "meitou uniques since";
 
     /// <summary>
     /// Both pools as the original grows them (<c>FUN_1408f6760</c>): residents, then roaming once the residents are within 1 of full. A roaming pool
@@ -93,6 +127,9 @@ public sealed class SitePools
             Started = state.Bools.GetValueOrDefault("started"),
             Ded = state.Bools.GetValueOrDefault("ded"),
             DiedAt = state.Floats.GetValueOrDefault("tod"),
+            WipedSince = state.Floats.TryGetValue(WipedSinceKey, out float since) ? since : -1,
+            LootSince = state.Floats.TryGetValue(LootSinceKey, out float loot) ? loot : -1,
+            UniquesSince = state.Floats.TryGetValue(UniquesSinceKey, out float uniques) ? uniques : -1,
         };
         p.Residents.Current = state.Floats.GetValueOrDefault("pop");
         p.Residents.Desired = (int)state.Floats.GetValueOrDefault("popd");
@@ -113,6 +150,20 @@ public sealed class SitePools
         state.Floats["popd2"] = Roaming.Desired;
         state.Floats["tod"] = DiedAt;
         state.Bools["ded"] = Ded;
+
+        // Each written only while its respawn times it.
+        WriteClock(state, WipedSinceKey, WipedSince);
+        WriteClock(state, LootSinceKey, LootSince);
+        WriteClock(state, UniquesSinceKey, UniquesSince);
+    }
+
+    /// <summary>
+    /// Writes a respawn clock under <paramref name="key"/> while it runs (<paramref name="since"/> at least 0), and takes the key out otherwise.
+    /// </summary>
+    static void WriteClock(FcsRecord state, string key, double since)
+    {
+        if (since >= 0) state.Floats[key] = (float)since;
+        else state.Floats.Remove(key);
     }
 }
 
@@ -158,7 +209,7 @@ public sealed partial class PopulationSystem
     /// </summary>
     public void Died(World world, in CharacterDeath death)
     {
-        if (death.OffScreen || death.Faction == PlayerFactionOf(world)) return;
+        if (death.OffScreen || _data.IsPlayerFaction(world, death.Faction)) return;
         if (!world.Characters.TryResolveNext(death.Victim, out int slot) || world.Characters.Cold(slot) is not { } cold) return;
         if (world.Squads.Find(cold.SquadId) is not { } squad) return;
 
@@ -364,6 +415,32 @@ public sealed partial class PopulationSystem
     internal bool Regenerates(string templateId, int site) => TownAlive(site) && _data.Db.Find(templateId)?.GetBool("regenerates") == true;
 
     /// <summary>
+    /// Whether a town's own platoon with no one alive is kept to be made afresh instead of declared dead: its template <c>regenerates</c>
+    /// (<see cref="Regenerates(Platoon)"/>, the original's rule), or (Meitou, the server's boss respawn) names a unique that is away and due to
+    /// come back (<see cref="BossRespawn.Awaits"/>), which then has a squad to come back to.
+    /// </summary>
+    internal bool KeptWiped(Platoon p) => Regenerates(p) || p.Pinned && _bosses.Awaits(p.TemplateId);
+
+    /// <summary>
+    /// <see cref="KeptWiped(Platoon)"/> for a squad of <paramref name="templateId"/> of the town at <paramref name="site"/>.
+    /// </summary>
+    internal bool KeptWiped(string templateId, int site) => Regenerates(templateId, site) || _bosses.Awaits(templateId);
+
+    /// <summary>
+    /// <see cref="KeptWiped(Platoon)"/> for the platoon of a town squad <paramref name="squad"/> with no one alive: also kept (Meitou, the server's
+    /// vendor respawn) when it is a shop squad waiting for a new vendor (<see cref="ShopVendorRespawn.Awaits"/>, which starts the wait); its remake
+    /// waits for the day (<see cref="ShopVendorRespawn.Holds"/>).
+    /// </summary>
+    internal bool KeptWiped(World world, Platoon p, Squad squad) =>
+        KeptWiped(p) || p.Pinned && TownAlive(p.Origin) && _vendors.Awaits(world, squad);
+
+    /// <summary>
+    /// <see cref="KeptWiped(World, Platoon, Squad)"/> for a town squad of no platoon leaving the world with its town at <paramref name="site"/>.
+    /// </summary>
+    internal bool KeptWiped(World world, Squad squad, int site) =>
+        KeptWiped(squad.TemplateId, site) || TownAlive(site) && _vendors.Awaits(world, squad);
+
+    /// <summary>
     /// Whether a squad of <paramref name="templateId"/> of a living nest is made again (its template's <c>regenerates</c>; <c>Platoon::declareDead</c>
     /// asks the platoon's town, a nest's being its nest).
     /// </summary>
@@ -461,9 +538,9 @@ public sealed partial class PopulationSystem
     {
         if (p.Origin != site || p.Dead || p.Wild || p.Guest || p.Campaign is not null) return false;
 
-        int player = PlayerFactionOf(world);
-        bool playerTown = player >= 0 && _data.SiteFactions[site] == player;
-        if ((player >= 0 && p.Faction == player) != playerTown) return false;
+        bool humans = _data.PlayerFactionOf(world) >= 0;
+        bool playerTown = humans && _data.IsPlayerFaction(world, _data.FactionOfSite(site));
+        if ((humans && _data.IsPlayerFaction(world, p.Faction)) != playerTown) return false;
 
         return PoolOf(p) == (residents ? 1 : 2);
     }
@@ -540,16 +617,186 @@ public sealed partial class PopulationSystem
     }
 
     /// <summary>
+    /// A save's platoon whose squad in the world is to gain a member (the server's vendor respawn) holds its squad as its own from now on, as one
+    /// made afresh does (<see cref="TakeRemade"/>), but with the same characters: each leaves the save's list
+    /// (<see cref="Saving.SavedPopulation.Leave"/>), so the platoon's unload stores them all (<see cref="StoredSquad"/>) and a save writes them all
+    /// into its record, name and handle kept. A save's platoon keeps only its own characters, so a member made since would be lost. Nothing for any
+    /// other squad. Serial.
+    /// </summary>
+    internal void AdoptSaved(World world, Squad squad)
+    {
+        if (world.Platoons.Find(squad.PlatoonId) is not { Saved: not null, Stored: null } p) return;
+
+        var table = world.Characters;
+        foreach (var id in squad.Members)
+            if (table.TryResolveNext(id, out int slot) && table.Cold(slot) is { } cold) world.Saved?.Leave(cold);
+
+        // As TakeRemade: a saved member not in the squad (never made) leaves the record too.
+        foreach (var m in p.Saved!.Members) m.Gone = true;
+        p.Stored = new StoredSquad { Name = squad.Name, HomeBuilding = squad.HomeBuilding, Pinned = p.Pinned };
+    }
+
+    /// <summary>
+    /// A wiped shop squad that got its new vendor (the server's vendor respawn) is no longer to be made afresh, unless something else keeps it so
+    /// (<see cref="KeptWiped(Platoon)"/>): the mark its shop's wait set (<see cref="KeptWiped(World, Platoon, Squad)"/>) is dropped.
+    /// </summary>
+    internal void VendorBack(World world, Squad squad)
+    {
+        if (world.Platoons.Find(squad.PlatoonId) is { Regenerate: true } p && !KeptWiped(p)) p.Regenerate = false;
+    }
+
+    /// <summary>
+    /// One new member of the town squad <paramref name="squad"/> (the server's vendor respawn): a character of CHARACTER record
+    /// <paramref name="recordId"/> in squad role <paramref name="role"/>, made as a resident of its home is (<see cref="SpawnMember"/>: a look
+    /// rolled for its faction and template, body, kit, name) at a node of its home building, else round the squad's spot, leading the squad when it
+    /// has no leader. A unique record must be claimed by the caller. Returns its id. Serial.
+    /// </summary>
+    internal CharacterId SpawnResident(World world, Squad squad, string recordId, SquadRole role)
+    {
+        var site = squad.Town >= 0 && squad.Town < _data.Sites.Count ? _data.Sites[squad.Town] : null;
+        using var setup = world.BeginCharacterSetup();
+        var built = ResidentMember(world, squad, recordId, role);
+        bool hasLeader = !squad.Leader.IsNone;
+        var id = SpawnMember(world, built, squad, built.Members[0], hasLeader, player: false, idle: false, yaw: 0, site);
+        squad.Members.Add(id);
+        if (!hasLeader) squad.Leader = id;
+        setup.Complete();
+
+        Log($"{site?.Town.Name}: {squad.Name} gets a new {world.Characters.Cold(id.Slot)?.Name}");
+        return id;
+    }
+
+    /// <summary>
+    /// Whether the town at <paramref name="site"/> has already been populated once (<see cref="SitePools.Started"/>) or holds saved/pinned squads.
+    /// </summary>
+    internal bool SiteStarted(World world, int site) =>
+        HoldsSquads(world, site) || PoolsOf(site) is { Started: true };
+
+    /// <summary>
+    /// One new pinned town squad in the loaded town at <paramref name="site"/> holding unique <paramref name="recordId"/> in
+    /// <paramref name="role"/> (the server's boss respawn, when the unique's solo squad was dropped after recruitment or a save). Placed at a
+    /// matching unowned home building when <paramref name="resident"/>, else at a guard node or the town's centre.
+    /// </summary>
+    internal CharacterId SpawnTownUnique(World world, TownSite site, string templateId, string recordId, SquadRole role, bool resident)
+    {
+        if (_data.Db.Find(templateId) is not { } record || !SquadFactory.IsTemplate(record)) return CharacterId.None;
+
+        var template = SquadTemplate.From(record);
+        int townFaction = site.Town.Faction is { } fid ? _data.FactionIndex(fid) : -1;
+        var townFactionRecord = townFaction >= 0 ? _data.FactionRecord(townFaction) : null;
+        var (home, houseFaction) = resident ? TownUniqueHome(world, site, townFactionRecord, templateId) : (null, null);
+        string? wantedFaction = houseFaction ?? template.Faction;
+        int faction = wantedFaction is not null && _data.FactionIndex(wantedFaction) is >= 0 and var f ? f : townFaction;
+        if (faction < 0 || _data.IsPlayerFaction(world, faction)) return CharacterId.None;
+
+        var next = world.Characters.PeekNextId();
+        ulong key = Rng.Mix(SeedSalts.VendorRespawn ^ Rng.Key(next));
+        var member = new MemberPlan(recordId, role, next.Slot, default, false, 1);
+        int lookSeed = (int)(Rng.Hash(world.Seed, key, RngPurpose.Spawn, SeedSalts.MemberLook) & 0x7FFFFFFF);
+        var look = _data.Appearances?.Create(recordId, _data.FactionRecord(faction).Id, lookSeed, templateId);
+        var plan = new SquadPlan(template, [member], [], []);
+        var members = new List<BuiltMember> { new(member, look) };
+        var built = TownUniqueBuilt(world, site, faction, plan, members, home, key);
+
+        using var setup = world.BeginCharacterSetup();
+        float radius = site.Town.SizeRadius * site.Town.TownRadiusMult;
+        var squad = SpawnSquad(world, built, site, radius, pinned: true);
+        setup.Complete();
+        if (squad.Members.Count == 0) return CharacterId.None;
+
+        _states[site.Index].Squads.Add(squad.Id);
+        if (PoolsOf(site.Index) is { Ded: true } pools) pools.Ded = false;
+
+        var id = squad.Members[0];
+        Log($"{site.Town.Name}: {squad.Name} gets a new {world.Characters.Cold(id.Slot)?.Name}");
+        return id;
+    }
+
+    /// <summary>
+    /// The home building (and host template faction for a housemate) assigned to resident template <paramref name="templateId"/> in
+    /// <paramref name="site"/>; null when the town has no matching unowned building.
+    /// </summary>
+    (TownBuilding? Building, string? HostFaction) TownUniqueHome(World world, TownSite site, FactionData? faction, string templateId)
+    {
+        if (!site.Buildings.Any(b => b.CanHouse)) return (null, null);
+
+        string? player = _data.PlayerFaction >= 0 ? _data.FactionRecord(_data.PlayerFaction).Id : null;
+        var owned = _data.PlayerOwnedIn(world, site.Index);
+        foreach (var (building, t) in ResidentHomes.Assign(_data.Db, site.Town, faction, site.Buildings, player, owned))
+        {
+            if (t.Id == templateId) return (building, null);
+            if (t.Housemates.Any(m => m.Id == templateId)) return (building, t.Faction);
+        }
+
+        return (null, null);
+    }
+
+    /// <summary>
+    /// The placement of a single-unique town squad (<see cref="SpawnTownUnique"/>): in its home building, else at a guard node, else at the town's
+    /// centre.
+    /// </summary>
+    BuiltSquad TownUniqueBuilt(World world, TownSite site, int faction, SquadPlan plan, List<BuiltMember> members, TownBuilding? home, ulong key)
+    {
+        if (home is not null)
+        {
+            var (at, nearY) = SpotIn(home, world.Seed, key);
+            return new BuiltSquad(plan, at, faction, members, nearY, home);
+        }
+
+        if (GuardSpot(TownGuardNodes.Of(_data.Db, site.Buildings, world.Walkability), world.Seed, key) is { } node)
+            return new BuiltSquad(plan, new Vector2(node.X, node.Z), faction, members, node.Y + SpotLift);
+
+        return new BuiltSquad(plan, new Vector2(site.Position.X, site.Position.Z), faction, members);
+    }
+
+    /// <summary>
+    /// The built squad <see cref="SpawnResident"/> makes its member from: the one member, the new character's slot as its member index (its own spot
+    /// and name rolls), its look rolled as a town squad's (<see cref="BuildOne"/>), at a spot of the squad's home building (<see cref="SpotIn"/>),
+    /// else at the squad's own spot.
+    /// </summary>
+    BuiltSquad ResidentMember(World world, Squad squad, string recordId, SquadRole role)
+    {
+        var next = world.Characters.PeekNextId();
+        ulong key = Rng.Mix(SeedSalts.VendorRespawn ^ Rng.Key(next));
+        var member = new MemberPlan(recordId, role, next.Slot, default, false, 1);
+        int lookSeed = (int)(Rng.Hash(world.Seed, key, RngPurpose.Spawn, SeedSalts.MemberLook) & 0x7FFFFFFF);
+        var look = _data.Appearances?.Create(recordId, _data.FactionRecord(squad.Faction).Id, lookSeed, squad.TemplateId);
+        var plan = new SquadPlan(TemplateOf(squad), [member], [], []);
+        var members = new List<BuiltMember> { new(member, look) };
+
+        if (squad.HomeBuilding is not { } home)
+            return new BuiltSquad(plan, new Vector2(squad.Position.X, squad.Position.Z), squad.Faction, members, Grounded: true);
+
+        var (at, nearY) = SpotIn(home, world.Seed, key);
+        return new BuiltSquad(plan, at, squad.Faction, members, nearY, home);
+    }
+
+    /// <summary>
+    /// The SQUAD_TEMPLATE a squad was made from, for a member made into it later; a stand-in of its id and name when the data has none.
+    /// </summary>
+    SquadTemplate TemplateOf(Squad squad) =>
+        _data.Db.Find(squad.TemplateId) is { Type: FcsRecordType.SquadTemplate } t
+            ? SquadTemplate.From(t)
+            : new SquadTemplate { Id = squad.TemplateId, Name = squad.Name };
+
+    /// <summary>
     /// Whether the regeneration pass looks at a platoon at all (<c>FUN_14092a020</c>, <b>Verified</b>): not split off another (its <c>separated</c>
     /// hand null, platoon <c>+0xb8</c>) and <c>canref</c> (<c>+0xd8</c>, true unless a save says otherwise).
     /// </summary>
     static bool RegenerationCandidate(Platoon p)
     {
-        if (!p.CanRegenerate || p.SeparatedFrom >= 0 || p.SeparatedFromSquad >= 0) return false;
-        if (p.Saved is not { } sp) return true;
+        if (!p.CanRegenerate || SplitOff(p)) return false;
 
-        return sp.Source.Record.Bools.GetValueOrDefault("canref", true) && Meitou.Data.Save.Hand.Read(sp.Source.Record, "separated").IsNull;
+        return p.Saved is not { } sp || sp.Source.Record.Bools.GetValueOrDefault("canref", true);
     }
+
+    /// <summary>
+    /// The one way to ask whether a platoon was split off another (its <c>separated</c> hand set, platoon <c>+0xb8</c>): a split made this session,
+    /// or a save's platoon whose record holds the hand. Never test <see cref="Platoon.SeparatedFrom"/> alone, which a save's platoon does not set.
+    /// </summary>
+    internal static bool SplitOff(Platoon p) =>
+        p.SeparatedFrom >= 0 || p.SeparatedFromSquad >= 0
+        || p.Saved is { } sp && !Meitou.Data.Save.Hand.Read(sp.Source.Record, "separated").IsNull;
 
     /// <summary>
     /// The living members of a save's platoon: not dead in the save nor since, not gone.
@@ -572,7 +819,7 @@ public sealed partial class PopulationSystem
         var (built, _) = RollTemplate(world, p);
         if (built is null) return null;
 
-        SettleOldShop(world, p, home);
+        _vendors.Remade(world, SettleOldShop(world, p, home));
         var ownerBuilt = built with { Home = home };
         var squad = SpawnSquad(world, ownerBuilt, site, radius, platoonId: p.Id, pinned: true);
         squad.Money = p.Money;
@@ -592,19 +839,20 @@ public sealed partial class PopulationSystem
 
     /// <summary>
     /// The old squad's building shop (kept when it left the world, else a save's): its containers keep its goods for the fresh one, and an older
-    /// save's stock read into its window goes to them.
+    /// save's stock read into its window goes to them. Returns it (null: none).
     /// </summary>
-    void SettleOldShop(World world, Platoon p, TownBuilding? home)
+    Trading.Shop? SettleOldShop(World world, Platoon p, TownBuilding? home)
     {
         var oldShop = p.Stored?.Shop ?? (p.Saved is { } saved
             ? saved.Shop ?? Saving.ShopSave.Read(world,
                 new Squad { Id = -1, TemplateId = p.TemplateId, Faction = p.Faction, Town = p.Origin, HomeBuilding = home }, saved.Source.Record,
                 _data)
             : null);
-        if (oldShop is null) return;
+        if (oldShop is null) return null;
 
         world.Fixtures.RegisterSite(world, _data, p.Origin);   // the containers, if the town has not loaded them yet (once)
         Trading.TradeSystem.Settle(world, oldShop);
+        return oldShop;
     }
 
     /// <summary>
@@ -735,6 +983,12 @@ public sealed partial class PopulationSystem
     public SitePools? NestPoolsOf(int wildSite) => _nestPools.GetValueOrDefault(wildSite);
 
     /// <summary>
+    /// The pools of the site a camp stands for (<see cref="NestBuildings"/>' key: a wild site, else <see cref="NestBuildings.TownCamp"/>); null:
+    /// none set up.
+    /// </summary>
+    internal SitePools? CampPools(int camp) => camp >= 0 ? NestPoolsOf(camp) : PoolsOf(-1 - camp);
+
+    /// <summary>
     /// The regeneration pass of a nest's load (<c>FUN_14092a020</c>, slot 5 of <c>NestPopulationManager</c> as of the town's manager, run by
     /// <c>TownBase</c>'s activation <c>FUN_14092dbb0</c> for a nest as for a town while it is not <c>ded</c>, <b>Verified</b>): a nest's squads are
     /// all in its roaming pool, whose loop has no <c>regenerates</c> override, so each save's platoon of the nest out of the world (platoon id
@@ -829,11 +1083,31 @@ public sealed partial class PopulationSystem
 
     /// <summary>
     /// Whether the camera focus (none: no test) is within sqrt(<see cref="NestFocusBlockSquared"/>) of the nest centre in 3D, the centre taken on
-    /// the ground.
+    /// the ground. A server's world tests every camera that counts (<see cref="SeatCameras"/>).
     /// </summary>
-    bool FocusBlocksNest(World world, Vector2 centre) =>
-        _focus is { } f
-        && Vector3.DistanceSquared(f, new Vector3(centre.X, world.Walkability.GroundHeight(centre.X, centre.Y), centre.Y)) < NestFocusBlockSquared;
+    bool FocusBlocksNest(World world, Vector2 centre)
+    {
+        if (world.Settings.Server is not null) return CameraBlocksNest(world, centre);
+
+        return _focus is { } f
+            && Vector3.DistanceSquared(f, new Vector3(centre.X, world.Walkability.GroundHeight(centre.X, centre.Y), centre.Y)) < NestFocusBlockSquared;
+    }
+
+    /// <summary>
+    /// <see cref="FocusBlocksNest"/> for a server's cameras: whether any that counts is that near the nest centre.
+    /// </summary>
+    bool CameraBlocksNest(World world, Vector2 centre)
+    {
+        if (_cameras.Counting.Count == 0) return false;
+
+        var ground = new Vector3(centre.X, world.Walkability.GroundHeight(centre.X, centre.Y), centre.Y);
+        foreach (var camera in _cameras.Counting)
+        {
+            if (Vector3.DistanceSquared(camera, ground) < NestFocusBlockSquared) return true;
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// One nest a tick, in turn over every nest (<c>TownList::vfunc_4</c>'s nest cursor, <b>Verified</b>; the original's frame is the tick here):
@@ -942,7 +1216,7 @@ public sealed partial class PopulationSystem
         pools.Ded = true;
         pools.DiedAt = (float)Hours(world);
         var nest = site.Nest!;
-        world.Post(Loc.Tr("{1} has been wiped out", nest.ShownName()));
+        world.PostAll(Loc.Tr("{1} has been wiped out", nest.ShownName()));
         if (_townLog.Count >= 256) _townLog.RemoveAt(0);
         _townLog.Add($"{nest.Name} (wild site {site.Index}) wiped out");
     }

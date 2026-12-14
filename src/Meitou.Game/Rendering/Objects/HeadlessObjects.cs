@@ -52,13 +52,18 @@ sealed class HeadlessObjects : IObjectSpace
     readonly InteriorIndex _rooms;
 
     /// <summary>
+    /// Incremented whenever a zone's <see cref="ObjectStreamer.Zone.Interiors"/> changes.
+    /// </summary>
+    int _interiorVersion;
+
+    /// <summary>
     /// Keeps the buildings of <paramref name="objects"/>; nothing is laid out before the first <see cref="Update"/>.
     /// </summary>
     public HeadlessObjects(WorldObjects objects)
     {
         _objects = objects;
         _populated = objects.PopulatedZones.Where(z => z.IsInsideGrid).ToHashSet();
-        _rooms = new InteriorIndex(_zones);
+        _rooms = new InteriorIndex(_zones, () => _interiorVersion);
     }
 
     /// <summary>
@@ -98,10 +103,12 @@ sealed class HeadlessObjects : IObjectSpace
     void Take(ZoneObjects laid)
     {
         var (x0, z0) = WorldLayout.ZoneOrigin(laid.Zone);
+        bool had = _zones.TryGetValue(laid.Zone, out var old) && old.Interiors.Length > 0;
         _zones[laid.Zone] = new ObjectStreamer.Zone
         {
-            Coordinate = laid.Zone, X0 = x0, Z0 = z0, Interiors = [.. laid.Interiors], GateHulls = [.. laid.GateHulls],
+            Coordinate = laid.Zone, X0 = x0, Z0 = z0, Interiors = [.. laid.Interiors], GateHulls = [.. laid.GateHulls], Ruins = [.. laid.Ruins],
         };
+        if (laid.Interiors.Count > 0 || had) _interiorVersion++;
     }
 
     /// <summary>
@@ -143,7 +150,7 @@ sealed class HeadlessObjects : IObjectSpace
         foreach (var coordinate in _zones.Keys.ToArray())
             if (points.All(p => DistanceTo(coordinate, p) > Reach + WorldLayout.ZoneSize))
             {
-                _zones.Remove(coordinate);
+                if (_zones.Remove(coordinate, out var gone) && gone.Interiors.Length > 0) _interiorVersion++;
                 _changed.Remove(coordinate);
             }
     }
@@ -233,7 +240,7 @@ sealed class HeadlessObjects : IObjectSpace
     public InteriorVolume? InteriorUnder(float x, float z) => _rooms.Under(x, z);
 
     /// <inheritdoc/>
-    public InteriorVolume? InteriorFor(string placementId) => _rooms.For(placementId);
+    public InteriorVolume? InteriorFor(string placementId, bool ruins = false) => _rooms.For(placementId, ruins);
 
     /// <inheritdoc/>
     public int FloorMaterialUnder(Vector3 feet, bool inside) => _objects.Floors.MaterialUnder(feet, inside);
@@ -246,11 +253,11 @@ sealed class HeadlessObjects : IObjectSpace
 
     /// <inheritdoc/>
     public (Vector3 Position, InteriorVolume Room)? FloorHit(Vector3 origin, Vector3 direction, int floor, float maxDistance) =>
-        _rooms.FloorHit(origin, direction, floor, maxDistance, HiddenSurfaceBuilding, HiddenCarrierSites);
+        _rooms.FloorHit(origin, direction, floor, maxDistance, HiddenSurfaceBuilding, HiddenCarrierSites, ruins: true);
 
     /// <inheritdoc/>
     public Vector3? MoveHit(Vector3 origin, Vector3 direction, int floor, float maxDistance) =>
-        FloorHit(origin, direction, floor, maxDistance)?.Position;
+        _rooms.FloorHit(origin, direction, floor, maxDistance, HiddenSurfaceBuilding, HiddenCarrierSites)?.Position;
 
     /// <inheritdoc/>
     public float? FaceHit(Vector3 origin, Vector3 direction, int floor, float maxDistance) =>

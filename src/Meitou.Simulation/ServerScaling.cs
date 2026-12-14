@@ -1,0 +1,314 @@
+using Meitou.Simulation.Navigation;
+
+namespace Meitou.Simulation;
+
+/// <summary>
+/// How a dedicated server's world scales to many players (docs/simulation.md "Server scaling"; <b>Engine</b>, not in the original): set as
+/// <see cref="WorldSettings.Server"/> by <c>--server</c>. A single player's world has none, and nothing here changes it.
+/// </summary>
+public sealed record ServerScaling
+{
+    /// <summary>
+    /// Suspend offline factions and protect their characters and buildings.
+    /// </summary>
+    public bool FreezeOffline { get; init; }
+
+    /// <summary>
+    /// Prevent hostile campaigns against offline factions.
+    /// </summary>
+    public bool NoOfflineRaids { get; init; }
+
+    /// <summary>
+    /// A locked cage, pole or peeler of a clan no connected player plays does not hold another clan's player character: it may escape, be set free
+    /// or lifted out as from an unlocked one (<c>--offline-cages-open</c>; docs/simulation.md "Offline cages").
+    /// </summary>
+    public bool OfflineCagesOpen { get; init; }
+
+    /// <summary>
+    /// Keep each client camera but an admin's near its own squads (on unless <c>--no-camera-leash</c>; docs/replication.md "Server rules").
+    /// </summary>
+    public bool ForceCameraLeash { get; init; }
+
+    /// <summary>
+    /// Blueprints are read in place for the reader's faction and never move (docs/game/loot-recovery.md "Learn in place").
+    /// </summary>
+    public bool LearnInPlace { get; init; }
+
+    /// <summary>
+    /// A town shop whose vendor has been dead, held captive or out of its squad for a game day gets a new one, and the old one trades no more
+    /// (<c>--vendor-respawn</c>; docs/simulation.md "Vendor respawn").
+    /// </summary>
+    public bool VendorRespawn { get; init; }
+
+    /// <summary>
+    /// A trader's shop not of a human faction restocks <see cref="DailyRestockHours"/> after the first trade a player opens with it since its last
+    /// fill, and the trader window shows the time left (<c>--daily-restock</c>; docs/simulation.md "Daily restock"); off: the template's
+    /// <c>vendors refresh time</c> from each fill, as in the game.
+    /// </summary>
+    public bool DailyRestock { get; init; }
+
+    /// <summary>
+    /// The game hours from a shop's first trade to its restock with <see cref="DailyRestock"/>.
+    /// </summary>
+    public const float DailyRestockHours = 24;
+
+    /// <summary>
+    /// A unique character dead or imprisoned for this many game hours is made again, and its old body is a unique no more (<c>--boss-respawn</c>;
+    /// docs/simulation.md "Boss respawn"); 0, the default: never, as in the game. From 0 to <see cref="MaxBossRespawnHours"/>.
+    /// </summary>
+    public float BossRespawnHours { get; init; }
+
+    /// <summary>
+    /// The most <see cref="BossRespawnHours"/> may be (engine choice: 100 game days).
+    /// </summary>
+    public const float MaxBossRespawnHours = 2400;
+
+    /// <summary>
+    /// A nest wiped out for this many game hours stands again as a new nest (<c>--nest-respawn</c>; docs/simulation.md "Nest respawn"); 0, the
+    /// default: never, as in the game. From 0 to <see cref="MaxRespawnHours"/>.
+    /// </summary>
+    public float NestRespawnHours { get; init; }
+
+    /// <summary>
+    /// Loot comes back after this many game hours (<c>--loot-respawn</c>; docs/simulation.md "Loot respawn"): a camp's laid items after one was
+    /// first found gone, a home's container stock after a player first opened one of its containers; 0, the default: never, as in the game. From
+    /// 0 to <see cref="MaxRespawnHours"/>.
+    /// </summary>
+    public float LootRespawnHours { get; init; }
+
+    /// <summary>
+    /// A town's artifacts and its homes' special items gone from its containers are put back after this many game hours
+    /// (<c>--unique-respawn</c>; docs/simulation.md "Unique respawn"); 0, the default: never, as in the game. From 0 to
+    /// <see cref="MaxRespawnHours"/>.
+    /// </summary>
+    public float UniqueRespawnHours { get; init; }
+
+    /// <summary>
+    /// The notice a reclaim by eminent domain gives the house's holder, in game hours (<c>--reclaim-notice</c>; docs/simulation.md "Eminent
+    /// domain"); <see cref="Construction.HouseReclaims.DefaultNoticeHours"/> by default. From 0 (at once) to <see cref="MaxRespawnHours"/>.
+    /// </summary>
+    public float ReclaimNoticeHours { get; init; } = Construction.HouseReclaims.DefaultNoticeHours;
+
+    /// <summary>
+    /// The most the nest, loot and unique respawn hours may be (engine choice: 100 game days, as <see cref="MaxBossRespawnHours"/>).
+    /// </summary>
+    public const float MaxRespawnHours = 2400;
+
+    /// <summary>
+    /// Lost blueprint recovery's delay in game days (<c>--blueprint-recovery</c>; docs/game/loot-recovery.md): an ordinary blueprint a one-time loot
+    /// site placed comes back once in its container this long after its last copy anywhere was destroyed; 0, the default: never, as in the game.
+    /// 0 or from <see cref="Trading.LootRecovery.MinDelayDays"/> to <see cref="Trading.LootRecovery.MaxDelayDays"/>.
+    /// </summary>
+    public float BlueprintRecoveryDays { get; init; }
+
+    /// <summary>
+    /// No town changes to one of its <c>override town</c> versions, whatever the world states say (<c>--no-takeovers</c>; docs/simulation.md "No
+    /// takeovers"): a boss's death leaves its town as it is.
+    /// </summary>
+    public bool NoTakeovers { get; init; }
+
+    /// <summary>
+    /// No landlords (<c>--no-landlords</c>; docs/simulation.md "Eminent domain"): no house of an outpost is a property of its own (sold, given or
+    /// traded apart from its outpost, holding its gates), nobody reclaims a house by eminent domain and nothing is rented out ("Renting"). Off by
+    /// default.
+    /// </summary>
+    public bool NoLandlords { get; init; }
+
+    /// <summary>
+    /// How long picking a lock and cutting a lock or shackles with a tool take, as a multiple of the game's time (<c>--interaction-time</c>; 0.5: half
+    /// as long, 2: twice). From <see cref="MinInteractionTime"/> to <see cref="MaxInteractionTime"/>.
+    /// </summary>
+    public float InteractionTime { get; init; } = 1;
+
+    /// <summary>
+    /// The PvP zone (<c>--pvp-zone</c>): comma-separated BIOME_GROUP names or string ids inside which human factions may harm each other without a
+    /// war and start none by it (<see cref="Factions.PvpZone"/>); null: <see cref="Factions.PvpZone.Default"/>, <c>off</c>: none.
+    /// </summary>
+    public string? PvpZone { get; init; }
+
+    /// <summary>
+    /// The range <see cref="InteractionTime"/> is taken from (engine choice).
+    /// </summary>
+    public const float MinInteractionTime = 0.01f, MaxInteractionTime = 100;
+
+    /// <summary>
+    /// The settings a <c>--server</c> run takes.
+    /// </summary>
+    public static ServerScaling Default { get; } = new();
+
+    #region Far cadence tiers
+
+    /// <summary>
+    /// Within this distance of a human player's led character a character is at least middle tier for the far cadence (the near tier is
+    /// <see cref="World.PlayerNearRadius"/> of one, or <see cref="World.NearRadius"/> of a seat's view); so is one inside a loaded town's radius.
+    /// </summary>
+    public float MidRadius { get; init; } = 4000;
+
+    /// <summary>
+    /// A middle tier character steps once in this many ticks (3: 10 Hz at the 30 Hz tick). 1 or less with <see cref="FarTicks"/> 1 or less turns the
+    /// tiers off: everyone steps every tick. At most 255.
+    /// </summary>
+    public int MidTicks { get; init; } = 3;
+
+    /// <summary>
+    /// A far tier character steps once in this many ticks (8: 3.75 Hz at the 30 Hz tick). At most 255.
+    /// </summary>
+    public int FarTicks { get; init; } = 8;
+
+    #endregion
+
+    #region Looks
+
+    /// <summary>
+    /// A human player's character looks for its own clan's characters (<see cref="Aggro.AggroSystem"/>'s kin pass: sensed at every look outside the
+    /// gather's quota, ahead of strangers) and not for every human player's character in the world, as a single player's look does for its one
+    /// side; a clan's characters beyond the reach of any of its senses are not visited. Other clans' characters are sensed as strangers are, under
+    /// the gather's caps. Off: every human player's character is kin, in the whole world.
+    /// </summary>
+    public bool ClanKinLooks { get; init; } = true;
+
+    /// <summary>
+    /// The most characters a look of a player's squad takes in from the squad's shared sightings (the characters any member saw lately,
+    /// <see cref="Aggro.SharedSightings"/>) that it holds no entry for, in slot order from a start that moves with the tick and the looker; the rest are not sensed at that look. A clan's squad in a
+    /// crowded town shares over a hundred sightings, and a look's block holds <see cref="Perception.SenseBlock.Cap"/>. A single player's look takes them all.
+    /// </summary>
+    public int SharedPerLook { get; init; } = 20;
+
+    #endregion
+
+    #region AI packages
+
+    /// <summary>
+    /// The AI's package cadence (<see cref="Ai.AiSettings.PackageEveryTicks"/>, every 30 ticks) is spread over its period instead of landing on one
+    /// tick: the claims are reserved on the beat, the towns' places found again a slice of the towns a tick, and each squad updated on the tick of its own
+    /// offset (its id modulo the period), so a squad is still updated once a period (<see cref="Ai.PackageCadence"/>).
+    /// </summary>
+    public bool PackageSpread { get; init; } = true;
+
+    #endregion
+
+    #region Navmesh
+
+    /// <summary>
+    /// The zones whose navmesh the server builds or loads in the background from boot, behind the zones the players need (<c>--nav-prebake</c>;
+    /// <see cref="NavPrebakeSet"/>). A zone's mesh is never dropped on a server, whatever this is.
+    /// </summary>
+    public NavPrebakeSet NavPrebake { get; init; } = NavPrebakeSet.Towns;
+
+    /// <summary>
+    /// With <see cref="NavPrebakeSet.Towns"/> (and for the order of <see cref="NavPrebakeSet.All"/>): how many land zones round a town's zones are
+    /// pre-baked too (0: the towns' own zones, 388 in the base game; 1: the 3 x 3 block round each, 1,926).
+    /// </summary>
+    public int NavPrebakeTownRadius { get; init; } = 0;
+
+    /// <summary>
+    /// How many zones keep their tiles' meshes after a rebuild, so that the next change to the buildings round one builds only the tiles it reaches
+    /// (<see cref="Navigation.NavSystem.TileReuseZones"/>; 0: every rebuild builds every tile). A kept zone costs about 12 MB
+    /// (a zone of 7,600 polygons; its own mesh 6 to 8), so only the zones that change are kept, the most recent ones.
+    /// </summary>
+    public int NavTileReuseZones { get; init; } = 64;
+
+    #endregion
+
+    #region Path requests
+
+    /// <summary>
+    /// The path threads that take any request (engine choice: half the cores, 4 to 12, never more than the cores; a quarter of them again, at
+    /// least one, take only short requests). A single player's world has <see cref="Movement.PathService.Threads"/>.
+    /// </summary>
+    public int PathThreads { get; init; } = Math.Min(Environment.ProcessorCount, Math.Clamp(Environment.ProcessorCount / 2, 4, 12));
+
+    /// <summary>
+    /// The most path requests a seat's characters have taken up per tick; the rest wait in the seat's own queue, in order, and are not dropped
+    /// (engine choice: a squad of 30 repathing twice a second asks for 2 a tick, so only a flood of orders reaches it).
+    /// </summary>
+    public int PathRequestsPerSeatPerTick { get; init; } = 16;
+
+    #endregion
+
+    #region Simulation threads
+
+    /// <summary>
+    /// The most simulation threads <see cref="ThreadsFor"/> picks by itself: the pool and the partitions take more, nothing past this was measured.
+    /// </summary>
+    public const int MaxAutoThreads = 16;
+
+    /// <summary>
+    /// How many cores the server leaves to everything but the simulation (the network, the saves, the navmesh builds, the OS).
+    /// </summary>
+    public const int ReservedCores = 2;
+
+    /// <summary>
+    /// The simulation threads, or null (the default) to take all cores but <see cref="ReservedCores"/>, at most <see cref="MaxAutoThreads"/>.
+    /// </summary>
+    public int? Threads { get; init; }
+
+    /// <summary>
+    /// The simulation threads of a server on <paramref name="cores"/> cores (<see cref="Threads"/>, else all but <see cref="ReservedCores"/>),
+    /// at least 1.
+    /// </summary>
+    public int ThreadsFor(int cores) => Math.Max(1, Threads ?? Math.Min(cores - ReservedCores, MaxAutoThreads));
+
+    #endregion
+
+    #region Ragdolls
+
+    /// <summary>
+    /// A whole-body ragdoll is a single root body on the server (<see cref="Ragdolls.RootProxies"/>: gravity, the terrain, building floors and
+    /// walls, water and a carrier's deck, settling when the articulated ragdoll does), and the limbs' and the carried bodies' ragdolls are not
+    /// simulated at all: a replica runs the articulated ones itself from the knockdown (docs/replication.md "Ragdolls on a replica"). Off: the server
+    /// simulates every ragdoll as a single player's game does.
+    /// </summary>
+    public bool RootProxy { get; init; } = true;
+
+    #endregion
+
+    #region Replication
+
+    /// <summary>
+    /// How often the replication hub sends the clients the world's state: once in this many ticks (2: 15 Hz at the 30 Hz tick; docs/replication.md
+    /// "Transport and fan-out"). At least 1.
+    /// </summary>
+    public int SendTicks { get; init; } = 2;
+
+    #endregion
+
+    #region Anchors, caps and sleepers
+
+    /// <summary>
+    /// How far (XZ) a seat's camera may be from the nearest character of that seat's own faction and still count: within it the camera's 3 x 3 block
+    /// of zones is loaded and its sector is not refilled; beyond it the camera loads and spawns nothing. 2250 is the original's own reach
+    /// (<c>FUN_1406ae990</c> pulls the camera back to 2250 of the nearest player character).
+    /// </summary>
+    public float CameraLeash { get; init; } = 2250;
+
+    /// <summary>
+    /// The most characters a human faction played by one seat (or by none) holds; recruiting, hiring and joining past it are refused. It replaces the
+    /// game's <c>max faction size</c> on a server.
+    /// </summary>
+    public int SoloCharacterCap { get; init; } = 12;
+
+    /// <summary>
+    /// The most characters a human faction played by several seats (a clan) holds, as <see cref="SoloCharacterCap"/>.
+    /// </summary>
+    public int ClanCharacterCap { get; init; } = 40;
+
+    /// <summary>
+    /// How long, in game seconds, a human faction no seat plays goes before its squads are put to sleep (<see cref="Factions.Squad.Dormant"/>); 0 or
+    /// less turns it off.
+    /// </summary>
+    public float OfflineSleepSeconds { get; init; } = 300;
+
+    /// <summary>
+    /// How long, in game seconds, a character outside every town and its own faction's bases waits before it leaves the world once no player who
+    /// commands its squad is there (<see cref="Population.OfflineDepartures"/>); in a town or a base of its own it leaves at the next look.
+    /// </summary>
+    public float LogoutSeconds { get; init; } = 60;
+
+    /// <summary>
+    /// The character cap of a human faction played by <paramref name="seats"/> seats: the clan's with more than one, else the solo cap.
+    /// </summary>
+    public int CharacterCap(int seats) => seats > 1 ? ClanCharacterCap : SoloCharacterCap;
+
+    #endregion
+}

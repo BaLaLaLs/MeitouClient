@@ -187,7 +187,7 @@ sealed class BenchmarkResultsPanel(BenchmarkService service, LauncherConfig conf
     async Task OpenFolderAsync(string folder)
     {
         if (!Directory.Exists(folder) || TopLevel.GetTopLevel(this) is not { } top) return;
-        await top.Launcher.LaunchUriAsync(new Uri(folder + Path.DirectorySeparatorChar));
+        await FileManager.OpenFolderAsync(top, folder);
     }
 
     #endregion
@@ -202,9 +202,9 @@ sealed class BenchmarkResultsPanel(BenchmarkService service, LauncherConfig conf
         var bar = new StackPanel { Spacing = 8, Margin = new(0, 0, 0, 10) };
         if (scenarios.Count > 1)
         {
-            var scenarioTabs = new WrapPanel { ItemSpacing = 6, LineSpacing = 6 };
+            var scenarioTabs = new WrapPanel { ItemSpacing = 3, LineSpacing = 3 };
             foreach (string id in scenarios) scenarioTabs.Children.Add(ScenarioTab(id));
-            bar.Children.Add(scenarioTabs);
+            bar.Children.Add(new Border { Classes = { "tab-track" }, Child = scenarioTabs });
         }
         else
         {
@@ -238,7 +238,7 @@ sealed class BenchmarkResultsPanel(BenchmarkService service, LauncherConfig conf
             tierDock.Children.Add(badge);
         }
 
-        var tierTabs = new WrapPanel { ItemSpacing = 6, LineSpacing = 6 };
+        var tierTabs = new WrapPanel { ItemSpacing = 3, LineSpacing = 3 };
         if (inScenario.Count > 1) tierTabs.Children.Add(TierTab(Tr("All tiers"), null, null, null));
         foreach (var session in inScenario)
         {
@@ -246,7 +246,7 @@ sealed class BenchmarkResultsPanel(BenchmarkService service, LauncherConfig conf
             string? mark = session.SubmittedId is not null ? "✓" : warn ? "!" : null;
             tierTabs.Children.Add(TierTab(BenchmarkTiers.Label(session.Tier), session.Tier, mark, tip));
         }
-        tierDock.Children.Add(tierTabs);
+        tierDock.Children.Add(new Border { Classes = { "tab-track" }, Child = tierTabs });
         bar.Children.Add(tierDock);
         return bar;
     }
@@ -272,7 +272,10 @@ sealed class BenchmarkResultsPanel(BenchmarkService service, LauncherConfig conf
     /// </summary>
     ToggleButton TierTab(string label, string? tier, string? mark, string? tip)
     {
-        Control content = mark is null
+        bool selected = tier == _selectedTier;
+        var markBlock = mark is null ? null : new TextBlock { Text = mark, FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+        if (markBlock is not null && !selected) markBlock.Foreground = BrassLight;
+        Control content = markBlock is null
             ? new TextBlock { Text = label }
             : new StackPanel
             {
@@ -280,10 +283,10 @@ sealed class BenchmarkResultsPanel(BenchmarkService service, LauncherConfig conf
                 Children =
                 {
                     new TextBlock { Text = label },
-                    new TextBlock { Text = mark, FontSize = 11, Foreground = BrassLight, VerticalAlignment = VerticalAlignment.Center },
+                    markBlock,
                 },
             };
-        var tab = new ToggleButton { Classes = { "tab" }, Content = content, IsChecked = tier == _selectedTier };
+        var tab = new ToggleButton { Classes = { "tab" }, Content = content, IsChecked = selected };
         if (tip is not null) ToolTip.SetTip(tab, tip);
         tab.Click += (_, _) =>
         {

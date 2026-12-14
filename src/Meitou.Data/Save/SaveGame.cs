@@ -25,6 +25,12 @@ public sealed class SaveGame
     /// </summary>
     public const int ZoneContainerCount = WorldLayout.ZoneCount * WorldLayout.ZoneCount;
 
+    /// <summary>
+    /// Meitou's house-market sidecar file at the save's root (<see cref="HouseListings"/>, <see cref="HouseDeeds"/>, <see cref="HouseReclaims"/>,
+    /// <see cref="HousePlots"/>, <see cref="HouseLeases"/>; <see cref="HouseMarketFile"/>); the original game ignores it.
+    /// </summary>
+    public const string HouseMarketName = "meitou-house-market.json";
+
     #region Views and loading
 
     /// <summary>
@@ -123,10 +129,23 @@ public sealed class SaveGame
     public byte[]? WeaponBlood { get; set; }
 
     /// <summary>
+    /// The bytes of <c>meitou-loot-recovery.json</c> (the lost blueprint recovery, <see cref="SaveLootRecovery"/>); null when the save has none (every
+    /// save made before it, the original's).
+    /// </summary>
+    public byte[]? LootRecovery { get; set; }
+
+    /// <summary>
     /// The bytes of <c>meitou-mods/character-ids.json</c> (the lasting ids code mods gave characters, <see cref="SaveLastingIds"/>); null when the
     /// save has none (no mod asked for one).
     /// </summary>
     public byte[]? LastingIds { get; set; }
+
+    /// <summary>
+    /// The clans (<c>meitou-factions/</c>, docs/formats/save.md "Clans"): the human factions beyond the game data's, their treaties and their squads;
+    /// null when the save has none (every older save, the original's). Their platoons are never in <see cref="Platoons"/> or <c>quick.save</c>
+    /// except while a capture writes them (<see cref="AdoptClanPlatoons"/>, <see cref="ShelveClanPlatoons"/>).
+    /// </summary>
+    public SaveClans? Clans { get; set; }
 
     /// <summary>
     /// The bytes of <c>meitou-terrain.dat</c> (the terrain patches in force, <see cref="SaveTerrainPatches"/>); null when the save has none.
@@ -144,14 +163,41 @@ public sealed class SaveGame
     public byte[]? Screenshot { get; set; }
 
     /// <summary>
+    /// The player-owned town houses listed for sale on the multiplayer market (<see cref="HouseMarketName"/>); empty when the save has none.
+    /// </summary>
+    public List<SavedHouseListing> HouseListings { get; } = [];
+
+    /// <summary>
+    /// The last market price of each house bought on the multiplayer market, the basis of its eminent domain compensation
+    /// (<see cref="HouseMarketName"/>); empty when the save has none.
+    /// </summary>
+    public List<SavedHouseDeed> HouseDeeds { get; } = [];
+
+    /// <summary>
+    /// The reclaims of houses by eminent domain under notice (<see cref="HouseMarketName"/>); empty when the save has none.
+    /// </summary>
+    public List<SavedHouseReclaim> HouseReclaims { get; } = [];
+
+    /// <summary>
+    /// The houses of outposts held by another faction than the outpost's owner, with their outpost (<see cref="HouseMarketName"/>); empty when the
+    /// save has none.
+    /// </summary>
+    public List<SavedHousePlot> HousePlots { get; } = [];
+
+    /// <summary>
+    /// The houses rented out between human factions (<see cref="HouseMarketName"/>); empty when the save has none.
+    /// </summary>
+    public List<SavedHouseLease> HouseLeases { get; } = [];
+
+    /// <summary>
     /// What does not fit the format's own rules (a platoon file that is missing, a zone file the CAMERA list does not name...); loading goes on.
     /// </summary>
     public List<string> Problems { get; } = [];
 
     /// <summary>
-    /// The platoon and zone files the original's loader refuses (<see cref="RejectedType"/>), by name, as read: loaded as no file, as the original
-    /// does, and written back unchanged while nothing replaces them (<see cref="CarriedRejects"/>), as the original's save copies a file it did not
-    /// rewrite (docs/formats/save.md "Rejected files").
+    /// The platoon and zone files rejected on load (<see cref="RejectedType"/> or a parse error), by name, as read: loaded as no file, as the
+    /// original does, and written back unchanged while nothing replaces them (<see cref="CarriedRejects"/>), as the original's save copies a file it
+    /// did not rewrite (docs/formats/save.md "Rejected files").
     /// </summary>
     public SortedDictionary<string, byte[]> RejectedFiles { get; } = new(StringComparer.Ordinal);
 
@@ -214,7 +260,7 @@ public sealed class SaveGame
 
     /// <summary>
     /// The files beside the record files: the portraits and Meitou's own (mod data, mod environment, level edits, weapon blood, lasting ids, terrain
-    /// patches).
+    /// patches, the clans).
     /// </summary>
     void ReadSidecars(SaveFolder folder)
     {
@@ -223,15 +269,17 @@ public sealed class SaveGame
         if (folder.Exists(SaveFolder.ModEnvironmentName)) ModEnvironment = folder.ReadAllBytes(SaveFolder.ModEnvironmentName);
         foreach (var (zone, name) in folder.LevelEditFiles) LevelEdits[zone] = folder.ReadAllBytes(name);
         if (folder.Exists(SaveFolder.WeaponBloodName)) WeaponBlood = folder.ReadAllBytes(SaveFolder.WeaponBloodName);
+        if (folder.Exists(SaveFolder.LootRecoveryName)) LootRecovery = folder.ReadAllBytes(SaveFolder.LootRecoveryName);
         if (folder.Exists(SaveFolder.LastingIdsName)) LastingIds = folder.ReadAllBytes(SaveFolder.LastingIdsName);
         if (folder.Exists(SaveFolder.TerrainPatchesName)) TerrainPatches = folder.ReadAllBytes(SaveFolder.TerrainPatchesName);
         if (folder.Exists(SaveFolder.MapPatchesName)) MapPatches = folder.ReadAllBytes(SaveFolder.MapPatchesName);
+        Clans = SaveClans.Read(folder, Problems);
+        HouseMarketFile.Read(folder, this);
     }
 
     /// <summary>
-    /// Reads the platoon or zone file <paramref name="name"/>. One the original's loader refuses (<see cref="RejectedType"/>) is kept in
-    /// <see cref="RejectedFiles"/> with a problem, and null is returned; one of an accepted type that does not parse throws an
-    /// <see cref="FcsFormatException"/> that names the file.
+    /// Reads the platoon or zone file <paramref name="name"/>. One the original's loader refuses (<see cref="RejectedType"/>) or that does not parse
+    /// (<see cref="FcsFormatException"/>) is kept in <see cref="RejectedFiles"/> with a problem, and null is returned.
     /// </summary>
     SaveFile? ReadOrReject(SaveFolder folder, string name)
     {
@@ -249,7 +297,9 @@ public sealed class SaveGame
         }
         catch (FcsFormatException e)
         {
-            throw Named(e, name);
+            RejectedFiles[name] = bytes;
+            Problems.Add($"File rejected, loaded as none (does not parse: {e.Message}): {name}");
+            return null;
         }
     }
 
@@ -263,16 +313,6 @@ public sealed class SaveGame
 
         int type = BinaryPrimitives.ReadInt32LittleEndian(bytes);
         return type is >= 8 and <= 17 ? null : $"file type {type}";
-    }
-
-    /// <summary>
-    /// <paramref name="e"/> again with the file name in front of its message.
-    /// </summary>
-    static FcsFormatException Named(FcsFormatException e, string name)
-    {
-        string suffix = $" (at byte {e.Offset})";
-        string message = e.Message.EndsWith(suffix, StringComparison.Ordinal) ? e.Message[..^suffix.Length] : e.Message;
-        return new FcsFormatException($"{name}: {message}", e.Offset, e) { Partial = e.Partial };
     }
 
     /// <summary>
@@ -410,13 +450,55 @@ public sealed class SaveGame
         copy.ModEnvironment = ModEnvironment?.ToArray();
         foreach (var (zone, bytes) in LevelEdits) copy.LevelEdits[zone] = bytes.ToArray();
         copy.WeaponBlood = WeaponBlood?.ToArray();
+        copy.LootRecovery = LootRecovery?.ToArray();
         copy.LastingIds = LastingIds?.ToArray();
         copy.TerrainPatches = TerrainPatches?.ToArray();
         copy.MapPatches = MapPatches?.ToArray();
+        copy.Clans = Clans?.Clone();
+        copy.HouseListings.AddRange(HouseListings);
+        copy.HouseDeeds.AddRange(HouseDeeds);
+        copy.HouseReclaims.AddRange(HouseReclaims);
+        copy.HousePlots.AddRange(HousePlots);
+        copy.HouseLeases.AddRange(HouseLeases);
         foreach (var (name, bytes) in RejectedFiles) copy.RejectedFiles[name] = bytes.ToArray();
         copy.Reindex();
         copy.Problems.AddRange(Problems);
         return copy;
+    }
+
+    /// <summary>
+    /// Moves the clans' platoons (<see cref="SaveClans.Platoons"/>) into <c>quick.save</c> and <see cref="Platoons"/>, where a capture finds them as it
+    /// finds the player's own, and gives them handles that no other platoon has. A capture ends with <see cref="ShelveClanPlatoons"/>.
+    /// </summary>
+    public void AdoptClanPlatoons()
+    {
+        if (Clans is not { Platoons.Count: > 0 } clans) return;
+
+        foreach (var platoon in clans.Platoons)
+        {
+            platoon.Record.Id = SaveBuilder.NextNumber(Quick);
+            Quick.Records.Add(platoon.Record);
+            Quick.Data.NextId = Math.Max(Quick.Data.NextId, platoon.Record.Id);
+            Platoons.Add(platoon);
+        }
+
+        clans.Platoons.Clear();
+    }
+
+    /// <summary>
+    /// Takes the platoons of the clans <paramref name="clanIds"/> out of <c>quick.save</c> and <see cref="Platoons"/> into <see cref="Clans"/>, so the
+    /// original's files hold none of them. Nothing for a save with no <see cref="Clans"/>.
+    /// </summary>
+    public void ShelveClanPlatoons(IReadOnlySet<string> clanIds)
+    {
+        if (Clans is not { } clans) return;
+
+        foreach (var platoon in Platoons.Where(p => clanIds.Contains(p.FactionId)).ToList())
+        {
+            Quick.Records.Remove(platoon.Record);
+            Platoons.Remove(platoon);
+            clans.Platoons.Add(platoon);
+        }
     }
 
     #endregion
@@ -463,7 +545,7 @@ public sealed class SaveGame
     /// </summary>
     void UpdatePlatoonCounts()
     {
-        foreach (var p in Platoons)
+        foreach (var p in Platoons.Concat(Clans?.Platoons ?? []))
         {
             // A platoon with no file has no characters to count: its count is the save's (the town pool counts it while the platoon is not active).
             if (p.File is not null) p.CharCount = p.Characters.Count;
@@ -527,7 +609,7 @@ public sealed class SaveGame
     /// </summary>
     void UpdateFileCounters()
     {
-        foreach (var (name, file) in AllFiles().Select(f => (f.Name, f.File)))
+        foreach (var (name, file) in AllFiles().Concat(Clans?.PlatoonFiles() ?? []))
         {
             // A file the mod editor saved (type 17, numeric ids 0, real byte sizes) is left as it is.
             if (file.Data.FileType != FcsFileType.V15) continue;
@@ -602,7 +684,21 @@ public sealed class SaveGame
     /// </summary>
     public static int NumberOf(FcsRecord r)
     {
-        ReadOnlySpan<char> id = r.StringId;
+        string stringId = r.StringId;
+        if (ReferenceEquals(Volatile.Read(ref r.NumberMemoFor), stringId)) return r.NumberMemo;
+
+        int number = ParseNumber(stringId);
+        r.NumberMemo = number;
+        Volatile.Write(ref r.NumberMemoFor, stringId);
+        return number;
+    }
+
+    /// <summary>
+    /// <see cref="NumberOf"/> of a string id.
+    /// </summary>
+    static int ParseNumber(string stringId)
+    {
+        ReadOnlySpan<char> id = stringId;
         int digits = 0;
         while (digits < id.Length && char.IsAsciiDigit(id[digits])) digits++;
 

@@ -36,6 +36,23 @@ internal sealed class MeitouPauseMenu
     ];
 
     /// <summary>
+    /// The server menu buttons open the host menu or players window and trigger character unstuck.
+    /// </summary>
+    static readonly (string Widget, string Label, bool Danger, bool DividerBefore)[] ServerItems =
+    [
+        .. Items[..2],
+        (Multiplayer.MultiplayerLayouts.MenuButton, "", false, false),
+        (Multiplayer.MultiplayerLayouts.UnstuckButton, "Unstuck", false, false),
+        .. Items[2..],
+    ];
+
+    /// <summary>
+    /// Clan players can restart even with no living characters.
+    /// </summary>
+    static readonly (string Widget, string Label, bool Danger, bool DividerBefore)[] RestartItems =
+        [.. ServerItems[..5], ("RestartButton", "Restart", true, false), .. ServerItems[5..]];
+
+    /// <summary>
     /// Current open/close animation progress (<c>0..1</c>) for the Escape menu.
     /// </summary>
     float _openProgress;
@@ -77,6 +94,7 @@ internal sealed class MeitouPauseMenu
                 || player.FaithfulScreens.IsOpen("overview")
                 || player.FaithfulScreens.IsOpen("stats")
                 || player.FaithfulScreens.IsOpen("prospect")
+                || player.FaithfulScreens.IsOpen(ExchangeWindow.ScreenId)
                 || player.NativeFrontendDialogActive;
             if (hidden)
             {
@@ -97,9 +115,25 @@ internal sealed class MeitouPauseMenu
         canvas.Renderer.Rect(innerRimR, Vector4.Zero, 4f * s, canvas.Tokens.BrassLight with { W = 0.24f }, 1f);
 
         canvas.Renderer.DrawBannerText(Loc.Tr("PAUSED"), bannerR, 52f * s, canvas.Tokens.PaperLight, letterSpacing: 2.5f * s);
+        if (!editPreview && ClockVotes.PausedBy(player.Session.CurrentSnapshot.Clock) is { } pausedBy) DrawPausedBy(canvas, bannerR, pausedBy, s);
 
         canvas.Scale = prevScale;
         return true;
+    }
+
+    /// <summary>
+    /// The small plate under the banner <paramref name="bannerR"/> naming the players of a shared game who hold the pause
+    /// (<see cref="ClockVotes.PausedBy"/>), as wide as its line needs and centred on the banner.
+    /// </summary>
+    static void DrawPausedBy(KitCanvas canvas, UiRect bannerR, string line, float s)
+    {
+        float textSize = 13f * s;
+        float width = MathF.Max(bannerR.Width * 0.6f, canvas.Renderer.MeasureText(line, textSize) + 24f * s);
+        float height = 22f * s;
+        var lineR = new UiRect(bannerR.X + (bannerR.Width - width) * 0.5f, bannerR.Y + bannerR.Height + 3f * s, width, height);
+
+        canvas.Plate(lineR, 4f);
+        canvas.DrawCenteredText(line, lineR, textSize, canvas.Tokens.PaperLight);
     }
 
     #endregion
@@ -119,14 +153,14 @@ internal sealed class MeitouPauseMenu
         bool isOpen = player.UiVisible && !player.TitleOpen && !player.HideHudForSettings
             && player.FaithfulScreens.IsOpen("menu") && !childDialogOpen;
 
-        float dt = canvas.Motion.DeltaTime;
-        _openProgress = Math.Clamp(_openProgress + dt / (isOpen ? 0.14f : -0.10f), 0f, 1f);
+        _openProgress = canvas.Motion.Advance(_openProgress, isOpen ? 0.14f : -0.10f);
         if (_openProgress <= 0.001f) return false;
 
         float ease = 1f - MathF.Pow(1f - _openProgress, 3f);
         float prevScale = canvas.Scale;
         bool prevBlocked = canvas.Input.BlockedByWindow;
-        float s = Math.Clamp(MathF.Min(baseScale, MathF.Min((viewportW - 32f) / MenuWidth, (viewportH - 32f) / 410f)), 0.65f, 1.45f);
+        float height = player.Frontend.CanRestart ? 495f : player.HostMenu.Offered ? 450f : 410f;
+        float s = Math.Clamp(MathF.Min(baseScale, MathF.Min((viewportW - 32f) / MenuWidth, (viewportH - 32f) / height)), 0.65f, 1.45f);
         canvas.Scale = s;
         canvas.Input.BlockedByWindow = !isOpen || player.FaithfulScreens.IsOpen("message");
 
@@ -142,8 +176,10 @@ internal sealed class MeitouPauseMenu
         float btnH = ButtonHeight * s;
         float gap = ButtonGap * s;
         float dividerSpace = 12f * s;
+        var items = ShownItems(player);
+        int count = items.Length;
         float totalH = pad + bannerH + 10f * s + resumeH + 10f * s
-            + Items.Length * btnH + (Items.Length - 1) * gap + dividerSpace + pad;
+            + count * btnH + (count - 1) * gap + dividerSpace + pad;
 
         float slideY = (1f - ease) * 12f * s;
         var winR = new UiRect(MathF.Round((viewportW - w) * 0.5f), MathF.Round((viewportH - totalH) * 0.48f + slideY), w, totalH);
@@ -166,9 +202,11 @@ internal sealed class MeitouPauseMenu
         y += resumeH + 10f * s;
 
         // Forged menu buttons below.
-        for (int i = 0; i < Items.Length; i++)
+        for (int i = 0; i < items.Length; i++)
         {
-            var (widget, label, danger, dividerBefore) = Items[i];
+            var (widget, label, danger, dividerBefore) = items[i];
+            if (widget == Multiplayer.MultiplayerLayouts.MenuButton) label = player.HostMenu.MenuCaption;
+
             if (dividerBefore)
             {
                 canvas.Rule(winR.X + pad, y + 3f * s, innerW, soft: false);
@@ -186,6 +224,19 @@ internal sealed class MeitouPauseMenu
         canvas.Input.BlockedByWindow = prevBlocked;
         canvas.Scale = prevScale;
         return true;
+    }
+
+    /// <summary>
+    /// The menu's buttons for <paramref name="player"/>: Save, Load and New game only where the game is the player's own, not a multiplayer one.
+    /// </summary>
+    static (string Widget, string Label, bool Danger, bool DividerBefore)[] ShownItems(PlayerInterface player)
+    {
+        var items = player.Frontend.CanRestart ? RestartItems
+            : player.HostMenu.Offered ? ServerItems
+            : Items;
+        if (player.Frontend.CanUseLocalSaves()) return items;
+
+        return [.. items.Where(item => item.Widget is not ("SaveGameButton" or "LoadGameButton" or "NewGameButton"))];
     }
 
     /// <summary>

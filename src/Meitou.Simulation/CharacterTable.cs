@@ -113,8 +113,8 @@ public sealed class CharacterCold
     /// </summary>
     public string Name { get; set; } = "";
     /// <summary>
-    /// The character's lasting id (<see cref="LastingIds"/>); none until a code mod asks for one. Given only by <see cref="LastingIds"/>, so two
-    /// characters never share one.
+    /// The character's lasting id (<see cref="LastingIds"/>); none until a code mod asks for one, or the server's vendor respawn notes a vanished
+    /// vendor by it (<see cref="Population.ShopVendorRespawn"/>). Given only by <see cref="LastingIds"/>, so two characters never share one.
     /// </summary>
     public LastingId LastingId { get; internal set; }
     /// <summary>
@@ -188,6 +188,21 @@ public sealed class CharacterCold
     /// next look sets it again); hashed while set.
     /// </summary>
     public float? PaceCap { get; set; }
+
+    /// <summary>
+    /// The code mods' caps on its walking speed, made on first use (<see cref="Movement.SpeedCaps"/>; docs/modding.md "Speed caps").
+    /// </summary>
+    public Movement.SpeedCaps SpeedCaps => _speedCaps ??= new();
+
+    /// <summary>
+    /// The code mods' speed caps when any mod has asked for them, else null (<see cref="SpeedCaps"/>).
+    /// </summary>
+    internal Movement.SpeedCaps? SpeedCapsOrNull => _speedCaps;
+
+    /// <summary>
+    /// The backing store of <see cref="SpeedCaps"/>.
+    /// </summary>
+    Movement.SpeedCaps? _speedCaps;
 
     /// <summary>
     /// Whom a <see cref="FollowOrder"/> told it to follow while its task is <see cref="CharacterTask.Follow"/> (None: its squad's leader). Not saved;
@@ -316,6 +331,13 @@ public sealed class CharacterCold
     /// Belongs to the player's faction: can be selected and ordered.
     /// </summary>
     public bool IsPlayer { get; set; }
+
+    /// <summary>
+    /// Out of a server's world while no player who commands its squad is there (<see cref="Population.OfflineDepartures"/>, <b>engine</b>): kept in
+    /// the table, suspended every tick (<see cref="OfflineProtection"/>) and left out of what is published. Not saved and not hashed: a load starts
+    /// with everyone in the world.
+    /// </summary>
+    public bool Departed { get; internal set; }
 
     /// <summary>
     /// The order queue (<see cref="Meitou.Simulation.Player.OrderQueue"/>, <see cref="PlayerOrders"/>): the order in hand first, then the queued ones
@@ -621,6 +643,18 @@ public sealed class CharacterCold
     public Vector3 Knockdown { get; set; }
 
     /// <summary>
+    /// What a replica needs to run its ragdoll (<see cref="Ragdolls.RagdollView"/>): the parts it wants ragdolled, set each tick by
+    /// <see cref="Ragdolls.RagdollSystem"/> and the last knockdown (<c>CombatSystem.Knockdown</c>); null: none. Published, not hashed, not saved.
+    /// </summary>
+    public Ragdolls.RagdollView? RagdollView { get; set; }
+
+    /// <summary>
+    /// A replica's shadow of a character (<see cref="Replication.ReplicaRagdolls"/>): the server's answers the ragdoll system takes in place of this
+    /// character's own state (<see cref="Ragdolls.RagdollRemote"/>); null for a character a world simulates. Not hashed, not saved.
+    /// </summary>
+    public Ragdolls.RagdollRemote? Remote { get; set; }
+
+    /// <summary>
     /// What it carries (null for anything without a race; an animal's grid is its <c>inventory w</c> x <c>inventory h</c>, its luggage on the
     /// backpack slot):<see cref="Meitou.Simulation.Items.FeedSystem"/> eats from it, <see cref="BodySystem"/> weighs it.
     /// </summary>
@@ -628,9 +662,34 @@ public sealed class CharacterCold
 
     /// <summary>
     /// The tick it died at (-1: alive); the corpse decays 12 game hours later (<see cref="BodySystem.SlowWorld"/>, which holds the clock back while
-    /// it is carried or held).
+    /// it is carried or held). Its sign tells dead from alive; its age is <see cref="DeadTicks"/>, never the tick minus this.
     /// </summary>
     public long DiedTick { get; set; } = -1;
+
+    /// <summary>
+    /// The ticks it had already lain dead at <see cref="DiedTick"/>: a corpse read from a save's <c>decay</c> (<see cref="Saving.CorpseSave"/>), dead
+    /// before this world's tick 0, which <see cref="DiedTick"/> cannot hold as its sign means alive; 0 otherwise. Hashed while set.
+    /// </summary>
+    public long DiedEarlierTicks { get; set; }
+
+    /// <summary>
+    /// How many ticks it has lain dead at <paramref name="tick"/>, -1 while alive: the one way to read a corpse's age; never subtract
+    /// <see cref="DiedTick"/> from a tick directly.
+    /// </summary>
+    public long DeadTicks(long tick) => DiedTick < 0 ? -1 : tick - DiedTick + DiedEarlierTicks;
+
+    /// <summary>
+    /// Holds a corpse's age at <paramref name="tick"/> to at most <paramref name="ticks"/> (a carried or held corpse,
+    /// <see cref="BodySystem.SlowWorld"/>); nothing for the living or a younger corpse.
+    /// </summary>
+    public void KeepDeadAtMost(long tick, long ticks)
+    {
+        if (DeadTicks(tick) <= ticks) return;
+
+        long at = tick - ticks;
+        DiedTick = Math.Max(at, 0);
+        DiedEarlierTicks = DiedTick - at;
+    }
 
     /// <summary>
     /// The tick of the body system's last step for it (<see cref="BodySystem"/>, 2x and 5x step in turns); -1 before the first. Derived, not hashed
@@ -1085,6 +1144,12 @@ public sealed class CharacterCold
     public bool Snatching { get; set; }
 
     /// <summary>
+    /// The <see cref="CharacterTask.PickUp"/> is an admin's lift of another player's character (<see cref="Carrying.PickUpOrder.Admin"/>): lifts in
+    /// any state, including out of a locked cage or while standing, hostile or carrying someone. Runtime only; hashed while set.
+    /// </summary>
+    public bool AdminLift { get; set; }
+
+    /// <summary>
     /// The <see cref="CharacterTask.Loot"/> is the foraging job's (Task_Loot_ResourcesWeHaveStorageFor, row 241): it takes only what the faction's
     /// storages accept, after a wait. Runtime only; hashed with the task.
     /// </summary>
@@ -1165,6 +1230,10 @@ public sealed class CharacterCold
     /// set for tasks 29 and 40 only): cleared by any other <see cref="MovementSystem.GoTo"/>. Runtime only.
     /// </summary>
     public bool OrderMove { get; set; }
+    /// <summary>
+    /// The client's proposed route until the move's first path request. Runtime only.
+    /// </summary>
+    internal byte[]? MoveRoute { get; set; }
     /// <summary>
     /// The yaw the running order walk turns to at its end (<see cref="MoveOrder.Facings"/>), kept here when the order step pops the move within 12 of
     /// its point while the walk goes on (<see cref="PlayerOrders.Arrived"/>); null: none. Cleared by any other walk. <b>Engine</b>, runtime only.
@@ -1332,6 +1401,18 @@ public sealed class CharacterCold
     /// is no crime. Meitou's own state, saved as <c>meitou kidnapped</c>. Hashed only while set.
     /// </summary>
     public bool Kidnapped { get; set; }
+
+    /// <summary>
+    /// A shop's vendor that was replaced by the server's vendor respawn (<see cref="Population.ShopVendorRespawn"/>): it trades no more and does not
+    /// go back to its shop squad. Meitou's own state, saved as <c>meitou former vendor</c>. Hashed only while set.
+    /// </summary>
+    public bool FormerVendor { get; set; }
+
+    /// <summary>
+    /// A unique character's old body after the server's boss respawn made the unique again (<see cref="Population.BossRespawn"/>): the unique table
+    /// no longer follows it, wherever it is, dead or alive. Meitou's own state, saved as <c>meitou former unique</c>. Hashed only while set.
+    /// </summary>
+    public bool FormerUnique { get; set; }
 
     /// <summary>
     /// The original's kidnap victim flag (status <c>+0xe9</c>, docs/game/carry-loot.md "The kidnap victim flag"): set when a kidnap's roll takes
@@ -1629,6 +1710,12 @@ public sealed class CharacterCold
     public List<Production.PermaJob> Jobs { get; } = [];
 
     /// <summary>
+    /// The stuck causes of <see cref="Jobs"/> from the job pass's last walk (null: none to show), for the job queue. Serial phases only; display
+    /// only: not saved, not hashed.
+    /// </summary>
+    public Production.JobStuckMarks? StuckJobs { get; set; }
+
+    /// <summary>
     /// The provenance of the task (<see cref="TaskStart.Start"/>; null: none recorded): which job of <see cref="Jobs"/> or implicit job it runs
     /// (<see cref="Production.PermaJobs.ListJob"/>) and the task it goes back to. Serial phases only; not saved. Hashed while the task is a job's,
     /// with the resume task of a treatment, a carry, a site's work or a job list.
@@ -1808,6 +1895,10 @@ public sealed class CharacterTable
     /// The characters in the table that have a lasting id, by that id (<see cref="LastingIds"/>); null until one has.
     /// </summary>
     Dictionary<LastingId, CharacterId>? _lasting;
+    /// <summary>
+    /// The slots suspended for the tick (<see cref="Suspend"/>), until <see cref="Resume"/>.
+    /// </summary>
+    readonly HashSet<int> _suspended = [];
 
     /// <summary>
     /// Limbs cut off in the tick (the character's slot, the limb slot 0 to 3, whether the limb's item drops): the population system rebuilds the
@@ -1935,6 +2026,37 @@ public sealed class CharacterTable
     /// Sets the activity flag of a slot on the previous tick's state (<see cref="CharacterHot.Dormant"/>; serial phases).
     /// </summary>
     internal void SetDormant(int slot, bool dormant) => _previous[slot].Dormant = dormant;
+
+    /// <summary>
+    /// Excludes an occupied slot from scheduling, spatial queries and handle resolution without freeing it. BeginTick copies the mask into Next.
+    /// </summary>
+    internal void Suspend(int slot)
+    {
+        _previous[slot].Alive = false;
+        _suspended.Add(slot);
+    }
+
+    /// <summary>
+    /// Returns the original state before observers, squad maintenance, saves and snapshots see the table.
+    /// </summary>
+    internal void Resume(int slot)
+    {
+        _previous[slot].Alive = true;
+        _next[slot] = _previous[slot];
+        _suspended.Remove(slot);
+    }
+
+    /// <summary>
+    /// <see cref="TryResolveNext"/>, a character suspended for the tick (<see cref="Suspend"/>) included: out of the world, yet still in the table,
+    /// so its squad and the seats' selections keep it.
+    /// </summary>
+    internal bool TryResolveKept(CharacterId id, out int slot) =>
+        TryResolveNext(id, out slot) || _suspended.Contains(slot) && _next[slot].Generation == id.Generation;
+
+    /// <summary>
+    /// Whether <paramref name="slot"/> holds a character in the world now or one suspended for the tick (<see cref="Suspend"/>).
+    /// </summary>
+    internal bool IsKept(int slot) => _next[slot].Alive || _suspended.Contains(slot);
 
     /// <summary>
     /// Starts a tick: the state being computed becomes a copy of the last one.
@@ -2147,6 +2269,7 @@ public sealed class CharacterTable
         }
 
         if (k.PaceCap is { } pace) hasher.Add(pace);
+        if (k.SpeedCapsOrNull is { All.Count: > 0 } caps) caps.AddTo(ref hasher);
         hasher.Add(k.Path.Length);
         hasher.Add(k.PathRequest);
         hasher.Add(k.IsPlayer);
@@ -2155,6 +2278,7 @@ public sealed class CharacterTable
         BodyHash.Add(ref hasher, k.Stats, k.Medical);
         if (k.Inventory is null) hasher.Add(-1); else k.Inventory.Hash(ref hasher);
         hasher.Add(k.DiedTick);
+        if (k.DiedEarlierTicks != 0) hasher.Add(k.DiedEarlierTicks);
         if (k.HasFlies) hasher.Add(0x466C6965);
         HashCombatMotion(ref hasher, k);
         if (k.Animation is { } anim) anim.Hash(ref hasher); else hasher.Add(-1);
@@ -2318,6 +2442,7 @@ public sealed class CharacterTable
             if (c.Task == (byte)CharacterTask.StealthKo) hasher.Add(k.KnockoutHeard);
             if (k.Kidnapping) hasher.Add(0x4B69646E);
             if (k.Snatching) hasher.Add(0x536E6174);
+            if (k.AdminLift) hasher.Add(0x41646D4C);
             if (k.Foraging) hasher.Add(0x466F7267);
             if (k.LootFlags != 0) hasher.Add(0x4C6F6F74 ^ (int)k.LootFlags);
         }
@@ -2448,6 +2573,8 @@ public sealed class CharacterTable
 
         if (k.Escaped) hasher.Add(0x45736361);
         if (k.Kidnapped) hasher.Add(0x4B64706E);
+        if (k.FormerVendor) hasher.Add(0x46566E64);
+        if (k.FormerUnique) hasher.Add(0x46556E71);
         if (k.KidnapVictim) hasher.Add(0x4B696476);
         if (k.Freed) hasher.Add(0x46726564);
         if (k.Ordered) hasher.Add(0x4F72646E);

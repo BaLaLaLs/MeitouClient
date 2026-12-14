@@ -10,8 +10,9 @@ namespace Meitou.Game.Title;
 
 /// <summary>
 /// Reworked native Meitou UI New Game dialog rendered on <see cref="KitCanvas"/> when <c>"new-game"</c> is open in <see cref="UiMode.Meitou"/>.
-/// Features a larger floating rust plate, a searchable scrollable list of all starts on the left, the selected start's details on the top right,
-/// and always-enabled world/difficulty advanced settings with detailed explanations on the bottom right.
+/// Features a larger floating rust plate, a searchable scrollable list of all starts on the left (the custom start generator first), the selected
+/// start's details on the top right, and always-enabled world/difficulty advanced settings with detailed explanations on the bottom right; the custom
+/// start shows its generator (<see cref="MeitouCustomStartPanel"/>) and the settings on two tabs instead.
 /// </summary>
 internal sealed class MeitouNewGameDialog
 {
@@ -42,10 +43,27 @@ internal sealed class MeitouNewGameDialog
     static readonly ulong IdDescScroll = KitMotion.Id(0x8104u);
     static readonly ulong IdCancel = KitMotion.Id(0x8105u);
     static readonly ulong IdBegin = KitMotion.Id(0x8106u);
+    static readonly ulong IdCustomTabs = KitMotion.Id(0x8107u);
     const ulong IdDifficultyPrefix = 0x820000UL;
+    const uint StartRowScope = 0x8300u;
 
     /// <summary>
-    /// Reusable list of filtered start indices matching <see cref="_searchQuery"/>.
+    /// The entry of <see cref="_filtered"/> that stands for the custom start.
+    /// </summary>
+    const int CustomRow = -1;
+
+    /// <summary>
+    /// The custom start generator.
+    /// </summary>
+    readonly MeitouCustomStartPanel _customPanel = new();
+
+    /// <summary>
+    /// The world / difficulty settings panel with profile picker and inline save.
+    /// </summary>
+    readonly MeitouDifficultyPanel _difficultyPanel = new(IdDifficultyPrefix);
+
+    /// <summary>
+    /// Reusable list of filtered start indices matching <see cref="_searchQuery"/>; <see cref="CustomRow"/> for the custom start.
     /// </summary>
     readonly List<int> _filtered = [];
 
@@ -53,11 +71,6 @@ internal sealed class MeitouNewGameDialog
     /// Current live search query filtering the starts list.
     /// </summary>
     string _searchQuery = "";
-
-    /// <summary>
-    /// Last hovered or selected option index inside the advanced settings panel (<c>-1</c> for none).
-    /// </summary>
-    int _hoveredOption = -1;
 
     /// <summary>
     /// Open/close animation progress (<c>0..1</c>).
@@ -69,6 +82,16 @@ internal sealed class MeitouNewGameDialog
     /// </summary>
     bool _wasOpen;
 
+    /// <summary>
+    /// The custom start is chosen rather than <see cref="FrontendScreens.StartIndex"/>'s.
+    /// </summary>
+    bool _customChosen;
+
+    /// <summary>
+    /// The custom start's tab: 0 its generator, 1 the world settings.
+    /// </summary>
+    int _customTab;
+
     #endregion
 
     #region Entry Point & Input
@@ -78,7 +101,13 @@ internal sealed class MeitouNewGameDialog
     /// </summary>
     public bool HandleKey(PlayerInterface player, KitInput input, Key key)
     {
-        if (input.EditingId == IdSearch)
+        if (_difficultyPanel.HandleKey(player, input, key))
+            return true;
+
+        if (_difficultyPanel.OwnsEdit(input))
+            return false;
+
+        if (input.EditingId == IdSearch || _customChosen && _customPanel.OwnsEdit(input))
         {
             if (key == Key.Escape)
             {
@@ -103,9 +132,9 @@ internal sealed class MeitouNewGameDialog
 
         if (key is Key.Up or Key.Down && _filtered.Count > 0)
         {
-            int pos = _filtered.IndexOf(player.Frontend.StartIndex);
+            int pos = _filtered.IndexOf(_customChosen ? CustomRow : player.Frontend.StartIndex);
             int next = pos < 0 ? 0 : (pos + (key == Key.Down ? 1 : -1) + _filtered.Count) % _filtered.Count;
-            player.Frontend.StartIndex = _filtered[next];
+            Choose(player, _filtered[next]);
             return true;
         }
 
@@ -127,16 +156,18 @@ internal sealed class MeitouNewGameDialog
         if (isOpen && !_wasOpen)
         {
             _searchQuery = "";
-            _hoveredOption = -1;
+            _difficultyPanel.Reset();
         }
 
-        if (!isOpen && _wasOpen && canvas.Input.EditingId == IdSearch)
-            canvas.Input.CancelEdit();
+        if (!isOpen && _wasOpen)
+        {
+            if (canvas.Input.EditingId == IdSearch) canvas.Input.CancelEdit();
+            _difficultyPanel.Reset(canvas.Input);
+        }
 
         _wasOpen = isOpen;
 
-        float dt = canvas.Motion.DeltaTime;
-        _openProgress = Math.Clamp(_openProgress + dt / (isOpen ? OpenDuration : -CloseDuration), 0f, 1f);
+        _openProgress = canvas.Motion.Advance(_openProgress, isOpen ? OpenDuration : -CloseDuration);
         if (_openProgress <= 0.001f) return false;
 
         float ease = 1f - MathF.Pow(1f - _openProgress, 3f);
@@ -190,20 +221,7 @@ internal sealed class MeitouNewGameDialog
     /// </summary>
     void DrawHeader(KitCanvas canvas, PlayerInterface player, UiRect winR, float s)
     {
-        var t = canvas.Tokens;
-        float headH = HeaderHeight * s;
-        var headR = new UiRect(winR.X, winR.Y, winR.Width, headH);
-        canvas.Renderer.Rect(headR, UiTokens.Rgba(12, 9, 8, 0.55f), t.RadiusCard * s);
-        canvas.Rule(winR.X + 1f, winR.Y + headH, winR.Width - 2f);
-
-        float titlePx = 18f * s;
-        string title = Loc.Tr("Choose your beginning");
-        canvas.Renderer.DrawText(title, winR.X + Pad * s, winR.Y + (headH - canvas.Renderer.LineHeight(titlePx)) * 0.5f,
-            titlePx, t.PaperLight, 1.0f * s, uppercase: true);
-
-        float closeSz = 26f * s;
-        var closeR = new UiRect(winR.X + winR.Width - Pad * s - closeSz, winR.Y + (headH - closeSz) * 0.5f, closeSz, closeSz);
-        if (MeitouDialogWidgets.DrawCloseButton(canvas, IdClose, closeR, s)) Close(player);
+        if (MeitouDialogWidgets.DrawDialogHeader(canvas, IdClose, Loc.Tr("Choose your beginning"), winR, HeaderHeight, Pad, s)) Close(player);
     }
 
     /// <summary>
@@ -223,8 +241,10 @@ internal sealed class MeitouNewGameDialog
 
         float countY = searchR.Y + searchH + 5f * s;
         float countPx = 10.5f * s;
+        // The custom start is a generator, not one of the data's starts: the counts leave it out.
+        int matching = _filtered.Count(i => i != CustomRow);
         string countText = _searchQuery.Length > 0
-            ? Loc.Tr("{1} of {2} starts", _filtered.Count, starts.Count)
+            ? Loc.Tr("{1} of {2} starts", matching, starts.Count)
             : Loc.Tr("{1} starts", starts.Count);
         canvas.Renderer.DrawText(countText, r.X + 2f * s, countY, countPx, t.GreyedBright, 0.4f * s, uppercase: true);
 
@@ -238,60 +258,46 @@ internal sealed class MeitouNewGameDialog
             return;
         }
 
-        float rowH = 42f * s;
-        float rowGap = 2f * s;
-        float padIn = 5f * s;
-        float contentH = padIn * 2f + _filtered.Count * (rowH + rowGap) - rowGap;
-        float scroll = canvas.Input.Scroll(IdStartScroll, listR, contentH, 42f * s, barPadY: 4f * s, barHitW: 14f * s);
-        float innerW = listR.Width - padIn * 2f - (contentH > listR.Height + 1f ? 8f * s : 0f);
+        var (clicked, doubleClicked) = MeitouDialogWidgets.DrawRowList(canvas, IdStartScroll, StartRowScope, listR, _filtered.Count, 42f * s,
+            i => IsChosen(player, _filtered[i]), (i, rowR, selected) => DrawStartRow(canvas, starts, _filtered[i], rowR, selected, s), s);
 
-        canvas.Renderer.PushClip(listR);
-        for (int idx = 0; idx < _filtered.Count; idx++)
+        if (clicked >= 0) Choose(player, _filtered[clicked]);
+        if (doubleClicked < 0) return;
+
+        Choose(player, _filtered[doubleClicked]);
+        BeginSelected(player);
+    }
+
+    /// <summary>
+    /// One row of the starts list: the start's name over its difficulty, cash and style (the custom start's name over its summary).
+    /// </summary>
+    static void DrawStartRow(KitCanvas canvas, IReadOnlyList<NewGameStart> starts, int startIdx, UiRect rowR, bool selected, float s)
+    {
+        string name, meta;
+        if (startIdx == CustomRow)
         {
-            int startIdx = _filtered[idx];
+            name = Loc.Tr("Custom start");
+            meta = Loc.Tr("Your own squad, cash, town and gear");
+        }
+        else
+        {
             var start = starts[startIdx];
-            float ry = listR.Y + padIn + idx * (rowH + rowGap) - scroll;
-            if (ry + rowH < listR.Y || ry > listR.Y + listR.Height) continue;
-
-            var rowR = new UiRect(listR.X + padIn, ry, innerW, rowH);
-            bool selected = startIdx == player.Frontend.StartIndex;
-            ulong rowId = KitMotion.Id(0x8300u, startIdx);
-            var (hov, _, clicked, dbl, _) = canvas.Input.Interact(rowId, rowR, null, focusable: true);
-
-            var fill = selected
-                ? UiTokens.Rgba(64, 50, 38, 0.88f)
-                : hov
-                    ? UiTokens.Rgba(44, 35, 28, 0.65f)
-                    : UiTokens.Rgba(20, 16, 13, 0.48f);
-            var rim = selected ? t.BrassLight with { W = 0.65f } : (hov ? t.Main with { W = 0.22f } : t.PlateRimSoft);
-            canvas.Renderer.Rect(rowR, fill, 4f * s, rim, 1f * s);
-
-            string name = ShownText.Record(start.Id, start.Name);
-            string diff = ShownText.Record(start.Id, start.Difficulty, "difficulty");
-            string style = ShownText.Record(start.Id, start.Style, "style");
-            string cash = "c." + start.Money.ToString("N0", CultureInfo.InvariantCulture);
-
-            float textX = rowR.X + 9f * s;
-            float textW = rowR.Width - 16f * s;
-            float namePx = 12f * s;
-            float metaPx = 10.5f * s;
-            string fittedName = canvas.Renderer.FitText(name, textW, namePx);
-            canvas.Renderer.DrawText(fittedName, textX, rowR.Y + 5f * s, namePx, selected ? t.PaperLight : t.Main);
-
-            string meta = string.Join(" | ", new[] { diff, cash, style }.Where(x => !string.IsNullOrWhiteSpace(x)));
-            string fittedMeta = canvas.Renderer.FitText(meta, textW, metaPx);
-            canvas.Renderer.DrawText(fittedMeta, textX, rowR.Y + 23f * s, metaPx, selected ? t.BrassLight : t.GreyedBright);
-
-            if (clicked) player.Frontend.StartIndex = startIdx;
-            if (dbl)
-            {
-                player.Frontend.StartIndex = startIdx;
-                BeginSelected(player);
-            }
+            name = ShownText.Record(start.Id, start.Name);
+            meta = StartSummary(start);
         }
 
-        canvas.Renderer.PopClip();
-        MeitouDialogWidgets.DrawScrollbar(canvas, IdStartScroll, listR, contentH);
+        MeitouDialogWidgets.DrawTwoLineRow(canvas, name, meta, rowR, selected, s);
+    }
+
+    /// <summary>
+    /// A start's difficulty, cash and style joined with <c> | </c>, the blank ones left out.
+    /// </summary>
+    static string StartSummary(NewGameStart start)
+    {
+        string diff = ShownText.Record(start.Id, start.Difficulty, "difficulty");
+        string style = ShownText.Record(start.Id, start.Style, "style");
+        string cash = "c." + start.Money.ToString("N0", CultureInfo.InvariantCulture);
+        return string.Join(" | ", new[] { diff, cash, style }.Where(x => !string.IsNullOrWhiteSpace(x)));
     }
 
     /// <summary>
@@ -299,7 +305,12 @@ internal sealed class MeitouNewGameDialog
     /// </summary>
     void DrawDetailAndAdvanced(KitCanvas canvas, PlayerInterface player, UiRect r, float s)
     {
-        var t = canvas.Tokens;
+        if (_customChosen)
+        {
+            DrawCustomStart(canvas, player, r, s);
+            return;
+        }
+
         var starts = player.Frontend.Starts;
         NewGameStart? start = starts.Count > 0
             ? starts[Math.Clamp(player.Frontend.StartIndex, 0, starts.Count - 1)]
@@ -314,7 +325,22 @@ internal sealed class MeitouNewGameDialog
 
         float advY = sepY + 9f * s;
         var advR = new UiRect(r.X, advY, r.Width, MathF.Max(120f * s, r.Y + r.Height - advY));
-        MeitouDialogWidgets.DrawDifficultyPanel(canvas, player, advR, IdDifficultyPrefix, ref _hoveredOption, twoColumnSliders: true, s);
+        _difficultyPanel.Draw(canvas, player, advR, twoColumnSliders: true, s);
+    }
+
+    /// <summary>
+    /// Draws the custom start's two tabs, its generator and the world settings, and the chosen tab.
+    /// </summary>
+    void DrawCustomStart(KitCanvas canvas, PlayerInterface player, UiRect r, float s)
+    {
+        float tabsH = 28f * s;
+        string[] tabs = [Loc.Tr("Start setup"), Loc.Tr("World settings")];
+        _customTab = canvas.SegmentedSwitch(IdCustomTabs, new UiRect(r.X, r.Y, r.Width, tabsH), tabs, _customTab);
+
+        float bodyY = r.Y + tabsH + 10f * s;
+        var bodyR = new UiRect(r.X, bodyY, r.Width, MathF.Max(120f * s, r.Y + r.Height - bodyY));
+        if (_customTab == 0) _customPanel.Draw(canvas, player, bodyR, s);
+        else _difficultyPanel.Draw(canvas, player, bodyR, twoColumnSliders: true, s);
     }
 
     /// <summary>
@@ -394,7 +420,7 @@ internal sealed class MeitouNewGameDialog
         float footY = winR.Y + winR.Height - footH;
         canvas.Rule(winR.X + 1f, footY, winR.Width - 2f);
 
-        if (MeitouDialogWidgets.HasCustomDifficulty(player.AdvancedOptions.NewGameOptions))
+        if (MeitouDifficultyPanel.HasCustomDifficulty(player.AdvancedOptions.NewGameOptions))
         {
             float notePx = 11.5f * s;
             canvas.Renderer.DrawText(Loc.Tr("Custom difficulty settings active"), winR.X + Pad * s,
@@ -428,6 +454,9 @@ internal sealed class MeitouNewGameDialog
     {
         _filtered.Clear();
         string q = _searchQuery.Trim();
+        if (q.Length == 0 || Loc.Tr("Custom start").Contains(q, StringComparison.OrdinalIgnoreCase))
+            _filtered.Add(CustomRow);
+
         for (int i = 0; i < starts.Count; i++)
         {
             if (q.Length == 0)
@@ -465,12 +494,36 @@ internal sealed class MeitouNewGameDialog
     }
 
     /// <summary>
-    /// Starts the currently selected game start (asking confirmation when a game is already in play).
+    /// Whether the entry <paramref name="startIdx"/> of <see cref="_filtered"/> is the chosen start.
     /// </summary>
-    static void BeginSelected(PlayerInterface player)
+    bool IsChosen(PlayerInterface player, int startIdx) =>
+        startIdx == CustomRow ? _customChosen : !_customChosen && startIdx == player.Frontend.StartIndex;
+
+    /// <summary>
+    /// Chooses the entry <paramref name="startIdx"/> of <see cref="_filtered"/>.
+    /// </summary>
+    void Choose(PlayerInterface player, int startIdx)
+    {
+        _customChosen = startIdx == CustomRow;
+        if (!_customChosen) player.Frontend.StartIndex = startIdx;
+    }
+
+    /// <summary>
+    /// Starts the currently selected game start, or the custom start built from the generator (asking confirmation when a game is already in play).
+    /// </summary>
+    void BeginSelected(PlayerInterface player)
     {
         var starts = player.Frontend.Starts;
         if (starts.Count == 0) return;
+
+        if (_customChosen)
+        {
+            if (_customPanel.Build(player) is not { } custom) return;
+
+            player.Frontend.PendingCustomStart = custom;
+            player.Frontend.BeginNewGame(custom);
+            return;
+        }
 
         var start = starts[Math.Clamp(player.Frontend.StartIndex, 0, starts.Count - 1)];
         player.Frontend.BeginNewGame(start);

@@ -1,0 +1,358 @@
+using System.Diagnostics;
+using Meitou.Game.Host.Replica;
+using Meitou.Simulation.Dialogue;
+using Meitou.Simulation.Replication.Protocol;
+
+namespace Meitou.Game.Multiplayer;
+
+/// <summary>
+/// A line of the chat as this game keeps it: a player's message, or a notice of the game's own (a refusal, an ignore, a player joining or leaving, the
+/// guide).
+/// </summary>
+/// <param name="Channel">Where it was said; null for a notice.</param>
+/// <param name="Sender">The sender's name (empty for a notice).</param>
+/// <param name="SenderTag">The server's tag of the sender (<see cref="ChatLine.SenderTag"/>; empty for a notice).</param>
+/// <param name="Text">The text, plain.</param>
+/// <param name="At">The clock (<see cref="Stopwatch.GetTimestamp"/>) it arrived at.</param>
+sealed record ChatEntry(ChatChannel? Channel, string Sender, string SenderTag, string Text, long At)
+{
+    /// <summary>
+    /// Whether the sender was an admin when they said it (<see cref="ChatLine.IsAdmin"/>).
+    /// </summary>
+    public bool IsAdmin { get; init; }
+
+    /// <summary>
+    /// This computer's time of day when the line arrived (the wire carries none), shown before it (<see cref="ChatInk.TimePrefix"/>).
+    /// </summary>
+    public DateTime Time { get; init; } = DateTime.Now;
+
+    /// <summary>
+    /// Whether this is a notice of the game's own.
+    /// </summary>
+    public bool IsNotice => Channel is null;
+
+    /// <summary>
+    /// Whether this is a notice of a player joining or leaving (<see cref="SeatPresence"/>), drawn yellow.
+    /// </summary>
+    public bool IsPresence { get; init; }
+
+    /// <summary>
+    /// Whether this is a notice of the chat's guide (<see cref="ChatHelp"/>: the tip on joining, <c>/help</c>), drawn in the names' colour.
+    /// </summary>
+    public bool IsGuide { get; init; }
+
+    /// <summary>
+    /// The mentions in <see cref="Text"/> (<see cref="ChatPings.FindAll"/>), in order; none for a notice.
+    /// </summary>
+    public IReadOnlyList<ChatMention> Mentions { get; init; } = [];
+
+    /// <summary>
+    /// Whether one of <see cref="Mentions"/> names this player in another's line (it pings).
+    /// </summary>
+    public bool NamesMe => Mentions.Any(static m => m.Own);
+}
+
+/// <summary>
+/// The chat's lines in this game (docs/replication.md "Chat"): what the server's connection delivered, at most <see cref="MaxLines"/>, the lines of the
+/// players this player ignores left out, and the notices. It starts over when the game leaves its server or plays another (a reconnect to the same
+/// server keeps it). Game's thread only.
+/// </summary>
+sealed class ChatLog
+{
+    #region Lines
+
+    /// <summary>
+    /// The most lines kept (the scrollback).
+    /// </summary>
+    const int MaxLines = 200;
+
+    /// <summary>
+    /// The lines, the oldest first.
+    /// </summary>
+    readonly List<ChatEntry> _lines = [];
+
+    /// <summary>
+    /// The most recent Local line per speaker, fading out after <see cref="HoldSeconds"/> (<see cref="SpeechAlphaOf"/>).
+    /// </summary>
+    readonly List<(SpeechBubble Bubble, ChatEntry Entry)> _speech = [];
+
+    /// <summary>
+    /// Character IDs belong to one world. A reload clears bubbles while preserving the conversation.
+    /// </summary>
+    long _speechEpoch;
+
+    /// <summary>
+    /// The Local messages still visible above characters.
+    /// </summary>
+    internal IReadOnlyList<(SpeechBubble Bubble, ChatEntry Entry)> Speech => _speech;
+
+    /// <summary>
+    /// The server the lines are of (its address as given); null when none.
+    /// </summary>
+    string? _remote;
+
+    /// <summary>
+    /// The players joining and leaving, told as notices.
+    /// </summary>
+    readonly SeatPresence _presence = new();
+
+    /// <summary>
+    /// Whether the guide's tip was told on this server (a reconnect to it does not tell it again).
+    /// </summary>
+    bool _guided;
+
+    /// <summary>
+    /// The lines, the oldest first.
+    /// </summary>
+    public IReadOnlyList<ChatEntry> Lines => _lines;
+
+    /// <summary>
+    /// Entries appended, including those that displaced an older line at capacity.
+    /// </summary>
+    internal int Received { get; private set; }
+
+    /// <summary>
+    /// Once a frame: starts over when <paramref name="connection"/> is to another server (or none), then takes what it delivered.
+    /// </summary>
+    public void Poll(ReplicaConnection? connection)
+    {
+        Follow(connection?.Remote);
+        long epoch = connection?.Latest?.Epoch ?? 0;
+        if (_speechEpoch != epoch)
+        {
+            _speech.Clear();
+            _speechEpoch = epoch;
+        }
+
+        _speech.RemoveAll(static item => SpeechAlphaOf(item.Entry) <= 0);
+        while (connection is not null && connection.TryTakeChat(out var arrival)) Arrive(arrival, connection);
+
+        _presence.Compare(connection, Presence);
+        GuideOnJoin();
+    }
+
+    /// <summary>
+    /// Adds a notice of the game's own.
+    /// </summary>
+    public void Notice(string text) => Add(new ChatEntry(null, "", "", text, Stopwatch.GetTimestamp()));
+
+    /// <summary>
+    /// Adds a notice of a player joining or leaving.
+    /// </summary>
+    void Presence(string text) => Add(new ChatEntry(null, "", "", text, Stopwatch.GetTimestamp()) { IsPresence = true });
+
+    /// <summary>
+    /// Adds a notice of the chat's guide.
+    /// </summary>
+    public void Guide(string text) => Add(new ChatEntry(null, "", "", text, Stopwatch.GetTimestamp()) { IsGuide = true });
+
+    /// <summary>
+    /// Tells the guide's tip (<see cref="ChatHelp.Tip"/>) when this game's own seat first joins the server, just after its join notice.
+    /// </summary>
+    void GuideOnJoin()
+    {
+        if (_guided || !_presence.OwnJoined) return;
+
+        _guided = true;
+        Guide(ChatHelp.Tip);
+    }
+
+    /// <summary>
+    /// The name a channel is shown by.
+    /// </summary>
+    public static string ChannelName(ChatChannel channel) => channel switch
+    {
+        ChatChannel.Local => Loc.Tr("Local"),
+        ChatChannel.Faction => Loc.Tr("Faction"),
+        _ => Loc.Tr("Global"),
+    };
+
+    /// <summary>
+    /// The label of a chat view tab: the channel's name, or "All" when <paramref name="channel"/> is null.
+    /// </summary>
+    public static string ViewName(ChatChannel? channel) => channel is { } ch ? ChannelName(ch) : Loc.Tr("All");
+
+    /// <summary>
+    /// Whether <paramref name="entry"/> belongs in the <paramref name="channel"/> view: everything in All (null), else that channel's lines plus
+    /// non-presence system notices (refusals and local command responses).
+    /// </summary>
+    public static bool MatchesChannel(ChatEntry entry, ChatChannel? channel) =>
+        channel is null || entry.Channel == channel || (entry.IsNotice && !entry.IsPresence);
+
+    /// <summary>
+    /// The lines shown by the <paramref name="channel"/> view, oldest first (all lines for null).
+    /// </summary>
+    public IReadOnlyList<ChatEntry> LinesFor(ChatChannel? channel) =>
+        channel is null ? _lines : [.. _lines.Where(e => MatchesChannel(e, channel))];
+
+    /// <summary>
+    /// Forgets the lines, the ignores, the players seen and the tip told when the server is another than <paramref name="remote"/>'s.
+    /// </summary>
+    void Follow(string? remote)
+    {
+        if (remote == _remote) return;
+
+        _remote = remote;
+        _lines.Clear();
+        _ignored.Clear();
+        _presence.Forget();
+        _guided = false;
+    }
+
+    /// <summary>
+    /// What <paramref name="connection"/>'s server delivered: a line (unless its sender is ignored), marked where it mentions a held seat, a mention of
+    /// this player's seat as its own unless the line is this player's; or a refusal as a notice.
+    /// </summary>
+    void Arrive(ChatArrival arrival, ReplicaConnection connection)
+    {
+        if (arrival.Line is not { } line)
+        {
+            Notice(RefusalText(arrival.Refusal));
+            return;
+        }
+
+        // The server's own line (its operator's announcement) has no tag, which no player's has: it is named here and cannot be ignored.
+        bool server = line.SenderTag.Length == 0;
+        if (!server && _ignored.ContainsKey(line.SenderTag)) return;
+
+        string sender = server ? Loc.Tr("Server") : line.Sender;
+        var mentions = MentionsOf(line, server, connection);
+        var entry = new ChatEntry(line.Channel, sender, line.SenderTag, line.Text, Stopwatch.GetTimestamp()) { IsAdmin = line.IsAdmin, Mentions = mentions };
+        Add(entry);
+        if (line.Channel != ChatChannel.Local || line.Speaker.IsNone || arrival.Epoch != _speechEpoch) return;
+
+        _speech.RemoveAll(item => item.Bubble.Speaker == line.Speaker);
+        _speech.Add((new SpeechBubble(line.Speaker, ChatInk.AdminPrefix(entry) + line.Text, Large: false), entry));
+    }
+
+    /// <summary>
+    /// The mentions of <paramref name="connection"/>'s held seats in <paramref name="line"/>; one of this player's seat is its own unless the line is
+    /// this player's (not the <paramref name="server"/>'s line and sent by that name).
+    /// </summary>
+    static IReadOnlyList<ChatMention> MentionsOf(ChatLine line, bool server, ReplicaConnection connection)
+    {
+        string? ownName = ChatPings.OwnName(connection);
+        string[] names = [.. ChatPings.HeldSeats(connection).Select(static s => s.Name)];
+        return ChatPings.FindAll(line.Text, names, ownName, ownLine: !server && line.Sender == ownName);
+    }
+
+    /// <summary>
+    /// What the player is told of a refusal.
+    /// </summary>
+    static string RefusalText(ChatRefusal refusal) => refusal switch
+    {
+        ChatRefusal.Muted => Loc.Tr("You are muted on this server."),
+        ChatRefusal.NoSpeaker => Loc.Tr("Select one of your characters to speak in Local chat."),
+        ChatRefusal.TooFast => Loc.Tr("You are sending messages too fast."),
+        _ => Loc.Tr("The message could not be sent."),
+    };
+
+    /// <summary>
+    /// Adds <paramref name="entry"/>, dropping the oldest beyond <see cref="MaxLines"/>.
+    /// </summary>
+    void Add(ChatEntry entry)
+    {
+        Received++;
+        _lines.Add(entry);
+        if (_lines.Count > MaxLines) _lines.RemoveAt(0);
+    }
+
+    #endregion
+
+    #region Showing
+
+    /// <summary>
+    /// The lines shown at once.
+    /// </summary>
+    public const int ShownLines = 8;
+
+    /// <summary>
+    /// The newest <see cref="ShownLines"/> lines matching <paramref name="channel"/> (null: all), the oldest first.
+    /// </summary>
+    public IReadOnlyList<ChatEntry> Recent(ChatChannel? channel = null) => [.. LinesFor(channel).TakeLast(ShownLines)];
+
+    /// <summary>
+    /// <see cref="ShownLines"/> lines matching <paramref name="channel"/> (null: all) ending <paramref name="scroll"/> lines before the newest,
+    /// the oldest first (the scrollback while typing).
+    /// </summary>
+    public IReadOnlyList<ChatEntry> Page(int scroll, ChatChannel? channel = null)
+    {
+        var source = LinesFor(channel);
+        int end = Math.Max(0, source.Count - scroll);
+        int start = Math.Max(0, end - ShownLines);
+        return [.. source.Skip(start).Take(end - start)];
+    }
+
+    #endregion
+
+    #region Speech fade
+
+    /// <summary>
+    /// The seconds a Local speech bubble stays at full strength, then the seconds it fades over.
+    /// </summary>
+    const double HoldSeconds = 12, FadeSeconds = 3;
+
+    /// <summary>
+    /// How strongly <paramref name="entry"/>'s speech bubble shows: 1, then fading to 0.
+    /// </summary>
+    public static float SpeechAlphaOf(ChatEntry entry)
+    {
+        double age = Stopwatch.GetElapsedTime(entry.At).TotalSeconds;
+        return (float)Math.Clamp(1 - (age - HoldSeconds) / FadeSeconds, 0, 1);
+    }
+
+    #endregion
+
+    #region Ignores
+
+    /// <summary>
+    /// The senders this player ignores on this server: their tag and the name they had.
+    /// </summary>
+    readonly Dictionary<string, string> _ignored = [];
+
+    /// <summary>
+    /// Ignores every sender named <paramref name="name"/> (any case) among the lines, and drops their lines; tells the player what was done.
+    /// </summary>
+    public void Ignore(string name)
+    {
+        var tags = _lines.Where(e => !e.IsNotice && e.SenderTag.Length > 0 && Named(e.Sender, name)).Select(e => e.SenderTag).ToHashSet();
+        if (tags.Count == 0)
+        {
+            Notice(Loc.Tr("No one named {1} has written in the chat.", name));
+            return;
+        }
+
+        foreach (string tag in tags) _ignored[tag] = name;
+
+        _lines.RemoveAll(e => tags.Contains(e.SenderTag));
+        _speech.RemoveAll(item => tags.Contains(item.Entry.SenderTag));
+        Notice(Loc.Tr("You ignore {1}.", name));
+    }
+
+    /// <summary>
+    /// Stops ignoring the senders ignored as <paramref name="name"/>; tells the player what was done.
+    /// </summary>
+    public void Unignore(string name)
+    {
+        var tags = _ignored.Where(p => Named(p.Value, name)).Select(p => p.Key).ToList();
+        foreach (string tag in tags) _ignored.Remove(tag);
+
+        Notice(tags.Count > 0 ? Loc.Tr("You no longer ignore {1}.", name) : Loc.Tr("You do not ignore {1}.", name));
+    }
+
+    /// <summary>
+    /// Tells the player whom they ignore.
+    /// </summary>
+    public void ListIgnored()
+    {
+        var names = _ignored.Values.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        Notice(names.Count > 0 ? Loc.Tr("Ignored: {1}", string.Join(", ", names)) : Loc.Tr("You ignore no one."));
+    }
+
+    /// <summary>
+    /// Whether <paramref name="sender"/> is the name <paramref name="name"/> (any case).
+    /// </summary>
+    static bool Named(string sender, string name) => string.Equals(sender, name, StringComparison.OrdinalIgnoreCase);
+
+    #endregion
+}

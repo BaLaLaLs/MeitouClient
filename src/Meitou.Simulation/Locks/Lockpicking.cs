@@ -72,19 +72,21 @@ public sealed class Lockpicking(GameConstants constants, BodyOptions options)
     public static float RollChance(CharacterCold picker, int level) => Chance(level, Skill(picker) - (picker.IsImprisoned ? CagedPenalty : 0));
 
     /// <summary>
-    /// The skill condition (166/167): the chance without the cage penalty is above <c>minimum lockpick chance</c> (0.05, strict); and the engine's
-    /// conditions for the Unknown cases of locks.md: conscious, not carried or carrying, one arm working. A prisoner tied to a pole picks as a
-    /// caged one does: rows 76 and 201 are registered for the chained repertoire and the condition has no restraint test (<b>Verified</b>).
+    /// Whether <paramref name="picker"/> can work a lock (state 38 <c>hasOneWorkingArm</c>, <c>FUN_140998470</c>, <b>Verified</b>: conscious and at
+    /// least one arm working; not carried). Carrying another character does not stop lockpicking or cutting: rows 76, 201, 185, 285, 186 and 286
+    /// have no <c>!47</c> condition and none of their tasks test carrying. The one helper for lock-working eligibility.
     /// </summary>
-    public bool Allowed(CharacterCold picker, int level)
-    {
-        if (picker.Medical is { Incapacitated: true } || !picker.CarriedBy.IsNone || !picker.Carrying.IsNone)
-            return false;
+    internal static bool CanWork(CharacterCold picker) =>
+        picker.Medical is not { Incapacitated: true } && picker.CarriedBy.IsNone && picker.Medical?.Aggregates().BothArmsDisabled != true;
 
-        if (picker.Medical?.Aggregates().BothArmsDisabled == true) return false;
-
-        return Chance(level, Skill(picker)) > constants.MinimumLockpickChance;
-    }
+    /// <summary>
+    /// The skill condition (166/167, <c>FUN_1408ca230</c> / <c>FUN_1408ca120</c>, <b>Verified</b>): the chance without the cage penalty is above
+    /// <c>minimum lockpick chance</c> (0.05, strict), and <see cref="CanWork"/> holds (state 38 <c>hasOneWorkingArm</c>, conscious, not carried;
+    /// carrying another character is allowed). A prisoner tied to a pole picks as a caged one does: rows 76 and 201 are registered for the chained
+    /// repertoire and the condition has no restraint test (<b>Verified</b>).
+    /// </summary>
+    public bool Allowed(CharacterCold picker, int level) =>
+        CanWork(picker) && Chance(level, Skill(picker)) > constants.MinimumLockpickChance;
 
     /// <summary>
     /// Row 7 Sheathing weapon before a pick or a cut (docs/game/locks.md "Weapon away"): rows 76, 201, 185 and 285 need !157, no weapon of either
@@ -108,7 +110,7 @@ public sealed class Lockpicking(GameConstants constants, BodyOptions options)
     public PickOutcome Step(World world, int picker, Fixture target, float dt, CrimeSystem? crimes = null)
     {
         var c = world.Characters.Cold(picker);
-        if (target.Lock is not { EffectivelyLocked: true } l) return PickOutcome.Open;
+        if (target.Kind == FixtureKind.Door && target.DoorBroken || target.Lock is not { EffectivelyLocked: true } l) return PickOutcome.Open;
         if (c is null || !Allowed(c, l.Level)) return PickOutcome.NotAllowed;
         if (Sheathe(c)) return PickOutcome.Sheathing;
 
@@ -124,7 +126,7 @@ public sealed class Lockpicking(GameConstants constants, BodyOptions options)
     /// </summary>
     PickOutcome Roll(World world, CharacterCold c, LockState l, ulong key, float dt)
     {
-        l.PickTime += dt;
+        l.PickTime += Worked(world, dt);
         if (l.PickTime < l.NextRoll) return PickOutcome.Picking;
         l.PickTime = 0;
         ulong counter = (ulong)++l.Rolls * 2;
@@ -179,6 +181,18 @@ public sealed class Lockpicking(GameConstants constants, BodyOptions options)
                     ?? 1) * (c.Medical?.StatMultiplier(StatsEnumerated.Strength, StatUse.Hunger) ?? 1);
 
     /// <summary>
+    /// The hardness one update of cutting takes off: <c>clamp(0.01 x strength, 0.05, 0.2) x dt x 2</c> (Task_CutShackles 185, Task_CutLock 285,
+    /// <b>Observed</b>), over the worked time.
+    /// </summary>
+    static float CutAmount(World world, CharacterCold c, float dt) => Math.Clamp(0.01f * CutStrength(c), 0.05f, 0.2f) * Worked(world, dt) * 2;
+
+    /// <summary>
+    /// The time an update of <paramref name="dt"/> game seconds works a lock for: <paramref name="dt"/> over the server's
+    /// <see cref="World.InteractionTime"/> (Meitou; the game's time without a server).
+    /// </summary>
+    static float Worked(World world, float dt) => dt / world.InteractionTime;
+
+    /// <summary>
     /// The best tool the character carries (ITEM <c>item function</c> 9, the condition <c>hasTools</c>: Hacksaw, Tools), by quality; null: "I don't
     /// have any tools".
     /// </summary>
@@ -201,7 +215,7 @@ public sealed class Lockpicking(GameConstants constants, BodyOptions options)
         if (c is null || item.Lock is not { Broken: false } l || Sheathe(c)) return false;
 
         ShackleCrime(world, cutter, wearer, crimes);
-        l.Hardness -= Math.Clamp(0.01f * CutStrength(c), 0.05f, 0.2f) * dt * 2;
+        l.Hardness -= CutAmount(world, c, dt);
         if (l.Hardness > 0) return false;
         l.Hardness = 0;
         UseUpTool(world, cutter, c, null);
@@ -231,7 +245,7 @@ public sealed class Lockpicking(GameConstants constants, BodyOptions options)
         if (c is null || target.Lock is not { Broken: false } l || Sheathe(c)) return false;
 
         Crime(world, cutter, c, target, crimes);
-        l.Hardness -= Math.Clamp(0.01f * CutStrength(c), 0.05f, 0.2f) * dt * 2;
+        l.Hardness -= CutAmount(world, c, dt);
         if (l.Hardness > 0) return false;
         l.Hardness = 0;
         UseUpTool(world, cutter, c, target.Id);

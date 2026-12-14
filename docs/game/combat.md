@@ -450,7 +450,10 @@ as the fighters whose target it is stand for it), stamped with the owner's `List
 - **State 5** (`CircleStateAI`, update `FUN_1402b3180`): walk to the target until the body gap reaches max'
   (`FUN_14060cd20` = +0x150 + 1.5rk − L/4, +12 while running without a focused target, minus m = 1.5rk; at least 6; near = m = 1.5rk; `powerThrough` off unless focused). Face the target and ask each
   tick. Once the ask passes and no other body is within 1.2 × (r + 2.5) (`FUN_1402e9620`), it re-picks its target (`FUN_140666ee0`,
-  re-deciding on a new one) and, with a free slot, re-decides (**Verified**, `CircleStateAI` `FUN_1402b3180`).
+  re-deciding on a new one) and, with a free slot, re-decides (**Verified**, `CircleStateAI` `FUN_1402b3180`). It takes the slot (`addToSlotH`
+  `FUN_140666310`) whatever the target is doing, so a fighter circling in waits for a slot even at a target that is not fighting (**Observed**,
+  decompile). One deciding in reach is answered by `FUN_140666a30`, whose first test lets it swing with no slot at a target out of a melee
+  fight (+0x130 is set only by a melee fight's `initCombatMode`; the crossbow's shooting task never sets it).
   The attack start (`FUN_1402b4570`) passes `(m, FUN_14060cd20)` with `powerThrough` on when no technique is in reach.
 - **State 6** (`WaitingStateAI`, `FUN_1402b3760` / `FUN_1402b3800`): not engaged. Keep the body gap in
   [n/4 + 15, 3n + 25], each end minus 1.5rk. n = engaged count + last frame's refusals. Its side speed s goes to
@@ -470,6 +473,11 @@ Meitou (`CombatSystem.HasSlot` / `MayJoin`, `Fighting.Steer`):
   the pre-slot gates (`HasBodyRoom` body room, same floor, `CanAttack` / not on Block, within reach of the aim point,
   engaged or joining, not on a path chase; not one in its post-swing wait), so crowded or blocked lower-slot fighters
   never lock higher-slot fighters out and the count is never exceeded. **Verified** by `DuelTests` (5 attackers, target fighting back, 1-3 slots).
+- **Target out of a melee fight** (`CombatSystem.InMeleeFight`: no fight task, or shooting): a fighter that walked in (a failed ask, out of
+  reach included, leaves it circling in, `CombatSlot.CircleState`) still needs a free slot for its first swing, as in the original. Once in reach
+  and deciding again after a swing, it swings at once with no slot and no initiative roll (nor mass combat experience, which the original's
+  answer gives only after this test), so up to five (the engaged list) hit a worker, an idle character or a shooter together; such a swing holds
+  no slot (`CombatSlot.SlotFree`). Before, every swing waited for a slot, one at a time in the Faithful setting.
 - **Ask while defending**: a blocking or dodging target gets the initiative roll (the +0x144 path); one that wins while still in its
   defence leaves the loser yielding from the defence's end (engine choice; the original switches it to deciding at once only when no unfinished non-looping action clip plays, `FUN_1405b34b0`).
 - **Player's pick**: a target the player picked (right click, Attack Target, Attack Unprovoked; not Attack All) is kept: the winner of a
@@ -532,9 +540,9 @@ Meitou (`CombatSystem.HasSlot` / `MayJoin`, `Fighting.Steer`):
   (`FUN_1406744a0`, 4), the shooter on the target's engaged list (`FUN_140666e20`), and with its fight off (+0x130) and not getting up (+0x278) a replan, the speech interrupt (`FUN_1406855c0`) and the campaign start (`FUN_140999c30`); no knock-down roll and no stand from staying low (**Verified**, decompile; the only writer of 10.0 to +0x4f8 is
   `FUN_140999f00`). The setter's clear branch and the turret task's end (`FUN_140437470`) take the shooter off again. A turret's harpoon is the same shot (a `GunClassTurret`), so a gunner is on its target's list from its first harpoon until it aims elsewhere or leaves. So crossbowmen picking or shooting a character that gets up never knock it down, and a target learns of a shooter at its first shot. Meitou:
   `CombatSystem.Alerts` for a melee attacker, the first shot since the pick for a shooter (`RetaliationSystem.AlertsNow`; the bowman's alert adds `AggroSystem.Alarm`; its fight target stands for the list entry), every harpoon for a turret's gunner (`RetaliationSystem.TurretShot`; the entry `CombatSystem.TurretShotAlert`, kept on `TurretState.PushedOn` and taken off by `TurretAimMoved`), taken by
-  `RetaliationSystem` the same tick (it ends sneaking, makes the attacker a threat of the target at once, `AggroSystem.Force`, and asks an NPC's AI to think at the next tick); same place by `SightMap.PlaceOf`, same floor as within 20 units of height inside, a terrain and
+  `RetaliationSystem` the same tick (it ends sneaking, makes the attacker a threat of the target at once, `AggroSystem.Force`, and asks an NPC's AI to think at the next tick; `CombatSystem.FightOff` tests `MeleeCombatMode` alone for ranged alerts and bolt hits so a crossbowman under fire replans and breaks off speech, and `IsInCombatMode(1, 1)` for melee alerts and blows so a shooter with a live target counts as in combat); same place by `SightMap.PlaceOf`, same floor as within 20 units of height inside, a terrain and
   building line between the eyes; aware = fighting the attacker or hit by it (engine readings). The 10% knock-down: `CombatSystem.UnderAttackGettingUp`, from the alert of
-  an attacker not in ranged mode (`CombatSlot.Ranged`) and from a landed melee blow outside a fight; a bolt's stagger skips it. A landed blow or bolt on an NPC with its fight off, not getting up, asks its AI to think again (`CombatSystem.HitReplan`).
+  an attacker not in ranged mode (`CombatSlot.Ranged`) and from a landed melee blow outside a fight; a bolt's stagger skips it. A landed blow on an NPC outside combat, or a bolt on an NPC outside melee combat, not getting up, asks its AI to think again (`CombatSystem.HitReplan`).
 - **Threats.** The perception pass (`SensoryData::addToThreatsAndFlockingList`) looks at each sensed live character of another faction: its
   state broadcast's intended aggression adds to +0x90; when its intended target (+0x68) passes `AITaskSytem::intendsToAttackTarget` (prone
   state < 3 and its fight on; on Hold with the fight off, only within 40), a target that is the looker puts it on the threats list

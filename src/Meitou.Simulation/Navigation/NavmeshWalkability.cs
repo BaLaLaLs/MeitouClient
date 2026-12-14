@@ -38,6 +38,11 @@ public sealed partial class NavmeshWalkability : IWalkability
     }
 
     /// <summary>
+    /// The navmesh walkability behind <paramref name="walk"/> (the simulation holds it through <see cref="NavAdapter"/>); null for a stand-in.
+    /// </summary>
+    internal static NavmeshWalkability? Of(IWalkability walk) => walk switch { NavmeshWalkability n => n, NavAdapter a => a.Navmesh, _ => null };
+
+    /// <summary>
     /// The doors' run-time state; shared with every query made through this object.
     /// </summary>
     public NavDoors Doors { get; } = new();
@@ -473,17 +478,31 @@ public sealed partial class NavmeshWalkability : IWalkability
     /// How far (units) the end of the navmesh part keeps from a zone that is not loaded (engine choice).
     /// </summary>
     public const float HandoverMargin = 120;
+    /// <summary>
+    /// Straight-line distance (units) past which a trip takes a long route (<see cref="LongRoute"/>) even when both ends lie on loaded zones (engine
+    /// choice: about two zones). On a server where loaded zones stay pinned, one <see cref="NavQuery"/> search across many zones runs to
+    /// <see cref="NavQuery.MaxIterations"/> and drops the order as unreachable.
+    /// </summary>
+    public const float LongRouteReach = 8000;
+    /// <summary>
+    /// How far (units) along a non-road long route its navmesh part reaches at most (engine choice, as <see cref="Lookahead"/> and
+    /// <see cref="Movement.MovementSystem.SpliceReach"/>): with all zones ahead already loaded, an unbounded handover asks <see cref="NavQuery"/>
+    /// for the whole trip at once and runs to <see cref="NavQuery.MaxIterations"/>.
+    /// </summary>
+    public const float LongHandover = Lookahead;
 
     /// <summary>
-    /// A path for a given agent (footprint radius, water cost, closed doors). With both ends on loaded zones, the navmesh path; otherwise a long
-    /// route (<see cref="CoarseRoute"/>) whose first part, as far as the loaded zones reach, is a navmesh path, and the rest provisional
-    /// (<see cref="PathResult.Exact"/>). Where the terrain gives no route either, the open-ground stand-in answers.
+    /// A path for a given agent (footprint radius, water cost, closed doors). With both ends on loaded zones and within <see cref="LongRouteReach"/>,
+    /// the navmesh path; otherwise a long route (<see cref="CoarseRoute"/>) whose first part, up to <see cref="LongHandover"/> inside the loaded
+    /// zones, is a navmesh path, and the rest provisional (<see cref="PathResult.Exact"/>). Where the terrain gives no route either, the open-ground
+    /// stand-in answers.
     /// </summary>
     public PathResult FindPath(Vector3 from, Vector3 to, NavAgent agent)
     {
         var w = _world;
         bool fromLoaded = w.Contains(WorldLayout.ZoneOf(from.X, from.Z));
-        if (!fromLoaded || !w.Contains(WorldLayout.ZoneOf(to.X, to.Z)))
+        if (!fromLoaded || !w.Contains(WorldLayout.ZoneOf(to.X, to.Z))
+            || Vector2.Distance(new(from.X, from.Z), new(to.X, to.Z)) > LongRouteReach)
             return LongRoute(w, from, to, agent, fromLoaded);
         int doors = Doors.Version;
         var key = UnreachableKey(w, to, agent);
@@ -832,7 +851,7 @@ public sealed partial class NavmeshWalkability : IWalkability
     /// point of the mesh, which it walks to first (Observed: zone 22.10, a walker on the terrain beside the Old Storm House's door stair dropped the
     /// step onto the stair's foot and walked up its side).
     /// </summary>
-    PathResult FromWalker(Vector3 from, PathResult found)
+    internal PathResult FromWalker(Vector3 from, PathResult found)
     {
         var points = new List<Vector3>(found.Points.Count + 1);
         if (Vector2.Distance(new(from.X, from.Z), new(found.Points[0].X, found.Points[0].Z)) > OffMeshStart)
@@ -861,7 +880,7 @@ public sealed partial class NavmeshWalkability : IWalkability
     /// own: a walker on the ground under a ramp's slope 12.4 above (save "butt", -56098,1079,-12942) started its paths on the slope and walked
     /// into the ramp for good.
     /// </summary>
-    static bool IsOnMesh(NavWorld w, Vector3 p)
+    internal static bool IsOnMesh(NavWorld w, Vector3 p)
     {
         var heights = s_scratch ??= [];
         heights.Clear();
@@ -966,7 +985,7 @@ public sealed partial class NavmeshWalkability : IWalkability
 
     /// <summary>
     /// The long route (<see cref="Route"/>), with its start replaced by a navmesh path to the farthest point of it that lies well inside the loaded
-    /// zones (the handover; on a road route at most <see cref="RoadHandover"/> along it).
+    /// zones (the handover: at most <see cref="RoadHandover"/> along a road route, <see cref="LongHandover"/> otherwise).
     /// </summary>
     PathResult LongRoute(NavWorld w, Vector3 from, Vector3 to, NavAgent agent, bool fromLoaded)
     {
@@ -981,7 +1000,7 @@ public sealed partial class NavmeshWalkability : IWalkability
         // The handover: the farthest point along the route, in steps, that lies well inside the loaded zones, and the index of the route point after
         // it.
         (int Next, Vector3 Point)? handover = null;
-        float reach = road ? RoadHandover : float.MaxValue, along = 0;
+        float reach = road ? RoadHandover : LongHandover, along = 0;
         for (int i = 1; i < route.Count; i++)
         {
             var a = route[i - 1];

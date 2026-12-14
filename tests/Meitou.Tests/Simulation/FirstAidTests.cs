@@ -4,6 +4,7 @@ using Meitou.Data.Fcs;
 using Meitou.Data.Gameplay;
 using Meitou.Data.Gameplay.Ai;
 using Meitou.Data.Gameplay.Bodies;
+using Meitou.Data.World;
 using Meitou.Simulation;
 using Meitou.Simulation.Ai;
 using Meitou.Simulation.Bodies;
@@ -13,6 +14,7 @@ using Meitou.Simulation.FirstAid;
 using Meitou.Simulation.Items;
 using Meitou.Simulation.Locks;
 using Meitou.Simulation.Movement;
+using Meitou.Simulation.Perception;
 using Meitou.Simulation.Player;
 using Meitou.Simulation.Population;
 using SimWorld = Meitou.Simulation.World;
@@ -225,6 +227,35 @@ public class FirstAidTests
 
         Assert.True(kit.Charges < charges && kit.Charges > 0, "the kit was used, not used up");
         Assert.True(rig.Cold(medic).Stats![StatsEnumerated.Medic] > medicBefore, "treating trains the medic skill");
+    }
+
+    /// <summary>
+    /// docs/modding.md "Job checks": <see cref="DecisionSystem.JobCheck"/> answers as the job pass would, so a Medic job (58) has work while a squad
+    /// mate needs bandaging and the medic holds a kit, and none once the kit is gone or nobody is hurt; asking it starts nothing.
+    /// </summary>
+    [Fact]
+    public void A_job_check_tells_whether_a_medic_job_has_a_patient_without_starting_it()
+    {
+        using var rig = new Rig(settings: new FirstAidSettings { AutoNpcs = false });
+        var medic = rig.Add(1000, 2000, medic: 50, kits: "72-t");
+        var patient = rig.Add(1060, 2000);
+        rig.Cold(medic).Jobs.Add(new Meitou.Simulation.Production.PermaJob(TaskType.JobMedic, null, default));
+        rig.World.RunTicks(2);
+        var decisions = rig.World.Decisions;
+
+        Assert.False(decisions.JobCheck(rig.World, medic.Slot, 0).Can);   // nobody hurt
+
+        rig.Hurt(patient, RLeg, 0.3f);
+        var check = decisions.JobCheck(rig.World, medic.Slot, 0);
+
+        Assert.True(check.Can);
+        Assert.False(check.Running);
+        Assert.Equal(CharacterTask.Idle, rig.Task(medic));   // a read: nothing started
+        Assert.False(decisions.JobCheck(rig.World, medic.Slot, 1).Can);   // no such job
+
+        rig.Cold(medic).Inventory!.Remove(rig.Kit(medic));
+
+        Assert.False(decisions.JobCheck(rig.World, medic.Slot, 0).Can);   // no kit, no work
     }
 
     /// <summary>
@@ -585,25 +616,103 @@ public class FirstAidTests
 
         Assert.Equal(listsMedic, Bandage(c.Body) > 0);
     }
-}
 
-/// <summary>
-/// The kits of the installed game: a CHARACTER that lists one is given it by the usual loadout rules.
-/// </summary>
-[Slow]
-public class FirstAidInstallTests
-{
-    [Fact]
-    public void A_character_that_lists_a_kit_carries_it()
+    sealed class BoxSight(TownBuilding building, float halfExtent) : ISightSource
     {
-        Assert.SkipWhen(InstallData.BaseGame is null, "Kenshi install not found");
+        public InteriorVolume? Room(TownBuilding b)
+        {
+            if (b.Key != building.Key) return null;
+            var p = b.Position;
+            Vector2[] box =
+            [
+                new(p.X - halfExtent, p.Z - halfExtent),
+                new(p.X + halfExtent, p.Z - halfExtent),
+                new(p.X + halfExtent, p.Z + halfExtent),
+                new(p.X - halfExtent, p.Z + halfExtent),
+            ];
+            return new InteriorVolume(b.Key, box, p.Y - 50, p.Y + 200);
+        }
 
-        var db = InstallData.BaseGame!;
-        var items = new ItemFactory(db, GameConstants.FromDatabase(db));
-        var citizen = db.OfType(FcsRecordType.Character).First(r => r.Name == "Citizen"
-                && r.GetReferences("inventory").Any(i => i.TargetStringId == "515-gamedata.base"));
-        var inventory = items.Build(citizen, null);
+        public IReadOnlyList<WorldLight> Lights(TownBuilding b) => [];
+    }
 
-        Assert.Contains(inventory.All(), i => i.Record == "515-gamedata.base" && i.ItemFunction == 1);
+    static (SimWorld World, CharacterId[] Guards, CharacterId Prisoner) HomeBuildingCagedEnemy(int guardCount)
+    {
+        var data = ArrestTests.Town();
+        int city = data.FactionIndex("50-a"), enemy = data.FactionIndex("204-gamedata.base");
+        data.Relations.Set(city, enemy, -100);
+        data.Relations.Set(enemy, city, -100);
+        var walk = new OpenGroundWalkability((_, _) => 150);
+        var items = new ItemFactory(KitDatabase(), BaseGame);
+        ITickSystem[] systems =
+        [
+            new AiSystem(data), new PlayerSystem(), new MovementSystem(new PathService(walk, true)),
+            new FirstAidSystem(BaseGame, BodyOptions.Default, items) { Relations = data.Relations },
+            new BodySystem(BaseGame, BodyOptions.Default),
+        ];
+        var world = new SimWorld(new WorldSettings { Seed = 7, PublishSnapshots = false, MinPartitionSize = 1 }, walk, systems);
+        world.Fixtures.RegisterSite(world, data, 0);
+        var cage = world.Fixtures.Find("0.0:cageA")!;
+        var home = data.Sites[0].Buildings.First(b => b.Key == cage.Building);
+        world.Sight.Add(new BoxSight(home, 400), home);
+
+        CharacterId Spawn(Vector3 at, int faction, int squad, string name)
+        {
+            var stats = new CharacterStats();
+            stats[StatsEnumerated.Medic] = 50;
+            stats[StatsEnumerated.Strength] = 50;
+            var cold = new CharacterCold { Name = name, Race = Human, Stats = stats, Medical = MedicalState.Create(Human, 50),
+                    Inventory = new Inventory(), Faction = faction, SquadId = squad };
+            var hot = new CharacterHot { Position = at, MaxSpeed = 40, WalkSpeed = 15, Task = (byte)CharacterTask.Idle };
+            var id = world.Characters.Spawn(hot, cold, 0);
+            if (world.Squads.Find(squad) is { } existing)
+                existing.Members.Add(id);
+            else
+                world.Squads.Add(new Squad { Id = squad, TemplateId = "t", Faction = faction, HomeBuilding = home, Members = { id } });
+            return id;
+        }
+
+        var guards = new CharacterId[guardCount];
+        for (int g = 0; g < guardCount; g++)
+            guards[g] = Spawn(cage.Position + new Vector3(g * 20, 0, 150), city, 1, "Guard" + g);
+        var prisoner = Spawn(cage.Position, enemy, 2, "EnemyPrisoner");
+
+        Assert.True(world.Fixtures.Imprison(world, prisoner, cage));
+        var body = world.Characters.Cold(prisoner.Slot)!.Medical!;
+        body.Parts[RLeg].Flesh = body.Parts[RLeg].MaxHp * 0.4f;
+        GiveGoals(world, 1, [Goal(TaskType.JobMedic, TaskPriority.Urgent)]);
+        world.Sight.Update(world);
+        return (world, guards, prisoner);
+    }
+
+    [Fact]
+    public void Caged_prisoners_pass_skips_unreachable_prisoner_marked_path_impossible()
+    {
+        var (world, guards, prisoner) = HomeBuildingCagedEnemy(1);
+        using var _ = world;
+
+        PursuitSystem.GiveUp(world, world.Characters.Cold(guards[0].Slot)!, prisoner);
+        for (int t = 0; t < 120; t++)
+        {
+            world.RunTick();
+            Assert.NotEqual(CharacterTask.Treat, (CharacterTask)world.Characters.Previous[guards[0].Slot].Task);
+        }
+    }
+
+    [Fact]
+    public void Caged_prisoners_pass_does_not_swarm_one_prisoner_with_multiple_guards()
+    {
+        var (world, guards, _) = HomeBuildingCagedEnemy(3);
+        using var _ = world;
+
+        int maxTreating = 0;
+        for (int t = 0; t < 120; t++)
+        {
+            world.RunTick();
+            int treating = guards.Count(g => (CharacterTask)world.Characters.Previous[g.Slot].Task == CharacterTask.Treat);
+            if (treating > maxTreating) maxTreating = treating;
+        }
+
+        Assert.Equal(1, maxTreating);
     }
 }

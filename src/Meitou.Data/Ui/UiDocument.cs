@@ -446,14 +446,27 @@ public static partial class MyGuiPresentation
                 captions?[i] ?? bindings.Coded(w.Name + "@tab" + i)
                     ?? (pages[i].Properties.GetValueOrDefault("Caption") is { Length: > 0 } tabText ? Loc.TrCaption(tabText) : null)
                     ?? pages[i].Name, $"mygui:tab:{w.Name}:{i}", "Kenshi_SquadTabButton1Skin", enabled,
-                new Dictionary<string, string>
-                {
-                    ["Checked"] = i == selected ? "true" : "false",
-                    ["FontName"] = "Kenshi_PaintedTextFont_Medium",
-                    ["TextAlign"] = "Center"
-                },
+                TabButtonProperties(props, i == selected),
                 default, Clip: clip));
         }
+    }
+
+    /// <summary>
+    /// A tab button's properties: checked when it is the selected tab, and its caption shortened with "..." rather than cropped where it does not
+    /// fit when the tab control asks for that (<c>Ellipsize</c>; MyGUI crops it, so the game's own tab controls don't).
+    /// </summary>
+    static Dictionary<string, string> TabButtonProperties(Dictionary<string, string> tabControl, bool selected)
+    {
+        var props = new Dictionary<string, string>
+        {
+            ["Checked"] = selected ? "true" : "false",
+            ["FontName"] = "Kenshi_PaintedTextFont_Medium",
+            ["TextAlign"] = "Center"
+        };
+
+        if (tabControl.GetValueOrDefault("Ellipsize") == "true") props["Ellipsize"] = "true";
+
+        return props;
     }
 
     /// <summary>
@@ -481,7 +494,26 @@ public static partial class MyGuiPresentation
     /// <summary>
     /// Transparent full-screen roots never swallow world input. Reverse order matches painting.
     /// </summary>
-    public static UiControl? HitTest(IReadOnlyList<UiControl> controls, float x, float y) => controls.Reverse().FirstOrDefault(c =>
-        c.Bounds.Contains(x, y) && (c.Clip is null || c.Clip.Value.Contains(x, y)) && c.Properties.GetValueOrDefault("NeedMouse") != "false" &&
-        (c.Pickable ?? (c.Action.Length > 0 || c.Type == "Button" || c.Skin.Length > 0 && c.Skin != "PanelEmpty" || c.Background.W > 0)));
+    public static UiControl? HitTest(IReadOnlyList<UiControl> controls, float x, float y)
+    {
+        for (int i = controls.Count - 1; i >= 0; i--)
+            if (Hits(controls[i], x, y)) return controls[i];
+
+        return null;
+    }
+
+    /// <summary>
+    /// The one test of whether control <paramref name="c"/> takes the pointer at (<paramref name="x"/>, <paramref name="y"/>): under it
+    /// (<see cref="Under"/>) with something to hit (an action, a button, a visible skin or fill); never test those fields by hand.
+    /// </summary>
+    public static bool Hits(UiControl c, float x, float y) =>
+        Under(c, x, y) &&
+        (c.Pickable ?? (c.Action.Length > 0 || c.Type == "Button" || c.Skin.Length > 0 && c.Skin != "PanelEmpty" || c.Background.W > 0));
+
+    /// <summary>
+    /// The one test of whether (<paramref name="x"/>, <paramref name="y"/>) lies on control <paramref name="c"/> for the mouse: inside its bounds and
+    /// clip, the control wanting the mouse; <see cref="Hits"/> adds whether there is anything to hit.
+    /// </summary>
+    public static bool Under(UiControl c, float x, float y) =>
+        c.Bounds.Contains(x, y) && (c.Clip is null || c.Clip.Value.Contains(x, y)) && c.Properties.GetValueOrDefault("NeedMouse") != "false";
 }

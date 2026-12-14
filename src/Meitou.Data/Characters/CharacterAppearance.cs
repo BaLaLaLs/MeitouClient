@@ -138,7 +138,8 @@ public sealed record CharacterPart
     public int ShownShots { get; init; }
 
     /// <summary>
-    /// The material the item was made with, if chosen (MATERIAL_SPECS_CLOTHING of clothing, MATERIAL_SPECS_WEAPON model of a weapon).
+    /// The material the item was made with, if chosen (MATERIAL_SPECS_CLOTHING of clothing, MATERIAL_SPECS_WEAPON model of a weapon); a lantern
+    /// mesh's, its physics attachment's (<see cref="CarriedLights.Meshes"/>).
     /// </summary>
     public GameRecord? Material { get; init; }
 
@@ -157,6 +158,12 @@ public sealed record CharacterPart
     /// leg's), 2 its x &lt; 0 half; 0 none.
     /// </summary>
     public int HideSide { get; init; }
+
+    /// <summary>
+    /// For <see cref="AttachMode.Bone"/> without a <see cref="Point"/>: the bone the part is held by, and its placement in the character's binding
+    /// pose (model space), kept relative to that bone (a carried lantern's meshes, <see cref="CarriedLights.Meshes"/>); null: none.
+    /// </summary>
+    public (string Bone, Matrix4x4 Pose)? BindPose { get; init; }
 }
 
 /// <summary>
@@ -252,6 +259,12 @@ public sealed record CharacterOptions
     /// <c>race</c> list when it has any.
     /// </summary>
     public IReadOnlyList<GameReference>? RaceOverride { get; init; }
+
+    /// <summary>
+    /// With <see cref="Seed"/>: the squad template's <c>crossbow levels</c>, around which a rolled crossbow's grade spreads (1 with no template,
+    /// <see cref="SquadTemplate.CrossbowLevelsOf"/>).
+    /// </summary>
+    public int CrossbowLevels { get; init; } = SquadTemplate.CrossbowLevelsOf(null);
 
     /// <summary>
     /// The head shaven or not, as the character is now (a processed slave's, or an ex-slave's grown back); null: the CHARACTER's <c>shaved</c>.
@@ -520,12 +533,13 @@ public sealed class CharacterAppearance
     }
 
     /// <summary>
-    /// The loadout a seeded build rolls (the generator takes the options' faction and race override); none without a seed, and the options' own wins.
+    /// The loadout a seeded build rolls (the generator takes the options' faction, race override and crossbow levels); none without a seed, and the
+    /// options' own wins.
     /// </summary>
     static Loadout? RollLoadout(GameDatabase db, string installRoot, GameRecord record, CharacterOptions options, GameRecord? faction)
     {
         return options.Loadout ?? (options.Seed is { } seed
-            ? CharacterGenerator.Generate(db, installRoot, record, seed, options.Female, faction, options.RaceOverride)
+            ? CharacterGenerator.Generate(db, installRoot, record, seed, options.Female, faction, options.RaceOverride, options.CrossbowLevels)
             : null);
     }
 
@@ -842,18 +856,19 @@ public sealed class CharacterAppearance
     }
 
     /// <summary>
-    /// The colour an item is shown in: its loadout colour, else (a new item) its record's, else the wearer's scheme.
+    /// The dye colour carried by a worn item: its loadout colour, else (a new item) its record's, else the wearer's scheme. Kept on the part even
+    /// when <c>dont colorise</c> is set so the renderer can toggle <see cref="Gameplay.ItemColours.ColouriseAll"/> live and per client.
     /// </summary>
     static GameRecord? DyeOf(
         GameDatabase db, Dictionary<GameRecord, GameRecord?> colours, GameRecord? character, GameRecord? faction, GameRecord item) =>
-        Gameplay.ItemColours.Shown(
-            db, item, colours.TryGetValue(item, out var own) ? own : Gameplay.ItemColours.Of(db, item), character, faction);
+        Gameplay.ItemColours.Assigned(
+            db, colours.TryGetValue(item, out var own) ? own : Gameplay.ItemColours.Of(db, item), character, faction);
 
     /// <summary>
-    /// The colour a limb's item is shown in: its own colour, else the wearer's scheme.
+    /// The dye colour carried by a fitted limb: its own colour, else the wearer's scheme.
     /// </summary>
     static GameRecord? LimbDye(GameDatabase db, GameRecord? character, GameRecord? faction, GameRecord limb, GameRecord? own) =>
-        Gameplay.ItemColours.Shown(db, limb, own ?? Gameplay.ItemColours.Of(db, limb), character, faction);
+        Gameplay.ItemColours.Assigned(db, own ?? Gameplay.ItemColours.Of(db, limb), character, faction);
 
     /// <summary>
     /// The weapons: the loadout's, else the likeliest of the hip pool and the back pool, then the extra weapons and carried items.
@@ -906,7 +921,7 @@ public sealed class CharacterAppearance
     }
 
     /// <summary>
-    /// The lights the worn items and carried items bring, rolled with the build's seed.
+    /// The lanterns the worn items and carried items bring: their lights, rolled with the build's seed, and their meshes.
     /// </summary>
     static void AddCarriedLights(
         GameDatabase db, string installRoot, CharacterAppearance result, List<GameRecord> worn, List<GameRecord> items, Loadout? loadout,
@@ -915,7 +930,16 @@ public sealed class CharacterAppearance
         var lightRoll = new Random(loadout?.Seed ?? options.Seed ?? 0);
         foreach (var item in worn.Concat(items.Where(i => i.Type is FcsRecordType.Attachment or FcsRecordType.Container))
             .Concat(loadout?.Carried.Select(c => c.Record) ?? []))
-            if (CarriedLights.From(db, installRoot, item, female, lightRoll) is { } carried) result.Lights.Add(carried);
+            result.AddLantern(db, installRoot, item, female, lightRoll);
+    }
+
+    /// <summary>
+    /// The lantern <paramref name="item"/> carries, if any: its light and its meshes (<see cref="CarriedLights"/>).
+    /// </summary>
+    void AddLantern(GameDatabase db, string installRoot, GameRecord item, bool female, Random lightRoll)
+    {
+        if (CarriedLights.From(db, installRoot, item, female, lightRoll) is { } carried) Lights.Add(carried);
+        Parts.AddRange(CarriedLights.Meshes(db, installRoot, item, female));
     }
 
     /// <summary>
@@ -983,7 +1007,7 @@ public sealed class CharacterAppearance
 
         // The bag's mesh (Garru Backpack: pack_beast_luggage.mesh) is skinned to the animal's bones; its physics attachment holds the lantern.
         result.AddWorn(backpack, false, []);
-        if (CarriedLights.From(db, installRoot, backpack, false, new Random(0)) is { } carried) result.Lights.Add(carried);
+        result.AddLantern(db, installRoot, backpack, false, new Random(0));
         return result;
     }
 

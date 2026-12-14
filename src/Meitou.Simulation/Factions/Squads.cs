@@ -136,6 +136,12 @@ public sealed class Squad
     /// </summary>
     public bool DebugAggro { get; set; }
     /// <summary>
+    /// A debug spawn window's group of characters or animals, which roams as a wild patrol does: its AI runs the "Patrol map (short range)" package
+    /// (<see cref="Ai.AiSystem.DebugPatrolPackage"/>), the leader patrolling, the rest following it, all attacking enemies, in place of the none its
+    /// synthetic template lists. Not saved or hashed.
+    /// </summary>
+    public bool DebugPatrol { get; set; }
+    /// <summary>
     /// Created as a child <c>slaves</c> squad (<c>FUN_140583a10</c>), whose platoon clears <c>canref</c>. Not saved or hashed.
     /// </summary>
     public bool SlaveCreated { get; set; }
@@ -162,10 +168,10 @@ public sealed class Squad
     /// </summary>
     public Trading.Shop? Shop { get; set; }
     /// <summary>
-    /// When a squad that is no trader but has <c>vendors</c> next fills its home's containers (<see cref="Trading.TradeSystem"/>). Not hashed and not
-    /// saved: the containers are.
+    /// Whether a squad that is no trader but has <c>vendors</c> has filled its home's containers (<see cref="Trading.TradeSystem"/>): once, when the
+    /// squad is made or remade, never on a timer. Not hashed and not saved: a squad a save gives back has it set (<c>SavedPopulation</c>).
     /// </summary>
-    public long NextHomeFillTick { get; set; }
+    public bool HomeFilled { get; set; }
     /// <summary>
     /// The squad moved out of a house the player bought and was given no other (<see cref="Ai.AiSystem.Evict"/>): a save writes its platoon not
     /// persistent, as the original's purchase leaves one (docs/formats/save.md "NPC platoons"). Not saved or hashed: only the save writer reads it.
@@ -174,7 +180,7 @@ public sealed class Squad
     /// <summary>
     /// Whether a player character is in or on the squad's home building, or left it within <see cref="World.InteriorKeepOpenSeconds"/>: the original
     /// holds the building's interior parts (<c>BuildingInterior +0x10</c>) for that time (<c>FUN_1407f7230</c>, <c>FUN_14054a790</c>,
-    /// <c>FUN_14054b690</c>), and no restock fills the home meanwhile (<see cref="Trading.TradeSystem"/>, docs/game/economy.md "Building shops"). Not
+    /// <c>FUN_14054b690</c>), and no building shop restocks meanwhile (<see cref="Trading.TradeSystem"/>, docs/game/economy.md "Building shops"). Not
     /// saved, as the original's parts are not; hashed while set.
     /// </summary>
     public bool HomeInteriorShown { get; set; }
@@ -480,14 +486,14 @@ public sealed class SquadRegistry
     /// <summary>
     /// After deaths and removals: drops removed members, and picks a new leader (<see cref="Successor"/>) when the old one is gone, or, in a squad not
     /// of <paramref name="playerFaction"/>, dead while a member lives (its corpse stays in the table, so its squad would follow it and patrol no more).
-    /// Serial phases only.
+    /// A member suspended for the tick (a frozen or held clan's, <see cref="OfflineProtection"/>) stays, and so does such a leader. Serial phases only.
     /// </summary>
     public void Refresh(CharacterTable table, int playerFaction)
     {
         foreach (var squad in _squads.Values)
         {
-            squad.Members.RemoveAll(m => !table.TryResolveNext(m, out _));
-            if (squad.Leader.IsNone || !table.TryResolveNext(squad.Leader, out int slot)
+            squad.Members.RemoveAll(m => !table.TryResolveKept(m, out _));
+            if (squad.Leader.IsNone || !table.TryResolveKept(squad.Leader, out int slot)
                 || squad.Faction != playerFaction && IsDead(table, slot) && squad.Members.Exists(m => !IsDead(table, m.Slot)))
                 squad.Leader = Successor(squad.Members, table);
         }
@@ -509,7 +515,7 @@ public sealed class SquadRegistry
     {
         foreach (var id in members)
         {
-            if (!table.TryResolveNext(id, out int slot) || table.Cold(slot) is not { } c) continue;
+            if (!table.TryResolveKept(id, out int slot) || table.Cold(slot) is not { } c) continue;
             if (living && IsDead(table, slot) || person && IsAnimal(c)) continue;
             return id;
         }

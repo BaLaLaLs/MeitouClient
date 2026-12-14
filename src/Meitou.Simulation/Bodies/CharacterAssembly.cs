@@ -203,16 +203,21 @@ sealed class CharacterAssembly(PopulationData data)
     /// The FACTION record of the character's faction (null: none or not in the data).
     /// </summary>
     GameRecord? FactionRecord(CharacterCold cold) =>
-        (uint)cold.Faction < (uint)data.Factions.Count ? data.Db.Find(data.Factions[cold.Faction].Id) : null;
+        (uint)cold.Faction < (uint)data.Factions.Count ? data.Db.Find(data.FactionRecord(cold.Faction).Id) : null;
 
     /// <summary>
     /// Gives what the character has on (any item outside the main grid and the bag) without a colour the wearer's scheme, which it keeps
-    /// (<c>AppearanceBase::createAttachedObject</c>, docs/characters.md "Clothing colours"): the CHARACTER's <c>color</c>, else its current
-    /// faction's.
+    /// (<c>AppearanceBase::createAttachedObject</c>, docs/characters.md "Clothing colours"): the player faction's custom colour when set, else the
+    /// CHARACTER's <c>color</c>, else its current faction's.
     /// </summary>
     void Dye(CharacterCold cold, Inventory inventory)
     {
-        if (cold.Animal is not null || ItemColours.Scheme(data.Db, data.Db.Find(cold.RecordId), FactionRecord(cold)) is not { } scheme) return;
+        if (cold.Animal is not null) return;
+
+        var custom = data.FactionColourOf?.Invoke(cold.Faction) is { Length: > 0 } id ? ItemColours.Find(data.Db, id) : null;
+        var scheme = custom ?? ItemColours.Scheme(data.Db, data.Db.Find(cold.RecordId), FactionRecord(cold));
+        if (scheme is null) return;
+
         foreach (var item in inventory.Items)
             if (item.ColourId.Length == 0 && item.Section != "main") item.ColourId = scheme.StringId;
     }
@@ -445,7 +450,7 @@ sealed class CharacterAssembly(PopulationData data)
         // faction's uniform.
         if (record is { Type: FcsRecordType.Character } && record.GetBool("wears uniform") && (uint)cold.Faction < (uint)data.Factions.Count)
             foreach (var piece in cold.Inventory.Items)
-                if (piece.Type == FcsRecordType.Armour && piece.Section != "main") piece.Uniform = data.Factions[cold.Faction].Id;
+                if (piece.Type == FcsRecordType.Armour && piece.Section != "main") piece.Uniform = data.FactionRecord(cold.Faction).Id;
 
         // CHARACTER `shaved`: a character made shaven-headed (Character vslot 124 isHeadShaven); a loaded one takes its saved state instead
         // (Saving.SlaveSave).

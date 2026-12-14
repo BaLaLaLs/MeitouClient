@@ -1,0 +1,166 @@
+using Meitou.Simulation.Player;
+using Meitou.Simulation.Replication.Protocol;
+
+namespace Meitou.Simulation.Replication.Hub;
+
+/// <summary>
+/// What only the host's connection may do (docs/replication.md "Host and join"), on the tick thread: proving itself with the host token (which also
+/// makes it an admin's, <see cref="HubAdmins"/>), saving, loading, switching the players' mode, the allowlist and giving a faction; and the gate of the
+/// moderation requests, which an admin's connection may make too (<see cref="HubModeration"/>). The host flag is on the connection
+/// (<see cref="HubClient.IsHost"/>), not the seat: a load numbers the seats again.
+/// </summary>
+sealed class HubHost(HubSettings settings, HubReplies replies, HubAllowlist allowlist, HubModeration moderation)
+{
+    #region Authority
+
+    /// <summary>
+    /// What the host's saves and loads go through (set by the game).
+    /// </summary>
+    public IHubHostActions? Actions { get; set; }
+
+    /// <summary>
+    /// Whether the host's connection last ended with its <see cref="ClientMessage.Bye"/>, until a host proves the token again.
+    /// </summary>
+    public bool Left { get; private set; }
+
+    /// <summary>
+    /// The host proof: the connection is the host's when <paramref name="answer"/> proves the server's token for its challenge
+    /// <paramref name="nonce"/>. A server without a token (none or empty) has no host.
+    /// </summary>
+    public void Authenticate(HubClient client, byte[] nonce, byte[] answer)
+    {
+        bool granted = settings.HostToken is { Length: > 0 } expected && JoinProof.Proves(expected, host: true, nonce, answer);
+        client.IsHost = granted;
+        if (granted) (client.IsAdmin, Left) = (true, false);   // the host owns the server: its connection may cheat as an admin's
+
+        replies.HostGrant(client, granted);
+    }
+
+    /// <summary>
+    /// <paramref name="client"/> said <see cref="ClientMessage.Bye"/>: when it is the host's, the host left in order (<see cref="Left"/>).
+    /// </summary>
+    public void SaidBye(HubClient client)
+    {
+        if (client.IsHost) Left = true;
+    }
+
+    #endregion
+
+    #region Requests
+
+    /// <summary>
+    /// A host request: a moderation request is carried out for an admin's connection (the host's is one), any other for the host's alone; the client is
+    /// told how it ended.
+    /// </summary>
+    public void Request(World world, HubClient client, IReadOnlyList<HubClient> clients, HostRequestKind kind, string text)
+    {
+        replies.HostAnswered(client, kind, Authorized(world, client, clients, kind, text));
+    }
+
+    /// <summary>
+    /// Carries out the request when <paramref name="client"/> may make it; else why not.
+    /// </summary>
+    HostResult Authorized(World world, HubClient client, IReadOnlyList<HubClient> clients, HostRequestKind kind, string text)
+    {
+        if (!HubModeration.Moderates(kind)) return client.IsHost ? Carry(world, kind, text) : HostResult.NotHost;
+        if (!client.IsAdmin) return HostResult.NotAdmin;
+
+        var actor = new ModerationActor(client.PlayerId!, client.PlayerName ?? "");
+        return moderation.Carry(world, clients, actor, kind, text);
+    }
+
+    /// <summary>
+    /// Carries out a request of the host.
+    /// </summary>
+    HostResult Carry(World world, HostRequestKind kind, string text) => kind switch
+    {
+        HostRequestKind.Save => Actions?.Save(text.Trim()) ?? HostResult.Busy,
+        HostRequestKind.Load => Actions?.Load(text.Trim()) ?? HostResult.Busy,
+        HostRequestKind.SetMode => SetMode(world, text),
+        HostRequestKind.SetMutualWar => SetMutualWar(world, text),
+        HostRequestKind.Allow => Allow(world, text),
+        HostRequestKind.GiveFaction => GiveFaction(world, text),
+        _ => HostResult.BadText,
+    };
+
+    /// <summary>
+    /// Enqueues the host's own mode command (as the host's seat 0, as the host's menu does in a single game).
+    /// </summary>
+    static HostResult SetMode(World world, string text)
+    {
+        PlayerMode? mode = text switch { "coop" => PlayerMode.SharedCoop, "clans" => PlayerMode.FreeClans, _ => null };
+        if (mode is null) return HostResult.BadText;
+
+        world.Commands.Enqueue(new PlayerModeCommand(mode.Value) { Tick = world.Tick });
+        return HostResult.Ok;
+    }
+
+    /// <summary>
+    /// Enqueues the host's own mutual war command (as the host's seat 0).
+    /// </summary>
+    static HostResult SetMutualWar(World world, string text)
+    {
+        bool? on = text switch { "on" => true, "off" => false, _ => null };
+        if (on is null) return HostResult.BadText;
+
+        world.Commands.Enqueue(new MutualWarCommand(on.Value) { Tick = world.Tick });
+        return HostResult.Ok;
+    }
+
+    /// <summary>
+    /// Adds the player of a seat whose identity is <paramref name="playerId"/> to the allowlist, named after the seat's player.
+    /// </summary>
+    HostResult Allow(World world, string playerId)
+    {
+        if (world.Players.Seats.FirstOrDefault(s => s.Id >= 1 && s.PlayerId == playerId) is not { } seat) return HostResult.NoSuchPlayer;
+
+        return allowlist.Add(playerId, seat.Name) ? HostResult.Ok : HostResult.NoAllowlist;
+    }
+
+    /// <summary>
+    /// Enqueues the host's <see cref="SeatFactionCommand"/> for <paramref name="text"/> (an identity of a seat, a line break, the id of a human faction no
+    /// present seat plays).
+    /// </summary>
+    static HostResult GiveFaction(World world, string text)
+    {
+        if (text.Split('\n') is not [var playerId, var factionId]) return HostResult.BadText;
+        if (!world.Players.Seats.Any(s => s.Id >= 1 && s.PlayerId == playerId)) return HostResult.NoSuchPlayer;
+
+        var faction = world.Snapshot.HumanFactions.FirstOrDefault(f => f.Id == factionId);
+        if (faction.Id is null || world.Players.Seats.Any(s => s.Faction.Index == faction.Index && !s.Away)) return HostResult.BadText;
+
+        world.Commands.Enqueue(new SeatFactionCommand(playerId, factionId) { Tick = world.Tick });
+        return HostResult.Ok;
+    }
+
+    #endregion
+
+    #region Answers
+
+    /// <summary>
+    /// Answers a host query to <paramref name="client"/>: the players, the bans and the map of the other clans to an admin's connection (the
+    /// host's is one), the saves to the host's; nothing to another.
+    /// </summary>
+    public bool Answer(World world, HubClient client, IReadOnlyList<HubClient> clients, QueryKind kind, WireWriter writer)
+    {
+        switch (kind)
+        {
+            case QueryKind.HostPlayers when client.IsAdmin:
+                HostAnswers.WritePlayers(writer, moderation.Players(world, clients));
+                return true;
+            case QueryKind.HostBans when client.IsAdmin:
+                HostAnswers.WriteBans(writer, moderation.Bans());
+                return true;
+            case QueryKind.HostSaves when client.IsHost:
+                HostAnswers.WriteSaves(writer, Actions?.Saves() ?? []);
+                return true;
+            case QueryKind.HostMap when client is { IsAdmin: true, Seat: { } seat }:
+                HostAnswers.WriteMap(writer, HostMapAnswer.Clans(world, seat));
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    #endregion
+}

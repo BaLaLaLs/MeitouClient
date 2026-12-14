@@ -286,9 +286,9 @@ public sealed class BountyLedger
 public sealed class TownAlarm
 {
     /// <summary>
-    /// The town the alarm was raised in.
+    /// The town the alarm was raised in: the one its raiser stands in (<see cref="CrimeSystem.StandingTown(World, int)"/>), a player's outpost too.
     /// </summary>
-    public required int Town { get; init; }
+    public required CampaignTown Town { get; init; }
     /// <summary>
     /// The crime it is for.
     /// </summary>
@@ -357,7 +357,7 @@ public sealed class PendingCrime
     /// </summary>
     public bool Witnessed { get; set; }
     /// <summary>
-    /// The witnesses that have fired their witness event at a player's culprit for this crime, in the order they did (each fires it once:
+    /// The witnesses that have fired their witness event at the culprit for this crime, in the order they did (each fires it once:
     /// <see cref="CrimeSystem"/>'s witness reaction).
     /// </summary>
     internal List<CharacterId> Told { get; } = [];
@@ -402,7 +402,13 @@ public sealed record PutInCageOrder(IReadOnlyList<CharacterId> Carriers) : Order
 /// expires). <see cref="Local"/>: the local faction's (the cage owner's while imprisoned, else the town the character stands in;
 /// docs/game/ui-screens.md section 4).
 /// </summary>
-public readonly record struct BountyLine(string Faction, int Amount, string Crimes, double HoursLeft, bool Local = false);
+public readonly record struct BountyLine(string Faction, int Amount, string Crimes, double HoursLeft, bool Local = false)
+{
+    /// <summary>
+    /// The faction's place in the world's faction list (-1: not known), so a replica can show the name its own data has for it.
+    /// </summary>
+    public int FactionIndex { get; init; } = -1;
+}
 
 /// <summary>
 /// A crime booked by a police-like witness this tick (<see cref="CrimeSystem.BookingsOf"/>).
@@ -574,14 +580,14 @@ public sealed class CrimeFactions
         _booking = new int[n];
         for (int f = 0; f < n; f++)
         {
-            var data = relations.Factions[f];
+            var data = relations.Record(f);
             _books[f] = data.BooksBounties;
             _bandit[f] = data.FundamentalType == FundamentalType.Bandit;
             _lawless[f] = data.NotReal || _bandit[f];
         }
         for (int f = 0; f < n; f++)
         {
-            var data = relations.Factions[f];
+            var data = relations.Record(f);
             int legal = data.LegalSystem is { } id ? relations.IndexOf(id) : -1;
             _booking[f] = BookingKey(relations, f);
             _hunters[f] = data.FundamentalType == FundamentalType.Adventurer && legal >= 0 && !data.NotReal;
@@ -600,8 +606,8 @@ public sealed class CrimeFactions
     /// </summary>
     public static int BookingKey(FactionRelations relations, int f)
     {
-        if (!relations.Contains(f)) return -1;
-        var data = relations.Factions[f];
+        if (!relations.Knows(f)) return -1;
+        var data = relations.Record(f);
         int legal = data.LegalSystem is { } id ? relations.IndexOf(id) : -1;
         return legal >= 0 ? legal : data.BooksBounties ? f : -1;
     }
@@ -630,7 +636,7 @@ public sealed class CrimeFactions
     /// The faction is <c>not real</c> (the game's faction byte <c>+0x1d0</c>): the cage leave routine writes no escaped flag for its cages
     /// (<c>FUN_1403554b0</c>).
     /// </summary>
-    public bool NotReal(int f) => Relations.Contains(f) && Relations.Factions[f].NotReal;
+    public bool NotReal(int f) => Relations.Knows(f) && Relations.Record(f).NotReal;
     /// <summary>
     /// The faction is of <c>fundamental type</c> BANDIT.
     /// </summary>
@@ -638,5 +644,5 @@ public sealed class CrimeFactions
     /// <summary>
     /// The faction's name, "?" for an unknown index.
     /// </summary>
-    public string NameOf(int f) => Relations.Contains(f) ? Relations.Factions[f].Name : "?";
+    public string NameOf(int f) => Relations.Knows(f) ? Relations.Record(f).Name : "?";
 }

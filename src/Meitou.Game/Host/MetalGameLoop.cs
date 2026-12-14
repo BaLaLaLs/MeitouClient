@@ -845,15 +845,15 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         {
             try
             {
-                host.PlayerSquad = host.Population.StartPlayer(host.Session.World, start);
-                host.Session.World.TellReady(new Simulation.WorldStart(Simulation.WorldStartKind.NewGame));
-                var lead = host.Session.World.Characters.Previous[host.PlayerSquad.Leader.Slot].Position;
+                host.PlayerSquad = host.Population.StartPlayer(host.LocalSession.World, start);
+                host.LocalSession.World.TellReady(new Simulation.WorldStart(Simulation.WorldStartKind.NewGame));
+                var lead = host.LocalSession.World.Characters.Previous[host.PlayerSquad.Leader.Slot].Position;
                 _startTarget = lead;
                 Console.WriteLine($"metal     player squad: {host.PlayerSquad.Members.Count} characters, leader at {lead.X:0}, {lead.Z:0}");
                 // --new-game is a shortcut past the menus: the rolled characters are kept (the menu's New game opens the editor);
                 // a still keeps creation open for the showcase's editor pictures.
                 if (host.WorldOptions.Screenshot is null)
-                    host.Session.World.Commands.Enqueue(new Meitou.Simulation.Editing.FinishCreation { Tick = host.Session.World.Tick });
+                    host.Session.Enqueue(new Meitou.Simulation.Editing.FinishCreation { Tick = host.Session.CommandTick });
             }
             catch (InvalidOperationException e)
             {
@@ -875,7 +875,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             if (host.StartSave is not null && _overlay is not null) return;   // OpenStartSave seeds the save's runtime buildings before loading zones
 
             var around = host.PlayerSquad is not null
-                ? host.Session.World.Characters.Previous[host.PlayerSquad.Leader.Slot].Position
+                ? host.LocalSession.World.Characters.Previous[host.PlayerSquad.Leader.Slot].Position
                 : host.Session.Focus;
             var zones = Meitou.Simulation.Population.ZoneActivation.ZonesAround(around, 0);
             var watch = Stopwatch.StartNew();
@@ -1036,15 +1036,17 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         && !host.GameOptions.NoPopulation && !_tour.Active && !_tourHolds;
 
     /// <summary>
-    /// A key that goes down with modifiers held as a code mod's chord (<see cref="InputBindings.TakeChord"/>, docs/modding.md "Key actions"): it
-    /// reaches that key action only, before photo mode, the interface and the game's bindings. Not while a text field has the keys, over the
-    /// title, in photo mode, or for the view's own keys (F7, F8, F11, F12, Print Screen).
+    /// A key that goes down with modifiers held as a tick-resolved chord (<see cref="InputBindings.TakeChord"/>): it reaches that key action only,
+    /// before photo mode, the interface and the game's other bindings (yielding to build-map chords while build mode is active). Not while a text
+    /// field has the keys, over the title or in photo mode.
     /// </summary>
     bool ChordKey(SilkKey key, bool ctrl)
     {
-        if (_hud is null || _hud.UiEditing || _hud.TitleOpen || _photo?.Active == true) return false;
-        if (key is SilkKey.F7 or SilkKey.F8 or SilkKey.F11 or SilkKey.F12 or SilkKey.PrintScreen || KeyMap.Map(key) is not { } mapped) return false;
-        if (!host.Session.Bindings.TakeChord(mapped, InputBindings.Modifiers(ctrl, _shiftDown, Alt()))) return false;
+        if (_hud is null || _hud.UiEditing || _hud.TitleOpen || _photo?.Active == true || KeyMap.Map(key) is not { } mapped) return false;
+
+        var held = InputBindings.Modifiers(ctrl, _shiftDown, Alt());
+        if (_hud.Build.Active && host.Session.Bindings.HasChord(mapped, held, buildMap: true)) return false;
+        if (!host.Session.Bindings.TakeChord(mapped, held)) return false;
 
         host.Session.Input.SetKey(mapped, true);
         return true;
@@ -1054,13 +1056,13 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// A key while photo mode is on or starts it (see <see cref="PhotoMode.KeyDown"/>); not while a text field has the keyboard, not in the terrain
     /// sandbox (P is its patrol key) or with a window open over the game (true: taken).
     /// </summary>
-    bool PhotoKey(SilkKey key)
+    bool PhotoKey(SilkKey key, bool ctrl)
     {
         if (_photo is null || _hud is null || _hud.UiEditing || host.GameOptions.NoPopulation) return false;
         if (ModalKeyOf(key) is not { } mapped) return _photo.Active;
         if (!_photo.Active && (host.Sandbox.IsSandbox || _hud.ModalOpen)) return false;
 
-        return _photo.KeyDown(mapped, key == SilkKey.Escape);
+        return _photo.KeyDown(mapped, key == SilkKey.Escape, InputBindings.Modifiers(ctrl, _shiftDown, Alt()));
     }
 
     /// <summary>
@@ -1138,6 +1140,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             SpeedUnit = host.Config.SpeedUnit,
             Floaters = host.Config.Floaters,
             GreyUnavailableVerbs = host.Config.GreyUnavailableVerbs,
+            NoAnimations = host.Config.NoAnimations,
             FixLockpickLabel = host.Config.FixLockpickLabel,
             FixDyingLabel = host.Config.FixDyingLabel,
             FormationDrag = host.Config.FormationDrag,
@@ -1147,9 +1150,12 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             FixFloaterRange = host.Config.FixFloaterRange,
             FixReplaceTargetWindow = host.Config.FixReplaceTargetWindow,
             FeedbackButtonInPlay = host.Config.FeedbackButton,
+            PlayerTagRange = host.Config.PlayerTagRange,
         };
         _hud.MemoryWarning.GuardActive = () => _memoryGuard?.Active == true;
         _hud.MemoryWarning.Enabled = host.Config.MemoryWarning;
+        _hud.Chat.Pings.Enabled = host.Config.ChatPings;
+        _hud.PortraitBar.HighlightIdlePortraits = host.Config.HighlightIdlePortraits;
         host.Player = _hud;
         _hud.LoadUi(host.GameOptions.UiMode ?? host.Config.UiMode, host.Assets.Find);
         _hud.MeitouMainMenu = host.GameOptions.MeitouMainMenu ?? host.Config.MeitouMainMenu;
@@ -1688,6 +1694,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// </summary>
     void SaveSettings()
     {
+        host.Modding.FlushLuaSettings();
         host.Config.VSync = _display.VSync;
         host.Config.FpsLimit = _fpsLimit;
         host.Config.FullScreen = _display.FullScreen;
@@ -1805,6 +1812,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
                 _shiftDown = false;
                 if (_hud is not null) _hud.SlowModifier = false;
             }
+            if (_hud is not null) _hud.HeldModifiers = InputBindings.Modifiers(Ctrl(), _shiftDown, Alt());
             if (KeyMap.Map(key) is { } mapped)
             {
                 host.Session.Input.SetKey(mapped, false);
@@ -1868,13 +1876,14 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             return;
         }
         bool ctrl = Ctrl();
+        if (_hud is not null) _hud.HeldModifiers = InputBindings.Modifiers(ctrl, _shiftDown, Alt());
         // Ctrl+/ records one frame for Xcode's Metal debugger; it works over the settings dialog too.
         if (ctrl && (key is SilkKey.Slash or SilkKey.KeypadDivide))
         {
             _gpuCaptureRequested = true;
             return;
         }
-        if (ConsoleKey(keyboard, key, ctrl) || MenuKey(key, ctrl) || ChordKey(key, ctrl) || PhotoKey(key)) return;
+        if (ConsoleKey(keyboard, key, ctrl) || MenuKey(key, ctrl) || ChordKey(key, ctrl) || PhotoKey(key, ctrl)) return;
         // With the interface hidden (F7) Esc brings it back with the game menu open, as the Vulkan host does.
         if (key == SilkKey.Escape && _hud is { UiVisible: false })
         {
@@ -1890,7 +1899,8 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         // The interface's keys come first (I/C, M/T/Y, Esc, B), as in the Vulkan host; what it does not take reaches
         // the session (WASD, Q/E, Space, F2..F4, PageUp/PageDown, the camera bindings).
         if (_hud is not null && (_hud.UiKey(mapped, ctrl, _shiftDown) || _hud.Build.BuildKey(mapped, _shiftDown))) return;
-        host.Session.Input.SetKey(mapped, true);
+        var held = InputBindings.Modifiers(ctrl, _shiftDown, Alt());
+        if (!host.Session.Bindings.HasChord(mapped, held, buildMap: false)) host.Session.Input.SetKey(mapped, true);
         if (_hud is not null) _hud.GameHotkeys.Key(mapped, _shiftDown);
         host.Sandbox.SandboxKey(mapped);
         if (host.Duel.IsDuel && mapped == EngineKey.Backspace) host.Duel.DuelRestartRequested = true;
@@ -1965,7 +1975,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             return true;
         }
         if (_settings is not null && KeyMap.Map(key) is { } settingsToggle &&
-            host.Session.Bindings.Get(InputAction.ToggleSettings).Contains(Binding.Of(settingsToggle)))
+            host.Session.Bindings.Matches(InputAction.ToggleSettings, settingsToggle, InputBindings.Modifiers(Ctrl(), _shiftDown, Alt())))
         {
             _settings.Toggle();
             return true;
@@ -2010,7 +2020,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
 
         // toggle_bar (F7, rebindable) hides the game's interface, except while a field of it is being edited.
         if (_hud is { UiEditing: false } && KeyMap.Map(key) is { } hideKey
-            && host.Session.Bindings.Get(InputAction.ToggleInterface).Contains(Binding.Of(hideKey)))
+            && host.Session.Bindings.Matches(InputAction.ToggleInterface, hideKey, InputBindings.Modifiers(Ctrl(), _shiftDown, Alt())))
         {
             host.AgentChannel.InterfaceHidden = !host.AgentChannel.InterfaceHidden;
             Console.WriteLine(host.AgentChannel.InterfaceHidden ? "interface hidden (F7 shows it)" : "interface shown");
@@ -2308,7 +2318,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     bool DebugToggle(SilkKey key) => key == SilkKey.F10
         ? Ctrl()
         : KeyMap.Map(key) is { } mapped && mapped != EngineKey.F10 &&
-          host.Session.Bindings.Get(InputAction.ToggleDebugMenu).Contains(Binding.Of(mapped));
+          host.Session.Bindings.Matches(InputAction.ToggleDebugMenu, mapped, InputBindings.Modifiers(Ctrl(), _shiftDown, Alt()));
 
     #endregion
 
@@ -2694,8 +2704,9 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     bool Frame()
     {
         Rendering.Frame.FrameTick.Advance();
+        SteamSession.Current?.Frame();
         RepeatMenuKey();
-        if (host.DevConsoleHost.ControlQuit) return false;
+        if (host.RunStopping()) return false;
         double now = _clock.Elapsed.TotalSeconds, frameStart = now, dt = now - _last;
         _last = now;
         TraceFrame(now, dt);
@@ -2856,6 +2867,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         {
             _fpsText = string.Create(CultureInfo.InvariantCulture,
                 $"{_fpsFrames / _fpsWindow:0} fps  ({_fpsWindow * 1000 / _fpsFrames:0.0} ms)");
+            if (host.Session.NetStatusText is { } net) _fpsText += "  " + net;
             _fpsWindow = 0;
             _fpsFrames = 0;
         }
@@ -2884,6 +2896,8 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             _hud.GroundItemPicks.HighlightFocus = highlighting ? host.Camera.Target : null;
         }
         if (_objects is not null) _objects.HighlightSigns = highlighting;
+        host.Session.HighlightCentre = highlighting && host.Config.HoverOutline ? host.Camera.Target : null;   // the outline colours' talk facts
+        host.Session.HighlightReach = host.Config.HighlightReach;
         UpdateWorldViews(dt);
         return highlighting;
     }
@@ -2905,9 +2919,11 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (_hud is not null)
         {
             host.News.Pump();
+            host.FeedbackCapture.HandleFeedback();
             host.Saves.HandleSaves(dt);
             host.NewGame.HandleNewGame();
             host.NewGame.HandleMainMenu();
+            host.Servers.Step();
         }
         host.Transitions.StepSceneLoad();
         host.Transitions.AdvanceSkyArrival(dt);
@@ -2919,7 +2935,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// </summary>
     void AdvanceTicks(double dt)
     {
-        host.Session.World.Profile.Enabled = _bench.Active || host.DebugMenu.Profiler is { Showing: not FrameProfiler.Mode.Off };
+        if (host.LocalWorld is { } world) world.Profile.Enabled = _bench.Active || host.DebugMenu.Profiler is { Showing: not FrameProfiler.Mode.Off };
         long started = Stopwatch.GetTimestamp();
 
         host.CameraSync.UpdateLoadingPause();
@@ -2945,8 +2961,9 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (_photo is { Active: true } && (host.Transitions.Covered || host.TitleScreen.TitleVisible)) _photo.Abandon();   // its world is gone
         if (!_tourHolds) host.CameraSync.ApplyCamera(host.Session.CameraAt());
 
-        // The near tree fade (FoliageNearFade): the gameplay camera only, not the free camera, a flight or the title.
-        if (_foliage is not null) _foliage.NearFade.Gameplay = !host.Session.Camera.IsFree && !_tourHolds && !host.TitleScreen.TitleVisible;
+        // The near tree fade (FoliageNearFade): the gameplay camera only, not the free camera, a flight, photo mode or the title.
+        if (_foliage is not null)
+            _foliage.NearFade.Gameplay = !host.Session.Camera.IsFree && !_tourHolds && !host.TitleScreen.TitleVisible && _photo is not { Active: true };
         _photo?.Apply();   // the roll, lens, exposure and hour for this frame's draw, over the camera the rig just placed
         if (_tour.Active && !_tour.Advance(dt, host.Camera, TourPosition)) EndTour();
         host.Gpu.Ahead = _tour.ArrivalEye(TourPosition) ?? host.Transitions.LoadAhead;
@@ -3117,7 +3134,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (outlining)
         {
             if (highlighting)
-                hoverKeys.AddRange(_hud!.PointerPanel.HighlightTargets(host.Camera.Target, PointerView.HighlightRadius)
+                hoverKeys.AddRange(_hud!.PointerPanel.HighlightTargets(host.Camera.Target, host.Session.HighlightReach)
                     .Select(t => (host.Characters.DrawKey(t.Id), t.Colour)));
             else if (_hud!.PointerPanel.HoverTarget is { } hover)
                 hoverKeys.Add((host.Characters.DrawKey(hover.Id), hover.Colour));
@@ -3174,7 +3191,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         }
         finally
         {
-            if (host.FrameRunner.TickAhead) host.Session.EndTickAhead();
+            if (host.FrameRunner.TickAhead) host.FrameRunner.JoinTickAhead();
             host.Gpu.Weather = savedWeather;
             (host.Gpu.Particles, host.Gpu.ParticleDensity, host.Gpu.WeatherParticles) = (savedParticles, savedDensity, savedWeatherParticles);
             if (titleLook)
@@ -3459,16 +3476,20 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             var cursorMode = host.Config.HardwareMouse && !freeLook ? Silk.NET.Input.CursorMode.Normal : Silk.NET.Input.CursorMode.Hidden;
             if (cursorMode != _windowCursor) pointerMouse.Cursor.CursorMode = _windowCursor = cursorMode;
             string pointerName = pointerWorld && _photo is not { Active: true } ? _hud.PointerPanel.PointerName : "arrow";
+            bool crosshair = pointerWorld && _photo is not { Active: true } && _hud.WorldMap.PlacingPinCursor;
             bool enhanced = host.Config.HardwareMouse && host.Config.EnhancedHardwareMouse && !freeLook;
-            bool hand = enhanced
+            bool hand = enhanced && !crosshair
                 && (pointerWorld ? _hud.PointerPanel.PointsAtClickable(pointerName) : _settings?.OverClickable(pointerAt) == true);
-            _systemPointer.Standard(pointerMouse.Cursor, hand ? Silk.NET.Input.StandardCursor.Hand : Silk.NET.Input.StandardCursor.Default);
+            var standard = enhanced && crosshair ? Silk.NET.Input.StandardCursor.Crosshair
+                : hand ? Silk.NET.Input.StandardCursor.Hand
+                : Silk.NET.Input.StandardCursor.Default;
+            _systemPointer.Standard(pointerMouse.Cursor, standard);
             if (!host.Config.HardwareMouse && !freeLook)
             {
                 _hud.PointerPanel.DrawPointer(pointerName, pointerAt, size.X, size.Y, overlayPass);
                 wrote = true;
             }
-            else if (enhanced && pointerName != "arrow")
+            else if (enhanced && !crosshair && pointerName != "arrow")
             {
                 _hud.PointerPanel.DrawPointerBeside(pointerName, pointerAt, size.X, size.Y, overlayPass);
                 wrote = true;

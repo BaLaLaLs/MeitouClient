@@ -14,6 +14,11 @@ namespace Meitou.Game.Host.Input;
 sealed class HostInput(GameHost host)
 {
     /// <summary>
+    /// Only a single-player session can use the local save browser and quicksave or quickload keys.
+    /// </summary>
+    internal bool CanUseLocalSaves() => host.Replica is null && !host.GameOptions.Server;
+
+    /// <summary>
     /// What a game screen's action leaves to the loop (<see cref="TakeScreenAction"/>).
     /// </summary>
     internal enum ScreenActionRest
@@ -40,7 +45,9 @@ sealed class HostInput(GameHost host)
     /// </summary>
     internal ScreenActionRest TakeScreenAction(MyGuiEvent e)
     {
-        if (e.Action == "save") host.Saves.SaveRequestedFolder = SaveCatalog.SlotFolder(QuickSave.DefaultRoot, e.Text);
+        if (e.Action is "save" or "load" && !CanUseLocalSaves()) return ScreenActionRest.None;
+
+        if (e.Action == "save") RequestSave(e.Text);
         else if (e.Action == "load") host.Saves.LoadRequested = (e.Text, host.Player.Frontend.LoadResetsSquads(e));
         else if (e.Action == "import") host.Saves.ImportRequested = (e.Text, host.Player.Frontend.ImportFlags);
         else if (e.Action == "new-game") host.NewGame.NewGameRequested = e.Text;
@@ -52,16 +59,38 @@ sealed class HostInput(GameHost host)
     }
 
     /// <summary>
+    /// Validates and queues a save request for <paramref name="relativeSlotPath"/>, notifying the player instead of throwing if any segment is
+    /// invalid.
+    /// </summary>
+    void RequestSave(string relativeSlotPath)
+    {
+        try
+        {
+            host.Saves.SaveRequestedFolder = SaveCatalog.SlotFolder(QuickSave.DefaultRoot, relativeSlotPath);
+        }
+        catch (ArgumentException ex)
+        {
+            host.Player.Notice(ex.Message, true);
+        }
+    }
+
+    /// <summary>
     /// After a control tick, its game actions every loop takes: quicksave and quickload, the viewed floor's keys and the code mods' key actions.
     /// </summary>
     internal void TakeGameActions(ActionState actions)
     {
-        if (actions.Pressed(InputAction.QuickSave)) host.Saves.QuickSaveRequested = true;
-        if (actions.Pressed(InputAction.QuickLoad)) host.Saves.QuickLoadRequested = true;
+        if (CanUseLocalSaves())
+        {
+            if (actions.Pressed(InputAction.QuickSave)) host.Saves.QuickSaveRequested = true;
+            if (actions.Pressed(InputAction.QuickLoad)) host.Saves.QuickLoadRequested = true;
+        }
+
         if (actions.Pressed(InputAction.EditHud) && host.Player?.NativeMeitouHud == true) host.Player.HudComposer?.ToggleEditMode();
+
         // PageUp / PageDown step the viewed floor in the strategy camera: in the free camera and on a held one the cinema takes them for the lens.
         if (actions.Pressed(InputAction.FloorUp)) host.Interiors.StepFloor(1);
         if (actions.Pressed(InputAction.FloorDown)) host.Interiors.StepFloor(-1);
+
         host.Modding.PressKeyActions(actions);
     }
 
@@ -80,7 +109,7 @@ sealed class HostInput(GameHost host)
     internal bool OrbitHeld() => host.PhotoLook
         // Photo mode's own: Orbit's key is its slow modifier.
         ? host.Session.Input.IsHeld(Binding.Of(EngineButton.Right)) || host.Session.Input.IsHeld(Binding.Of(EngineButton.Middle))
-        : host.Session.Bindings.Get(InputAction.Orbit).Any(host.Session.Input.IsHeld);
+        : host.Session.Bindings.IsHeld(InputAction.Orbit, host.Session.Input);
 
     /// <summary>
     /// The pointer is pinned while adjusting a building, orbiting, or flying the free camera outside photo mode (mouse look alone, engine choice)
@@ -112,7 +141,7 @@ sealed class HostInput(GameHost host)
     /// A key or button bound to Highlight (either Alt by default) is down: the original's steal, pick-lock and loot modifier is that action's held
     /// flag (docs/game/ui-input.md "Building picking and selection"). A held building takes the modifier for mouse adjustment first.
     /// </summary>
-    internal bool HighlightHeld() => !BuildMouseHeld() && host.Session.Bindings.Get(InputAction.Highlight).Any(host.Session.Input.IsHeld);
+    internal bool HighlightHeld() => !BuildMouseHeld() && host.Session.Bindings.IsHeld(InputAction.Highlight, host.Session.Input);
 
     /// <summary>
     /// The button the interface sees for a physical one: the Select button is its left, the Command button its right (each falls back to its own

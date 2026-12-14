@@ -250,6 +250,11 @@ public sealed record TradeView(CharacterId Customer, CharacterId Trader, string 
     /// (<see cref="TradeSystem"/>'s hold on the customer, #1760).
     /// </summary>
     public bool HoldsCustomer { get; init; }
+    /// <summary>
+    /// The game hours until the shop restocks (the server's daily restock, <see cref="World.DailyRestock"/>); null: the rule is off and the window
+    /// shows no restock line.
+    /// </summary>
+    public float? RestockHours { get; init; }
 }
 
 /// <summary>
@@ -261,6 +266,12 @@ public interface ITradeSource
     /// The open trade as the window shows it; null: none.
     /// </summary>
     TradeView? PublishTrade();
+
+    /// <summary>
+    /// The trade open in <paramref name="seat"/>'s window as the window shows it; null: none. A source with one window (the default) shows it to
+    /// seat 0 only.
+    /// </summary>
+    TradeView? PublishTrade(World world, PlayerSeat seat) => seat.Id == 0 ? PublishTrade() : null;
 }
 
 /// <summary>
@@ -320,28 +331,6 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// </summary>
     Market? _market;
     /// <summary>
-    /// The open trade's customer and trader (none: no trade).
-    /// </summary>
-    CharacterId _customer = CharacterId.None, _trader = CharacterId.None;
-    /// <summary>
-    /// Whether the trade window is open (the customer reached the trader).
-    /// </summary>
-    bool _open;
-    /// <summary>
-    /// The trade stays with its customer until the player selects one of their characters after it opened (<see cref="FollowSelection"/>): the
-    /// original opens the talker's own window beside the trader's, whoever is selected (<c>FUN_1407918a0</c>, #1760).
-    /// </summary>
-    bool _holdsCustomer;
-    /// <summary>
-    /// The open trade's session (its buy-back receipts); closed and replaced when the trade closes.
-    /// </summary>
-    TradeSession _session = new();
-    /// <summary>
-    /// The view of the open trade published with the snapshot.
-    /// </summary>
-    TradeView? _view;
-
-    /// <summary>
     /// The waged NPCs' daily pay into their squads' purses.
     /// </summary>
     readonly SquadWages _wages;
@@ -355,6 +344,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
         _assembly = new(data);
         Settings = settings ?? new TradeSettings();
         _wages = new(data);
+        _uniques = new(this, data);
     }
 
     /// <summary>
@@ -370,53 +360,102 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// </summary>
     public Market Market(World world) => _market ??= new Market(_data, world.Seed);
 
-    #region Commands and the open trade
+    #region Commands and the open trades
 
     /// <summary>
-    /// Takes the open, close, buy, sell and arrange commands: a Trade order is given (<see cref="GiveTrade"/>), DA_TRADE's open opens at once.
+    /// The seats' trade sessions, by <see cref="PlayerSeat.Id"/> (made when a seat is first asked for). A session is a customer, a trader, buy-back
+    /// receipts and, for seat 0 only, the view published with the snapshot. A trader's shop is in one session at a time: while one seat trades with it
+    /// the others' opens are refused (<see cref="Busy"/>), so its stock is never in two sessions.
+    /// </summary>
+    readonly List<TradeWindow> _windows = [];
+
+    /// <summary>
+    /// The trade session of <paramref name="seat"/>.
+    /// </summary>
+    TradeWindow WindowOf(World world, PlayerSeat seat)
+    {
+        while (_windows.Count <= seat.Id)
+        {
+            _windows.Add(new TradeWindow(world.Players.Seats[_windows.Count]));
+        }
+
+        return _windows[seat.Id];
+    }
+
+    /// <summary>
+    /// The purse a trade pays from and into: the money of the human faction of <paramref name="customer"/>, the seat's own when it is of none.
+    /// </summary>
+    static PlayerFaction PurseOf(World world, TradeWindow w, CharacterCold? customer) => world.Players.OfCharacter(customer) ?? w.Seat.Faction;
+
+    /// <summary>
+    /// Whether <paramref name="c"/> is a character the seat of <paramref name="w"/> trades for: one of the faction it plays.
+    /// </summary>
+    static bool OwnedBy(World world, TradeWindow w, CharacterCold? c) => world.Players.OfCharacter(c) == w.Seat.Faction;
+
+    /// <summary>
+    /// Takes the open, close, buy, sell and arrange commands, each acting on the session of the seat that gave it: a Trade order is given
+    /// (<see cref="GiveTrade"/>), DA_TRADE's open opens at once.
     /// </summary>
     public void Inputs(World world, IReadOnlyList<SimCommand> commands)
     {
         foreach (var command in commands)
         {
-            switch (command)
-            {
-                case OpenTrade o:
-                    GiveTrade(world, o);
-                    break;
-                case OpenTradeNow now:
-                    OpenAt(world, now.Customer, now.Trader);
-                    break;
-                case CloseTrade:
-                    Close(world);
-                    break;
-                case SelectCommand select when _open:
-                    if (SelectsPlayerCharacter(world, select)) _holdsCustomer = false;
-                    break;
-                case BuyItem buy when _open:
-                    if (CustomerTrades(world, buy.Into)) Buy(world, buy);
-                    break;
-                case SellItem sell when _open:
-                    if (CustomerTrades(world, sell.From)) Sell(world, sell);
-                    break;
-                case ArrangeStock when _open:
-                    if (Resolve(world, out _, out _, out var arranged))
-                    {
-                        InventoryCommands.Arrange(world, arranged!.Window, ItemOwner.Stock, InventoryArrangeReason.Button);
-                    }
-                    break;
-                case SetSquadShop given:
-                    SetShop(world, given);
-                    break;
-            }
+            if (world.Players.SeatOf(command) is not { } seat) continue;
+
+            Apply(world, WindowOf(world, seat), command);
         }
 
-        WriteOpenView(world);
+        WriteOpenViews(world);
+    }
+
+    /// <summary>
+    /// One command on the session of the seat that gave it.
+    /// </summary>
+    void Apply(World world, TradeWindow w, SimCommand command)
+    {
+        switch (command)
+        {
+            case OpenTrade o:
+                GiveTrade(world, w, o);
+                break;
+            case OpenTradeNow now:
+                OpenAt(world, w, now.Customer, now.Trader);
+                break;
+            case CloseTrade:
+                w.Close();
+                break;
+            case SelectCommand select when w.Open:
+                if (SelectsPlayerCharacter(world, w.Seat, select)) w.HoldsCustomer = false;
+                break;
+            case BuyItem buy when w.Open:
+                if (CustomerTrades(world, w, buy.Into)) Buy(world, w, buy);
+                break;
+            case SellItem sell when w.Open:
+                if (CustomerTrades(world, w, sell.From)) Sell(world, w, sell);
+                break;
+            case ReadBlueprint { From.Holder: ItemHolder.Stock } read when w.Open:
+                ReadFromStock(world, w, read);
+                break;
+            case ReadBlueprint read:
+                BlueprintReading.Read(world, w.Seat, read);
+                break;
+            case ArrangeStock when w.Open:
+                if (Resolve(world, w, out _, out _, out var arranged))
+                {
+                    InventoryCommands.Arrange(world, arranged!.Window, ItemOwner.Stock, InventoryArrangeReason.Button);
+                }
+                break;
+            case SetSquadShop given:
+                SetShop(world, w.Seat, given);
+                break;
+        }
     }
 
     /// <summary>
     /// Every tick the homes a player character shows (<see cref="MarkShownHomes"/>); every <see cref="TradeSettings.CheckEveryTicks"/> the wages and
-    /// the shops; then the open trade follows the selection and lasts while its parties are there (<see cref="Parties"/>).
+    /// the shops; then each open trade follows its seat's selection and lasts while its parties are there (<see cref="Parties"/>); last, with the
+    /// tick's moves settled, the lost blueprint recovery (<see cref="LootRecovery"/>). The server's loot respawn fills the due homes again after
+    /// the shops (<see cref="RefillHomes"/>), and its unique respawn looks at a town (<see cref="UniqueRespawn"/>).
     /// </summary>
     public void SlowWorld(World world)
     {
@@ -428,39 +467,62 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
             // purse (FUN_14095b210), so a trader with a waged guard starts with the fill's purse, not the guard's wages (#659).
             _wages.Pay(world);
             Stock(world);
+            RefillHomes(world);
+            _uniques.Step(world);
         }
 
-        if (_open) FollowSelection(world);
+        foreach (var w in _windows)
+        {
+            KeepOpen(world, w);
+        }
 
-        // The original closes an open trade by no distance: farther than PassRange only its items stop moving (docs/game/economy.md "Trading range").
-        if (_open && !Resolve(world, out _, out _, out _)) Close(world);
-
-        WriteOpenView(world);
+        WriteOpenViews(world);
         RefreshView(world);
+        world.LootRecovery.Step(world, _data);
     }
 
     /// <summary>
-    /// Gives a Trade order (<see cref="OpenTrade"/>): the open trade closes; when the two may trade (<see cref="Resolve"/>, the trader's squad
-    /// stocked first) the customer gets order 12 with <see cref="Dialogue.DialogueOrders.Trade"/> through its queue (<see cref="PlayerOrders.Give"/>,
-    /// cleared unless <see cref="OrderCommand.Queued"/>); an enemy trader is attacked instead (the UI sends the trade for any trader; only the world
-    /// knows who is hostile).
+    /// An open trade follows the selection and, the original closing it by no distance (farther than <see cref="TradeSettings.PassRange"/> only its
+    /// items stop moving, docs/game/economy.md "Trading range"), stays while its parties are there.
     /// </summary>
-    void GiveTrade(World world, OpenTrade order)
+    void KeepOpen(World world, TradeWindow w)
     {
-        Close(world);
-        bool trades = Accepts(world, order.Customer, order.Trader, out int c);
-        Close(world);
+        if (!w.Open) return;
+
+        FollowSelection(world, w);
+        if (!Resolve(world, w, out _, out _, out _)) w.Close();
+    }
+
+    /// <summary>
+    /// Gives a Trade order (<see cref="OpenTrade"/>) for the seat of <paramref name="w"/>: its open trade closes; when the two may trade
+    /// (<see cref="Resolve"/>, the trader's squad stocked first) the customer gets order 12 with <see cref="Dialogue.DialogueOrders.Trade"/> through its
+    /// queue (<see cref="PlayerOrders.Give"/>, cleared unless <see cref="OrderCommand.Queued"/>); an enemy trader is attacked instead (the UI sends
+    /// the trade for any trader; only the world knows who is hostile). A seat other than the host's trades for its own faction's characters only.
+    /// </summary>
+    void GiveTrade(World world, TradeWindow w, OpenTrade order)
+    {
+        var seat = w.Seat;
+        if (seat.Id != 0 && !seat.MayOrder(world.Characters, order.Customer)) return;
+
+        w.Close();
+        bool trades = Accepts(world, w, order.Customer, order.Trader, out int c);
+        w.Close();
 
         // A world without the dialogue system has no talk order to give (StandardParts.Trade builds it).
         if (trades && world.OrderOwnerOf(TaskType.PlayerTalkTo) is { } owner)
         {
-            var entry = new OrderEntry(TaskType.PlayerTalkTo, owner) { Target = order.Trader, Detail = Dialogue.DialogueOrders.Trade };
+            var entry = new OrderEntry(TaskType.PlayerTalkTo, owner)
+            {
+                Target = order.Trader,
+                Detail = Dialogue.DialogueOrders.Trade,
+                Seat = seat.Id,
+            };
             PlayerOrders.Give(world, c, entry, order.Queued);
             return;
         }
 
         if (world.Characters.TryResolveNext(order.Trader, out int who) && world.Characters.Cold(who) is { } tc
-            && AggroSystem.IsEnemy(_data.Relations, world.Player.Faction, tc.Faction))
+            && AggroSystem.IsEnemy(_data.Relations, seat.Faction.Index, tc.Faction))
         {
             var attack = new Combat.AttackOrder([order.Customer], order.Trader) { Tick = world.Tick + 1, Cause = "an order to trade with a hostile trader" };
             world.Defer(attack);
@@ -468,51 +530,80 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     }
 
     /// <summary>
-    /// The trade opens between <paramref name="customer"/> and <paramref name="trader"/> where they stand (a Trade order's arrival, DA_TRADE): the
-    /// open trade closes first, and nothing opens when the two may not trade.
+    /// The trade of <paramref name="seat"/> opens between <paramref name="customer"/> and <paramref name="trader"/> where they stand (a Trade order's
+    /// arrival): the seat's open trade closes first, and nothing opens when the two may not trade or the trader's shop is busy.
     /// </summary>
-    internal void OpenAt(World world, CharacterId customer, CharacterId trader)
+    internal void OpenAt(World world, PlayerSeat seat, CharacterId customer, CharacterId trader) =>
+        OpenAt(world, WindowOf(world, seat), customer, trader);
+
+    /// <summary>
+    /// The trade of the window's seat opens between <paramref name="customer"/> and <paramref name="trader"/> where they stand (a Trade order's
+    /// arrival, DA_TRADE): its open trade closes first, and nothing opens when the two may not trade or another seat is trading with the trader's
+    /// shop (<see cref="Busy"/>).
+    /// </summary>
+    void OpenAt(World world, TradeWindow w, CharacterId customer, CharacterId trader)
     {
-        Close(world);
-        if (!Accepts(world, customer, trader, out int c))
+        if (!MayOpenFor(world, w.Seat, customer)) return;
+
+        w.Close();
+        if (!Accepts(world, w, customer, trader, out int c) || Busy(world, w))
         {
-            Close(world);
+            w.Close();
             return;
         }
 
-        Open(world, c);
+        Open(world, w, c);
     }
 
     /// <summary>
-    /// Makes <paramref name="customer"/> and <paramref name="trader"/> the trade's parties, the trader's squad stocked when it has no shop yet
+    /// Whether <paramref name="customer"/> may open the seat's trade: it is not a character of another human faction than the seat plays.
+    /// </summary>
+    static bool MayOpenFor(World world, PlayerSeat seat, CharacterId customer) =>
+        !world.Characters.TryResolveNext(customer, out int c)
+        || world.Players.OfCharacter(world.Characters.Cold(c)) is not { } side
+        || side == seat.Faction;
+
+    /// <summary>
+    /// Whether the shop of <paramref name="w"/>'s trader is in the open trade of another seat.
+    /// </summary>
+    bool Busy(World world, TradeWindow w) =>
+        Resolve(world, w, out _, out _, out var shop) && _windows.Any(other => other != w && Shows(world, other, shop!));
+
+    /// <summary>
+    /// Makes <paramref name="customer"/> and <paramref name="trader"/> the window's parties, the trader's squad stocked when it has no shop yet
     /// (<see cref="StockFor"/>); whether they may trade (<see cref="Resolve"/>), with the customer's slot.
     /// </summary>
-    bool Accepts(World world, CharacterId customer, CharacterId trader, out int c)
+    bool Accepts(World world, TradeWindow w, CharacterId customer, CharacterId trader, out int c)
     {
-        _customer = customer;
-        _trader = trader;
-        if (Parties(world, out _, out int stocked)) StockFor(world, stocked);
+        w.Customer = customer;
+        w.Trader = trader;
+        if (Parties(world, w, out _, out int stocked)) StockFor(world, stocked);
 
-        return Resolve(world, out c, out _, out _);
+        return Resolve(world, w, out c, out _, out _);
     }
 
     /// <summary>
     /// Opens the trade: the customer stops where it stands (not at the trader's spot behind a counter); the trader is not held, as the original
-    /// holds none for a trade (the Trade effect <c>FUN_1409524f0</c> only queues the windows, docs/game/economy.md "Trading range").
+    /// holds none for a trade (the Trade effect <c>FUN_1409524f0</c> only queues the windows, docs/game/economy.md "Trading range"). A shop waiting
+    /// for its first trade starts its daily restock countdown (<see cref="DailyRestock.Start"/>).
     /// </summary>
-    void Open(World world, int c)
+    void Open(World world, TradeWindow w, int c)
     {
         TaskStart.Stand(world.Characters, c);
-        BuildView(world);
-        _open = true;
-        _holdsCustomer = true;
+        if (Resolve(world, w, out _, out _, out var shop)) DailyRestock.Start(world, shop!);
+
+        BuildView(world, w);
+        w.Open = true;
+        w.HoldsCustomer = true;
     }
 
     /// <summary>
-    /// Whether the select names a character it can select (a living player character of a squad that is not independent, as
-    /// <see cref="PlayerSystem"/>'s), which ends the hold on the customer (a click on its portrait too, though it was selected already).
+    /// Whether the select names a character the seat can select (a living player character of a squad that is not independent, as
+    /// <see cref="PlayerSystem"/>'s, and of the seat's faction), which ends the hold on the customer (a click on its portrait too, though it was
+    /// selected already).
     /// </summary>
-    static bool SelectsPlayerCharacter(World world, SelectCommand select) => select.Characters.Any(id => Selectable(world, id));
+    static bool SelectsPlayerCharacter(World world, PlayerSeat seat, SelectCommand select) =>
+        select.Characters.Any(id => Selectable(world, id) && (seat.Id == 0 || seat.MayOrder(world.Characters, id)));
 
     /// <summary>
     /// Whether <paramref name="id"/> is a living player character of a squad that is not independent.
@@ -523,24 +614,25 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
         && !world.Squads.IsIndependent(cold.SquadId);
 
     /// <summary>
-    /// The open trade passes to another selected character of the player's within <see cref="TradeSettings.PassRange"/> of the trader when its
+    /// The open trade passes to another selected character of the seat's within <see cref="TradeSettings.PassRange"/> of the trader when its
     /// customer is no longer selected (the original buys into the window the stock is dropped on, <c>FUN_140712490</c>, <b>Observed</b>); farther the
-    /// customer stays. A selection made before the trade opened does not count (<see cref="_holdsCustomer"/>). False when it stays while not
-    /// selected.
+    /// customer stays. A selection made before the trade opened does not count (<see cref="TradeWindow.HoldsCustomer"/>). False when it stays while
+    /// not selected.
     /// </summary>
-    bool FollowSelection(World world)
+    bool FollowSelection(World world, TradeWindow w)
     {
-        if (_holdsCustomer) return true;
+        if (w.HoldsCustomer) return true;
 
-        var selection = world.Player.Selection;
-        if (selection.Count == 0 || selection.Contains(_customer) || !world.Characters.TryResolveNext(_trader, out int t))
+        var selection = w.Seat.Selection;
+        if (selection.Count == 0 || selection.Contains(w.Customer) || !world.Characters.TryResolveNext(w.Trader, out int t))
             return true;
 
         foreach (var id in selection)
         {
-            if (world.Characters.TryResolveNext(id, out int c) && Trades(world.Characters.Cold(c)) && InReach(world, c, t, Settings.PassRange))
+            if (world.Characters.TryResolveNext(id, out int c) && Trades(world, w, world.Characters.Cold(c))
+                && InReach(world, c, t, Settings.PassRange))
             {
-                _customer = id;
+                w.Customer = id;
                 return true;
             }
         }
@@ -552,33 +644,38 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// Whether a buy or sell goes ahead: the trade passes to the character whose window it uses (<see cref="TradeWith"/>), or with none named follows
     /// the selection; when that character is out of reach nothing moves and "Out of trading range." is posted.
     /// </summary>
-    bool CustomerTrades(World world, CharacterId window)
+    bool CustomerTrades(World world, TradeWindow w, CharacterId window)
     {
-        if (!window.IsNone) return TradeWith(world, window);
-        if (FollowSelection(world)) return TradeWith(world, _customer);
+        if (!window.IsNone) return TradeWith(world, w, window);
+        if (FollowSelection(world, w)) return TradeWith(world, w, w.Customer);
 
-        world.Post("Out of trading range.");
+        world.Post(w.Seat.Faction, "Out of trading range.");
         return false;
     }
 
     /// <summary>
-    /// Passes the open trade to the player's character <paramref name="who"/> whose window the stock is dropped on or taken from (the customer's
-    /// own too), when within <see cref="TradeSettings.PassRange"/> of the trader; farther it posts "Out of trading range." (another who cannot
-    /// trade, not the player's, dead or without an inventory, is refused silently), as the original refuses such a move beyond the item limit
+    /// Passes the open trade of <paramref name="seat"/> to its character <paramref name="who"/> whose window the stock is dropped on or taken from
+    /// (the customer's own too), when within <see cref="TradeSettings.PassRange"/> of the trader; farther it posts "Out of trading range." (another
+    /// who cannot trade, not the seat's, dead or without an inventory, is refused silently), as the original refuses such a move beyond the item limit
     /// (<c>FUN_140712490</c>, docs/game/economy.md "Trading range").
     /// </summary>
-    internal bool TradeWith(World world, CharacterId who)
+    internal bool TradeWith(World world, PlayerSeat seat, CharacterId who) => TradeWith(world, WindowOf(world, seat), who);
+
+    /// <summary>
+    /// <see cref="TradeWith(World, PlayerSeat, CharacterId)"/> on the seat's session.
+    /// </summary>
+    bool TradeWith(World world, TradeWindow w, CharacterId who)
     {
-        if (!world.Characters.TryResolveNext(who, out int c) || !world.Characters.TryResolveNext(_trader, out int t)) return false;
-        if (who != _customer && (!Trades(world.Characters.Cold(c)) || SameSquad(world, c, t))) return false;
+        if (!world.Characters.TryResolveNext(who, out int c) || !world.Characters.TryResolveNext(w.Trader, out int t)) return false;
+        if (who != w.Customer && (!Trades(world, w, world.Characters.Cold(c)) || SameSquad(world, c, t))) return false;
 
         if (InReach(world, c, t, Settings.PassRange))
         {
-            _customer = who;
+            w.Customer = who;
             return true;
         }
 
-        world.Post("Out of trading range.");
+        world.Post(w.Seat.Faction, "Out of trading range.");
         return false;
     }
 
@@ -589,43 +686,67 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     static bool Trades(CharacterCold? c) => c is { IsPlayer: true, Inventory: not null, Medical: not { Dead: true } };
 
     /// <summary>
+    /// Whether the character can trade (<see cref="Trades(CharacterCold)"/>) for the seat of <paramref name="w"/>: one of the faction it plays.
+    /// </summary>
+    static bool Trades(World world, TradeWindow w, CharacterCold? c) => Trades(c) && OwnedBy(world, w, c);
+
+    /// <summary>
     /// Whether the characters in slots <paramref name="a"/> and <paramref name="b"/> are of one squad: a faction shop's own members never trade
     /// with it.
     /// </summary>
     static bool SameSquad(World world, int a, int b) => world.Characters.Cold(a)!.SquadId == world.Characters.Cold(b)!.SquadId;
 
     /// <summary>
-    /// Rebuilds the published view of the open trade.
+    /// Rebuilds the published view of the open trade: seat 0's only (the snapshot shows one).
     /// </summary>
-    internal void RefreshView(World world) =>
-        _view = _open && Resolve(world, out int ci, out int ti, out var shop) ? Publish(world, ci, ti, shop!) : null;
+    internal void RefreshView(World world)
+    {
+        foreach (var w in _windows)
+        {
+            w.View = w.Seat.Id == 0 && w.Open && Resolve(world, w, out int ci, out int ti, out var shop) ? Publish(world, w, ci, ti, shop!) : null;
+        }
+    }
 
     /// <inheritdoc/>
-    public TradeView? PublishTrade() => _view;
+    public TradeView? PublishTrade() => _windows.Count > 0 ? _windows[0].View : null;
 
-    /// <summary>
-    /// Ends the open trade with every inventory window (<see cref="World.CloseInventories"/>); a customer walking up to a trader goes on.
-    /// </summary>
-    internal void EndTrade(World world)
+    /// <inheritdoc/>
+    public TradeView? PublishTrade(World world, PlayerSeat seat)
     {
-        if (!_open) return;
+        if (seat.Id == 0) return PublishTrade();
+        if (seat.Id >= _windows.Count || _windows[seat.Id] is not { Open: true } w) return null;
 
-        WriteOpenView(world);
-        Close(world);
+        return Resolve(world, w, out int ci, out int ti, out var shop) ? Publish(world, w, ci, ti, shop!) : null;
     }
 
     /// <summary>
-    /// Closes the open trade: its session ends and the view goes.
+    /// Ends the open trade for <paramref name="seat"/> (<see cref="World.CloseInventories(PlayerSeat)"/>): its own session only.
     /// </summary>
-    void Close(World world)
+    internal void EndTrade(World world, PlayerSeat seat)
     {
-        _session.Active = false;
-        _session = new();
+        if (seat.Id < _windows.Count) EndTrade(world, _windows[seat.Id]);
+    }
 
-        _customer = _trader = CharacterId.None;
-        _open = false;
-        _holdsCustomer = false;
-        _view = null;
+    /// <summary>
+    /// Ends every seat's open trade (<see cref="World.CloseInventories()"/>); a customer walking up to a trader goes on.
+    /// </summary>
+    internal void EndTrade(World world)
+    {
+        foreach (var w in _windows)
+        {
+            EndTrade(world, w);
+        }
+    }
+
+    /// <summary>
+    /// Ends the open trade of one session with every inventory window: its view is written back, then it closes.
+    /// </summary>
+    void EndTrade(World world, TradeWindow w)
+    {
+        if (!w.Open) return;
+
+        WriteOpenView(world, w);
+        w.Close();
     }
 
     #endregion
@@ -705,7 +826,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
 
         if (squad.Shop is { } shop)
         {
-            if (world.Tick < shop.NextRestockTick || TemplateOf(squad.TemplateId) is not { } again) return;
+            if (!DailyRestock.Due(world, shop) || TemplateOf(squad.TemplateId) is not { } again) return;
 
             Refill(world, squad, shop, again);
         }
@@ -725,7 +846,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// <summary>
     /// Whether <paramref name="faction"/> is the player's (the world's or the data's).
     /// </summary>
-    bool PlayersFaction(World world, int faction) => faction >= 0 && (faction == world.Player.Faction || faction == _data.PlayerFaction);
+    internal bool PlayersFaction(World world, int faction) => faction >= 0 && (world.Players.Of(faction) is not null || faction == _data.PlayerFaction);
 
     /// <summary>
     /// Tracks the squads whose standing home building a player character is in or on, or left within
@@ -824,6 +945,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
 
         shop.Fills = old.Fills;
         shop.NextRestockTick = old.NextRestockTick;
+        shop.RestockWaits = old.RestockWaits;
         return shop;
     }
 
@@ -880,9 +1002,15 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
         squad.HomeBuilding is { } home ? Shop.ForBuilding(home, TermsOf(squad, template)) : new Shop { Terms = TermsOf(squad, template) };
 
     /// <summary>
-    /// Whether the open trade's trader is of <paramref name="squad"/>.
+    /// Whether the trader of any seat's trade is of <paramref name="squad"/>.
     /// </summary>
-    bool TradesWith(World world, Squad squad) => world.Characters.TryResolveNext(_trader, out int t) && world.Characters.Cold(t)!.SquadId == squad.Id;
+    bool TradesWith(World world, Squad squad) => _windows.Any(w => TradesWith(world, w, squad));
+
+    /// <summary>
+    /// Whether the trader of <paramref name="w"/> is of <paramref name="squad"/>.
+    /// </summary>
+    static bool TradesWith(World world, TradeWindow w, Squad squad) =>
+        world.Characters.TryResolveNext(w.Trader, out int t) && world.Characters.Cold(t)!.SquadId == squad.Id;
 
     /// <summary>
     /// The squad template <paramref name="id"/> names; null when it names none.
@@ -911,7 +1039,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// <summary>
     /// The FACTION record of faction <paramref name="faction"/>; null for none.
     /// </summary>
-    Data.GameRecord? FactionRecord(int faction) => (uint)faction < (uint)_data.Factions.Count ? _data.Db.Find(_data.Factions[faction].Id) : null;
+    Data.GameRecord? FactionRecord(int faction) => (uint)faction < (uint)_data.Factions.Count ? _data.Db.Find(_data.FactionRecord(faction).Id) : null;
 
     /// <summary>
     /// The home-filling template of <paramref name="id"/> (<see cref="HomeFill"/>), cached.
@@ -936,22 +1064,16 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// <summary>
     /// A housed squad with <c>vendors</c> that is no trader (a resident's <c>house contents</c>): the building filler fills its home's storage
     /// containers as a trader's (the squad factory <c>FUN_140583a10</c> tests <c>vendors</c>, not <c>is trader</c>, <b>Observed</b>), unlocking them;
-    /// the units are spread over them as the filler does (<see cref="HomeStock"/>) and what fits nowhere is lost. Engine choice: again every <c>vendors refresh time</c>
-    /// hours, but only while the containers hold nothing but unique items (a loaded save keeps what they hold); the purse is not touched.
+    /// the units are spread over them as the filler does (<see cref="HomeStock"/>) and what fits nowhere is lost. Once, when the squad is made or
+    /// remade (<see cref="Squad.HomeFilled"/>), with the specials: only a trader's platoon restocks on a timer, so an emptied home stays empty, and the
+    /// factory's fill clears the containers it uses (docs/game/economy.md "Building shops"). The purse is not touched.
     /// </summary>
     void FillHome(World world, Squad squad, SquadTemplate template, Meitou.Data.World.TownBuilding home)
     {
-        if (world.Tick < squad.NextHomeFillTick) return;
+        if (squad.HomeFilled) return;
 
-        // While the home's interior is shown the refill waits without moving its time, as the original's restock (FUN_1404ff5e0). The first fill,
-        // with the specials, is the squad factory's when the squad is made (FUN_140583a10): a squad a save gave back comes with its time at 1
-        // (SavedPopulation), having had it before that save.
-        bool first = squad.NextHomeFillTick == 0;
-        if (!first && squad.HomeInteriorShown) return;
-
-        squad.NextHomeFillTick = world.Tick + (long)(template.VendorsRefreshTime / BodySystem.HoursPerTick);
-        StockHome(world, home, template, new Trader(squad.Town, squad.Faction, template.BuyMult, template.BuysStolen, template.BuysIllegal),
-            (ulong)squad.Id, first);
+        var terms = new Trader(squad.Town, squad.Faction, template.BuyMult, template.BuysStolen, template.BuysIllegal);
+        squad.HomeFilled = StockHome(world, home, template, terms, (ulong)squad.Id, keepFilled: false);
     }
 
     /// <summary>
@@ -964,8 +1086,10 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     {
         if (!HoldsStock(template, FactionRecord(faction))) return;
 
+        var links = ShopFiller.VendorLinks(template, FactionRecord(faction));
         StockHome(world, home, template, new Trader(site, faction, template.BuyMult, template.BuysStolen, template.BuysIllegal),
-            Rng.StableHash(home.Key), true);
+            Rng.StableHash(home.Key), keepFilled: true,
+            placed: (usable, fill) => world.LootRecovery.RecordFill(_data.Db, home.Key, links, usable, fill));
     }
 
     /// <summary>
@@ -978,24 +1102,33 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// <summary>
     /// The building filler (<c>FUN_14095b210</c>, <b>Observed</b>) returns at once for a building that is another object's child: its location hand
     /// <c>+0x88</c> not null (set only from a parent), its parent <c>+0x238</c> set (a turret mounted on a building) or its door flag <c>+0x1a0</c>
-    /// (<c>DoorStuff</c>, made only for a parent building's door). A level-data home is none of these; a turret post is.
+    /// (<c>DoorStuff</c>, made only for a parent building's door). A level-data home is none of these; a turret post is. Every home fill is a first
+    /// fill, with the specials. <paramref name="keepFilled"/>: a home holding anything but unique items is left as it is (engine choice for
+    /// <see cref="StockEmptyHome"/>, which runs when a town is built); else the containers used are cleared but their unique items
+    /// (<see cref="PlaceFill"/>). False, nothing done, while a stock container of the home is not registered yet (the fill is tried again).
+    /// <paramref name="placed"/> is told the containers used and the fill once it is placed. <paramref name="specials"/> false leaves the
+    /// template's special items out (a later fill of the server's loot respawn, <see cref="RefillHomes"/>).
     /// </summary>
-    void StockHome(World world, Meitou.Data.World.TownBuilding home, SquadTemplate template, Trader terms, ulong key, bool first)
+    bool StockHome(World world, Meitou.Data.World.TownBuilding home, SquadTemplate template, Trader terms, ulong key, bool keepFilled,
+        Action<List<StockBox>, ShopFill>? placed = null, bool specials = true)
     {
-        if (home.Turret is not null) return;
+        if (home.Turret is not null) return true;
 
-        var boxes = StockBoxes(world, home);
-        if (boxes.Count == 0 || boxes.Any(b => b.Grid.Items.Any(i => !i.Unique))) return;
-        if (Shop.ForBuilding(home, terms) is not { } merged) return;
+        var boxes = StockBoxes(world, home, out bool all);
+        if (!all) return false;
+        if (boxes.Count == 0 || keepFilled && boxes.Any(b => b.Grid.Items.Any(i => !i.Unique))) return true;
+        if (Shop.ForBuilding(home, terms) is not { } merged) return true;
 
         var usable = OpenBoxes(world, boxes, template, terms.Faction);
-        if (usable.Count == 0) return;
+        if (usable.Count == 0) return true;
 
         merged.Fills = (int)world.Tick;
-        var fill = ShopFiller.Roll(merged, template, Market(world), _data, world.VendorTables, world.Seed, key, specials: first);
+        var fill = ShopFiller.Roll(merged, template, Market(world), _data, world.VendorTables, world.Seed, key, specials);
         ReportFill(world, fill, -1);
         PlaceFill(world, usable, fill, terms, key, merged.Fills);
+        placed?.Invoke(usable, fill);
         LockFilled(usable);
+        return true;
     }
 
     /// <summary>
@@ -1023,21 +1156,28 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// <summary>
     /// The filler locks each container it used that holds something (<c>FUN_1409565e0</c>, #328).
     /// </summary>
-    static void LockFilled(List<StockBox> usable)
+    internal static void LockFilled(List<StockBox> usable)
     {
         foreach (var box in usable)
             if (box.Fixture?.Lock is { } l) l.Locked = box.Grid.Items.Count > 0;
     }
 
     /// <summary>
-    /// The home's stock containers (<see cref="Meitou.Data.World.TownFixture.HoldsShopStock"/>) with their records' storage rules.
+    /// The home's stock containers (<see cref="Meitou.Data.World.TownFixture.HoldsShopStock"/>) with their records' storage rules;
+    /// <paramref name="all"/> false when some are not registered.
     /// </summary>
-    List<StockBox> StockBoxes(World world, Meitou.Data.World.TownBuilding home)
+    internal List<StockBox> StockBoxes(World world, Meitou.Data.World.TownBuilding home, out bool all)
     {
         var boxes = new List<StockBox>();
+        all = true;
 
         foreach (var f in home.Fixtures)
-            if (f.HoldsShopStock && world.Fixtures.Find(f.Id) is { Contents: not null } box) boxes.Add(BoxOf(box));
+        {
+            if (!f.HoldsShopStock) continue;
+
+            if (world.Fixtures.Find(f.Id) is { Contents: not null } box) boxes.Add(BoxOf(box));
+            else all = false;
+        }
 
         return boxes;
     }
@@ -1089,15 +1229,16 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
 
     /// <summary>
     /// Fills the shop again (the specials on its first fill), sets the squad's purse unless the fill made no unit, fills a building shop's
-    /// containers (<see cref="RefillBuilding"/>), and sets the next restock tick. A building shop none of whose containers is registered waits: the
-    /// original's filler returns while the building or its interior is missing and is called again (docs/game/economy.md "Building shops").
+    /// containers (<see cref="RefillBuilding"/>), and sets the next restock (<see cref="DailyRestock.Schedule"/>). A building shop none of whose
+    /// containers is registered waits: the original's filler returns while the building or its interior is missing and is called again
+    /// (docs/game/economy.md "Building shops").
     /// </summary>
     void Refill(World world, Squad squad, Shop shop, SquadTemplate template)
     {
         bool done = shop.Building is not null ? RefillBuilding(world, squad, shop, template) : RefillSquad(world, squad, shop, template);
         if (!done) return;
 
-        shop.NextRestockTick = world.Tick + (long)(template.VendorsRefreshTime / BodySystem.HoursPerTick);
+        DailyRestock.Schedule(world, shop, template, PlayersSquad(world, squad), Shows(world, shop));
     }
 
     /// <summary>
@@ -1106,10 +1247,11 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// </summary>
     bool RefillSquad(World world, Squad squad, Shop shop, SquadTemplate template)
     {
-        if (shop.View.Live && world.Player.Held?.From.Holder == ItemHolder.Stock) return false;
+        if (shop.View.Live && StockHeld(world)) return false;
 
         var fill = ShopFiller.Roll(shop, template, Market(world), _data, world.VendorTables, world.Seed, (ulong)squad.Id, specials: shop.Fills == 0);
         ReportFill(world, fill, squad.Id);
+        world.LootRecovery.NoteCleared(shop.Stock);
         var purse = ShopFiller.StockSquad(shop, fill, Market(world));
 
         // A faction shop's purse holds only what trades and its mod put in (Meitou: no fill makes money for the player's faction), and the money
@@ -1130,7 +1272,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     bool RefillBuilding(World world, Squad squad, Shop shop, SquadTemplate template)
     {
         // Not while an item lifted from the window is held (it goes back to the grid it came from), nor before a save's goods are handed over.
-        bool held = shop.View.Live && world.Player.Held?.From.Holder == ItemHolder.Stock;
+        bool held = shop.View.Live && StockHeld(world);
         var boxes = BoxesOf(world, shop, out _);
         if (squad.HomeBuilding is null || boxes.Count == 0 || held || shop.View.Pending) return false;
 
@@ -1140,7 +1282,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
 
         var usable = OpenBoxes(world, boxes, template, shop.Terms.Faction);
         bool clearAll = world.ShopRestockClearFix && shop.Fills > 0;
-        if (clearAll) ClearBoxes(boxes);
+        if (clearAll) ClearBoxes(world, boxes);
         if (usable.Count == 0)
         {
             if (clearAll) ReopenView(world, shop);
@@ -1160,9 +1302,13 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// <summary>
     /// Removes every non-unique item from each container in <paramref name="boxes"/> (<c>FUN_14074a5b0</c>).
     /// </summary>
-    static void ClearBoxes(List<StockBox> boxes)
+    static void ClearBoxes(World world, List<StockBox> boxes)
     {
-        foreach (var box in boxes) box.Grid.Items.RemoveAll(i => !i.Unique);
+        foreach (var box in boxes)
+        {
+            world.LootRecovery.NoteCleared(box.Grid);
+            box.Grid.Items.RemoveAll(i => !i.Unique);
+        }
     }
 
     /// <summary>
@@ -1174,7 +1320,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// </summary>
     long? PlaceFill(World world, List<StockBox> usable, ShopFill fill, Trader terms, ulong key, int fills)
     {
-        ClearBoxes(usable);
+        ClearBoxes(world, usable);
 
         var rng = new RandomStream(world.Seed, Rng.Mix(key ^ SpreadSalt ^ ((ulong)fills << 40)), RngPurpose.Trade);
         foreach (var special in fill.Specials) HomeStock.PlaceShuffled(usable, special, ref rng);
@@ -1192,6 +1338,134 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
 
     #endregion
 
+    #region Home refills (Meitou only)
+
+    /// <summary>
+    /// The server's unique respawn (<see cref="World.UniqueRespawnHours"/>): a town's unique items gone from its containers are put back.
+    /// </summary>
+    readonly UniqueRespawn _uniques;
+
+    /// <summary>
+    /// The towns' buildings by key with their town's site, listed again at each <see cref="RefillHomes"/> pass with a clock running (a town's
+    /// override replaces its buildings).
+    /// </summary>
+    readonly Dictionary<string, (Meitou.Data.World.TownBuilding Building, int Site)> _refillHomes = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The server's loot respawn for homes (<see cref="World.LootRespawnHours"/>, <see cref="HomeRefill"/>; docs/simulation.md "Loot respawn"):
+    /// each building whose clock runs is looked at (<see cref="StepRefill"/>); one that is filled again, or never will be, ends its clock.
+    /// </summary>
+    void RefillHomes(World world)
+    {
+        if (world.LootRespawnHours <= 0) return;
+
+        var running = world.HomeRefill.Running(world);
+        if (running.Count == 0) return;
+
+        ListRefillHomes();
+        foreach (string key in running)
+        {
+            if (world.HomeRefill.DueAt(world, key) is { } due && StepRefill(world, key, due)) world.HomeRefill.End(key);
+        }
+    }
+
+    /// <summary>
+    /// One building's clock; true when it ends. A building the data no longer has ends once due. One whose containers are all registered and
+    /// that is never filled (<see cref="RefillTemplate"/>) ends at once, so its containers promise no refill. Else its containers are marked with
+    /// the hour its stock comes again (<see cref="MarkRefill"/>, what a player reads off the container) and, once that hour has come, it is
+    /// filled again (<see cref="RefillHome"/>) unless it has to wait.
+    /// </summary>
+    bool StepRefill(World world, string key, double due)
+    {
+        if (!_refillHomes.TryGetValue(key, out var home)) return world.GameHours >= due;
+
+        var boxes = StockBoxes(world, home.Building, out bool all);
+        var template = all ? RefillTemplate(world, home.Building, boxes) : null;
+        bool never = all && template is null;
+        MarkRefill(world, home.Building, never ? 0 : (float)due);
+        if (never) return true;
+        if (template is null || world.GameHours < due || !RefillHome(world, home.Building, home.Site, boxes, template)) return false;
+
+        MarkRefill(world, home.Building, 0);
+        return true;
+    }
+
+    /// <summary>
+    /// Lists every town's buildings into <see cref="_refillHomes"/>.
+    /// </summary>
+    void ListRefillHomes()
+    {
+        _refillHomes.Clear();
+        foreach (var site in _data.Sites)
+        {
+            foreach (var b in site.Buildings) _refillHomes[b.Key] = (b, site.Index);
+        }
+    }
+
+    /// <summary>
+    /// Sets the hour the building's stock comes again on each of its registered containers (<see cref="Locks.Fixture.RefillDue"/>; 0: none).
+    /// </summary>
+    static void MarkRefill(World world, Meitou.Data.World.TownBuilding home, float due)
+    {
+        foreach (var f in home.Fixtures)
+        {
+            if (world.Fixtures.Find(f.Id) is { Contents: not null } box) box.RefillDue = due;
+        }
+    }
+
+    /// <summary>
+    /// Fills a due home again; false while it waits: a player character is in or on the building, a player has one of its containers open, or a
+    /// squad trades from its containers. Every stock container is emptied of all but its unique items, whatever a player left there, and the
+    /// template's vendor lists are rolled and spread again as a home's first fill is (<see cref="StockHome"/>), without its special items, for the
+    /// faction owning the containers and with no squad needed: a home whose residents are dead fills too.
+    /// </summary>
+    bool RefillHome(World world, Meitou.Data.World.TownBuilding home, int site, List<StockBox> boxes, SquadTemplate template)
+    {
+        if (PlayerAt(world, home.Key) || world.Squads.All.Any(s => s.Shop?.Building == home.Key)) return false;
+
+        ClearBoxes(world, boxes);
+        int faction = boxes[0].Fixture!.Owner;
+        var terms = new Trader(site, faction, template.BuyMult, template.BuysStolen, template.BuysIllegal);
+        return StockHome(world, home, template, terms, Rng.StableHash(home.Key), keepFilled: false, specials: false);
+    }
+
+    /// <summary>
+    /// The template a home is filled again from: the one the building carries (<see cref="Locks.FixtureRegistry.ResidentsTemplate"/>) when it
+    /// fills a home (<see cref="HomeTemplateOf"/>, so no trader's shop, which restocks itself) and stocks something for the faction owning its
+    /// stock containers <paramref name="boxes"/>; null for a building with no stock container, a human faction's, a bought or ruined one, and
+    /// one with nothing to stock.
+    /// </summary>
+    SquadTemplate? RefillTemplate(World world, Meitou.Data.World.TownBuilding home, List<StockBox> boxes)
+    {
+        if (boxes.Count == 0 || boxes[0].Fixture is not { } first || PlayersFaction(world, first.Owner)) return null;
+        if (world.Fixtures.IsEmptied(home.Key) || world.Fixtures.IsDestroyed(home)) return null;
+
+        return HomeTemplateOf(world.Fixtures.ResidentsTemplate(home)) is { } template && HoldsStock(template, FactionRecord(first.Owner))
+            ? template
+            : null;
+    }
+
+    /// <summary>
+    /// Whether a player is at <paramref name="building"/>: a player character stands in or on it, or a player's window is open on one of its
+    /// containers. Nothing is put into its containers meanwhile (<see cref="RefillHome"/>, <see cref="UniqueRespawn"/>).
+    /// </summary>
+    internal bool PlayerAt(World world, string building) => _playerBuildings.Contains(building) || ContainerOpenIn(world, building);
+
+    /// <summary>
+    /// Whether a player's window is open on a container of <paramref name="building"/>.
+    /// </summary>
+    static bool ContainerOpenIn(World world, string building)
+    {
+        foreach (var seat in world.Players.Seats)
+        {
+            if (seat.OpenContainer is { } id && world.Fixtures.Find(id)?.Building == building) return true;
+        }
+
+        return false;
+    }
+
+    #endregion
+
     #region Shopkeepers of the player's faction (Meitou only)
 
     /// <summary>
@@ -1199,17 +1473,45 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// code mod gave it one, the player does not lead it (<see cref="Squad.Independent"/>) and it keeps its own purse (<see cref="Squad.OwnPurse"/>),
     /// so what the player pays and is paid stays the faction's (docs/modding.md "Shopkeepers of the player's faction").
     /// </summary>
-    public static bool FactionShopOpen(World world, Squad squad) =>
-        squad is { Shop: not null, Independent: true, OwnPurse: true, Dead: false } && squad.Faction >= 0 && squad.Faction == world.Player.Faction;
+    public static bool FactionShopOpen(World world, Squad squad) => FactionShopOpen(squad, world.Players.Seats[0].Faction);
+
+    /// <summary>
+    /// <see cref="FactionShopOpen(World, Squad)"/> for the faction <paramref name="played"/> (a seat's own, in a trade).
+    /// </summary>
+    static bool FactionShopOpen(Squad squad, PlayerFaction played) => IsShopOpen(squad) && squad.Faction == played.Index;
 
     /// <summary>
     /// Whether the character in <paramref name="slot"/> offers Trade as a shopkeeper of the player's faction: a player character, alive, not held in
     /// a cage, not asleep and not fighting (a trade would not open, <see cref="CanOpen"/>), in a squad whose shop is open to the player
     /// (<see cref="FactionShopOpen"/>). Every such member offers it.
     /// </summary>
-    public static bool KeepsFactionShop(World world, int slot) =>
-        world.Characters.Cold(slot) is { IsPlayer: true, IsImprisoned: false, InCombat: false, SquadId: >= 0, Medical: not { Dead: true } } cold
-        && !Carrying.CarrySystem.Asleep(world.Characters, slot) && world.Squads.Find(cold.SquadId) is { } squad && FactionShopOpen(world, squad);
+    public static bool KeepsFactionShop(World world, int slot) => KeepsFactionShop(world, slot, world.Players.Seats[0].Faction);
+
+    /// <summary>
+    /// <see cref="KeepsFactionShop(World, int)"/> for the shops open to <paramref name="played"/> (a seat's faction).
+    /// </summary>
+    public static bool KeepsFactionShop(World world, int slot, PlayerFaction played) =>
+        FactionShopOf(world, slot) is >= 0 and var shop && shop == played.Index;
+
+    /// <summary>
+    /// The faction whose players the character in <paramref name="slot"/> keeps a faction shop for
+    /// (<see cref="KeepsFactionShop(World, int, PlayerFaction)"/> is true for that faction only); -1 when it keeps none.
+    /// </summary>
+    public static int FactionShopOf(World world, int slot)
+    {
+        var table = world.Characters;
+        if (table.Cold(slot) is not { IsPlayer: true, IsImprisoned: false, InCombat: false, SquadId: >= 0, Medical: not { Dead: true } } cold)
+            return -1;
+
+        if (Carrying.CarrySystem.Asleep(table, slot) || world.Squads.Find(cold.SquadId) is not { } squad) return -1;
+
+        return IsShopOpen(squad) ? squad.Faction : -1;
+    }
+
+    /// <summary>
+    /// Whether a squad keeps a faction shop open to its own faction's players (<see cref="FactionShopOpen(World, Squad)"/>'s test, whoever plays).
+    /// </summary>
+    static bool IsShopOpen(Squad squad) => squad is { Shop: not null, Independent: true, OwnPurse: true, Dead: false } && squad.Faction >= 0;
 
     /// <summary>
     /// Gives a squad of the player's faction a shop or ends it (<see cref="SetSquadShop"/>), noting the mod that set it; another mod's shop is left
@@ -1217,9 +1519,9 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// shop is a squad shop with the template's terms (none: of no template), first filled when that template is a trader's with vendor lists, and
     /// the squad gets its own purse when it has none. A shop it already has keeps its template and stock; only a new owner is noted.
     /// </summary>
-    void SetShop(World world, SetSquadShop command)
+    void SetShop(World world, PlayerSeat seat, SetSquadShop command)
     {
-        if (world.Squads.Find(command.Squad) is not { Dead: false } squad || squad.Faction < 0 || squad.Faction != world.Player.Faction) return;
+        if (world.Squads.Find(command.Squad) is not { Dead: false } squad || squad.Faction < 0 || squad.Faction != seat.Faction.Index) return;
         if (!Factions.SquadManagement.MayChange(squad.ShopOwner, command.Owner)) return;
 
         if (!command.On)
@@ -1267,7 +1569,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
         if (squad.Shop is not { } shop) return;
 
         SettleView(world, shop);
-        if (world.Tick < shop.NextRestockTick || squad.ShopTemplate is not { } id || TemplateOf(id) is not { } template || !Living(world, squad))
+        if (!DailyRestock.Due(world, shop) || squad.ShopTemplate is not { } id || TemplateOf(id) is not { } template || !Living(world, squad))
             return;
 
         Refill(world, squad, shop, template);
@@ -1281,14 +1583,28 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     {
         if (squad.Shop is { } shop)
         {
-            if (Shows(world, shop) && world.Player.Held?.From.Holder == ItemHolder.Stock) world.SystemOf<PlayerSystem>()?.ReturnHeldItem(world);
+            ReturnStockHeld(world, shop);
             SettleView(world, shop);
         }
 
-        if (TradesWith(world, squad)) EndTrade(world);
+        foreach (var w in _windows.Where(w => TradesWith(world, w, squad)))
+        {
+            EndTrade(world, w);
+        }
 
         int dropped = GiveBack(world, squad);
-        if (dropped > 0) world.Post(Loc.Tr("{1} item stack(s) of a closed shop were left on the ground.", dropped));
+        if (dropped > 0) world.PostAbout(squad.Faction, Loc.Tr("{1} item stack(s) of a closed shop were left on the ground.", dropped));
+    }
+
+    /// <summary>
+    /// Puts the item each seat holds from <paramref name="shop"/>'s window back into it.
+    /// </summary>
+    void ReturnStockHeld(World world, Shop shop)
+    {
+        foreach (var w in _windows)
+        {
+            if (Shows(world, w, shop) && w.Seat.Held?.From.Holder == ItemHolder.Stock) world.SystemOf<PlayerSystem>()?.ReturnHeldItem(world, w.Seat);
+        }
     }
 
     /// <summary>
@@ -1391,20 +1707,31 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// <summary>
     /// The trade window opens: the shop's grid is built from its goods (a building shop's containers, a squad shop's stock).
     /// </summary>
-    void BuildView(World world)
+    void BuildView(World world, TradeWindow w)
     {
-        if (!Resolve(world, out _, out _, out var shop) || shop is null) return;
+        if (!Resolve(world, w, out _, out _, out var shop) || shop is null) return;
 
         SettleView(world, shop);
         if (!shop.View.Pending) shop.View.Build(world, shop, BoxesOf(world, shop, out _));
     }
 
     /// <summary>
-    /// What the open trade changed in the shop's grid goes to its goods.
+    /// What every open trade changed in its shop's grid goes to its goods.
     /// </summary>
-    void WriteOpenView(World world)
+    void WriteOpenViews(World world)
     {
-        if (_open && Resolve(world, out _, out _, out var shop)) SettleView(world, shop!);
+        foreach (var w in _windows)
+        {
+            WriteOpenView(world, w);
+        }
+    }
+
+    /// <summary>
+    /// What the open trade of one session changed in the shop's grid goes to its goods.
+    /// </summary>
+    void WriteOpenView(World world, TradeWindow w)
+    {
+        if (w.Open && Resolve(world, w, out _, out _, out var shop)) SettleView(world, shop!);
     }
 
     /// <summary>
@@ -1419,7 +1746,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
         if (!all && shop.View.Pending) return;
 
         shop.View.Write(shop, boxes);
-        if (!Shows(world, shop) && world.Player.Held?.From.Holder != ItemHolder.Stock) shop.View.Drop(shop);
+        if (!Shows(world, shop) && !StockHeld(world)) shop.View.Drop(shop);
     }
 
     /// <summary>
@@ -1432,21 +1759,32 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     }
 
     /// <summary>
-    /// Whether the open trade window shows <paramref name="shop"/>.
+    /// Whether an open trade window of any seat shows <paramref name="shop"/>.
     /// </summary>
-    bool Shows(World world, Shop shop) => _open && Resolve(world, out _, out _, out var open) && ReferenceEquals(open, shop);
+    bool Shows(World world, Shop shop) => _windows.Any(w => Shows(world, w, shop));
+
+    /// <summary>
+    /// Whether the open trade window of <paramref name="w"/> shows <paramref name="shop"/>.
+    /// </summary>
+    bool Shows(World world, TradeWindow w, Shop shop) =>
+        w.Open && Resolve(world, w, out _, out _, out var open) && ReferenceEquals(open, shop);
+
+    /// <summary>
+    /// Whether any seat holds an item lifted from a stock (it goes back to the window it came from).
+    /// </summary>
+    static bool StockHeld(World world) => world.Players.Seats.Any(seat => seat.Held?.From.Holder == ItemHolder.Stock);
 
     #endregion
 
     #region Trading parties
 
     /// <summary>
-    /// The open trade's parties and the trader's shop; false when they cannot trade or the trader keeps no shop.
+    /// The window's parties and the trader's shop; false when they cannot trade or the trader keeps no shop.
     /// </summary>
-    bool Resolve(World world, out int c, out int t, out Shop? shop)
+    bool Resolve(World world, TradeWindow w, out int c, out int t, out Shop? shop)
     {
         shop = null;
-        if (!Parties(world, out c, out t)) return false;
+        if (!Parties(world, w, out c, out t)) return false;
 
         shop = ShopOf(world, world.Characters.Cold(t)!);
         return shop is not null;
@@ -1458,31 +1796,33 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// its squad. An open trade needs nothing more: the original closes it for no distance, fight, knock-out or cage of either party
     /// (docs/game/economy.md "Trading range"). Opening one needs <see cref="CanOpen"/>.
     /// </summary>
-    bool Parties(World world, out int c, out int t)
+    bool Parties(World world, TradeWindow w, out int c, out int t)
     {
         var table = world.Characters;
         t = -1;
-        if (!table.TryResolveNext(_customer, out c) || !table.TryResolveNext(_trader, out t)) return false;
+        if (!table.TryResolveNext(w.Customer, out c) || !table.TryResolveNext(w.Trader, out t)) return false;
 
         var cc = table.Cold(c)!;
         if (!cc.IsPlayer || cc.Inventory is null) return false;
 
         var tc = table.Cold(t)!;
-        if (tc.IsPlayer && (tc.SquadId == cc.SquadId || world.Squads.Find(tc.SquadId) is not { } own || !FactionShopOpen(world, own)))
+        if (tc.IsPlayer && (tc.SquadId == cc.SquadId || world.Squads.Find(tc.SquadId) is not { } own || !FactionShopOpen(own, PurseOf(world, w, cc))))
             return false;
 
-        return _open || CanOpen(table, cc, t);
+        return w.Open || CanOpen(table, cc, t);
     }
 
     /// <summary>
     /// Whether a trade may open: the customer alive and awake; the trader up, not asleep (a sleeper answers no Talk,
-    /// <see cref="Dialogue.DialogueSystem.SleepsThrough"/>), not held in a cage (engine choice, #641), not fighting nor an enemy.
+    /// <see cref="Dialogue.DialogueSystem.SleepsThrough"/>), not held in a cage (engine choice, #641), not fighting nor an enemy, and no vendor the
+    /// server's vendor respawn replaced (<see cref="CharacterCold.FormerVendor"/>).
     /// </summary>
     bool CanOpen(CharacterTable table, CharacterCold cc, int t)
     {
         var tc = table.Cold(t)!;
         if (cc.Medical is { Dead: true } or { Incapacitated: true }) return false;
-        if (tc.Medical is { Incapacitated: true } || tc.InCombat || tc.IsImprisoned || Carrying.CarrySystem.Asleep(table, t)) return false;
+        if (tc.Medical is { Incapacitated: true } || tc.InCombat || tc.IsImprisoned || tc.FormerVendor || Carrying.CarrySystem.Asleep(table, t))
+            return false;
 
         return !AggroSystem.IsEnemy(_data.Relations, cc.Faction, tc.Faction);
     }
@@ -1519,14 +1859,15 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     HeldDeal? _heldDeal;
 
     /// <summary>
-    /// The open trade's stock and its customer while the trade's windows show; null when no trade is open.
+    /// The open trade's stock and its customer while the trade's windows show; null when no trade is open or it is not <paramref name="seat"/>'s.
     /// </summary>
-    internal Inventory? OpenStock(World world, out CharacterId buyer)
+    internal Inventory? OpenStock(World world, PlayerSeat seat, out CharacterId buyer)
     {
         buyer = CharacterId.None;
-        if (!_open || !Resolve(world, out _, out _, out var shop)) return null;
+        var w = WindowOf(world, seat);
+        if (!w.Open || !Resolve(world, w, out _, out _, out var shop)) return null;
 
-        buyer = _customer;
+        buyer = w.Customer;
         return shop!.Window;
     }
 
@@ -1534,15 +1875,16 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// How many of <paramref name="units"/> of a held item the payer can afford (the drop caps the quantity so, <c>FUN_140715560</c>); none: "You
     /// can't afford that." or "The shopkeeper can't afford that.".
     /// </summary>
-    internal int AffordHeld(World world, ItemInstance item, int units, bool sell)
+    internal int AffordHeld(World world, PlayerSeat seat, ItemInstance item, int units, bool sell)
     {
-        if (!Resolve(world, out int c, out int t, out var shop)) return 0;
+        var w = WindowOf(world, seat);
+        if (!Resolve(world, w, out int c, out int t, out var shop)) return 0;
 
         var squad = world.Squads.Find(world.Characters.Cold(t)!.SquadId)!;
-        int n = Affordable(world, Market(world), item, Math.Clamp(units, 0, item.Quantity), sell, shop!.Terms,
+        int n = Affordable(world, w, Market(world), item, Math.Clamp(units, 0, item.Quantity), sell, shop!.Terms,
             sell ? world.Characters.Cold(c)!.Faction : squad.Faction,
-            sell ? squad.Money : world.Player.Money);
-        if (n == 0) world.Post(sell ? "The shopkeeper can't afford that." : "You can't afford that.");
+            sell ? squad.Money : PurseOf(world, w, world.Characters.Cold(c)).Money);
+        if (n == 0) world.Post(w.Seat.Faction, sell ? "The shopkeeper can't afford that." : "You can't afford that.");
 
         return n;
     }
@@ -1551,25 +1893,26 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// A held stolen item put on the stock of a shop that is no fence: the fence roll (8.4); caught, "Got caught selling stolen item." and the
     /// pending Fencing crime (true).
     /// </summary>
-    internal bool CaughtSelling(World world, ItemInstance item)
+    internal bool CaughtSelling(World world, PlayerSeat seat, ItemInstance item)
     {
-        if (!Resolve(world, out int c, out int t, out var shop)) return false;
+        var w = WindowOf(world, seat);
+        if (!Resolve(world, w, out int c, out int t, out var shop)) return false;
 
         var squad = world.Squads.Find(world.Characters.Cold(t)!.SquadId)!;
 
         if (!item.IsStolenFor(world.Characters.Cold(c)!.Faction, _data) || !Fences(item, squad, shop!.Terms)
             || !Caught(world, c, t, item, squad, shop.Terms))
         {
-            return Smuggling(world, c, item, shop!.Terms);
+            return Smuggling(world, w, c, item, shop!.Terms);
         }
 
-        world.Post("Got caught selling stolen item.");
-        world.CloseInventories();   // result 9 closes every inventory window (FUN_140715560)
+        world.Post(w.Seat.Faction, "Got caught selling stolen item.");
+        world.CloseInventories(w.Seat);   // result 9 closes every inventory window (FUN_140715560)
 
         if (Crimes is { } crimes
-            && crimes.SetPending(world, c, Crime.CrimeCode.Fencing, squad.Faction, _trader, Crime.CrimeSystem.MinTimer, viaWrapper: true))
+            && crimes.SetPending(world, c, Crime.CrimeCode.Fencing, squad.Faction, w.Trader, Crime.CrimeSystem.MinTimer, viaWrapper: true))
         {
-            crimes.Book(world, c, squad.Faction, _trader);
+            crimes.Book(world, c, squad.Faction, w.Trader);
         }
 
         return true;
@@ -1582,21 +1925,21 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// </summary>
     bool IsIllegal(World world, Market m, Trader terms, string record) =>
         !PlayersFaction(world, terms.Faction) && (uint)terms.Site < (uint)_data.SiteFactions.Count
-        && m.FactionCulture(_data.SiteFactions[terms.Site]) is { } culture && culture.Illegal.Contains(record);
+        && m.FactionCulture(_data.FactionOfSite(terms.Site)) is { } culture && culture.Illegal.Contains(record);
 
     /// <summary>
     /// The smuggling check of a sale (<c>FUN_140794e80</c>, <b>Observed</b>, run after the fence check): an item the culture of the trader's town's
     /// faction lists as illegal is refused by a trader that does not buy illegal goods, "Attempted smuggling!" (code 0xf), and the trader says
     /// THIEF_CAUGHT_STEALING_FROM_ME (8) at the seller unless it buys stolen goods. True when refused.
     /// </summary>
-    bool Smuggling(World world, int seller, ItemInstance item, Trader terms)
+    bool Smuggling(World world, TradeWindow w, int seller, ItemInstance item, Trader terms)
     {
         if (terms.BuysIllegal || !IsIllegal(world, Market(world), terms, item.Record)) return false;
 
-        world.Post("Attempted smuggling!");
-        world.CloseInventories();   // result 0xf closes every inventory window (FUN_140713d20, FUN_140715560)
+        world.Post(w.Seat.Faction, "Attempted smuggling!");
+        world.CloseInventories(w.Seat);   // result 0xf closes every inventory window (FUN_140713d20, FUN_140715560)
         if (!terms.BuysStolen)
-            world.Defer(new Dialogue.DialogueEvent(_trader, world.Characters.IdOf(seller), 8) { Tick = world.Tick + 1 });
+            world.Defer(new Dialogue.DialogueEvent(w.Trader, world.Characters.IdOf(seller), 8) { Tick = world.Tick + 1 });
 
         return true;
     }
@@ -1606,27 +1949,29 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// price goes from the buyer's purse to the seller's. Returns the moved units' receipt (null when this undid an earlier trade of this window).
     /// The caller places the item, then calls <see cref="ReportHeld"/>.
     /// </summary>
-    internal TradeReceipt? PayHeld(World world, ItemInstance item, int units, bool sell)
+    internal TradeReceipt? PayHeld(World world, PlayerSeat seat, ItemInstance item, int units, bool sell)
     {
         _heldDeal = null;
-        if (units <= 0 || !Resolve(world, out int c, out int t, out var shop)) return null;
+        var w = WindowOf(world, seat);
+        if (units <= 0 || !Resolve(world, w, out int c, out int t, out var shop)) return null;
 
         var cold = world.Characters.Cold(c)!;
         var squad = world.Squads.Find(world.Characters.Cold(t)!.SquadId)!;
         var m = Market(world);
         int holder = sell ? cold.Faction : squad.Faction;
-        var back = BuybackPart(item, units, sell);
-        var receipt = Receipt(world, m, item, units, sell, shop!.Terms, holder);
-        long price = Price(world, m, item, units, sell, shop.Terms, holder);
+        var back = BuybackPart(w, item, units, sell);
+        var receipt = Receipt(world, w, m, item, units, sell, shop!.Terms, holder);
+        long price = Price(world, w, m, item, units, sell, shop.Terms, holder);
 
+        var purse = PurseOf(world, w, cold);
         if (sell)
         {
             squad.Money -= price;
-            world.Player.Money += price;
+            purse.Money += price;
         }
         else
         {
-            world.Player.Money -= price;
+            purse.Money -= price;
             squad.Money += price;
         }
 
@@ -1663,52 +2008,78 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// <summary>
     /// Buys the units of the stock item into the customer's (or the receiving character's) inventory, as many as are affordable and fit.
     /// </summary>
-    void Buy(World world, BuyItem buy)
+    void Buy(World world, TradeWindow w, BuyItem buy)
     {
-        if (!Resolve(world, out int c, out int t, out var shop)) return;
+        if (!Resolve(world, w, out int c, out int t, out var shop)) return;
 
         var cold = world.Characters.Cold(c)!;
         var squad = world.Squads.Find(world.Characters.Cold(t)!.SquadId)!;
-        if (Find(shop!.Window, buy.Item) is not { } item) return;
+        if (Find(shop!.Window, buy.Item) is not { } item || BlueprintReading.Refuses(world, item, w.Seat.Faction)) return;
 
         if (item.Contents is { Items.Count: > 0 })
         {
-            world.Post(BagNotEmpty);
+            world.Post(w.Seat.Faction, BagNotEmpty);
             return;
         }
 
         var m = Market(world);
-        int units = Affordable(world, m, item, Math.Clamp(buy.Quantity, 1, item.Quantity), false, shop.Terms, squad.Faction, world.Player.Money);
+        long money = PurseOf(world, w, cold).Money;
+        int units = Affordable(world, w, m, item, Math.Clamp(buy.Quantity, 1, item.Quantity), false, shop.Terms, squad.Faction, money);
 
         if (units == 0)
         {
-            world.Post("You can't afford that.");
+            world.Post(w.Seat.Faction, "You can't afford that.");
             return;
         }
 
-        var back = BuybackPart(item, units, false);
-        var receipt = Receipt(world, m, item, units, false, shop.Terms, squad.Faction);
-        long price = Price(world, m, item, units, false, shop.Terms, squad.Faction);
+        var back = BuybackPart(w, item, units, false);
+        var receipt = Receipt(world, w, m, item, units, false, shop.Terms, squad.Faction);
+        long price = Price(world, w, m, item, units, false, shop.Terms, squad.Faction);
         var stock = shop.Window;
         int placed = PutInOrder(item, units, back.Units, receipt, (bought, n) => PutBought(buy, stock, item, bought, n, receipt, cold));
 
         if (placed == 0)
         {
-            world.Post("No room for that item.");
+            world.Post(w.Seat.Faction, "No room for that item.");
             return;
         }
 
         if (placed < units)
         {
-            price = Price(world, m, item, placed, false, shop.Terms, squad.Faction);
-            back = BuybackPart(item, placed, false);
+            price = Price(world, w, m, item, placed, false, shop.Terms, squad.Faction);
+            back = BuybackPart(w, item, placed, false);
         }
 
         if (item.Contents is null) Take(shop.Window, item, placed);
 
-        world.Player.Money -= price;
+        PurseOf(world, w, cold).Money -= price;
         squad.Money += price;
         ReportDeal(world, c, t, false, item.Record, placed, price, back);
+    }
+
+    /// <summary>
+    /// Learn in place from the open trade's stock (<see cref="BlueprintReading"/>): the customer's faction reads the blueprint where it lies and pays
+    /// its listed price for one unit to the shop, only when it learned something; one that cannot pay reads nothing.
+    /// </summary>
+    void ReadFromStock(World world, TradeWindow w, ReadBlueprint read)
+    {
+        if (!world.LearnInPlace || !Resolve(world, w, out int c, out int t, out var shop)) return;
+        if (Find(shop!.Window, read.Item) is not { } item) return;
+
+        var cold = world.Characters.Cold(c)!;
+        var squad = world.Squads.Find(world.Characters.Cold(t)!.SquadId)!;
+        var purse = PurseOf(world, w, cold);
+        long price = Price(world, w, Market(world), item, 1, false, shop.Terms, squad.Faction);
+        if (purse.Money < price)
+        {
+            world.Post(w.Seat.Faction, "You can't afford that.");
+            return;
+        }
+
+        if (!BlueprintReading.Learn(world, purse, item)) return;
+
+        purse.Money -= price;
+        squad.Money += price;
     }
 
     /// <summary>
@@ -1773,56 +2144,57 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// Sells the units of the customer's (or the giving character's) item to the shop, as many as the shop can afford, after the fence and
     /// smuggling tests.
     /// </summary>
-    void Sell(World world, SellItem sell)
+    void Sell(World world, TradeWindow w, SellItem sell)
     {
-        if (!Resolve(world, out int c, out int t, out var shop)) return;
+        if (!Resolve(world, w, out int c, out int t, out var shop)) return;
 
         var cold = world.Characters.Cold(c)!;
         var tc = world.Characters.Cold(t)!;
         var squad = world.Squads.Find(tc.SquadId)!;
         if (Find(cold.Inventory!, sell.Item) is not { } item || !InventoryCommands.IsMovableSection(item.Section))
             return;
+        if (BlueprintReading.Refuses(world, item, w.Seat.Faction)) return;
 
         if (item.LockedOn)
         {
-            world.Post("This item is locked in place and cannot be removed.");
+            world.Post(w.Seat.Faction, "This item is locked in place and cannot be removed.");
             return;
         }
 
         if (item.Contents is { Items.Count: > 0 })
         {
-            world.Post(BagNotEmpty);
+            world.Post(w.Seat.Faction, BagNotEmpty);
             return;
         }
 
         var m = Market(world);
-        int units = Affordable(world, m, item, Math.Clamp(sell.Quantity, 1, item.Quantity), true, shop!.Terms, cold.Faction, squad.Money);
+        int units = Affordable(world, w, m, item, Math.Clamp(sell.Quantity, 1, item.Quantity), true, shop!.Terms, cold.Faction, squad.Money);
 
         if (units == 0)
         {
-            world.Post("The shopkeeper can't afford that.");
+            world.Post(w.Seat.Faction, "The shopkeeper can't afford that.");
             return;
         }
 
         if (item.IsStolenFor(cold.Faction, _data) && Fences(item, squad, shop.Terms) && Caught(world, c, t, item, squad, shop.Terms))
         {
-            world.Post("Got caught selling stolen item.");
-            world.CloseInventories();   // result 9 closes every inventory window (FUN_140715560)
+            world.Post(w.Seat.Faction, "Got caught selling stolen item.");
+            world.CloseInventories(w.Seat);   // result 9 closes every inventory window (FUN_140715560)
 
             if (Crimes is { } crimes
-                && crimes.SetPending(world, c, Crime.CrimeCode.Fencing, squad.Faction, _trader, Crime.CrimeSystem.MinTimer, viaWrapper: true))
+                && crimes.SetPending(world, c, Crime.CrimeCode.Fencing, squad.Faction, w.Trader, Crime.CrimeSystem.MinTimer, viaWrapper: true))
             {
-                crimes.Book(world, c, squad.Faction, _trader);
+                crimes.Book(world, c, squad.Faction, w.Trader);
             }
 
             return;
         }
 
-        if (Smuggling(world, c, item, shop.Terms)) return;
+        if (Smuggling(world, w, c, item, shop.Terms)) return;
 
-        var back = BuybackPart(item, units, true);
-        var receipt = Receipt(world, m, item, units, true, shop.Terms, cold.Faction);
-        long price = Price(world, m, item, units, true, shop.Terms, cold.Faction);
+        var back = BuybackPart(w, item, units, true);
+        var receipt = Receipt(world, w, m, item, units, true, shop.Terms, cold.Faction);
+        long price = Price(world, w, m, item, units, true, shop.Terms, cold.Faction);
         bool equipped = InventoryCommands.IsEquipmentSection(item.Section);
         var window = shop.Window;
         int placed = item.Contents is not null
@@ -1831,23 +2203,24 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
 
         if (placed == 0)
         {
-            world.Post("No room for that item.");
+            world.Post(w.Seat.Faction, "No room for that item.");
             return;
         }
 
         if (item.Contents is not null) item.Buyback = receipt;
         if (placed < units)
         {
-            price = Price(world, m, item, placed, true, shop.Terms, cold.Faction);
-            back = BuybackPart(item, placed, true);
+            price = Price(world, w, m, item, placed, true, shop.Terms, cold.Faction);
+            back = BuybackPart(w, item, placed, true);
         }
 
         if (item.Contents is null) Take(cold.Inventory!, item, placed);
         if (equipped) _assembly.RefreshEquipment(cold);
 
         squad.Money -= price;
-        world.Player.Money += price;
+        PurseOf(world, w, cold).Money += price;
         ReportDeal(world, c, t, true, item.Record, placed, price, back);
+        world.LootRecovery.NoteSold(item);
     }
 
     /// <summary>
@@ -1933,7 +2306,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// The faction the shop's squad sits in regards another as its own (the game's <c>FUN_1406b2630</c>: the same faction, or a relation of 50 or
     /// more).
     /// </summary>
-    bool Allied(int a, int b) => a == b || _data.Relations.Contains(a) && _data.Relations.Contains(b) && _data.Relations.IsAlly(a, b);
+    bool Allied(int a, int b) => a == b || _data.Relations.Knows(a) && _data.Relations.Knows(b) && _data.Relations.IsAlly(a, b);
 
     /// <summary>
     /// The chance the trader (slot <paramref name="trader"/>) lets the seller's stolen item through (<c>FUN_140793490</c>, <b>Observed</b>): 1 for a
@@ -1965,7 +2338,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
         if (from != shopFaction && from >= 0)
         {
             if (!Fences(item, shopSquad, terms)
-                || _data.Relations.Factions[from].FundamentalType is FundamentalType.Bandit or FundamentalType.Adventurer)
+                || _data.Relations.Record(from).FundamentalType is FundamentalType.Bandit or FundamentalType.Adventurer)
                 return 1;
             if (!Allied(shopFaction, from) && home != AiSystem.TownAt(_data, world, table.Next[trader].Position))
                 return NeverCaught;
@@ -2001,10 +2374,10 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// How many of <paramref name="wanted"/> units the payer's <paramref name="money"/> covers (the trade window splits the stack to what is
     /// affordable).
     /// </summary>
-    int Affordable(World world, Market m, ItemInstance item, int wanted, bool sell, Trader terms, int holderFaction, long money)
+    int Affordable(World world, TradeWindow w, Market m, ItemInstance item, int wanted, bool sell, Trader terms, int holderFaction, long money)
     {
         for (int n = wanted; n > 0; n--)
-            if (Price(world, m, item, n, sell, terms, holderFaction) <= money) return n;
+            if (Price(world, w, m, item, n, sell, terms, holderFaction) <= money) return n;
 
         return 0;
     }
@@ -2035,21 +2408,22 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// <summary>
     /// Whether the item's receipt is of the open trade and the opposite direction (<paramref name="sell"/>): it trades back at its own coins.
     /// </summary>
-    bool IsBuyback(ItemInstance item, bool sell) => item.Buyback is { } r && ReferenceEquals(r.Session, _session) && r.Sell == sell;
+    bool IsBuyback(TradeWindow w, ItemInstance item, bool sell) => item.Buyback is { } r && ReferenceEquals(r.Session, w.Session) && r.Sell == sell;
 
     /// <summary>
     /// How many of the item's units trade back at their receipt's coins (<see cref="IsBuyback"/>): a stack's receipt covers only the units the open
     /// trade moved (<see cref="TradeReceipt"/>).
     /// </summary>
-    int BuybackUnits(ItemInstance item, bool sell) => IsBuyback(item, sell) ? Math.Min(item.Buyback!.Units, item.Quantity) : 0;
+    int BuybackUnits(TradeWindow w, ItemInstance item, bool sell) =>
+        IsBuyback(w, item, sell) ? Math.Min(item.Buyback!.Units, item.Quantity) : 0;
 
     /// <summary>
     /// The buy-back share of a deal of the item's first <paramref name="units"/> units (units leave a stack receipt first): its units and their
     /// receipt's coins.
     /// </summary>
-    (int Units, long Price) BuybackPart(ItemInstance item, int units, bool sell)
+    (int Units, long Price) BuybackPart(TradeWindow w, ItemInstance item, int units, bool sell)
     {
-        int back = Math.Min(units, BuybackUnits(item, sell));
+        int back = Math.Min(units, BuybackUnits(w, item, sell));
         return (back, back > 0 ? item.Buyback!.Price(back) : 0);
     }
 
@@ -2057,30 +2431,30 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// The price of <paramref name="units"/> units: the buy-back units' coins (<see cref="BuybackPart"/>), the rest at the market
     /// (<see cref="MarketPrice"/>).
     /// </summary>
-    long Price(World world, Market market, ItemInstance item, int units, bool sell, Trader terms, int holder)
+    long Price(World world, TradeWindow w, Market market, ItemInstance item, int units, bool sell, Trader terms, int holder)
     {
-        var back = BuybackPart(item, units, sell);
+        var back = BuybackPart(w, item, units, sell);
         if (back.Units == units) return back.Price;
 
-        return back.Price + MarketPrice(world, market, item, units - back.Units, sell, terms, holder);
+        return back.Price + MarketPrice(world, w, market, item, units - back.Units, sell, terms, holder);
     }
 
     /// <summary>
     /// The market's stack price of <paramref name="units"/> units as the price filters leave it (<see cref="ITradePriceFilter"/>).
     /// </summary>
-    long MarketPrice(World world, Market market, ItemInstance item, int units, bool sell, Trader terms, int holder) =>
-        Filtered(world, item, units, sell, market.StackPrice(item.WithQuantity(units), sell, terms, holder));
+    long MarketPrice(World world, TradeWindow w, Market market, ItemInstance item, int units, bool sell, Trader terms, int holder) =>
+        Filtered(world, w, item, units, sell, market.StackPrice(item.WithQuantity(units), sell, terms, holder));
 
     /// <summary>
     /// <paramref name="price"/> for <paramref name="units"/> units of <paramref name="item"/> after the price filters, as the open window's
     /// customer and the trader's squad trade it; the price itself without a filter.
     /// </summary>
-    long Filtered(World world, ItemInstance item, int units, bool sell, long price)
+    long Filtered(World world, TradeWindow w, ItemInstance item, int units, bool sell, long price)
     {
         if (!world.TradePriceFilters.Active) return price;
 
-        int shopSquad = world.Characters.TryResolveNext(_trader, out int t) ? world.Characters.Cold(t)?.SquadId ?? -1 : -1;
-        var deal = new TradeDeal(world.Tick, item.Record, units, sell, _customer, shopSquad) { Item = item };
+        int shopSquad = world.Characters.TryResolveNext(w.Trader, out int t) ? world.Characters.Cold(t)?.SquadId ?? -1 : -1;
+        var deal = new TradeDeal(world.Tick, item.Record, units, sell, w.Customer, shopSquad) { Item = item };
         return world.TradePriceFilters.Pass(world, deal, price);
     }
 
@@ -2088,9 +2462,9 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// The receipt of the units the deal pays the market for (those past its buy-back units, <see cref="BuybackPart"/>), each unit's share of their
     /// stack price; null when every unit is a buy-back.
     /// </summary>
-    TradeReceipt? Receipt(World world, Market market, ItemInstance item, int units, bool sell, Trader terms, int holder)
+    TradeReceipt? Receipt(World world, TradeWindow w, Market market, ItemInstance item, int units, bool sell, Trader terms, int holder)
     {
-        int fresh = units - BuybackPart(item, units, sell).Units;
+        int fresh = units - BuybackPart(w, item, units, sell).Units;
         if (fresh <= 0) return null;
 
         var coins = new long[fresh];
@@ -2098,12 +2472,12 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
 
         for (int n = 1; n <= fresh; n++)
         {
-            long total = MarketPrice(world, market, item, n, sell, terms, holder);
+            long total = MarketPrice(world, w, market, item, n, sell, terms, holder);
             coins[n - 1] = total - previous;
             previous = total;
         }
 
-        return new(_session, !sell, coins);
+        return new(w.Session, !sell, coins);
     }
 
     /// <summary>
@@ -2163,7 +2537,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// The open trade for the UI: the stock, and the goods of the customer and of every other player character who could take the trade over
     /// (<see cref="Sellers"/>), each priced for its seller, so any of their windows shows sell prices and asks before fencing.
     /// </summary>
-    TradeView Publish(World world, int c, int t, Shop shop)
+    TradeView Publish(World world, TradeWindow w, int c, int t, Shop shop)
     {
         var m = Market(world);
         var squad = world.Squads.Find(world.Characters.Cold(t)!.SquadId)!;
@@ -2171,14 +2545,14 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
         TradeItemView View(ItemInstance item, int index, bool sell, int seller)
         {
             int holder = sell ? world.Characters.Cold(seller)!.Faction : squad.Faction;
-            long value = Filtered(world, item, 1, false, m.UnitPrice(item, false, shop.Terms, holder));
-            long sellValue = Filtered(world, item, 1, true, m.UnitPrice(item, true, shop.Terms, holder));
-            bool buyback = IsBuyback(item, sell);
+            long value = Filtered(world, w, item, 1, false, m.UnitPrice(item, false, shop.Terms, holder));
+            long sellValue = Filtered(world, w, item, 1, true, m.UnitPrice(item, true, shop.Terms, holder));
+            bool buyback = IsBuyback(w, item, sell);
 
             if (buyback)
             {
-                if (sell) sellValue = Price(world, m, item, 1, true, shop.Terms, holder);
-                else value = Price(world, m, item, 1, false, shop.Terms, holder);
+                if (sell) sellValue = Price(world, w, m, item, 1, true, shop.Terms, holder);
+                else value = Price(world, w, m, item, 1, false, shop.Terms, holder);
             }
 
             bool stolen = item.IsStolenFor(holder, _data);
@@ -2186,15 +2560,15 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
             // The roll's own odds feed the hover box, the sale prompt and the roll alike; only where the shop would roll on the item at all.
             float thievery = world.Characters.Cold(seller)!.Stats?[StatsEnumerated.Thieving] ?? 0;
             float? odds = sell && stolen && Fences(item, squad, shop.Terms) ? FenceOdds(world, thievery, item, seller, t, squad, shop.Terms) : null;
-            long stackPrice = Price(world, m, item, item.Quantity, sell, shop.Terms, holder);
-            long unitPrice = Price(world, m, item, 1, sell, shop.Terms, holder);
+            long stackPrice = Price(world, w, m, item, item.Quantity, sell, shop.Terms, holder);
+            long unitPrice = Price(world, w, m, item, 1, sell, shop.Terms, holder);
             return new(index, item.Record, item.Name, item.Section, item.X, item.Y, item.Width, item.Height, item.Quantity, item.Quality, stackPrice,
                 unitPrice, stolen)
             {
                 ModTag = item.ModTag,
                 Tags = item.Tags,
                 Buyback = buyback,
-                BuybackUnits = BuybackUnits(item, sell),
+                BuybackUnits = BuybackUnits(w, item, sell),
                 Container = item.Contents is not null,
                 BagItems = item.Contents?.Items.Count ?? -1,
                 Material = item.MaterialId,
@@ -2223,17 +2597,19 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
 
         var stock = StockViews(shop, item => View(item.Item, item.Index, false, c));
         var goodsOf = new Dictionary<CharacterId, IReadOnlyList<TradeItemView>>();
-        foreach (int seller in Sellers(world, c, t))
+        foreach (int seller in Sellers(world, w, c, t))
             goodsOf[world.Characters.IdOf(seller)] = Goods(world.Characters.Cold(seller)!, item => View(item.Item, item.Index, true, seller));
 
-        var held = HeldView(world, goodsOf, (item, sell, seller) => View(item, -1, sell, seller), c);
+        var held = HeldView(w, world, goodsOf, (item, sell, seller) => View(item, -1, sell, seller), c);
         string name = world.ShownName(world.Characters.Cold(t)!, ShownPlace.Window);
-        return new TradeView(_customer, _trader, name, squad.Money, world.Player.Money, shop.Window.Width, shop.Window.Height, stock,
-            goodsOf[_customer], shop.Terms.BuysStolen, shop.Terms.BuysIllegal)
+        long purse = PurseOf(world, w, world.Characters.Cold(c)).Money;
+        return new TradeView(w.Customer, w.Trader, name, squad.Money, purse, shop.Window.Width, shop.Window.Height, stock,
+            goodsOf[w.Customer], shop.Terms.BuysStolen, shop.Terms.BuysIllegal)
         {
             Held = held,
             GoodsOf = goodsOf,
-            HoldsCustomer = _holdsCustomer,
+            HoldsCustomer = w.HoldsCustomer,
+            RestockHours = DailyRestock.HoursLeft(world, shop, !PlayersSquad(world, squad) && TemplateOf(squad.TemplateId) is not null),
         };
     }
 
@@ -2269,20 +2645,20 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// The customer, then the player's other characters who could take the trade over: able to trade, within <see cref="TradeSettings.PassRange"/>
     /// of the trader and not of its squad (a faction shop's own members).
     /// </summary>
-    IEnumerable<int> Sellers(World world, int c, int t)
+    IEnumerable<int> Sellers(World world, TradeWindow w, int c, int t)
     {
         yield return c;
 
         int shopSquad = world.Characters.Cold(t)!.SquadId;
+        int own = w.Seat.Faction.Index;
 
         foreach (var squad in world.Squads.All)
         {
-            if (squad.Faction < 0 || squad.Faction != world.Player.Faction && squad.Faction != _data.PlayerFaction || squad.Id == shopSquad)
-                continue;
+            if (squad.Faction < 0 || squad.Faction != own && squad.Faction != _data.PlayerFaction || squad.Id == shopSquad) continue;
 
             foreach (var id in squad.Members)
             {
-                if (id != _customer && world.Characters.TryResolveNext(id, out int s) && Trades(world.Characters.Cold(s))
+                if (id != w.Customer && world.Characters.TryResolveNext(id, out int s) && Trades(world.Characters.Cold(s))
                     && InReach(world, s, t, Settings.PassRange))
                 {
                     yield return s;
@@ -2295,9 +2671,9 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// The held item priced as stock (lifted from the stock) or as its seller's goods (lifted from a seller's window, <see cref="Sellers"/>); null
     /// otherwise.
     /// </summary>
-    static TradeItemView? HeldView(World world, Dictionary<CharacterId, IReadOnlyList<TradeItemView>> goodsOf,
+    static TradeItemView? HeldView(TradeWindow w, World world, Dictionary<CharacterId, IReadOnlyList<TradeItemView>> goodsOf,
         Func<ItemInstance, bool, int, TradeItemView> view, int c) =>
-        world.Player.Held switch
+        w.Seat.Held switch
         {
             { From.Holder: ItemHolder.Stock } h => view(h.Item, false, c),
             { From.Holder: ItemHolder.Character } h when goodsOf.ContainsKey(h.From.Character)

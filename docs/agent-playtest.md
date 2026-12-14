@@ -42,7 +42,8 @@ Timing seen: window in about 5 s, a save loaded at about 18 s, other characters 
 Which data: a test normally runs on both the modded copy and a clean copy, one after the other, never at once (project rule; record which case shows a result).
 
 ## 4. The control channel
-Protocol (this is all `mt-ctl` does): take a unique id, write `<id> <command>` to a temp file and `mv` it to `<dir>/cmd` (never write `cmd` in place; wait while `cmd` still exists, the game deletes it after reading, polling every 0.25 s), then wait for the line starting `{"id":<id>,` in `<dir>/out`.
+Protocol (this is all `mt-ctl` does): take a unique id, write `<id> <command>` to a temp file and `mv` it to `<dir>/cmd` (never write `cmd` in place; wait while `cmd` still exists, the game deletes it after reading, polling every 0.25 s), then wait for the line starting `{"id":<id>,` in `<dir>/out`. A `cmd` the game may not read (another user's, mode 0600) is deleted unread with a
+`control` log line and gets no reply: give it to the game's user.
 ```
 c() { local id=$(date +%s%N) i; while [ -e "$D/cmd" ]; do sleep 0.1; done
   printf '%s %s\n' $id "$*" > "$D/.t$id" && mv -n "$D/.t$id" "$D/cmd"
@@ -60,6 +61,46 @@ c help                                # one usage line per command; `c help <nam
 ### Player towns
 `towns`, `town <number|name>` and `machines-power [town]` reply one JSON each (read-only; `Meitou.Simulation.Towns.TownReport`). Town numbers are 1.. over the placed towns in level order, then the player's outposts; `tp <number|name>` and `town` accept both and find outposts by name (Drycoom). A town has `kind` (`placed`/`outpost`), `instance` (saved instance id, null for an outpost no save has named), `owner`, `playerOwned`, `x z radius`, `public`, `level` (outposts), `sites`, `nest`, and for outposts `power {generated, use, charging, draining, batteryCharge, batteryCapacity}`; `town` adds `buildings[]` (outpost: id, building key, complete, indoors, position). `machines-power` lists each machine with site, town, `grid` (the key of the power grid it joins as the production system shares it, 0 for a machine with no town; null when it is not on a grid), kind, demand, granted, satisfaction. `dismantle-site <site id>` (mutating, debug only) queues the building panel's confirmed Dismantle (`ConfirmDismantle`: refund, furniture lost, the outpost reassessed), not the level editor's clear; it runs on the next tick (`step` when paused). `navnear <x> <z> [radius]` (read-only, debug; `Meitou.Simulation.Navigation.NavNear`) replies one JSON: `faces[]` (the loaded zones' navmesh polygons within the square of half size `radius`, default 200: zone, polygon, area, `walkable` = kept, vertices [x,y,z]), `zones[]` (the zones under the square and whether each is loaded; an unloaded zone answers as open ground), and `snap` (the point the town refit's snap takes for it, started at the ground height with the 500 box: the 3D snap where the navmesh faces are known, else the 2D closest walkable point; `snap.via` is `3d` or `2d`); `radius` is cut to 1000. Normal placement is the existing `build` command.
 
+### Seats
+Several players' seats in one world, driven headless (`AgentSeats`; the rules are in docs/simulation.md "Players"). `seats` replies one JSON: `mode`
+(`SharedCoop`, `FreeClans`), `seats[]` (seat, faction index, faction id and name, money, active squad, player name, identity, away, selected ids), `invites[]` (from, to, faction, ticks left), `bindings[]` (player id, faction) and `treaties[]` (a, b by
+faction id, treaty); on a replica its `players[]` carry no identity ("Moderation" in docs/replication.md). On a `--server --listen` run the
+`server-*` commands moderate as the server's operator (docs/replication.md "Moderation"). The others queue the simulation's own commands: `seat-mode coop|clans` and
+`treaty` are the host's; `seat-join` adds the next seat (in clans mode with `--clan <id> <name>`, which founds and starts the clan, or after a
+load seats the saved clan of that id); `seat-select` and `seat-move` are given as that seat, so the world refuses another faction's
+characters. Each replies with what the world did once it has applied the command (a paused game steps that one tick, as
+`order move --wait` does): the seat that joined, the characters taken and the ones refused, or an error when nothing was done. A name with
+spaces needs quotes on the command line (the `c` helper drops them; write the line into `cmd` yourself).
+Observed 2026-12-09 on a mid-game save: a Wanderer clan joined about 80 km from the host's squad, walked to its seat's move order, and the host's
+characters ignored seat 1's.
+
+Clan moves: `clan-found [<seat>] [<name>] [id...]`, `clan-invite [<seat>] <seat number|player name>`, `clan-accept [<seat>] [<from seat>] [id...]`, `clan-decline [<seat>] [<from seat>]` and
+`clan-leave [<seat>] [id...]` send the simulation's `ClanCommand`s (docs/simulation.md "Players"). In a world the first argument is the seat that gives the command (stamped on it, so the gate is not
+between). On a replica there is no seat argument: the command is the connection's own, goes over the wire and the server's gate, and the reply waits up to 15 s for the snapshot to show the change
+(`seats` on a replica shows `mode`, its `invites[]` and the `players[]` listing). `clan-found <seat> --split <clan id> <name> <id...>` is the host's `FoundClanCommand`: the characters leave for a clan
+and the seat stays.
+
+Property gifts (`AgentProperty`, docs/simulation.md "Property transfer"), with the same seat argument and replica wait: `property-offer [<seat>] town:<number>|house:<building key>|plot:<number>:<site id> <faction index>`,
+`property-accept [<seat>] <offer>`, `property-decline [<seat>] <offer>` and `property-cancel [<seat>] <offer>` send the `PropertyCommand`s; the answers reply once the offer is closed (the faction's
+messages say whether the gift went through). `property-offers [<seat>]` lists the open offers (id, property, name, from and to faction, offering seat, ticks left, `includes`); `seats` carries them as
+`propertyOffers[]` too. `property-claim [<seat>] [town:<number>|house:<building key>]` claims a property a [dissolved clan](simulation.md#dissolved-clans)
+abandoned (on a replica without a property: the one of the building its panel shows) and replies once it is the seat's faction's.
+Eminent domain (`AgentReclaims`, docs/simulation.md "Eminent domain"): `house-reclaim [<seat>] <building key> [--admin]` reclaims a house at the
+compensation it would pay now (on a replica the panel must show the house) and replies once the notice runs; `house-reclaim-cancel` calls it off.
+Renting (`AgentLeases`, docs/simulation.md "Renting"): `house-rent-out [<seat>] <building key> <rent>` lists a house for rent (0 unlists),
+`house-rent [<seat>] <building key>` rents a listed one at its rent, `house-lease-end [<seat>] <building key>` hands it back (tenant) or gives notice
+(landlord; on a replica the panel must show the house).
+
+On a replica (`--connect`, no world) `observe`, `money` (read), `seats`, `towns`, `doors`, `ground-items` and `dialogue` answer from the shown snapshot; the commands that need the
+world say "this session has no world: it is a replica's" ([replication](replication.md#replica-session)).
+
+### Server and bots
+A multiplayer server is driven like any game, plus its hub: `--server --no-gpu --low-end --texture-quality 4 --load <save folder> --listen <port> --player-mode clans --control-dir <dir>`.
+The hub's line (clients, KB/s, encode, fan-out and pump ms, the world's tick ms) is in the game's output every 10 s; `seats` lists the connected players' seats (`bot-NNNN` names are in `player`;
+a seat of a client that left stays, away). A client is who its data folder's key says (docs/replication.md "Identity"): two clients on one data folder are one player, the
+second taking the first's seat, so give each its own `MEITOU_DATA_DIR`. Bots are a second process: `MeitouClient --connect 127.0.0.1:<port> --bots <n> [--bot-order <s>] [--quit-after <s>]`; they have no control channel and
+print one line every 5 s (seated, refused, closed, frames, KB/s a bot, failed frames, orders, worst gap between two frames of a bot since the last line). Run each as its own `systemd-run --user` unit and stop both when done.
+
 ### Command table (generated from the game's console registrations; `c help <name>` is authoritative)
 | Command | Usage |
 |---|---|
@@ -73,6 +114,11 @@ c help                                # one usage line per command; `c help <nam
 | `carry` | `carry <id>` |
 | `clear` | `clear` |
 | `clear-building` | `clear-building <building key>` |
+| `clan-accept` | `clan-accept [<seat>] [<from seat>] [id...]` |
+| `clan-decline` | `clan-decline [<seat>] [<from seat>]` |
+| `clan-found` | `clan-found [<seat>] [<name>] [id...] \| clan-found <seat> --split <clan id> <name> <id...>` |
+| `clan-invite` | `clan-invite [<seat>] <seat number\|player name>` |
+| `clan-leave` | `clan-leave [<seat>] [id...]` |
 | `click` | `click <x> <y> [--button left\|right] [--double]` |
 | `press` | `press <x> <y> [--button left\|right]`: the button stays down until a `release` (a held right button opens a target's menu) |
 | `release` | `release <x> <y> [--button left\|right]`: lets the pressed button go there (over a menu row it picks the row) |
@@ -89,7 +135,7 @@ c help                                # one usage line per command; `c help <nam
 | `find-item` | `find-item <text> [--type armour\|weapon\|item\|crossbow\|container] [--limit n] [--stats]` |
 | `firstaid` | `firstaid <id>` |
 | `follow` | `follow <id> [--guard]` |
-| `debug-menu` | `debug-menu open\|close\|key <Up\|Down\|Left\|Right\|Enter\|Space\|Escape\|Backspace> [count]` (drives the F10 menu as its keys do; replies with the category, the highlighted row and its value) |
+| `debug-menu` | `debug-menu open\|close\|key <Up\|Down\|Left\|Right\|Enter\|Space\|Escape\|Backspace> [count]\|type <text>` (drives the F10 menu as its keys do; `type` types into the field that takes text, the admin login's on a server's client (a test aid: the text is in the console's log); replies with the category, the highlighted row, its value, the status and `login` while the admin login shows) |
 | `gfx` | `gfx [label [value]]` (the settings window's graphics switches and sliders, Vulkan and Metal: list, or set one as a click would; `gfx "Time of day" 14`) |
 | `profiler` | `profiler <off\|gpu\|cpu>` (what F12's chart shows; Metal times the GPU stages only while it shows gpu) |
 | `gpu-times`, `cpu-times` | `gpu-times [frames]` (the GPU's mean ms per frame stage over the newest frames, default 60, largest first); `cpu-times` the render thread's |
@@ -99,6 +145,11 @@ c help                                # one usage line per command; `c help <nam
 | `draw-state` | `draw-state [--missing]` (every character: race, body mesh, whether its look built (`built`, `FAILED` = never drawn, `unbuilt`), hidden indoors, and what the renderer did with it last update: tiny-culled, not live, or live with its frustum/fog tests, off-screen, bad bones, parts shown) |
 | `heal` | `heal` |
 | `help` | `help [command]` |
+| `house-reclaim` | `house-reclaim [<seat>] <building key> [--admin]` |
+| `house-reclaim-cancel` | `house-reclaim-cancel [<seat>] <building key> [--admin]` |
+| `house-rent-out` | `house-rent-out [<seat>] <building key> <rent>` |
+| `house-rent` | `house-rent [<seat>] <building key>` |
+| `house-lease-end` | `house-lease-end [<seat>] <building key>` |
 | `hud` | `hud hide\|show` |
 | `hurt` | `hurt <damage> [part id] [--id <c:slot.gen>]` |
 | `interior-hide` | `interior-hide <mesh text | off>` (debug: building parts whose mesh path contains the text count as hidden by the floor view) |
@@ -108,9 +159,12 @@ c help                                # one usage line per command; `c help <nam
 | `kill` | `kill [--id <c:slot.gen>] \| kill --radius <m> [<x> <z>] [--animals]` |
 | `spawn-trace` | `spawn-trace on\|off\|clear\|summary\|dump <tsv path>` (every squad the population makes: source, template, leader record, position, terrain height, water depth, walkability, distance to the nearest player character) |
 | `birds` | `birds [near <m>]` (per bird kind: alive, near the camera, the spawn rule's cell sum, listing cells, distance, flock size) |
+| `world-events` | `world-events [on\|off\|reset\|stats]` (takes the session's world events itself and prints how many of each stream it took; only where nothing else plays them, `--no-gpu`; on a replica `stats` gives the event bytes and the counts by origin, `compare on\|off` keeps the server's derivable events and logs the derived ones beside them, paired by label, character and tick) |
+| `dialogue` | `dialogue [choose <n>\|end]` (the open conversation from the snapshot: npc, speaker, text, choices from 0; `choose` and `end` give the panel's commands; start one with `look talk <c:slot.gen>`; works on a replica) |
 | `weather-sim` | `weather-sim <none|dust|acid|off>` (the weather the simulation reads everywhere; the sky keeps its own) |
 | `flies` | `flies` (each dead character: flies, effect shown, the weather there) |
 | `ko` | `ko [seconds] [--id <c:slot.gen>]` |
+| `latency` | `latency select\|walk\|place [<n>] \| latency motion [<seconds>] \| latency net` (a replica's responsiveness, [replication](replication.md#responsiveness): gives the interface's own command `n` times, a selection between two characters, a move order of 12 units, or a held item dropped on a free cell of the lead's main grid (the lead's inventory opens), and replies with the milliseconds from each command until this client shows its effect and until the server's snapshot does; `motion` walks a character and replies how evenly its drawn place moved, frame by frame; `net` the pings' round trip, the frames' jitter and the picture's delay) |
 | `look` | `look <x> <z> \| look off [--id <c:slot.gen>] \| look talk <c:slot.gen> \| look list` (debug head turning: a forced look point, not hashed; `talk` gives the selected character the Talk order; `list` the published look points) |
 | `layouts` | `layouts <building record id or name> [exterior]` |
 | `loot` | `loot <id>` |
@@ -128,8 +182,14 @@ c help                                # one usage line per command; `c help <nam
 | `place-item` | `place-item "<item>" <x> <z> [yawDegrees] [y] [qty] [--maker <id or name>] [--model <id or name>] [--level <n>]` (same grade flags as `give`) |
 | `root-probe` | `root-probe [--id c:slot.gen] [--at x z] [length] [directions]` (read-only: root-motion step from a spot in N headings, wall slide and end-point refusal) |
 | `root-log` | `root-log on\|off\|dump` (log of every shortened root-motion step) |
-| `anim-layers` | `anim-layers [--id <c:slot.gen>]` (read-only, debug: the selected characters' or the given one's animation layers as the last tick published them, JSON: layer name, clip time, weight; with `pause` and `step 1` a per-tick trace) |
+| `anim-layers` | `anim-layers [--id <c:slot.gen>]` (read-only, debug: the selected characters' or the given one's animation layers as the last tick published them, JSON: layer name, clip time, weight; `--actions`: every character with a one-shot layer; with `pause` and `step 1` a per-tick trace) |
 | `root-scan` | `root-scan <x> <z> <radius> [spacing] [length]` (counts free/slid/cut/refused root steps over a grid) |
+| `property-accept` | `property-accept [<seat>] <offer>` |
+| `property-cancel` | `property-cancel [<seat>] <offer>` |
+| `property-claim` | `property-claim [<seat>] [town:<number>\|house:<building key>]` |
+| `property-decline` | `property-decline [<seat>] <offer>` |
+| `property-offer` | `property-offer [<seat>] town:<number>\|house:<building key>\|plot:<number>:<site id> <faction index>` |
+| `property-offers` | `property-offers [<seat>]` |
 | `prospect` | `prospect` |
 | `putdown` | `putdown` |
 | `quickload` | `quickload [name [reset]]` |
@@ -141,6 +201,22 @@ c help                                # one usage line per command; `c help <nam
 | `resume` | `resume` |
 | `say` | `say <text> [--id <c:slot.gen>]` |
 | `screenshot` | `screenshot <png path>` |
+| `seat-join` | `seat-join [--clan <id> <name>] [--start <start name or id>]` |
+| `seat-mode` | `seat-mode coop\|clans` |
+| `seat-move` | `seat-move <seat> <x> <z> <id...>` |
+| `seat-select` | `seat-select <seat> <id...> \| seat-select <seat> --none` |
+| `seats` | `seats` |
+| `server-ban` | `server-ban <identity> <minutes\|0> [reason...]` |
+| `server-bans` | `server-bans [search]` |
+| `server-kick` | `server-kick <identity>` |
+| `server-mute` | `server-mute <identity>` |
+| `server-players` | `server-players` |
+| `server-say` | `server-say <text...>` (announces the text to every player as the server: a chat line and a message on screen) |
+| `server-status` | `server-status` |
+| `server-unban` | `server-unban <identity>` |
+| `server-unmute` | `server-unmute <identity>` |
+| `join` | `join [<address> [--name <player name>] \| --cancel]` (joins a server in this game as the Multiplayer window's Join does, from the title only: an address, an invite link, a `+connect` text or a Steam lobby; `state` shows the world once seated; `--cancel` gives the attempt up, or stops a reconnect after a lost link; without an address: connecting, reconnecting, the server played on (and whether as its host), the last failure) |
+| `leave` | `leave` (the game menu's Main menu: leaves the server or the game for the title) |
 | `select` | `select <id...> \| select --squad \| select --none  [--add]` |
 | `spawn` | `spawn "<character record>"` |
 | `spawn-at` | `spawn-at <x> <z> [record] [--ko \| --dead] [--aggro [weapon]] [--faction <player\|hostile\|id\|name>] [--race <race name\|id>]` (`--race` draws it as that RACE, e.g. a stub race with no meshes; faction: by default the one the record lists, a record without one the first faction hostile to the player; `player` puts it in the player's active squad, or a new blank one when full, so it has a portrait, can be selected and ordered and fights nobody of the squad; `hostile` the first faction hostile to the player's whatever the record lists; an id or a name forces that faction) |
@@ -158,6 +234,7 @@ c help                                # one usage line per command; `c help <nam
 | `towns` | `towns` |
 | `tp` | `tp <x> <z> \| tp <town name or number>` |
 | `tpcursor` | `tpcursor` |
+| `treaty` | `treaty <faction id> <faction id> allied\|neutral\|war` |
 | `trade` | `trade \| trade open <trader id> \| trade buy\|sell <item name> [n] \| trade close` |
 | `ui-click` | `ui-click <label\|index> \| ui-click [--id <widgetId>] [--label <text>] [--screen <name>] [--index <n>]` |
 | `ui-open` | `ui-open settings[:<page>]` |
@@ -176,7 +253,7 @@ c help                                # one usage line per command; `c help <nam
 | `observe --brief` | about 200 B | default poll: `{tick, clock, paused, speed, lead, name, pos:[x,z], state, hp, task, order, threat, squad:"alive/total", money}` |
 | `observe --brief --changed` | smaller | only fields that differ from the last brief call |
 | `observe [--radius <m>] [--full]` | 4-23 KB | squad detail (selected only), `nearby.{threats,allies,neutrals,animals,traders,bodies}`, `groundItems`, buildings, research, `score` |
-| `state` | small | screen, open screens, selected/player/camera, save |
+| `state` | small | screen, open screens, selected/player/camera, pause, speed, `votes[]` (a shared game's players' clock asks: seat, player, paused, speed), save |
 | `world [--near <id\|x z>] [--radius] [--kind] [--limit]` | by limit | any character or building in the **loaded** zones, with state |
 | `combat-status [--id <id>]` | small, read-only | stance flags, status, target, nearest hostile, damage dealt/taken over 5 s and 30 s (approximate: hp drops sampled at the 4 Hz control poll, bleeding counts, healing not subtracted), blows thrown/landed/blocked/parried (exact counters), `warn[]`. The same data is the `combat` field of `observe --brief`. No fleeing state exists, so none is reported. The window counters start at game load |
 | `ui-tree`, `screenshot` | medium / expensive | only for UI work or when the screen is the question |

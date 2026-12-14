@@ -23,10 +23,18 @@ sealed class TownPlaceClaims(PopulationData data)
     const float StandingPostRadiusSq = 36;
 
     /// <summary>
-    /// The cadence pass's claims start again: the seats and posts the members hold are reserved for every squad first.
+    /// The squads claim one at a time over the cadence's period (<see cref="ServerScaling.PackageSpread"/>), not all in one pass: what they hold
+    /// stays reserved while another claims (<see cref="ReserveTurrets"/>), and a squad gives up its own before it claims again.
     /// </summary>
-    public void Reserve(World world)
+    bool _spread;
+
+    /// <summary>
+    /// The cadence pass's claims start again: the seats and posts the members hold are reserved for every squad first (and the turrets, when the
+    /// squads claim <paramref name="spread"/> over the period).
+    /// </summary>
+    public void Reserve(World world, bool spread = false)
     {
+        _spread = spread;
         _turretTaken.Clear();
         _seatTaken.Clear();
         _postTaken.Clear();
@@ -35,6 +43,7 @@ sealed class TownPlaceClaims(PopulationData data)
         ReserveSeats(world);
         ReservePosts(world);
         ReserveGatePosts(world);
+        if (spread) ReserveTurrets(world);
     }
 
     /// <summary>
@@ -66,6 +75,8 @@ sealed class TownPlaceClaims(PopulationData data)
     public void ClaimTurrets(World world, Blackboard board, Squad squad)
     {
         board.Turrets = data.Turrets(board.Town);
+        if (_spread) ReleaseTurrets(board);
+
         board.TurretClaims.Clear();
         board.TurretFactors.Clear();
         if (board.Turrets.Count == 0) return;
@@ -98,6 +109,30 @@ sealed class TownPlaceClaims(PopulationData data)
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Marks taken the turrets every squad's members hold (<see cref="_spread"/>: the squads claim at their own ticks, so the others' stay held).
+    /// </summary>
+    void ReserveTurrets(World world)
+    {
+        foreach (var squad in world.Squads.All)
+        {
+            if (squad.Ai is not { TurretClaims.Count: > 0 } board) continue;
+            if (!_turretTaken.TryGetValue(board.Town, out var taken)) _turretTaken[board.Town] = taken = [];
+
+            foreach (int turret in board.TurretClaims.Values) taken.Add(turret);
+        }
+    }
+
+    /// <summary>
+    /// Frees the turrets the squad's members held, before it claims again (<see cref="_spread"/>).
+    /// </summary>
+    void ReleaseTurrets(Blackboard board)
+    {
+        if (!_turretTaken.TryGetValue(board.Town, out var taken)) return;
+
+        foreach (int turret in board.TurretClaims.Values) taken.Remove(turret);
     }
 
     /// <summary>
@@ -427,8 +462,8 @@ sealed class TownPlaceClaims(PopulationData data)
     /// The sitting-around (275) counterpart of <see cref="ClaimSeats"/> (the finder <c>FUN_1408caf00</c>, docs/game/ai-tasks.md "Town goals"): a
     /// member whose role list has 275 open at this hour (or 255 Reigning, only the squad's leader: 255's desire, AI slot 67, is 0 for the others)
     /// takes a piece of furniture of the mask 0x1020080 that no one claimed in this cadence pass, in the town it stands in (<see cref="TownPlaces.Seats"/>; the home need not be a part of it): a chair or throne, and a training dummy unless the
-    /// character is on the player's side (the mask 0x1020000 of <c>FUN_140856bc0</c>: a recruit, or a member of an autonomous player squad). The
-    /// town must be the squad's home town or owned by the squad's faction, a player-side character's a town of the player's faction
+    /// character is with the player (the mask 0x1020000 of <c>FUN_140856bc0</c>, <see cref="Player.PlayerRoster.WithHuman"/>). The
+    /// town must be the squad's home town or owned by the squad's faction, a player-faction character's a town of the player's faction
     /// (<see cref="MaySitIn"/>), and the piece's building owned by the character's faction or the squad's (<see cref="TownPlaces.SeatOwners"/>);
     /// outside every town it finds nothing; in the outpost the squad has as its town (<see cref="SitTown"/>) the pieces are the player's
     /// (<see cref="OutpostSeats"/>), and one a character sits on by an order or job is not taken. The nearest free piece is an engine choice (the
@@ -462,16 +497,17 @@ sealed class TownPlaceClaims(PopulationData data)
                 continue;
             }
 
-            bool playerSide = world.Player.Includes(cold);
+            bool playerOwn = world.Players.OfCharacter(cold) is not null;
+            bool withPlayer = world.Players.WithHuman(world, cold);
             var at = world.Characters.Next[s].Position;
             var town = SitTown(world, board, at);
-            var seats = !town.IsNone && MaySitIn(world, board, squad, town, playerSide) ? places.Of(town) : TownPlaceIndex.None;
+            var seats = !town.IsNone && MaySitIn(world, board, squad, town, playerOwn) ? places.Of(town) : TownPlaceIndex.None;
             bool Mine(TownBuilding b) =>
                 seats.SeatOwners.TryGetValue(b, out int owner) && owner >= 0 && (owner == cold.Faction || owner == squad.Faction);
 
             // Only reigning open: the throne furniture alone (BF_THRONE, mask 0x1000000 of FUN_1408cbd50); sitting around also takes chairs and
             // dummies.
-            bool Takes(HomeSpotKind kind) => around ? Sittable(kind, !playerSide) : kind == HomeSpotKind.ThroneSeat;
+            bool Takes(HomeSpotKind kind) => around ? Sittable(kind, !withPlayer) : kind == HomeSpotKind.ThroneSeat;
             if (had && Mine(old.Building) && Takes(old.Spot.Kind) && !DummyUsed(old.Spot) && !TakenByOrder(world, old))
             {
                 TakenOf(old.Building).Add(old.Index);
@@ -660,7 +696,8 @@ sealed class TownPlaceClaims(PopulationData data)
             if (mind.HomeGuardPost is { } held && held.Building != guardHome) ReleaseHomeGuardPost(mind, held);
             else if (mind is { HomeGuardHeld: true, HomeGuardPost: { } stood } && !HoldsHomePost(mind)) ReleaseHold(mind, stood);
 
-            if (guardHome is not null && mind.HomeGuardPost is null) ReclaimStandingHomePost(world.Characters.Next[s].Position, mind, guardHome);
+            if (guardHome is not null && mind.HomeGuardPost is null)
+                ReclaimStandingHomePost(world.Characters.Next[s].Position, mind, guardHome, HomeSpotKind.Guard);
         }
 
         for (int k = 0; k < squad.Members.Count; k++)
@@ -672,17 +709,23 @@ sealed class TownPlaceClaims(PopulationData data)
             var guardHome = HomeGuardOpen(world, board, squad, s, id, cold, mind, hour);
             if (guardHome is null) continue;
 
+            if (mind.HomeGuardPost is null && !HasFreeSpot(guardHome, HomeSpotKind.Guard))
+                ReclaimStandingHomePost(world.Characters.Next[s].Position, mind, guardHome, HomeSpotKind.General);
+
             ClaimHomeGuardPost(world, id, mind, guardHome);
             ArriveAtHomePost(world.Characters.Next[s].Position, mind, reach);
         }
     }
 
     /// <summary>
-    /// Whether a member may hold its home guard post: before its first goal (a save load) or while 38 / 268 runs; the goal's end frees the post
+    /// Whether a member still holds its home guard post: before its first goal (a save load) or while the 38 / 268 goal that claimed it is still
+    /// running (<see cref="AiMind.HomeGuardPostTick"/> &gt;= <see cref="AiMind.GoalTick"/>); a goal that ended and was taken up anew freed the post
     /// (<c>FUN_140354d30</c>).
     /// </summary>
     static bool HoldsHomePost(AiMind mind) =>
-        mind.Goal is null || mind.Goal.Task.Type is TaskType.StandAtGuardNodeHomebuilding or TaskType.StandAtGuardNodeHomebuildingIndoorsOnly;
+        mind.Goal is null
+        || mind.Goal.Task.Type is TaskType.StandAtGuardNodeHomebuilding or TaskType.StandAtGuardNodeHomebuildingIndoorsOnly
+        && mind.HomeGuardPostTick >= mind.GoalTick;
 
     /// <summary>
     /// A guard on 38 / 268 within <paramref name="reach"/> of its post (the act-out's arrival, flat, on the post's floor) holds it when nobody else
@@ -707,14 +750,15 @@ sealed class TownPlaceClaims(PopulationData data)
     }
 
     /// <summary>
-    /// Reclaims a free guard post (else general node) of <paramref name="home"/> that a guard at <paramref name="at"/> is already standing on
-    /// (<see cref="StandingPostRadiusSq"/>), so a save load does not shuffle standing guards between posts.
+    /// Reclaims a free spot of <paramref name="kind"/> in <paramref name="home"/> that a guard at <paramref name="at"/> is already standing on
+    /// (<see cref="StandingPostRadiusSq"/>), so a save load does not shuffle standing guards between posts. General nodes are reclaimed only when no
+    /// guard post is free, so freshly spawned residents (placed on general nodes by <see cref="Population.PopulationSystem.MemberSpot"/>) walk to
+    /// guard posts instead of holding their spawn spots.
     /// </summary>
-    void ReclaimStandingHomePost(Vector3 at, AiMind mind, TownBuilding home)
+    void ReclaimStandingHomePost(Vector3 at, AiMind mind, TownBuilding home, HomeSpotKind kind)
     {
         var taken = PostsTakenOf(home);
-        int got = StandingHomeSpot(at, home, HomeSpotKind.Guard, taken);
-        if (got < 0) got = StandingHomeSpot(at, home, HomeSpotKind.General, taken);
+        int got = StandingHomeSpot(at, home, kind, taken);
         if (got < 0) return;
 
         mind.HomeGuardPost = new SeatClaim(home, got);
@@ -822,8 +866,9 @@ sealed class TownPlaceClaims(PopulationData data)
         bool onGuard = mind.Goal?.Task.Type is TaskType.StandAtGuardNodeHomebuilding or TaskType.StandAtGuardNodeHomebuildingIndoorsOnly;
         if (onGuard && mind.HomeGuardPost is not null && mind.HomeGuardPostTick >= mind.GoalTick) return;
 
-        if (!(onGuard && mind.GuardVisitorHeld is { } visitor && TakeNearVisitorPost(mind, home, visitor, taken))
-            && (mind.HomeGuardPost is not { } kept || taken.Contains(kept.Index)))
+        bool keep = mind.HomeGuardPost is { } kept && !taken.Contains(kept.Index)
+            && (kept.Spot.Kind == HomeSpotKind.Guard || !HasFreeSpot(home, HomeSpotKind.Guard));
+        if (!(onGuard && mind.GuardVisitorHeld is { } visitor && TakeNearVisitorPost(mind, home, visitor, taken)) && !keep)
         {
             DrawHomeGuardPost(world, id, mind, home, taken);
         }
@@ -927,7 +972,7 @@ sealed class TownPlaceClaims(PopulationData data)
     bool MaySitIn(World world, Blackboard board, Squad squad, CampaignTown town, bool playerSide)
     {
         int owner = town.Owner(world, data);
-        if (playerSide) return owner >= 0 && owner == (world.Player.Faction >= 0 ? world.Player.Faction : data.PlayerFaction);
+        if (playerSide) return owner >= 0 && data.IsPlayerFaction(world, owner);
         return town == board.HomeTown || owner >= 0 && owner == squad.Faction;
     }
 

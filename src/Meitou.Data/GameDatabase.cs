@@ -24,6 +24,12 @@ public sealed class GameDatabase
     readonly HashSet<string> _translationOnly = new(StringComparer.Ordinal);
 
     /// <summary>
+    /// Whether the records this database makes are local (<see cref="GameRecord.IsLocal"/>): it is a level file's own database, whose records no
+    /// other copy of the game data has by string id.
+    /// </summary>
+    public bool LocalRecords { get; init; }
+
+    /// <summary>
     /// Every loaded record by string id.
     /// </summary>
     public IReadOnlyDictionary<string, GameRecord> Records => _records;
@@ -216,6 +222,7 @@ public sealed class GameDatabase
     /// <summary>
     /// <see cref="Apply(FcsRecord, string, bool)"/> for a record of a translation file. A rename keeps the English name in
     /// <see cref="GameRecord.BaseName"/>; the <c>_original_*</c> strings (the English text the translator saw) are not kept, nothing reads them.
+    /// A record no data file defined is a placeholder, except the word swaps the translation defines itself (<see cref="OwnWordSwap"/>).
     /// </summary>
     void ApplyTranslated(FcsRecord source, string fileName)
     {
@@ -223,8 +230,16 @@ public sealed class GameDatabase
             source.Strings.Remove(key);
         bool known = _records.ContainsKey(source.StringId);
         Apply(source, fileName, translation: true);
-        if (!known && _records.ContainsKey(source.StringId)) _translationOnly.Add(source.StringId);
+        if (!known && !OwnWordSwap(source) && _records.ContainsKey(source.StringId)) _translationOnly.Add(source.StringId);
     }
+
+    /// <summary>
+    /// Whether a translation record is part of the word swaps the translation defines itself (MODIFIED clear; WORD_SWAPS, their DIALOGUE_LINEs and
+    /// conditions): the gendered endings its names and texts take as tokens (docs/formats/localisation.md). Other records it defines with no data
+    /// file defining them (a CHARACTER, a FACTION, a NEW_GAME_STARTOFF in ru_RU) are dropped, as they would reach lists.
+    /// </summary>
+    static bool OwnWordSwap(FcsRecord source) =>
+        !source.IsModified && source.RecordType is FcsRecordType.WordSwaps or FcsRecordType.DialogueLine or FcsRecordType.DialogAction;
 
     /// <summary>
     /// Starts the game loader on the file at <paramref name="path"/>; <paramref name="entryName"/> and the path go in as the game has them, bytes in
@@ -270,9 +285,9 @@ public sealed class GameDatabase
     }
 
     /// <summary>
-    /// Drops the placeholders a translation file created when no data file touched them. A translation file lists records of mods that may not be
-    /// loaded; the game creates them from the translation's changes, Meitou drops them so a record with only a name and a description never reaches a
-    /// list (Meitou choice, docs/formats/localisation.md).
+    /// Drops the placeholders a translation file created when no data file touched them. A translation file lists records of mods that may
+    /// not be loaded; the game creates them from the translation's changes, Meitou drops them so a record with only a name and a description never
+    /// reaches a list (Meitou choice, docs/formats/localisation.md). The word swaps the translation defines itself are kept.
     /// </summary>
     void DropTranslationOnlyRecords()
     {
@@ -386,15 +401,7 @@ public sealed class GameDatabase
     void Apply(FcsRecord source, string fileName, bool translation = false)
     {
         var record = EnsureRecord(source, fileName, translation);
-        Merge(record.BoolTable, source.Bools);
-        Merge(record.FloatTable, source.Floats);
-        Merge(record.IntTable, source.Ints);
-        Merge(record.Vector3Table, source.Vector3S);
-        Merge(record.Vector4Table, source.Vector4S);
-        Merge(record.StringTable, source.Strings);
-        Merge(record.FilenameTable, source.Filenames);
-        MergeReferences(record, source);
-        MergeInstances(record, source);
+        CopyFields(source, record);
 
         // Checked on the merged record after each change: true takes the record out, so a later file that
         // lists the id starts a fresh record.
@@ -416,7 +423,7 @@ public sealed class GameDatabase
             if (source.IsModified && !translation)
                 Issue(GameDataIssueKind.ModifiedRecordNotFound, fileName, source.StringId,
                     $"changes record '{source.Name}', which no earlier file defines; created from the change");
-            record = new GameRecord(source.StringId, source.RecordType, source.Name, fileName);
+            record = new GameRecord(source.StringId, source.RecordType, source.Name, fileName) { IsLocal = LocalRecords };
             _records.Add(source.StringId, record);
             return record;
         }
@@ -434,6 +441,22 @@ public sealed class GameDatabase
         }
         record.ModifiedBy.Add(fileName);
         return record;
+    }
+
+    /// <summary>
+    /// Merges every value table, the references and the instances of <paramref name="source"/> into <paramref name="record"/>.
+    /// </summary>
+    internal static void CopyFields(FcsRecord source, GameRecord record)
+    {
+        Merge(record.BoolTable, source.Bools);
+        Merge(record.FloatTable, source.Floats);
+        Merge(record.IntTable, source.Ints);
+        Merge(record.Vector3Table, source.Vector3S);
+        Merge(record.Vector4Table, source.Vector4S);
+        Merge(record.StringTable, source.Strings);
+        Merge(record.FilenameTable, source.Filenames);
+        MergeReferences(record, source);
+        MergeInstances(record, source);
     }
 
     /// <summary>

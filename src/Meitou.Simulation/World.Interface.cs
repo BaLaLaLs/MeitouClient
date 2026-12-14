@@ -19,14 +19,39 @@ public sealed partial class World
     CharacterId _publishedPointed;
 
     /// <summary>
+    /// <see cref="PlayerState.HighlightCentre"/> when the last snapshot was published.
+    /// </summary>
+    System.Numerics.Vector3? _publishedHighlight;
+
+    /// <summary>
     /// <see cref="PlayerState.AllSelectedGrids"/> when the last snapshot was published.
     /// </summary>
     bool _publishedAllGrids;
 
     /// <summary>
+    /// <see cref="World.ClockMode"/> when the last snapshot was published.
+    /// </summary>
+    Session.ClockMode? _publishedClockMode;
+
+    /// <summary>
+    /// The camera focus zone (<see cref="Production.ProductionSystem.FocusZone"/>) when the last snapshot was published.
+    /// </summary>
+    Data.World.ZoneCoordinate? _publishedFocusZone;
+
+    /// <summary>
     /// The shown machines the last machine views were made for (<see cref="PlayerState.ShownMachines"/>; null: none made yet).
     /// </summary>
     IReadOnlyList<string>? _publishedShownMachines;
+
+    /// <summary>
+    /// The machines' views of the last publish with no storage shown (a server's world only; <see cref="NeutralMachines"/>).
+    /// </summary>
+    IReadOnlyList<Production.MachineSnapshot>? _publicMachines;
+
+    /// <summary>
+    /// What the last publish hands out for replication (<see cref="PublishedParts"/>; null: not made yet for this publish).
+    /// </summary>
+    Replication.ReplicationParts? _publishedParts;
 
     /// <summary>
     /// What marks the shown storages' items stolen for their owner (made at the first machine views).
@@ -36,9 +61,11 @@ public sealed partial class World
     /// <summary>
     /// Applies the interface's commands between ticks while paused, without advancing time or running simulation phases:
     /// selection, order toggles, job lists, crafting and research queues, squads, inventory, open-shop transactions, building settings,
-    /// the terrain and map patches (<see cref="Ground.SetTerrainPatch"/>, <see cref="Ground.SetMapPatch"/>), the Stop order and every order (<see cref="OrderCommand"/>: each goes into
+    /// the terrain and map patches (<see cref="Ground.SetTerrainPatch"/>, <see cref="Ground.SetMapPatch"/>), the script mods' changes
+    /// (<see cref="Scripting.ScriptCommand"/>), the Stop order and every order (<see cref="OrderCommand"/>: each goes into
     /// its characters' queues through the one order path, <see cref="PlayerOrders.Give"/>, and sets their tasks; nobody moves or fights until
-    /// the next tick), and the commands marked <see cref="IPausedCommand"/> while a system takes them (<see cref="IPausedCommandHandler"/>).
+    /// the next tick), the commands marked <see cref="IPausedCommand"/> while a system takes them (<see cref="IPausedCommandHandler"/>), and the host's
+    /// session commands (a seat joining, the mode, a treaty), so a paused server seats a player who joins.
     /// </summary>
     public void ApplyPausedInterfaceCommands()
     {
@@ -46,17 +73,21 @@ public sealed partial class World
             throw new InvalidOperationException("interface commands require a tick boundary");
 
         bool modCommands = SystemOf<IPausedCommandHandler>() is not null;
-        var due = Commands.TakeDue(Tick, c => (modCommands && c is IPausedCommand) || IsInterfaceCommand(c));
+        var due = Commands.TakeDue(Tick, c => (modCommands && c is IPausedCommand) || IsInterfaceCommand(c) || Population.SessionCommands.Is(c));
         due = Simulation.Player.OrderGiver.SkipGettingUp(this, due);
         if (due.Count == 0)
         {
-            // The pointer moved onto another character, the selection's grids are wanted or no longer, or a machine window opened or closed:
+            // The pointer moved onto another character, the Highlight key went down, up or the focus moved, the selection's grids are wanted or no longer, or a machine window opened or closed:
             // publish again, as what its menu offers with a chance (stealth KO, kidnap) is published only for the character pointed at, selected or
             // inspected (#878), and a storage's items only for a shown machine.
             StateObservers.Loaded?.TellPending(this);
             bool shownChanged = !ReferenceEquals(Player.ShownMachines, _publishedShownMachines);
             bool gridsChanged = Player.AllSelectedGrids != _publishedAllGrids;
-            if (Player.Pointed != _publishedPointed || gridsChanged || shownChanged) PublishPaused();
+            bool clockChanged = !ReferenceEquals(ClockMode, _publishedClockMode) || RuleViews.VotesChanged();
+            bool highlightChanged = Player.HighlightCentre != _publishedHighlight;
+            bool focusChanged = _production?.FocusZone(this) != _publishedFocusZone;
+            if (Player.Pointed != _publishedPointed || highlightChanged || gridsChanged || shownChanged || clockChanged || focusChanged)
+                PublishPaused();
             return;
         }
 
@@ -84,10 +115,64 @@ public sealed partial class World
     }
 
     /// <summary>
+    /// Applies the due character edits, creation confirmations and restarts of held seats (<see cref="OfflineProtection.Held(World, Player.PlayerSeat)"/>)
+    /// before a tick, as the paused step applies them: the tick suspends the held faction, whose characters then resolve to no one, so creation and
+    /// restarts before it could not find them.
+    /// </summary>
+    void ApplyHeldCommands()
+    {
+        if (!Players.Seats.Any(s => OfflineProtection.Held(this, s))) return;
+
+        var due = Commands.TakeDue(Tick, IsHeldCommand);
+        if (due.Count == 0) return;
+
+        Characters.BeginTick();
+        Characters.Phase = TablePhase.Inputs;
+        try
+        {
+            RunPausedInputs(due);
+        }
+        finally
+        {
+            Characters.Phase = TablePhase.Outside;
+            Characters.EndTick();
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="c"/> is a character edit, creation confirmation or restart of a held seat (<see cref="ApplyHeldCommands"/>).
+    /// </summary>
+    bool IsHeldCommand(SimCommand c) =>
+        c is Editing.EditCharacter or Editing.FinishCreation or RestartClanCommand && Players.SeatOf(c) is { } seat && OfflineProtection.Held(this, seat);
+
+    /// <summary>
+    /// Runs an immediate operator mutation (such as RCON unstuck) safely at a tick boundary and republishes the snapshot.
+    /// </summary>
+    internal void RunOperatorStep(Action action)
+    {
+        if (Characters.Phase != TablePhase.Outside)
+            throw new InvalidOperationException("operator steps require a tick boundary");
+
+        Characters.BeginTick();
+        Characters.Phase = TablePhase.Inputs;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            Characters.Phase = TablePhase.Outside;
+            Characters.EndTick();
+        }
+
+        PublishPaused();
+    }
+
+    /// <summary>
     /// The game's own interface commands the paused step applies (<see cref="ApplyPausedInterfaceCommands"/>).
     /// </summary>
     static bool IsInterfaceCommand(SimCommand c) =>
-        c is OrderCommand or StopCommand or SelectCommand or OrdersCommand or RunSpeedCommand
+        c is OrderCommand or StopCommand or UnstuckCommand or SelectCommand or SetTimeScale or OrdersCommand or RunSpeedCommand
             or StandUpCommand or ManoeuvreCommand or SquadCommand or SquadAiCommand
             or SquadFormationCommand or RenameFactionCommand or SeenDiscoveriesCommand
             or Production.AddJob or Production.AddOrderJob or Production.RemoveJob or Production.MoveJob
@@ -97,20 +182,24 @@ public sealed partial class World
             or InspectCommand or InspectBuildingCommand or ShowInventoryCommand or Items.HeldCommand or Items.QuickMoveItem or Items.ReadMapItem
             or Items.ArrangeInventory or Items.RotateItem or Items.ShowContainers
             or Carrying.TakeLootItem or Carrying.PutLootItem or Production.PutInMachine or Production.TakeFromMachine or Production.ArrangeMachine
-            or Trading.BuyItem or Trading.SellItem or Trading.ArrangeStock or Trading.CloseTrade or Dialogue.DialogueChoice
+            or Trading.BuyItem or Trading.SellItem or Trading.ReadBlueprint or Trading.ArrangeStock or Trading.CloseTrade or Dialogue.DialogueChoice
             or Dialogue.EndConversation or Dialogue.ConfirmCharacterTrade or Dialogue.CloseCharacterTrade
             or Construction.PlaceBuildings or Construction.CancelSite or Construction.ConfirmDismantle or Construction.PauseSite
             or Construction.RenameSite or Construction.MoveBuilding
             or Construction.DebugPlacePlayerBuildings or Construction.DebugRemovePlayerBuilding
             or Editing.EditCharacter or Editing.FinishCreation or Editing.InPlayEditorOpened
             or Locks.ToggleDoorsOrder or Locks.ToggleDoorLocksOrder or DebugGiveItem or DebugPlaceItem or DebugAnimalAge
-            or Ground.SetTerrainPatch or Ground.RemoveTerrainPatch or Ground.SetMapPatch or Ground.RemoveMapPatch;
+            or Ground.SetTerrainPatch or Ground.RemoveTerrainPatch or Ground.SetMapPatch or Ground.RemoveMapPatch
+            or Scripting.ScriptCommand;
 
     /// <summary>
     /// The paused step's inputs: the systems that take its commands, in system order (a mod's through its fault isolation).
     /// </summary>
     void RunPausedInputs(IReadOnlyList<SimCommand> due)
     {
+        // The population takes only the host's session commands here: the rest of its inputs (towns, roamers, the wild) waits for a tick.
+        foreach (var population in _systems.OfType<Population.PopulationSystem>()) population.ApplySessionCommands(this, due);
+
         // The systems that take these commands: every order's owner, and the others' handlers.
         for (int k = 0; k < _systems.Count; k++)
         {
@@ -127,13 +216,69 @@ public sealed partial class World
     }
 
     /// <summary>
-    /// The machines' views for a publish, the shown machines' storages with their items (<see cref="PlayerState.ShownMachines"/>, remembered for
-    /// the paused publish), their items stolen marked for the storage's owner.
+    /// The machines' views for <paramref name="viewer"/>'s publish: the shown machines' storages with their items
+    /// (<see cref="PlayerState.ShownMachines"/>, remembered for the first player's paused publish), their items stolen marked for the storage's owner.
+    /// A server's world keeps the machines' view cache for the neutral views (<see cref="NeutralMachines"/>) and puts each viewer's shown storages
+    /// on top, as every seat of one publish shows different ones.
     /// </summary>
-    IReadOnlyList<Production.MachineSnapshot> MachineViews()
+    IReadOnlyList<Production.MachineSnapshot> MachineViews(PlayerState viewer)
     {
-        var shown = _publishedShownMachines = Player.ShownMachines;
-        return _production is null ? [] : Machines.Published(_production.Items, shown, _storageHolders ??= new(this));
+        var shown = viewer.ShownMachines;
+        if (viewer == Player) _publishedShownMachines = shown;
+        if (_production is null) return [];
+
+        var holders = _storageHolders ??= new(this);
+        if (Settings.Server is null) return Machines.Published(_production.Items, shown, holders);
+
+        return ShownMachines(_publicMachines = Machines.Published(_production.Items, [], holders), shown);
+    }
+
+    /// <summary>
+    /// The machines' views with no storage shown, the order of <see cref="Production.Machines.All"/> (<see cref="SnapshotBucket.Seat"/>'s neutral
+    /// value of <see cref="WorldSnapshot.Machines"/>): the last publish's on a server, built apart from the view cache otherwise.
+    /// </summary>
+    internal IReadOnlyList<Production.MachineSnapshot> NeutralMachines()
+    {
+        if (_production is null) return [];
+        if (_publicMachines is { } published && Settings.Server is not null) return published;
+
+        var holders = _storageHolders ??= new(this);
+        return [.. Machines.All.Select(m => Production.MachineSnapshot.Of(m, _production.Items, false, holders))];
+    }
+
+    /// <summary>
+    /// <paramref name="neutral"/> with the storages of the machines of the sites <paramref name="shown"/> filled in (built apart from the view
+    /// cache); the same list when none is shown.
+    /// </summary>
+    internal IReadOnlyList<Production.MachineSnapshot> ShownMachines(IReadOnlyList<Production.MachineSnapshot> neutral, IReadOnlyList<string> shown)
+    {
+        if (shown.Count == 0 || _production is null) return neutral;
+
+        var all = Machines.All;
+        var holders = _storageHolders ??= new(this);
+        Production.MachineSnapshot[]? views = null;
+
+        for (int i = 0; i < all.Count && i < neutral.Count; i++)
+        {
+            if (!shown.Contains(all[i].Site)) continue;
+
+            views ??= [.. neutral];
+            views[i] = Production.MachineSnapshot.Of(all[i], _production.Items, true, holders);
+        }
+
+        return views ?? neutral;
+    }
+
+    /// <summary>
+    /// Puts back every departed character a present player commands again (<see cref="Population.OfflineDepartures.Return"/>), republishing the
+    /// snapshot when any returned so the seat's first frame already carries them.
+    /// </summary>
+    internal bool ReturnDeparted()
+    {
+        if (!Departures.Return(this)) return false;
+
+        PublishPaused();
+        return true;
     }
 
     /// <summary>
@@ -162,31 +307,58 @@ public sealed partial class World
         (T[])_systemsByType.GetOrAdd(typeof(T[]), static (_, list) => list.OfType<T>().ToArray(), _systems)!;
 
     /// <summary>
-    /// Closes every inventory window, as the original's close-all (<c>FUN_1406e5740</c>, after a town alarm against the player's or an item move
-    /// caught stealing, selling stolen goods or smuggling; docs/game/economy.md "Trading range"): the open container, loot and trade now, the
-    /// interface's windows when it sees <see cref="PlayerState.InventoriesClosed"/> change. A walk to open one goes on. Serial phases only.
+    /// Closes every seat's inventory windows (<see cref="CloseInventories(PlayerSeat)"/>): for a caller that does not know whose item move or alarm
+    /// it was (a town alarm names a faction, not a seat). Serial phases only.
     /// </summary>
     internal void CloseInventories()
     {
-        Player.OpenContainer = null;
-        Player.OpenLoot = CharacterId.None;
-        SystemOf<Trading.TradeSystem>()?.EndTrade(this);
-        Player.InventoriesClosed++;
+        foreach (var seat in Players.Seats)
+        {
+            CloseInventories(seat);
+        }
     }
 
     /// <summary>
-    /// Puts the item on the mouse back where it came from (<see cref="PlayerState.Held"/>, <see cref="PlayerSystem.ReturnHeldItem"/>):
+    /// Closes the inventory windows of every seat in <paramref name="faction"/> (<see cref="CloseInventories(PlayerSeat)"/>): for a town alarm
+    /// or theft caught against one player faction so other factions' open and pinned inventories stay untouched in multiplayer. Serial phases only.
+    /// </summary>
+    internal void CloseInventories(int faction)
+    {
+        foreach (var seat in Players.Seats)
+        {
+            if (seat.Faction.Index == faction) CloseInventories(seat);
+        }
+    }
+
+    /// <summary>
+    /// Closes the inventory windows of <paramref name="seat"/>, as the original's close-all (<c>FUN_1406e5740</c>, after a town alarm against the
+    /// player's or an item move caught stealing, selling stolen goods or smuggling; docs/game/economy.md "Trading range"): the open container,
+    /// loot and trade now, the interface's windows when it sees <see cref="PlayerSeat.InventoriesClosed"/> change. A walk to open one goes on.
+    /// Serial phases only.
+    /// </summary>
+    internal void CloseInventories(PlayerSeat seat)
+    {
+        seat.OpenContainer = null;
+        seat.OpenLoot = CharacterId.None;
+        SystemOf<Trading.TradeSystem>()?.EndTrade(this, seat);
+        seat.InventoriesClosed++;
+    }
+
+    /// <summary>
+    /// Puts every seat's item on the mouse back where it came from (<see cref="PlayerSeat.Held"/>, <see cref="PlayerSystem.ReturnHeldItems"/>):
     /// a save does this first, so the item is saved in its window. Only at a tick boundary; nothing when none is held.
     /// </summary>
     public void ReturnHeldItem()
     {
-        if (Player.Held is null || Characters.Phase != TablePhase.Outside || SystemOf<PlayerSystem>() is not { } players) return;
+        if (!Players.Seats.Any(seat => seat.Held is not null) || Characters.Phase != TablePhase.Outside
+            || SystemOf<PlayerSystem>() is not { } players)
+            return;
 
         Characters.BeginTick();
         Characters.Phase = TablePhase.Inputs;
         try
         {
-            players.ReturnHeldItem(this);
+            players.ReturnHeldItems(this);
         }
         finally
         {

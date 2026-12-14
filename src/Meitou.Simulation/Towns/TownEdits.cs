@@ -13,24 +13,31 @@ static class TownEdits
 {
     /// <summary>
     /// Places <paramref name="building"/> in <paramref name="town"/>, replacing a building of the same key, and registers it when the town
-    /// is registered.
+    /// is registered. A building the level editor moved (<paramref name="movedFrom"/>, its key before) replaces that one and keeps its containers'
+    /// contents.
     /// </summary>
-    public static void Place(World world, PopulationData data, string town, TownBuilding building)
+    public static void Place(World world, PopulationData data, string town, TownBuilding building, string? movedFrom = null)
     {
-        Clear(world, data, building.Key);   // a key placed again replaces the old one
+        var contents = movedFrom is null ? null : world.Fixtures.ContentsOf(movedFrom);
+        if (movedFrom is not null && movedFrom != building.Key) Clear(world, data, movedFrom, takeSlotItems: true);
+        Clear(world, data, building.Key, takeSlotItems: movedFrom is not null);   // a key placed again replaces the old one
+
         if (data.PutBuilding(town, building) is not (>= 0 and var site)) return;
         world.Fixtures.RegisterAdded(world, data, site, building);
+        if (contents is not null) world.Fixtures.RestoreContents(building.Key, contents);
         world.ItemSlots.PlaceBuilding(world, data, site, building);
     }
 
     /// <summary>
-    /// Takes the building of <paramref name="key"/> away, and removes it from the registries when its town is registered.
+    /// Takes the building of <paramref name="key"/> away, and removes it from the registries when its town is registered; with
+    /// <paramref name="takeSlotItems"/> the items lying in its item slots go too (a building the level editor moved), else they stay on the ground.
     /// </summary>
-    public static void Clear(World world, PopulationData data, string key)
+    public static void Clear(World world, PopulationData data, string key, bool takeSlotItems = false)
     {
         if (data.TakeBuilding(key) is not ( >= 0 and var site, { } taken)) return;
         if (!world.Fixtures.IsRegistered(site)) return;
         world.Fixtures.RemoveBuilding(world, key);
-        world.ItemSlots.RemoveBuilding(taken);
+        if (takeSlotItems) world.ItemSlots.EmptyBuilding(world, taken);
+        else world.ItemSlots.RemoveBuilding(taken);
     }
 }

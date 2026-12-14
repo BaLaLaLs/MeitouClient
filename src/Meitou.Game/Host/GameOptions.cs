@@ -1,6 +1,8 @@
 using System.Globalization;
 using Meitou.Game.DevTools;
 using Meitou.Game.Scenarios;
+using Meitou.Join;
+using Meitou.Simulation.Replication.Transport;
 
 namespace Meitou.Game.Host;
 
@@ -10,6 +12,120 @@ namespace Meitou.Game.Host;
 sealed class GameOptions
 {
     #region Options
+
+    /// <summary>
+    /// Suspend offline factions and protect their characters and buildings.
+    /// </summary>
+    public bool FreezeOffline { get; set; }
+
+    /// <summary>
+    /// Prevent hostile campaigns against offline factions.
+    /// </summary>
+    public bool NoOfflineRaids { get; set; }
+
+    /// <summary>
+    /// An offline clan's locked cages, poles and peelers do not hold other clans' player characters (<c>--offline-cages-open</c>, with
+    /// <c>--server</c>; <see cref="Simulation.ServerScaling.OfflineCagesOpen"/>).
+    /// </summary>
+    public bool OfflineCagesOpen { get; set; }
+
+    /// <summary>
+    /// Keep each client camera but an admin's near its own squads: on unless <c>--no-camera-leash</c> (<c>--force-camera-leash</c> after it turns it
+    /// back on); <see cref="Simulation.ServerScaling.ForceCameraLeash"/>.
+    /// </summary>
+    public bool ForceCameraLeash { get; set; } = true;
+
+    /// <summary>
+    /// Human factions harm each other only at a war both declared (<c>--mutual-war</c>, with --listen; docs/simulation.md "Mutual war").
+    /// </summary>
+    public bool MutualWar { get; set; }
+
+    /// <summary>
+    /// The PvP zone's biome groups, comma-separated names or ids (<c>--pvp-zone</c>, with --listen; <see cref="Simulation.ServerScaling.PvpZone"/>,
+    /// docs/simulation.md "PvP zone"); null: the default, Bast.
+    /// </summary>
+    public string? PvpZone { get; set; }
+
+    /// <summary>
+    /// Disable player transactions at shop counters.
+    /// </summary>
+    public bool NoPlayerShops { get; set; }
+
+    /// <summary>
+    /// Blueprints are read in place for the reader's faction and never move (docs/game/loot-recovery.md "Learn in place").
+    /// </summary>
+    public bool LearnInPlace { get; set; }
+
+    /// <summary>
+    /// A town shop without its vendor for a game day gets a new one (<c>--vendor-respawn</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.VendorRespawn"/>).
+    /// </summary>
+    public bool VendorRespawn { get; set; }
+
+    /// <summary>
+    /// Traders restock a game day after the first trade with them since their last fill, and the trader window shows when (<c>--daily-restock</c>,
+    /// with <c>--server</c>; <see cref="Simulation.ServerScaling.DailyRestock"/>).
+    /// </summary>
+    public bool DailyRestock { get; set; }
+
+    /// <summary>
+    /// A unique character dead or imprisoned for this many game hours is made again (<c>--boss-respawn</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.BossRespawnHours"/>); 0: never.
+    /// </summary>
+    public float BossRespawn { get; set; }
+
+    /// <summary>
+    /// A nest wiped out for this many game hours stands again (<c>--nest-respawn</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.NestRespawnHours"/>); 0: never.
+    /// </summary>
+    public float NestRespawn { get; set; }
+
+    /// <summary>
+    /// Camp loot and home container stock come back after this many game hours (<c>--loot-respawn</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.LootRespawnHours"/>); 0: never.
+    /// </summary>
+    public float LootRespawn { get; set; }
+
+    /// <summary>
+    /// A town's artifacts and its homes' special items gone from its containers are put back after this many game hours
+    /// (<c>--unique-respawn</c>, with <c>--server</c>; <see cref="Simulation.ServerScaling.UniqueRespawnHours"/>); 0: never.
+    /// </summary>
+    public float UniqueRespawn { get; set; }
+
+    /// <summary>
+    /// The notice a reclaim by eminent domain gives a house's holder, in game hours (<c>--reclaim-notice</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.ReclaimNoticeHours"/>); null: the default.
+    /// </summary>
+    public float? ReclaimNotice { get; set; }
+
+    /// <summary>
+    /// A lost one-time-loot blueprint comes back once this many game days after its last copy went (<c>--blueprint-recovery</c>, with
+    /// <c>--server</c>; <see cref="Simulation.ServerScaling.BlueprintRecoveryDays"/>); 0: never.
+    /// </summary>
+    public float BlueprintRecovery { get; set; }
+
+    /// <summary>
+    /// No town changes to one of its <c>override town</c> versions (<c>--no-takeovers</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.NoTakeovers"/>).
+    /// </summary>
+    public bool NoTakeovers { get; set; }
+
+    /// <summary>
+    /// No landlords: houses of outposts are not sold or given on their own, nobody reclaims a house by eminent domain and nothing is rented out
+    /// (<c>--no-landlords</c>, with <c>--server</c>; <see cref="Simulation.ServerScaling.NoLandlords"/>).
+    /// </summary>
+    public bool NoLandlords { get; set; }
+
+    /// <summary>
+    /// How long picking a lock and cutting a lock or shackles with a tool take, as a multiple of the game's time (<c>--interaction-time</c>, with
+    /// <c>--server</c>; <see cref="Simulation.ServerScaling.InteractionTime"/>).
+    /// </summary>
+    public float InteractionTime { get; set; } = 1;
+
+    /// <summary>
+    /// The server greeting shown to each joining player in a message box.
+    /// </summary>
+    public string? Motd { get; set; }
 
     /// <summary>
     /// <c>--title-preview</c>: with <c>--screenshot</c>, a picture of the staged Meitou title scene.
@@ -61,6 +177,129 @@ sealed class GameOptions
     /// <c>--mods-cfg</c>: read the enabled mods from this file instead of <c>data/mods.cfg</c> (also <c>MEITOU_MODS_CFG</c>; the option wins).
     /// </summary>
     public string? ModsCfg;
+    /// <summary>
+    /// <c>--utf8-names</c>: file and mod names as UTF-8 on Windows too (<see cref="Content.GameNameEncoding.UseUtf8"/>), so the names, and the record
+    /// and instance ids made from them, are the same bytes on every system of a multiplayer session.
+    /// </summary>
+    public bool Utf8Names;
+    /// <summary>
+    /// <c>--server</c>: the world scales as a dedicated server's (<see cref="Simulation.ServerScaling"/>, docs/simulation.md "Server scaling").
+    /// </summary>
+    public bool Server;
+    /// <summary>
+    /// <c>--nav-prebake</c>: with <c>--server</c>, the zones whose navmesh is built or loaded at boot (<see cref="Simulation.ServerScaling.NavPrebake"/>);
+    /// null: the server settings' default.
+    /// </summary>
+    public Simulation.Navigation.NavPrebakeSet? NavPrebake;
+    /// <summary>
+    /// <c>--nav-prebake-radius</c>: with <c>--nav-prebake towns</c>, how many land zones round the towns' zones are pre-baked too
+    /// (<see cref="Simulation.ServerScaling.NavPrebakeTownRadius"/>); null: the server settings' default.
+    /// </summary>
+    public int? NavPrebakeRadius;
+    /// <summary>
+    /// <c>--ragdoll-proxy</c>: with <c>--server</c>, whether a whole-body ragdoll is a root proxy on the server (<see cref="Simulation.ServerScaling.RootProxy"/>);
+    /// null: the server settings' default.
+    /// </summary>
+    public bool? RagdollProxy;
+    /// <summary>
+    /// <c>--listen</c>: with <c>--server</c>, the port the replication hub accepts clients on (docs/replication.md "Transport and fan-out"); null: none.
+    /// </summary>
+    public int? Listen;
+    /// <summary>
+    /// The kind of socket link a hub listens on and a client connects over (docs/launch-options.md <c>--transport</c>): TCP for <c>tcp</c>, else UDP (the
+    /// default; <c>steam</c> has links of its own). A <c>--connect</c> address with a scheme names its own.
+    /// </summary>
+    public TransportKind EffectiveTransport =>
+        Transport == "tcp" ? TransportKind.Tcp : TransportKind.Udp;
+    /// <summary>
+    /// <c>--send-ticks</c>: with <c>--listen</c>, the ticks between the hub's sends (<see cref="Simulation.ServerScaling.SendTicks"/>); null: the default.
+    /// </summary>
+    public int? SendTicks;
+    /// <summary>
+    /// <c>--player-mode</c>: with <c>--listen</c>, the mode the roster is put in before the first remote seat joins; null: as it is.
+    /// </summary>
+    public Simulation.Player.PlayerMode? PlayerMode;
+    /// <summary>
+    /// <c>--stop-with-host</c>: with <c>--listen</c> and a host token (<c>MEITOU_HOST_TOKEN</c>), the server ends when its host's connection has been gone
+    /// a few seconds, and when no host came in three minutes (the game's Host menu starts its server this way).
+    /// </summary>
+    public bool StopWithHost;
+    /// <summary>
+    /// <c>--max-players</c>: with <c>--listen</c>, the most players seated at once, the host among them (<see cref="Simulation.Replication.Hub.HubSettings.MaxPlayers"/>);
+    /// 0: no limit.
+    /// </summary>
+    public int MaxPlayers;
+    /// <summary>
+    /// <c>--pause-when-empty</c>: with <c>--listen</c>, the server's clock stops while no player is connected and runs again when one joins.
+    /// </summary>
+    public bool PauseWhenEmpty;
+    /// <summary>
+    /// <c>--release-normal-speed</c>: with <c>--listen</c>, withdraws a seat's non-forced 1x speed vote after 30 unpaused seconds out of combat;
+    /// null: the default (on).
+    /// </summary>
+    public bool? ReleaseNormalSpeed;
+    /// <summary>
+    /// <c>--rcon-port</c>: with <c>--listen</c> and <c>MEITOU_RCON_PASSWORD</c>, the TCP port the Source RCON listener accepts on; null: disabled.
+    /// </summary>
+    public int? RconPort;
+    /// <summary>
+    /// <c>--rcon-bind</c>: with <c>--rcon-port</c>, the IP address the Source RCON listener binds to (default <c>127.0.0.1</c>).
+    /// </summary>
+    public string? RconBind;
+
+    /// <summary>
+    /// Optional dedicated administration HTTP port.
+    /// </summary>
+    public int? AdminPort;
+
+    /// <summary>
+    /// Administration listener address, loopback by default.
+    /// </summary>
+    public string? AdminBind;
+    /// <summary>
+    /// <c>--title-notice</c>: a text the title shows in a message box when it opens (a connection that failed explains itself there).
+    /// </summary>
+    public string? TitleNotice;
+    /// <summary>
+    /// <c>--connect</c>: the address of a replication hub to connect to: <c>host:port</c> (over <see cref="EffectiveTransport"/>), <c>udp://host:port</c> or <c>tcp://host:port</c>.
+    /// </summary>
+    public string? Connect;
+    /// <summary>
+    /// <c>--transport</c>: the links the hub and the replica use, <c>udp</c> (null: the default), <c>tcp</c> or <c>steam</c> (peer-to-peer over Steam Datagram Relay,
+    /// docs/replication.md "## Steam"); the value is kept as written and checked by <see cref="CheckTransport"/>.
+    /// </summary>
+    public string? Transport;
+    /// <summary>
+    /// The join a <c>+connect</c> argument, <c>+connect_lobby</c> or a <c>meitou://join/</c> link gave (docs/replication.md "## Steam"): an address is already
+    /// in <see cref="Connect"/>; a lobby is read in <see cref="Connect"/> as <c>lobby:&lt;id&gt;</c> until Steam says who hosts it.
+    /// </summary>
+    public JoinTarget? Join;
+    /// <summary>
+    /// Whether the run is a multiplayer one that uses the Steam client's networking: a hub (<c>--listen</c>), a replica (<c>--connect</c>, a join) or the
+    /// Steam transport.
+    /// </summary>
+    public bool WantsSteamNetwork => Listen is not null || Connect is not null || Transport == Steamworks.SteamTransports.Name;
+    /// <summary>
+    /// <c>--no-steam-online</c>: do not connect to the Steam client for multiplayer (lobbies, Rich Presence, join requests, the Steam transport).
+    /// </summary>
+    public bool NoSteamOnline;
+    /// <summary>
+    /// <c>--player-id</c>: with <c>--connect</c>, the id the server knows the player by (the same id gets the same seat again); null: the user's name.
+    /// </summary>
+    public string? PlayerId;
+    /// <summary>
+    /// <c>--net-delay</c>, <c>--net-jitter</c>, <c>--net-loss</c>: with <c>--connect</c>, the latency, jitter and loss the replica's link is made to have
+    /// (a test aid, <see cref="Simulation.Replication.Transport.DelayedConnection"/>); null: the link as it is.
+    /// </summary>
+    public Simulation.Replication.Transport.NetImpairment? NetImpairment;
+    /// <summary>
+    /// <c>--bots</c>: with <c>--connect</c>, how many headless bot clients to run in this process instead of the game (0: none).
+    /// </summary>
+    public int Bots;
+    /// <summary>
+    /// <c>--bot-order</c>: with <c>--bots</c>, the mean seconds between a bot's orders.
+    /// </summary>
+    public double BotOrderSeconds = 6;
     /// <summary>
     /// <c>--ui-showcase</c>: with <c>--screenshot</c>, pictures of the HUD, inventory, stats, map, menus, a trade and a conversation.
     /// </summary>
@@ -268,6 +507,50 @@ sealed class GameOptions
           --vsync / --no-vsync       vsync (default off)
           --seed <n>                 the world seed (default 0)
           --mods-cfg <file>          read the enabled mods from this file instead of data/mods.cfg (also MEITOU_MODS_CFG); the launcher still writes the real one
+          --utf8-names               file and mod names as UTF-8 on Windows too, as on Linux and macOS (multiplayer sessions across systems)
+          --server                   the world scales as a dedicated server's for many players (with --no-gpu; docs/simulation.md "Server scaling")
+          --listen <port>            with --server --no-gpu: accept replica clients on this port, over UDP unless --transport says otherwise (docs/replication.md "Transport and fan-out")
+          --send-ticks <n>           with --listen: ticks between the sends to the clients (default 2: 15 Hz)
+          --freeze-offline           Suspend offline factions and protect their characters and buildings.
+          --no-offline-raids         Prevent hostile campaigns against offline factions.
+          --offline-cages-open       with --server: an offline clan's locked cages, poles and peelers do not hold other clans' player characters
+          --no-camera-leash          Let clients' cameras leave their squads (by default only admins' may).
+          --force-camera-leash       Keep each client camera but an admin's near its own squads (the default).
+          --no-player-shops          disable multiplayer shop counters
+          --mutual-war               with --listen: a war needs both factions to declare it; factions not at war cannot attack or rob each other
+          --learn-in-place           Blueprints are read where they lie, for the reader's faction, and never move (docs/game/loot-recovery.md).
+          --vendor-respawn           with --server: a town shop whose vendor is dead, held or gone for a game day gets a new one (docs/simulation.md)
+          --daily-restock            with --server: traders restock 24 game hours after the first trade since their last restock (docs/simulation.md)
+          --boss-respawn <hours>     with --server: a unique character dead or held for that many game hours is made again (default 0: never)
+          --nest-respawn <hours>     with --server: a nest wiped out for that many game hours stands again as a new one (default 0: never)
+          --loot-respawn <hours>     with --server: nest loot and town container stock come back that many game hours after being taken or opened (default 0: never)
+          --unique-respawn <hours>   with --server: a town's artifacts and special items gone from its containers are put back after that many game hours (default 0: never)
+          --reclaim-notice <hours>   with --server: the notice a reclaim by eminent domain gives a house's holder, 0-2400 game hours (default 24)
+          --blueprint-recovery <days> with --server: a lost one-time-loot blueprint comes back once, 1-60 game days after its last copy went (default 0: never)
+          --no-takeovers             with --server: no town changes to its override version, whatever the world states say (docs/simulation.md)
+          --no-landlords             with --server: no selling houses of outposts on their own, no eminent domain, no renting (docs/simulation.md)
+          --pvp-zone <names>         with --listen: biome groups (comma-separated names or ids) where factions fight without a war (default Bast; off: none)
+          --interaction-time <x>     with --server: picking a lock and cutting one or shackles with a tool take x times as long (default 1; 0.5: half)
+          --motd <text>              The greeting each joining player gets in a message box.
+          --player-mode <coop|clans> with --listen: the seats' mode before the first client joins (default: as the world is)
+          --stop-with-host           with --listen: end the server when its host (MEITOU_HOST_TOKEN) has gone (the Host game dialog starts servers so)
+          --max-players <n>          with --listen: the most players at once, the host among them (default 0: no limit)
+          --pause-when-empty         with --listen: stop the clock while no player is connected
+          --release-normal-speed <on|off> with --listen: drop a seat's 1x speed vote after 30 s out of combat (default on)
+          --title-notice <text>      show this text in a message box when the title opens
+          --connect <address>        (host:port, udp://host:port or tcp://host:port) play on a replication hub's world as a replica client (a server run with --server --no-gpu --listen); with --bots: bots instead
+          --transport <udp|tcp|steam> the links of --listen and --connect: udp (default), tcp or steam (peer to peer over Steam Datagram Relay: --listen <virtual port>, --connect <steamid64>[:<port>])
+          --no-steam-online          do not connect to the Steam client for multiplayer (lobbies, Rich Presence, Join Game, --transport steam)
+          +connect <target>          join a game: lobby:<id> (a Steam lobby) or ip:<host:port>; also +connect_lobby <id> and a meitou://join/... link
+          --player-id <id>           with --connect: the id the server knows you by (the same id gets the same seat again; default: your user name)
+          --net-delay <ms>           with --connect: test aid, adds ms to the link's round trip (half each way)
+          --net-jitter <ms>          with --connect: test aid, moves each message's delay by up to ms either way
+          --net-loss <percent>       with --connect: test aid, holds that share of the messages back by a retransmission timeout
+          --bots <n>                 with --connect: run n bot clients in this process, no world, no window (they move and select their characters)
+          --bot-order <seconds>      with --bots: mean seconds between a bot's orders (default 6)
+          --nav-prebake <set>        with --server: build or load the navmesh of none, towns (the towns' zones) or all zones with land at boot (default towns)
+          --nav-prebake-radius <n>   with --nav-prebake towns: also the land zones within n zones of a town's (default 0)
+          --ragdoll-proxy <on|off>   with --server: a whole-body ragdoll is one root body on the server, limbs and carried bodies are the replicas' own (default on)
           --ui <faithful|meitou>      UI mode, independent of graphics; also available in the settings (default meitou; --low-end: faithful)
           --ui-showcase              with --screenshot: capture HUD, inventory, stats, map, menus, a trade with the nearest trader and a conversation in either UI mode
           --ui-panel <name>          with --screenshot: open one HUD/panel for the picture (hud, hud-expanded, inventory, stats, overview, menu, title, ...)
@@ -354,7 +637,7 @@ sealed class GameOptions
             string a = args[i];
             if (ParseScreenOption(g, a, args, ref i) || ParseStartOption(g, a, args, ref i) || ParseRunOption(g, a, args, ref i)
                 || ParseAgentOption(g, a, args, ref i) || ParseSandboxOption(g, a, args, ref i) || ParseBattleOption(g, a, args, ref i)
-                || ParseSceneOption(g, a, args, ref i))
+                || ParseSceneOption(g, a, args, ref i) || ParseNetworkOption(g, a, args, ref i))
                 continue;
 
             switch (a)
@@ -378,6 +661,7 @@ sealed class GameOptions
             g.MeitouMainMenu = false;
         }
         CheckBenchmark(g);
+        CheckNetwork(g);
         return (g, rest.ToArray());
     }
 
@@ -408,6 +692,359 @@ sealed class GameOptions
         g.SceneNpc = DefaultSceneNpc;
         if (scenario.Save is null) (g.NewGame, g.NewGameName, g.Seed, g.SeedGiven) = (true, null, 0, true);
     }
+
+    /// <summary>
+    /// The network options: <c>--listen</c> needs <c>--server</c>, <c>--bots</c> needs <c>--connect</c>, and the options that tune either need it.
+    /// </summary>
+    static void CheckNetwork(GameOptions g)
+    {
+        if (g.Listen is not null && !g.Server) throw new ArgumentException("--listen needs --server");
+        if (g.Listen is null && (g.SendTicks is not null || g.PlayerMode is not null))
+            throw new ArgumentException("--send-ticks and --player-mode need --listen <port>");
+        if (g.StopWithHost && g.Listen is null) throw new ArgumentException("--stop-with-host needs --listen <port>");
+        if (g.MutualWar && g.Listen is null) throw new ArgumentException("--mutual-war needs --listen <port>");
+        if (g.PvpZone is not null && g.Listen is null) throw new ArgumentException("--pvp-zone needs --listen <port>");
+        if ((g.MaxPlayers > 0 || g.PauseWhenEmpty || g.ReleaseNormalSpeed is not null) && g.Listen is null)
+            throw new ArgumentException("--max-players, --pause-when-empty and --release-normal-speed need --listen <port>");
+        CheckListeners(g);
+        if (g.Bots > 0 && g.Connect is null) throw new ArgumentException("--bots needs --connect <host:port>");
+        if (g.PlayerId is not null && g.Connect is null) throw new ArgumentException("--player-id needs --connect <host:port>");
+        CheckTransport(g);
+        if (g.NetImpairment is not null && (g.Connect is null || g.Bots > 0))
+            throw new ArgumentException("--net-delay, --net-jitter and --net-loss need --connect <host:port> without --bots");
+        if (g.Connect is not null && g.Bots == 0 && (g.Server || g.NewGame || g.Load is not null || g.Continue || g.Sandbox > 0 || g.Duel || g.Battle is not null))
+            throw new ArgumentException("--connect plays on the server's world: drop --server, --new-game, --load, --continue, --sandbox, --duel and --battle");
+    }
+
+    /// <summary>
+    /// RCON and web administration need <c>--listen</c>, a valid TCP port (1-65535) and a parseable bind IP address.
+    /// </summary>
+    static void CheckListeners(GameOptions g)
+    {
+        CheckListener(g, "rcon", g.RconPort, g.RconBind);
+        CheckListener(g, "admin", g.AdminPort, g.AdminBind);
+
+        if (g.AdminPort is not null && g.StopWithHost) throw new ArgumentException("--admin-port requires a dedicated server");
+    }
+
+    /// <summary>
+    /// Both operator listeners require a running hub and a valid TCP endpoint.
+    /// </summary>
+    static void CheckListener(GameOptions g, string name, int? port, string? bind)
+    {
+        if (port is null && bind is null) return;
+        if (port is null) throw new ArgumentException($"--{name}-bind needs --{name}-port <port>");
+        if (g.Listen is null) throw new ArgumentException($"--{name}-port needs --listen <port>");
+        if (port is < 1 or > 65535) throw new ArgumentException($"--{name}-port must be 1 to 65535");
+        if (bind is not null && !System.Net.IPAddress.TryParse(bind, out _))
+            throw new ArgumentException($"--{name}-bind must be an IP address: {bind}");
+    }
+
+    /// <summary>
+    /// The transports <c>--transport</c> names; <c>udp</c> is the default.
+    /// </summary>
+    static readonly string[] TransportNames = ["udp", "tcp", Steamworks.SteamTransports.Name];
+
+    /// <summary>
+    /// <c>--transport</c>: a known name, with <c>--listen</c> or <c>--connect</c> to use it on, not contradicting the scheme of a <c>--connect</c> address, and not
+    /// <c>steam</c> with the bots (which connect over a socket).
+    /// </summary>
+    static void CheckTransport(GameOptions g)
+    {
+        if (g.Transport is null) return;
+
+        if (!TransportNames.Contains(g.Transport)) throw new ArgumentException($"--transport must be {string.Join(" or ", TransportNames)}");
+        if (g.Listen is null && g.Connect is null) throw new ArgumentException("--transport needs --listen <port> or --connect <address>");
+        if (g.Transport == Steamworks.SteamTransports.Name && g.Bots > 0) throw new ArgumentException("--bots connect over udp or tcp: drop --transport steam");
+        if (g.Connect is { } address && TransportConflicts(g.Transport, address)) throw new ArgumentException($"--transport {g.Transport} contradicts the scheme of --connect {address}");
+    }
+
+    /// <summary>
+    /// <c>+connect &lt;target&gt;</c>, <c>+connect_lobby &lt;id&gt;</c> and a <c>meitou://join/</c> argument (the forms Steam's Join Game, the launcher and the
+    /// invite links start the game with): the join is kept, and <see cref="Connect"/> is set to what it names (an address, or the lobby until it is
+    /// resolved). False when <paramref name="a"/> is none of them; an <see cref="ArgumentException"/> for a malformed or doubled one.
+    /// </summary>
+    static bool ParseJoinOption(GameOptions g, string a, string[] args, ref int index)
+    {
+        bool link = JoinParser.IsLink(a);
+        if (!link && a is not (JoinParser.ConnectSwitch or JoinParser.ConnectLobbySwitch)) return false;
+
+        int count = link ? 1 : 2;
+        var target = JoinParser.FromCommandLine(args.Skip(index).Take(count).ToArray(), out _, out string? problem);
+        if (target is not { } join) throw new ArgumentException(problem ?? $"{a} needs a value");
+        if (g.Join is not null || g.Connect is not null) throw new ArgumentException("give one join: +connect, +connect_lobby, a meitou:// link or --connect");
+
+        g.Join = join;
+        g.Connect = join.IsLobby ? join.ConnectValue : join.HostAndPort;
+        index += count - 1;
+        return true;
+    }
+
+    /// <summary>
+    /// The replication options (<c>--listen</c>, <c>--send-ticks</c>, <c>--player-mode</c>, <c>--connect</c>, <c>--bots</c>, <c>--bot-order</c>); false
+    /// when <paramref name="a"/> is none of them.
+    /// </summary>
+    static bool ParseNetworkOption(GameOptions g, string a, string[] args, ref int index)
+    {
+        int i = index;
+        string Next() => NextValue(args, ref i, a);
+        switch (a)
+        {
+            case "--freeze-offline":
+                g.FreezeOffline = true;
+                break;
+            case "--no-offline-raids":
+                g.NoOfflineRaids = true;
+                break;
+            case "--offline-cages-open":
+                g.OfflineCagesOpen = true;
+                break;
+            case "--force-camera-leash":
+                g.ForceCameraLeash = true;
+                break;
+            case "--no-camera-leash":
+                g.ForceCameraLeash = false;
+                break;
+            case "--no-player-shops":
+                g.NoPlayerShops = true;
+                break;
+            case "--mutual-war":
+                g.MutualWar = true;
+                break;
+            case "--learn-in-place":
+                g.LearnInPlace = true;
+                break;
+            case "--vendor-respawn":
+                g.VendorRespawn = true;
+                break;
+            case "--daily-restock":
+                g.DailyRestock = true;
+                break;
+            case "--boss-respawn":
+                g.BossRespawn = ParseBossRespawn(Next());
+                break;
+            case "--nest-respawn":
+                g.NestRespawn = ParseRespawnHours(Next(), a);
+                break;
+            case "--loot-respawn":
+                g.LootRespawn = ParseRespawnHours(Next(), a);
+                break;
+            case "--unique-respawn":
+                g.UniqueRespawn = ParseRespawnHours(Next(), a);
+                break;
+            case "--reclaim-notice":
+                g.ReclaimNotice = ParseRespawnHours(Next(), a);
+                break;
+            case "--blueprint-recovery":
+                g.BlueprintRecovery = ParseBlueprintRecovery(Next());
+                break;
+            case "--no-landlords":
+                g.NoLandlords = true;
+                break;
+            case "--no-takeovers":
+                g.NoTakeovers = true;
+                break;
+            case "--pvp-zone":
+                g.PvpZone = Next();
+                break;
+            case "--interaction-time":
+                g.InteractionTime = ParseInteractionTime(Next());
+                break;
+            case "--motd":
+                g.Motd = Next();
+                break;
+            case "--listen":
+                g.Listen = int.Parse(Next(), CultureInfo.InvariantCulture);
+                break;
+            case "--send-ticks":
+                g.SendTicks = Math.Max(1, int.Parse(Next(), CultureInfo.InvariantCulture));
+                break;
+            case "--player-mode":
+                g.PlayerMode = ParsePlayerMode(Next());
+                break;
+            case "--stop-with-host":
+                g.StopWithHost = true;
+                break;
+            case "--max-players":
+                g.MaxPlayers = Math.Clamp(int.Parse(Next(), CultureInfo.InvariantCulture), 0, Simulation.Replication.Hub.HubSettings.MostPlayers);
+                break;
+            case "--pause-when-empty":
+                g.PauseWhenEmpty = true;
+                break;
+            case "--release-normal-speed":
+                g.ReleaseNormalSpeed = ParseOnOff(Next(), "--release-normal-speed");
+                break;
+            case "--admin-port":
+                g.AdminPort = int.Parse(Next(), CultureInfo.InvariantCulture);
+                break;
+            case "--admin-bind":
+                g.AdminBind = Next();
+                break;
+            case "--rcon-port":
+                g.RconPort = int.Parse(Next(), CultureInfo.InvariantCulture);
+                break;
+            case "--rcon-bind":
+                g.RconBind = Next();
+                break;
+            case "--title-notice":
+                g.TitleNotice = Next();
+                break;
+            case "--connect":
+                if (g.Join is not null) throw new ArgumentException("give one join: +connect, +connect_lobby, a meitou:// link or --connect");
+                g.Connect = Next();
+                break;
+            case "--transport":
+                g.Transport = Next();
+                break;
+            case "--no-steam-online":
+                g.NoSteamOnline = true;
+                break;
+            case "--player-id":
+                g.PlayerId = Next();
+                break;
+            case "--net-delay":
+                g.NetImpairment = (g.NetImpairment ?? new(0)) with { RoundTripMs = Math.Max(0, double.Parse(Next(), CultureInfo.InvariantCulture)) };
+                break;
+            case "--net-jitter":
+                g.NetImpairment = (g.NetImpairment ?? new(0)) with { JitterMs = Math.Max(0, double.Parse(Next(), CultureInfo.InvariantCulture)) };
+                break;
+            case "--net-loss":
+                g.NetImpairment = (g.NetImpairment ?? new(0)) with { LossPercent = Math.Clamp(double.Parse(Next(), CultureInfo.InvariantCulture), 0, 90) };
+                break;
+            case "--bots":
+                g.Bots = Math.Max(0, int.Parse(Next(), CultureInfo.InvariantCulture));
+                break;
+            case "--bot-order":
+                g.BotOrderSeconds = Math.Max(0.5, double.Parse(Next(), CultureInfo.InvariantCulture));
+                break;
+            default:
+                if (!ParseJoinOption(g, a, args, ref i)) return false;
+                break;
+        }
+
+        index = i;
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the <c>--connect</c> <paramref name="address"/> has a scheme other than the socket transport <paramref name="transport"/> (<c>udp</c> or
+    /// <c>tcp</c>; <c>steam</c> has none to contradict).
+    /// </summary>
+    static bool TransportConflicts(string transport, string address) =>
+        TransportAddress.TryParseKind(transport, out var kind) && TransportAddress.NamesOther(address, kind);
+
+    /// <summary>
+    /// The multiple of <c>--interaction-time</c> <paramref name="value"/>, within <see cref="Simulation.ServerScaling.MinInteractionTime"/> to
+    /// <see cref="Simulation.ServerScaling.MaxInteractionTime"/>.
+    /// </summary>
+    static float ParseInteractionTime(string value)
+    {
+        float time = float.Parse(value, CultureInfo.InvariantCulture);
+        if (time is >= Simulation.ServerScaling.MinInteractionTime and <= Simulation.ServerScaling.MaxInteractionTime) return time;
+
+        throw new ArgumentException("--interaction-time must be from 0.01 to 100");
+    }
+
+    /// <summary>
+    /// The game hours of <c>--boss-respawn</c> <paramref name="value"/>, from 0 (never) to
+    /// <see cref="Simulation.ServerScaling.MaxBossRespawnHours"/>.
+    /// </summary>
+    static float ParseBossRespawn(string value)
+    {
+        float hours = float.Parse(value, CultureInfo.InvariantCulture);
+        if (hours is >= 0 and <= Simulation.ServerScaling.MaxBossRespawnHours) return hours;
+
+        throw new ArgumentException("--boss-respawn must be from 0 to 2400");
+    }
+
+    /// <summary>
+    /// The game hours of the respawn <paramref name="option"/>'s <paramref name="value"/>, from 0 (never) to
+    /// <see cref="Simulation.ServerScaling.MaxRespawnHours"/>.
+    /// </summary>
+    static float ParseRespawnHours(string value, string option)
+    {
+        float hours = float.Parse(value, CultureInfo.InvariantCulture);
+        if (hours is >= 0 and <= Simulation.ServerScaling.MaxRespawnHours) return hours;
+
+        throw new ArgumentException(option + " must be from 0 to 2400");
+    }
+
+    /// <summary>
+    /// The game days of <c>--blueprint-recovery</c> <paramref name="value"/>: 0 (never) or from
+    /// <see cref="Simulation.Trading.LootRecovery.MinDelayDays"/> to <see cref="Simulation.Trading.LootRecovery.MaxDelayDays"/>.
+    /// </summary>
+    static float ParseBlueprintRecovery(string value)
+    {
+        float days = float.Parse(value, CultureInfo.InvariantCulture);
+        if (days is 0 or (>= Simulation.Trading.LootRecovery.MinDelayDays and <= Simulation.Trading.LootRecovery.MaxDelayDays)) return days;
+
+        throw new ArgumentException("--blueprint-recovery must be 0 or from 1 to 60");
+    }
+
+    /// <summary>
+    /// The mode of <c>--player-mode</c> <paramref name="value"/>.
+    /// </summary>
+    static Simulation.Player.PlayerMode ParsePlayerMode(string value) => value switch
+    {
+        "coop" => Simulation.Player.PlayerMode.SharedCoop,
+        "clans" => Simulation.Player.PlayerMode.FreeClans,
+        _ => throw new ArgumentException("--player-mode must be coop or clans"),
+    };
+
+    /// <summary>
+    /// The server settings of a <c>--server</c> run with its options applied; null without <c>--server</c>.
+    /// </summary>
+    public Simulation.ServerScaling? ServerSettings()
+    {
+        if (!Server) return null;
+
+        var defaults = Simulation.ServerScaling.Default;
+        return defaults with
+        {
+            FreezeOffline = FreezeOffline,
+            NoOfflineRaids = NoOfflineRaids,
+            OfflineCagesOpen = OfflineCagesOpen,
+            ForceCameraLeash = ForceCameraLeash,
+            LearnInPlace = LearnInPlace,
+            VendorRespawn = VendorRespawn,
+            DailyRestock = DailyRestock,
+            BossRespawnHours = BossRespawn,
+            NestRespawnHours = NestRespawn,
+            LootRespawnHours = LootRespawn,
+            UniqueRespawnHours = UniqueRespawn,
+            ReclaimNoticeHours = ReclaimNotice ?? defaults.ReclaimNoticeHours,
+            BlueprintRecoveryDays = BlueprintRecovery,
+            NoTakeovers = NoTakeovers,
+            NoLandlords = NoLandlords,
+            PvpZone = PvpZone,
+            InteractionTime = InteractionTime,
+            NavPrebake = NavPrebake ?? defaults.NavPrebake,
+            NavPrebakeTownRadius = NavPrebakeRadius ?? defaults.NavPrebakeTownRadius,
+            SendTicks = SendTicks ?? defaults.SendTicks,
+            RootProxy = RagdollProxy ?? defaults.RootProxy,
+        };
+    }
+
+    /// <summary>
+    /// The switch of <paramref name="option"/> <paramref name="value"/>: <c>on</c> or <c>off</c>.
+    /// </summary>
+    static bool ParseOnOff(string value, string option) => value switch
+    {
+        "on" => true,
+        "off" => false,
+        _ => throw new ArgumentException($"{option} must be on or off"),
+    };
+
+    /// <summary>
+    /// The set of <c>--nav-prebake</c> <paramref name="value"/>.
+    /// </summary>
+    static Simulation.Navigation.NavPrebakeSet ParseNavPrebake(string value) => value switch
+    {
+        "none" => Simulation.Navigation.NavPrebakeSet.None,
+        "towns" => Simulation.Navigation.NavPrebakeSet.Towns,
+        "all" => Simulation.Navigation.NavPrebakeSet.All,
+        _ => throw new ArgumentException("--nav-prebake must be none, towns or all"),
+    };
 
     /// <summary>
     /// The value after option <paramref name="a"/> (at <paramref name="i"/>), which steps past it; an error when the command line ends.
@@ -493,6 +1130,21 @@ sealed class GameOptions
                 break;
             case "--mods-cfg":
                 g.ModsCfg = Next();
+                break;
+            case "--utf8-names":
+                g.Utf8Names = true;
+                break;
+            case "--server":
+                g.Server = true;
+                break;
+            case "--nav-prebake":
+                g.NavPrebake = ParseNavPrebake(Next());
+                break;
+            case "--nav-prebake-radius":
+                g.NavPrebakeRadius = Math.Max(0, int.Parse(Next(), CultureInfo.InvariantCulture));
+                break;
+            case "--ragdoll-proxy":
+                g.RagdollProxy = ParseOnOff(Next(), "--ragdoll-proxy");
                 break;
             default:
                 return false;

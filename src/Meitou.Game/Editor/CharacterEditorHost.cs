@@ -68,7 +68,7 @@ sealed class CharacterEditorHost(GameHost host)
         PendingCreation = null;
         _creationWarmOwed = true;
         if (!host.Player.CharacterEditor.OpenEditor(EditKind.Creation, squad))
-            host.Session.World.Commands.Enqueue(new FinishCreation { Tick = host.Session.World.Tick });
+            host.Session.Enqueue(new FinishCreation { Tick = host.Session.CommandTick });
     }
 
     /// <summary>
@@ -79,16 +79,17 @@ sealed class CharacterEditorHost(GameHost host)
     {
         if (!_creationWarmOwed || PendingCreation is not null || host.Player.CharacterEditor.EditorOpen || host.Transitions.ActiveSceneLoad is not null) return;
         _creationWarmOwed = false;
+        if (host.LocalWorld is not { } world) return;
         if (host.PlayerSquad is { Leader.IsNone: false } squad)
             host.Player.Follow = squad.Leader;   // a new game starts with the camera locked to the leader
         if (host.Gpu is null || host.MetalRenderer)
         {
             // Metal has no Vulkan loading/warm loop here: the world was loaded and drawn under the editor already. Apply the edits at once.
-            host.Session.World.RunTick();
+            world.RunTick();
             return;
         }
         if (host.Loader.Screen is null) return;
-        host.Session.World.RunTick();
+        world.RunTick();
         host.Loader.Screen.Restart();
         host.Loader.Steps = LoadingHost.SceneSteps;
         host.Transitions.BeginWarm();

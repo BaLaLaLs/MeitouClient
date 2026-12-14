@@ -1,0 +1,360 @@
+using System.Diagnostics;
+using System.Globalization;
+using Meitou.Data.Save;
+using Meitou.Data.Ui;
+using Meitou.Game.Host.Replica;
+using Meitou.Game.Title;
+using Meitou.Game.Ui;
+using Meitou.Simulation.Player;
+using Meitou.Simulation.Replication.Protocol;
+
+namespace Meitou.Game.Multiplayer;
+
+/// <summary>
+/// The host's menu in play (docs/replication.md "Host and join"), for the connection that proved the host token: the players' mode, the server's saves,
+/// Save (under a name or as the quicksave), Load, and Players (the players window, <see cref="PlayersWindow"/>). Every button is a host request the
+/// server carries out only for the host's connection (<see cref="HostRequestKind"/>); the saves are the host's query, asked while the window is open.
+/// The Faithful UI shows it in the original's widgets (<see cref="MultiplayerLayouts.HostMenu"/>); the Meitou UI draws the same state and actions
+/// itself (<see cref="MeitouHostMenuWindow"/>).
+/// </summary>
+sealed class HostMenuWindow(PlayerInterface player)
+{
+    #region State
+
+    /// <summary>
+    /// How often the saves are asked while the window is open.
+    /// </summary>
+    static readonly TimeSpan SavesEvery = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// The save name box's widget name.
+    /// </summary>
+    internal const string SaveNameBox = "SaveNameEdit";
+
+    /// <summary>
+    /// The clock when the saves were last asked.
+    /// </summary>
+    long _savesAt;
+
+    /// <summary>
+    /// The save selected in the list (its name), or empty.
+    /// </summary>
+    string _save = "";
+
+    /// <summary>
+    /// The line under the buttons.
+    /// </summary>
+    internal HostRequestStatus Status { get; } = new();
+
+    /// <summary>
+    /// The connection to the server this game plays on; null when it plays no server's world.
+    /// </summary>
+    public ReplicaConnection? Connection { get; set; }
+
+    /// <summary>
+    /// Whether this game is the host of its server (the menu is only offered then).
+    /// </summary>
+    public bool IsHost => Connection is { IsHost: true };
+
+    /// <summary>
+    /// Whether the game menu offers its server button (<see cref="MultiplayerLayouts.MenuButton"/>): to every connected player.
+    /// </summary>
+    public bool Offered => Connection is not null;
+
+    /// <summary>
+    /// The English caption of the game menu's server button (translated where shown): the host menu's, or the players window's for everyone else.
+    /// </summary>
+    internal string MenuCaption => IsHost ? "Host menu" : "Players";
+
+    /// <summary>
+    /// Whether the window is open.
+    /// </summary>
+    public bool IsOpen => player.FaithfulScreens.IsOpen(MultiplayerLayouts.HostScreen);
+
+    /// <summary>
+    /// The server's saves as it last answered, the newest first.
+    /// </summary>
+    internal IReadOnlyList<HostSave> Saves => [.. (Connection?.HostSaves ?? []).OrderByDescending(s => s.SavedUtcTicks)];
+
+    /// <summary>
+    /// The save selected (its name), or empty.
+    /// </summary>
+    internal string SelectedSave => _save;
+
+    /// <summary>
+    /// The players' mode the shown world plays.
+    /// </summary>
+    internal PlayerMode Mode => player.Session.CurrentSnapshot.Viewer.Mode;
+
+    /// <summary>
+    /// Whether the shown world plays with mutual war (docs/simulation.md "Mutual war").
+    /// </summary>
+    internal bool MutualWar => player.Session.CurrentSnapshot.Rules.MutualWar;
+
+    /// <summary>
+    /// The text of the save name box.
+    /// </summary>
+    internal string SaveName
+    {
+        get => player.FaithfulScreens.GetText(MultiplayerLayouts.HostScreen, SaveNameBox);
+        set => player.FaithfulScreens.SetText(MultiplayerLayouts.HostScreen, SaveNameBox, value);
+    }
+
+    #endregion
+
+    #region Open and close
+
+    /// <summary>
+    /// Opens the window with the lists asked at once.
+    /// </summary>
+    public void Open()
+    {
+        if (!IsHost) return;
+
+        _savesAt = 0;
+        _save = "";
+        Status.Reset(Connection);
+        player.FaithfulScreens.Open(MultiplayerLayouts.HostScreen);
+        player.UpdateMenuPause();
+    }
+
+    /// <summary>
+    /// The game menu's server button: the host menu for the host, the players window for everyone else.
+    /// </summary>
+    public void OpenForRole()
+    {
+        if (IsHost) Open();
+        else player.Players.Open();
+    }
+
+    /// <summary>
+    /// Closes the window.
+    /// </summary>
+    internal void Close()
+    {
+        player.FaithfulScreens.Close(MultiplayerLayouts.HostScreen);
+        player.UpdateMenuPause();
+    }
+
+    #endregion
+
+    #region Bindings
+
+    /// <summary>
+    /// The window's captions, lists and buttons for this frame; also asks the server for the lists while it is open.
+    /// </summary>
+    public void Bind(UiBindings b)
+    {
+        Step();
+        b.Text["lbTitle"] = FrontendScreens.UpperCaption("Host menu");
+        b.Text["lbMode"] = Loc.Tr("Mode");
+        b.Text["lbSaves"] = Loc.Tr("Saves");
+        b.Text["lbSaveName"] = Loc.Tr("Save name");
+        BindMode(b);
+        BindSaves(b);
+        BindButtons(b);
+        var (text, error) = Status.Shown;
+        b.Text["StatusText"] = text;
+        if (error) b.Properties["StatusText"] = new Dictionary<string, string> { ["TextColour"] = PlayerInterface.BadColour };
+    }
+
+    /// <summary>
+    /// The mode buttons, the current mode down.
+    /// </summary>
+    void BindMode(UiBindings b)
+    {
+        b.Text["ModeCoop"] = FrontendScreens.UpperCaption("Co-op");
+        b.Text["ModeClans"] = FrontendScreens.UpperCaption("Clans");
+        var mode = player.Session.CurrentSnapshot.Viewer.Mode;
+        foreach (string name in new[] { "ModeCoop", "ModeClans" })
+        {
+            b.Disabled.Remove(name);
+            b.Actions[name] = name;
+            bool on = name == "ModeClans" ? mode == PlayerMode.FreeClans : mode == PlayerMode.SharedCoop;
+            b.Properties[name] = new Dictionary<string, string> { ["StateSelected"] = on ? "true" : "false" };
+        }
+
+        b.Text["MutualWarButton"] = FrontendScreens.UpperCaption("Mutual war");
+        Enable(b, "MutualWarButton");
+        b.Properties["MutualWarButton"] = new Dictionary<string, string> { ["StateSelected"] = MutualWar ? "true" : "false" };
+    }
+
+    /// <summary>
+    /// The saves' list: name and date.
+    /// </summary>
+    void BindSaves(UiBindings b)
+    {
+        float scale = player.UiScale;
+        b.Columns["SavesList"] = [new(Loc.Tr("Name"), 170 * scale, MyGuiResizingPolicy.Fill), new(Loc.Tr("Date"), 180 * scale)];
+        b.Sorts["SavesList"] = (1, false);
+        var saves = Connection?.HostSaves ?? [];
+        b.Lists["SavesList"] =
+        [
+            .. saves.Select(s => new UiListItem(s.Name, s.Name, [s.Name, Date(s)], [s.Name.ToLowerInvariant(), s.SavedUtcTicks.ToString("D20", CultureInfo.InvariantCulture)])),
+        ];
+        b.SelectedItems["SavesList"] = saves.ToList().FindIndex(s => s.Name == _save);
+    }
+
+    /// <summary>
+    /// The date a save shows.
+    /// </summary>
+    static string Date(HostSave save) => new DateTime(save.SavedUtcTicks, DateTimeKind.Utc).ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The buttons: Load with a save selected, Save, Quick save, Players and Close.
+    /// </summary>
+    void BindButtons(UiBindings b)
+    {
+        b.Text["SaveButton"] = FrontendScreens.UpperCaption("Save");
+        b.Text["QuickSaveButton"] = FrontendScreens.UpperCaption("Quick save");
+        b.Text["LoadButton"] = FrontendScreens.UpperCaption("Load");
+        b.Text["PlayersButton"] = FrontendScreens.UpperCaption("Players");
+        b.Text["CancelButton"] = FrontendScreens.UpperCaption("Close");
+        foreach (string name in new[] { "QuickSaveButton", "CancelButton", "SaveButton", "PlayersButton" }) Enable(b, name);
+
+        if (_save.Length > 0) Enable(b, "LoadButton");
+    }
+
+    /// <summary>
+    /// Makes button <paramref name="name"/> live.
+    /// </summary>
+    static void Enable(UiBindings b, string name)
+    {
+        b.Disabled.Remove(name);
+        b.Actions[name] = name;
+    }
+
+    #endregion
+
+    #region Server
+
+    /// <summary>
+    /// Once a frame while the window is open (whichever UI draws it): asks for the saves and shows the server's last answer.
+    /// </summary>
+    internal void Step()
+    {
+        Ask();
+        Status.Take(Connection, Describe);
+    }
+
+    /// <summary>
+    /// Asks the server for the saves, once every <see cref="SavesEvery"/>.
+    /// </summary>
+    void Ask()
+    {
+        if (Connection is not { IsHost: true } connection || (_savesAt != 0 && Stopwatch.GetElapsedTime(_savesAt) < SavesEvery)) return;
+
+        _savesAt = Stopwatch.GetTimestamp();
+        connection.AskHostSaves();
+    }
+
+    /// <summary>
+    /// What the server's <paramref name="reply"/> means for the host.
+    /// </summary>
+    static string Describe(HostReply reply) => reply.Result switch
+    {
+        HostResult.Ok => reply.Kind switch
+        {
+            HostRequestKind.Save => Loc.Tr("Saving the game."),
+            HostRequestKind.Load => Loc.Tr("Loading the save: the players join the loaded world."),
+            HostRequestKind.SetMutualWar => Loc.Tr("Mutual war is set."),
+            _ => Loc.Tr("The players' mode is set."),
+        },
+        HostResult.NotHost => Loc.Tr("Only the server's host can do this."),
+        HostResult.NoSuchSave => Loc.Tr("There is no such save."),
+        HostResult.Busy => Loc.Tr("The server is busy saving or loading."),
+        _ => Loc.Tr("That name cannot be used."),
+    };
+
+    #endregion
+
+    #region Actions
+
+    /// <summary>
+    /// An event of the window: a row picked, a button, or the save name typed.
+    /// </summary>
+    public void Action(MyGuiEvent e)
+    {
+        if (e.Action != "text") player.InterfaceSounds.Sound("General_Click");
+
+        switch (e.Widget)
+        {
+            case "CancelButton": Close(); break;
+            case "SavesList" when e.Action == "select": PickSave(e.Text); break;
+            case "PlayersButton": OpenPlayers(); break;
+            case "ModeCoop" or "ModeClans": SetMode(e.Widget == "ModeClans" ? PlayerMode.FreeClans : PlayerMode.SharedCoop); break;
+            case "MutualWarButton": SetMutualWar(!MutualWar); break;
+            case "QuickSaveButton": QuickSave(); break;
+            case "SaveButton": SaveAs(); break;
+            case "LoadButton": ConfirmLoad(); break;
+        }
+    }
+
+    /// <summary>
+    /// Players: the players window in place of this one.
+    /// </summary>
+    internal void OpenPlayers()
+    {
+        Close();
+        player.Players.Open();
+    }
+
+    /// <summary>
+    /// Sets the players' mode.
+    /// </summary>
+    internal void SetMode(PlayerMode mode) => Request(HostRequestKind.SetMode, mode == PlayerMode.FreeClans ? "clans" : "coop");
+
+    /// <summary>
+    /// Turns mutual war on or off.
+    /// </summary>
+    internal void SetMutualWar(bool on) => Request(HostRequestKind.SetMutualWar, on ? "on" : "off");
+
+    /// <summary>
+    /// Saves the game as the quicksave.
+    /// </summary>
+    internal void QuickSave() => Request(HostRequestKind.Save, "");
+
+    /// <summary>
+    /// A save picked: its name goes into the name box, ready to overwrite.
+    /// </summary>
+    internal void PickSave(string name)
+    {
+        _save = name;
+        SaveName = name;
+    }
+
+    /// <summary>
+    /// Save: the name box's text names the save; an unusable name is refused here.
+    /// </summary>
+    internal void SaveAs()
+    {
+        string name = SaveName.Trim();
+        try
+        {
+            SaveCatalog.SlotFolder(Simulation.Saving.QuickSave.DefaultRoot, name);
+        }
+        catch (ArgumentException)
+        {
+            Status.Fail(Loc.Tr("That name cannot be used."));
+            return;
+        }
+
+        Request(HostRequestKind.Save, name);
+    }
+
+    /// <summary>
+    /// Load: asks first, since the server's world is replaced for every player.
+    /// </summary>
+    internal void ConfirmLoad()
+    {
+        string name = _save;
+        player.Confirm("LOAD GAME", "Load this save for every player? Unsaved progress will be lost.", () => Request(HostRequestKind.Load, name));
+    }
+
+    /// <summary>
+    /// Sends a host request; the answer comes back as the status.
+    /// </summary>
+    void Request(HostRequestKind kind, string text) => Status.Request(Connection, kind, text);
+
+    #endregion
+}

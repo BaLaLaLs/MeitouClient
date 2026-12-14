@@ -7,6 +7,7 @@ using Meitou.Simulation.Ai;
 using Meitou.Simulation.Bodies;
 using Meitou.Simulation.Factions;
 using Meitou.Simulation.Movement;
+using Meitou.Simulation.Population;
 
 namespace Meitou.Simulation.Combat;
 
@@ -235,7 +236,7 @@ public sealed partial class CombatSystem
         bool wasAlive = observe && !medical.Dead, wasIncapacitated = observe && medical.Incapacitated;
         bool intended = observe && d == aSlot.TargetSlot && prev[d].Generation == aSlot.TargetGeneration;
         Bodies.HealthObservers.Before(world, d);
-        var (part, damage, absorbed, struck) = world.Player.OnePunch && ac.IsPlayer
+        var (part, damage, absorbed, struck) = ac.IsPlayer && world.Players.OfCharacter(ac) is { OnePunch: true }
             ? HitResolver.LandLethal(medical, ctx, DebugCheats.OnePunchDamage, tech.LowStrike, direction == 6, events)
             : HitResolver.LandDetailed(medical, ctx, packet, world.ArmourFilters.Pieces(world, CombatHitSource.Melee, table.IdOf(d), target), cover,
                 toughness, tech.LowStrike, direction == 6, _combat, events);
@@ -404,12 +405,14 @@ public sealed partial class CombatSystem
         if (!medical.Incapacitated)
         {
             // the victim senses its attacker, with the alarm flag (FUN_140999f00)
-            world.SystemOf<AggroSystem>()?.Alarm(world, table.IdOf(d), table.IdOf(a));
-            HitReplan(dc, world.Tick);
+            var victimId = table.IdOf(d);
+            bool fightOff = FightOff(table, victimId, dc, ranged: false);
+            world.SystemOf<AggroSystem>()?.Alarm(world, victimId, table.IdOf(a));
+            HitReplan(dc, world.Tick, fightOff);
 
             // With its fight off the call also ends the victim's sneaking (FUN_140999f00 from FUN_1404394f0, Verified): a staggered knock-out's
             // attacker stands up, until the order's restart sneaks again (#1792).
-            if (!dc.InCombat)
+            if (fightOff)
             {
                 dc.Orders &= ~Player.CharacterOrders.Sneak;
                 RetaliationSystem.FightOffAttacked(world, d, a);
@@ -545,7 +548,7 @@ public sealed partial class CombatSystem
     void Stagger(World world, ref CombatSlot dSlot, int d, CharacterCold dc, bool heavy, int now, ulong counter, bool bolt = false)
     {
         // The debug "No stumbling": a player character keeps its swing, reaction and task, whatever the hit.
-        if (world.Player.NoStumble && dc.IsPlayer) return;
+        if (dc.IsPlayer && world.Players.OfCharacter(dc) is { NoStumble: true }) return;
 
         // Outside a fight (docs/game/combat.md "Stagger outside a fight"): one getting up is left alone; any other drops its task, which is planned
         // again from its start behind the Stumbling order 147, unless it mans a turret (shooting at a live target).

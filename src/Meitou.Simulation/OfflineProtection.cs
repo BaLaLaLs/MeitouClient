@@ -1,0 +1,153 @@
+using Meitou.Simulation.Factions;
+
+namespace Meitou.Simulation;
+
+/// <summary>
+/// Captures server presence once before inputs so every simulation phase applies the same ownership rules, and holds the clans of seats still making
+/// their first character (<see cref="Held"/>) and the characters gone with their players (<see cref="CharacterCold.Departed"/>) out of the world the
+/// same way.
+/// </summary>
+sealed class OfflineProtection
+{
+    /// <summary>
+    /// Active human factions without a connected player, excluding the server's local seat from the count.
+    /// </summary>
+    readonly HashSet<int> _offline = [];
+
+    /// <summary>
+    /// Dissolved human factions (<see cref="Player.PlayerFaction.Dissolved"/>): abandoned rather than offline, so <see cref="Frozen"/> and
+    /// <see cref="RaidBlocked"/> leave them alone while <see cref="CageLetsOut"/> still opens their locked cages.
+    /// </summary>
+    readonly HashSet<int> _dissolved = [];
+
+    /// <summary>
+    /// The clans held out of the world this tick (<see cref="Held"/>), by faction index.
+    /// </summary>
+    readonly HashSet<int> _held = [];
+
+    /// <summary>
+    /// Occupied character slots temporarily excluded from both tick buffers.
+    /// </summary>
+    readonly List<int> _slots = [];
+
+    /// <summary>
+    /// Whether to suspend offline characters and bases.
+    /// </summary>
+    bool _freeze;
+
+    /// <summary>
+    /// Whether to protect offline towns from hostile campaigns.
+    /// </summary>
+    bool _noRaids;
+
+    /// <summary>
+    /// Whether an offline clan's locked cages let other clans' player characters out (<see cref="ServerScaling.OfflineCagesOpen"/>).
+    /// </summary>
+    bool _cagesOpen;
+
+    /// <summary>
+    /// Whether the owner and its property are suspended.
+    /// </summary>
+    public bool Frozen(int owner) => _freeze && _offline.Contains(owner);
+
+    /// <summary>
+    /// Whether <paramref name="seat"/> is a remote one that has not confirmed its starter yet (<see cref="Player.PlayerSeat.Starter"/>), or plays
+    /// the shared player faction while a new cooperative server still waits for creation: its faction takes no part in the world until creation ends.
+    /// </summary>
+    public static bool Held(World world, Player.PlayerSeat seat) =>
+        Held(seat) || (world.Settings.Server is not null && seat.Faction.InCreation);
+
+    /// <summary>
+    /// Whether <paramref name="seat"/> is a remote one that has not confirmed its starter yet (<see cref="Player.PlayerSeat.Starter"/>): its clan,
+    /// new or restarted, takes no part in the world until it has, whatever the server's rules.
+    /// </summary>
+    public static bool Held(Player.PlayerSeat seat) => seat.Id > 0 && !seat.Starter.IsNone;
+
+    /// <summary>
+    /// Whether a machine belongs to a suspended base.
+    /// </summary>
+    public bool FrozenSite(World world, string id) =>
+        _freeze && world.Buildings.Find(id) is { } site && Frozen(site.Owner);
+
+    /// <summary>
+    /// Whether hostile campaigns must leave the owner alone.
+    /// </summary>
+    public bool RaidBlocked(int owner) => _noRaids && _offline.Contains(owner);
+
+    /// <summary>
+    /// Whether the locked cage, pole or peeler of <paramref name="owner"/> lets <paramref name="prisoner"/> out
+    /// (<see cref="ServerScaling.OfflineCagesOpen"/>): the owner is an offline or dissolved human faction and the prisoner another faction's
+    /// player character.
+    /// </summary>
+    public bool CageLetsOut(int owner, CharacterCold prisoner) =>
+        _cagesOpen && prisoner.IsPlayer && prisoner.Faction != owner && (_offline.Contains(owner) || _dissolved.Contains(owner));
+
+    /// <summary>
+    /// Suspends offline characters even in zones kept loaded by another player, the characters of held clans and those gone with their players.
+    /// </summary>
+    public void Begin(World world)
+    {
+        _freeze = world.Settings.Server?.FreezeOffline == true;
+        _noRaids = world.Settings.Server?.NoOfflineRaids == true;
+        _cagesOpen = world.Settings.Server?.OfflineCagesOpen == true;
+        FindHeld(world);
+        if (_freeze || _noRaids || _cagesOpen) FindOffline(world);
+
+        if (_held.Count > 0 || _freeze && _offline.Count > 0 || world.Departures.Any) Suspend(world.Characters);
+    }
+
+    /// <summary>
+    /// The clans of the seats <see cref="Held"/> now, plus the shared player faction while a new cooperative server waits for creation.
+    /// </summary>
+    void FindHeld(World world)
+    {
+        _held.Clear();
+        if (world.Settings.Server is not null && world.Players.Factions[0].InCreation)
+            _held.Add(world.Players.Factions[0].Index);
+        foreach (var seat in world.Players.Seats)
+            if (Held(seat)) _held.Add(seat.Faction.Index);
+    }
+
+    /// <summary>
+    /// The active human factions no connected player plays, and the dissolved ones.
+    /// </summary>
+    void FindOffline(World world)
+    {
+        _offline.Clear();
+        _dissolved.Clear();
+        foreach (var faction in world.Players.Factions)
+        {
+            if (!faction.Exists) continue;
+            if (faction.Dissolved) _dissolved.Add(faction.Index);
+            else _offline.Add(faction.Index);
+        }
+
+        foreach (var seat in world.Players.Seats)
+            if (ClanMembership.IsPlayed(world, seat)) _offline.Remove(seat.Faction.Index);
+    }
+
+    /// <summary>
+    /// Suspends the living characters of frozen and held factions, and the departed ones.
+    /// </summary>
+    void Suspend(CharacterTable table)
+    {
+        for (int i = 0; i < table.HighWater; i++)
+        {
+            if (!table.Previous[i].Alive || table.Cold(i) is not { } cold) continue;
+            if (!cold.Departed && !Frozen(cold.Faction) && !_held.Contains(cold.Faction)) continue;
+
+            _slots.Add(i);
+            table.Suspend(i);
+        }
+    }
+
+    /// <summary>
+    /// Restores the suspended slots without advancing them.
+    /// </summary>
+    public void Restore(CharacterTable table)
+    {
+        foreach (int slot in _slots) table.Resume(slot);
+
+        _slots.Clear();
+    }
+}

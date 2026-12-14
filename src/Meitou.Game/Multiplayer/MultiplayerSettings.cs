@@ -1,0 +1,144 @@
+namespace Meitou.Game.Multiplayer;
+
+/// <summary>
+/// A server the player joined, remembered for the Join page's list.
+/// </summary>
+/// <param name="Address">The address as it connects (<c>host:port</c>).</param>
+/// <param name="UsedUtc">When it was last joined (UTC).</param>
+public sealed record RecentServer(string Address, DateTime UsedUtc);
+
+/// <summary>
+/// What the Multiplayer window remembers (meitou.user.json, <see cref="Host.UserConfig.Multiplayer"/>): the choices of the Host and Join pages and the
+/// servers joined last, so the next game starts from them.
+/// </summary>
+public sealed class MultiplayerSettings
+{
+    /// <summary>
+    /// Suspend offline factions and protect their characters and buildings.
+    /// </summary>
+    public bool FreezeOffline { get; set; }
+
+    /// <summary>
+    /// Prevent hostile campaigns against offline factions.
+    /// </summary>
+    public bool NoOfflineRaids { get; set; }
+
+    /// <summary>
+    /// Let clients' cameras leave their squads (the server's <c>--no-camera-leash</c>); off: only admins' may.
+    /// </summary>
+    public bool FreeCamera { get; set; }
+
+    /// <summary>
+    /// A war needs both factions to declare it; factions not at war cannot attack or rob each other (<c>--mutual-war</c>).
+    /// </summary>
+    public bool MutualWar { get; set; }
+
+    /// <summary>
+    /// Blueprints are read in place for the reader's faction and never move (docs/game/loot-recovery.md "Learn in place").
+    /// </summary>
+    public bool LearnInPlace { get; set; }
+
+    /// <summary>
+    /// How long picking and cutting locks take, as a multiple of the game's time (the server's <c>--interaction-time</c>); 1: the game's.
+    /// </summary>
+    public float InteractionTime { get; set; } = 1;
+
+    /// <summary>
+    /// The private server greeting sent on each successful join.
+    /// </summary>
+    public string? Motd { get; set; }
+
+    /// <summary>
+    /// The port a server listens on when none is chosen.
+    /// </summary>
+    public const int DefaultPort = 27015;
+
+    /// <summary>
+    /// How many recent servers are kept.
+    /// </summary>
+    public const int MaxRecent = 10;
+
+    /// <summary>
+    /// The player's name, which is the id the server knows the player by (the same name takes the same seat again); empty: <c>player-</c> and the
+    /// user's name.
+    /// </summary>
+    public string PlayerName { get; set; } = "";
+
+    /// <summary>
+    /// The name every join plays as, the window's, an invite's and a <c>--connect</c> run's without <c>--player-id</c>: <see cref="PlayerName"/>, else
+    /// <see cref="DefaultPlayerName"/>.
+    /// </summary>
+    public string PlayerId => PlayerName.Length > 0 ? PlayerName : DefaultPlayerName;
+
+    /// <summary>
+    /// Whether <see cref="PlayerId"/> is still the automatic <c>player-</c> user name (<see cref="DefaultPlayerName"/>).
+    /// </summary>
+    internal bool UsesDefaultName => string.Equals(PlayerId, DefaultPlayerName, StringComparison.Ordinal);
+
+    /// <summary>
+    /// The name when the player has chosen none: <c>player-</c> and the user's name, or <c>player</c> when that is no player id.
+    /// </summary>
+    public static string DefaultPlayerName
+    {
+        get
+        {
+            string id = "player-" + Environment.UserName;
+            return Meitou.Simulation.Replication.Protocol.HubProtocol.IsPlayerId(id) ? id : "player";
+        }
+    }
+
+    /// <summary>
+    /// The port the Host page listens on.
+    /// </summary>
+    public int Port { get; set; } = DefaultPort;
+
+    /// <summary>
+    /// How the players share the world: <c>coop</c> or <c>clans</c> (the server's <c>--player-mode</c>).
+    /// </summary>
+    public string Mode { get; set; } = "coop";
+
+    /// <summary>
+    /// The transport the host's server listens on (<see cref="HostTransports"/>).
+    /// </summary>
+    public string Transport { get; set; } = HostTransports.Udp;
+
+    /// <summary>
+    /// The most players the host's server seats at once, the host among them (the server's <c>--max-players</c>); 0: no limit.
+    /// </summary>
+    public int MaxPlayers { get; set; }
+
+    /// <summary>
+    /// The save the Host page had selected (its folder name); empty: a new game.
+    /// </summary>
+    public string Save { get; set; } = "";
+
+    /// <summary>
+    /// The address typed on the Join page last.
+    /// </summary>
+    public string Address { get; set; } = "";
+
+    /// <summary>
+    /// Whether the player has accepted the warning that multiplayer is still in development (shown before the window opens until then).
+    /// </summary>
+    public bool DisclaimerAccepted { get; set; }
+
+    /// <summary>
+    /// Whether the player has been prompted once to replace the automatic <c>player-</c> name after opening the Multiplayer window.
+    /// </summary>
+    public bool NamePrompted { get; set; }
+
+    /// <summary>
+    /// The servers joined, the newest first (at most <see cref="MaxRecent"/>).
+    /// </summary>
+    public List<RecentServer> Recent { get; set; } = [];
+
+    /// <summary>
+    /// Puts <paramref name="address"/> first in <see cref="Recent"/> (an older entry of it goes), keeping <see cref="MaxRecent"/>.
+    /// </summary>
+    public void Remember(string address)
+    {
+        Recent.RemoveAll(r => string.Equals(r.Address, address, StringComparison.OrdinalIgnoreCase));
+        Recent.Insert(0, new RecentServer(address, DateTime.UtcNow));
+        if (Recent.Count > MaxRecent) Recent.RemoveRange(MaxRecent, Recent.Count - MaxRecent);
+    }
+}

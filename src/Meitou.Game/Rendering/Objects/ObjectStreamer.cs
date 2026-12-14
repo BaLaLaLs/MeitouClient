@@ -281,6 +281,11 @@ sealed class ObjectStreamer(WorldObjects objects, ObjectMeshCache meshes) : IDis
         /// The gateway hulls of the zone (<see cref="ZoneObjects.GateHulls"/>): only the audio's indoor ray tests them.
         /// </summary>
         public InteriorVolume[] GateHulls = [];
+
+        /// <summary>
+        /// The volumes of the zone's ruins (<see cref="ZoneObjects.Ruins"/>): tested by the build ghost's floor hit and snap-node floor lookup.
+        /// </summary>
+        public InteriorVolume[] Ruins = [];
     }
 
     /// <summary>
@@ -436,6 +441,7 @@ sealed class ObjectStreamer(WorldObjects objects, ObjectMeshCache meshes) : IDis
         z.Interiors = [.. z.Interiors.Where(v => !Named(v.PlacementId))];
         if (z.Interiors.Length != had) InteriorVersion++;
         z.GateHulls = [.. z.GateHulls.Where(v => !Named(v.PlacementId))];
+        z.Ruins = [.. z.Ruins.Where(v => !Named(v.PlacementId))];
     }
 
     /// <summary>
@@ -495,6 +501,7 @@ sealed class ObjectStreamer(WorldObjects objects, ObjectMeshCache meshes) : IDis
             }
 
             if (laid.GateHulls.Count > 0) z.GateHulls = [.. z.GateHulls, .. laid.GateHulls];
+            if (laid.Ruins.Count > 0) z.Ruins = [.. z.Ruins, .. laid.Ruins];
         }
     }
 
@@ -516,7 +523,7 @@ sealed class ObjectStreamer(WorldObjects objects, ObjectMeshCache meshes) : IDis
     /// <summary>
     /// The loaded zones' indoor volumes, asked by zone (<see cref="InteriorIndex"/>).
     /// </summary>
-    internal InteriorIndex Rooms => field ??= new InteriorIndex(_zones);
+    internal InteriorIndex Rooms => field ??= new InteriorIndex(_zones, () => InteriorVersion);
 
     /// <summary>
     /// Zones in range not laid out yet, and those being laid out.
@@ -786,7 +793,10 @@ sealed class ObjectStreamer(WorldObjects objects, ObjectMeshCache meshes) : IDis
     void Add(ZoneObjects laid)
     {
         var (x0, z0) = WorldLayout.ZoneOrigin(laid.Zone);
-        var zone = new Zone { Coordinate = laid.Zone, X0 = x0, Z0 = z0, Interiors = [.. laid.Interiors], GateHulls = [.. laid.GateHulls] };
+        var zone = new Zone
+        {
+            Coordinate = laid.Zone, X0 = x0, Z0 = z0, Interiors = [.. laid.Interiors], GateHulls = [.. laid.GateHulls], Ruins = [.. laid.Ruins],
+        };
         if (laid.Interiors.Count > 0 || _zones.TryGetValue(laid.Zone, out var old) && old.Interiors.Length > 0) InteriorVersion++;
         _zones[laid.Zone] = zone;
         _fills.Enqueue(new Fill { Zone = zone, Laid = laid });

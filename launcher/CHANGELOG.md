@@ -2,6 +2,30 @@
 
 Released with tags `launcher-v<version>` by `.github/workflows/launcher-release.yml`; each release needs its `## v<version>` section.
 
+## v1.26.2
+
+- Mods page: fixed dragging a mod jumping the list scroll and undoing the move
+- Fixed dark text on dark tooltips and flyouts (#2418)
+- Combo boxes take clicks across their whole face, not only on the text
+
+## v1.26.1
+
+- Fixed transparent stripes in the launcher background on scaled (high-DPI) displays
+
+## v1.26.0
+
+- New look in the Meitou UI style: forged buttons, parchment tabs and a redesigned layout, drawn with Kenshi's own interface textures from your install
+- Windows: Open folder buttons work for folders with non-ASCII names
+
+## v1.25.0
+
+- Windows and Linux: **Sync workshop** asks the running Steam client to update subscribed mods and refreshes the mod list
+- Mods page: **Remove mod** (right click or Del) unsubscribes workshop mods through Steam and deletes local mods, after asking first
+- Mods page: Move selected buttons move the selected mods up or down by 1 or 10 rows and scroll them into view
+- Mods page: warns about a mods folder whose `.mod` file has a different name, which the game skips, and says to rename the folder
+- Versions page: All, Nightly and Stable tabs; the newest nightly and stable builds are marked Latest nightly / Latest stable
+- Settings: Join links makes the launcher open `meitou://` invite links; Copy invite link copies the link of the game you're hosting
+
 ## v1.24.1
 
 - Linux: passes Kenshi's Steam app ID when launching the game so Steam play time is tracked (#2106)

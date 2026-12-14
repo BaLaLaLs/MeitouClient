@@ -1,6 +1,7 @@
 using Meitou.Data;
 using Meitou.Data.Fcs;
 using Meitou.Data.Gameplay.Construction;
+using Meitou.Simulation.Towns;
 
 namespace Meitou.Simulation.Construction;
 
@@ -20,8 +21,8 @@ public sealed class ResearchItem(string id, float seconds)
 }
 
 /// <summary>
-/// The player's research (docs/game/buildings-production.md "Research", docs/simulation.md "Production"): the finished RESEARCH ids and the buildings
-/// they unlock, the queue, the ids already paid for and the progress of ones taken off the queue. Set at a new game
+/// A human faction's research (docs/game/buildings-production.md "Research", docs/simulation.md "Production"): the finished RESEARCH ids and the
+/// buildings they unlock, the queue, the ids already paid for and the progress of ones taken off the queue. Set at a new game
 /// (<see cref="ResearchGate.StartResearch"/>) and when a save loads. <see cref="Unlocked"/> is replaced, never changed in place, so a snapshot may
 /// hold it. Hashed only once something changed in play (<see cref="Changed"/>), so worlds without research hash as before.
 /// </summary>
@@ -228,6 +229,53 @@ public sealed class ResearchState
     }
 
     /// <summary>
+    /// Forgets one completed repetition (or every repetition when <paramref name="all"/> is true) of research <paramref name="id"/>, clearing any
+    /// queued or partial progress for it and refreshing unlocked buildings, crafts, upgrades, and tech level. Returns how many completions were
+    /// removed.
+    /// </summary>
+    public int Forget(GameDatabase db, string id, bool all = false)
+    {
+        int removed = 0;
+        for (int i = _completed.Count - 1; i >= 0; i--)
+        {
+            if (!string.Equals(_completed[i], id, StringComparison.Ordinal)) continue;
+
+            _completed.RemoveAt(i);
+            removed++;
+            if (!all) break;
+        }
+
+        bool clearedOther = _queue.RemoveAll(q => string.Equals(q.Id, id, StringComparison.Ordinal)) > 0
+            | _partial.Remove(id);
+        if (Times(id) == 0) clearedOther |= _paid.RemoveAll(p => string.Equals(p, id, StringComparison.Ordinal)) > 0;
+        if (removed == 0 && !clearedOther) return 0;
+
+        Refresh(db);
+        Touch();
+        return removed;
+    }
+
+    /// <summary>
+    /// Forgets every completed research, clears the queue, paid ids, and partial progress, and resets tech level to 1. Returns how many completed
+    /// research entries were removed.
+    /// </summary>
+    public int ResetAll(GameDatabase db)
+    {
+        int removed = _completed.Count;
+        bool hadOther = _queue.Count > 0 || _paid.Count > 0 || _partial.Count > 0 || BenchLevel != 0;
+        if (removed == 0 && !hadOther) return 0;
+
+        _completed.Clear();
+        _queue.Clear();
+        _paid.Clear();
+        _partial.Clear();
+        BenchLevel = 0;
+        Refresh(db);
+        Touch();
+        return removed;
+    }
+
+    /// <summary>
     /// Whether a research unlocked <paramref name="building"/>.
     /// </summary>
     public bool IsUnlocked(string building) => Unlocked.Contains(building);
@@ -258,11 +306,11 @@ public sealed class ResearchState
     /// </summary>
     public BuildingUpgrade Upgrade(string building) => Upgrades.GetValueOrDefault(building, BuildingUpgrade.None);
     /// <summary>
-    /// The upgrade of a building owned by <paramref name="owner"/>: only the player's buildings have one, others the default (<b>Verified</b>,
-    /// <c>FUN_14082ec70</c>).
+    /// The upgrade of a building owned by <paramref name="owner"/>: only a human faction's buildings have one, by that faction's own research (not
+    /// necessarily this state), others the default (<b>Verified</b>, <c>FUN_14082ec70</c>).
     /// </summary>
     public BuildingUpgrade Upgrade(World world, string building, int owner) =>
-        owner >= 0 && owner == world.Player.Faction ? Upgrade(building) : BuildingUpgrade.None;
+        world.Players.UpgradeOf(building, owner);
 
     /// <summary>
     /// The crafts the finished research unlocks (kind and record; a weapon type or model by its own id).

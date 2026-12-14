@@ -216,9 +216,11 @@ internal sealed class PartMaterial
     public bool Swizzled;
     /// <summary>
     /// <c>ClipOnNormalAlpha</c>: worn clothing with a normal map clips on its alpha (<see cref="CharacterShaders.ClipNormalAlpha"/>); <c>Dyed</c>:
-    /// the colour map is applied with <see cref="Colour1"/> and <see cref="Colour2"/>; <c>DoubleSided</c>: drawn without back-face culling.
+    /// the colour map is applied with <see cref="Colour1"/> and <see cref="Colour2"/>; <c>DyeExempt</c>: the item has <c>dont colorise</c> set, so
+    /// it dyes only for player faction characters when <see cref="ItemColours.ColouriseAll"/> is on; <c>IsPlayer</c>: the wearer belongs to a player
+    /// faction; <c>DoubleSided</c>: drawn without back-face culling.
     /// </summary>
-    public bool ClipOnNormalAlpha, Dyed, DoubleSided;
+    public bool ClipOnNormalAlpha, Dyed, DyeExempt, IsPlayer, DoubleSided;
     /// <summary>
     /// A see-through item (Meitou; <see cref="OpacityDither"/>): its opacity map is in <see cref="CharacterShaders.SlotOpacity"/>.
     /// </summary>
@@ -264,9 +266,15 @@ internal sealed class PartMaterial
     /// </summary>
     public bool[] VestColoured = new bool[3];
     /// <summary>
-    /// The body's colours: the shirt colour for vest colour masks (white without one), the skin tone and the hair colour.
+    /// Per vest layer: the item's record has <c>dont colorise</c> set, so it dyes only for player faction characters when
+    /// <see cref="ItemColours.ColouriseAll"/> is on.
     /// </summary>
-    public Vector3 ShirtColour, SkinTone, HairColour;
+    public bool[] VestExempt = new bool[3];
+    /// <summary>
+    /// The body's colours: the shirt colour for vest colour masks (white without one), the shirt colour when <see cref="ItemColours.ColouriseAll"/>
+    /// applies to this character, the skin tone and the hair colour.
+    /// </summary>
+    public Vector3 ShirtColour, AllShirtColour, SkinTone, HairColour;
     /// <summary>
     /// Whether a dyed vest set <see cref="ShirtColour"/>.
     /// </summary>
@@ -1303,7 +1311,7 @@ internal sealed class CharacterContent : IDisposable
         if (c.Animal is not null) return null;
         var claimed = new Dictionary<string, int>(StringComparer.Ordinal);
 
-        // The same bones to the part's index in the health parts' order (MedicalState.Create: BodyPartTemplate.MedicalOrder, stable).
+        // The same bones to the part's index in the health parts' order (MedicalState: BodyPartTemplate.PartOrder, stable).
         var claimedPart = new Dictionary<string, int>(StringComparer.Ordinal);
         var anatomy = c.Race.GetReferences("combat anatomy")
             .Select(r => _db.Find(r.TargetStringId))
@@ -1312,7 +1320,7 @@ internal sealed class CharacterContent : IDisposable
             .ToList();
         var rank = anatomy
             .Select((p, i) => (p, i))
-            .OrderBy(x => Data.Gameplay.Bodies.BodyPartTemplate.From(x.p).MedicalOrder)
+            .OrderBy(x => Data.Gameplay.Bodies.BodyPartTemplate.From(x.p), Data.Gameplay.Bodies.BodyPartTemplate.PartOrder)
             .Select((x, k) => (x.i, k))
             .ToDictionary(x => x.i, x => x.k);
         for (int partIndex = 0; partIndex < anatomy.Count; partIndex++)
@@ -2131,14 +2139,21 @@ internal sealed class CharacterContent : IDisposable
     }
 
     /// <summary>
-    /// Mode 0: attachObjectToBone at the attachment point; a bone the skeleton lacks falls back to the root. <paramref name="limbs"/>: the body's
-    /// limbs by bone, which tell a part on the head (<see cref="AssetPart.OnHead"/>).
+    /// Mode 0: attachObjectToBone at the attachment point, or held by a bone at a binding-pose placement (<see cref="CharacterPart.BindPose"/>); a
+    /// bone the skeleton lacks falls back to the root. <paramref name="limbs"/>: the body's limbs by bone, which tell a part on the head
+    /// (<see cref="AssetPart.OnHead"/>).
     /// </summary>
     static void AttachToBone(CharacterAsset asset, AssetPart ap, CharacterAppearance c, CharacterPart part, SkeletonRig rig, LimbHide? limbs)
     {
+        if (part.BindPose is { } held)
+        {
+            HoldAtBindPose(asset, ap, rig, held.Bone, held.Pose);
+            return;
+        }
+
         var point = part.Point is { } pn && c.AttachmentPoints.TryGetValue(pn, out var a) ? a : null;
         int bone = point is null ? -1 : rig.Handle(point.Bone) ?? -1;
-        if (bone < 0) bone = rig.Skeleton.Bones.FirstOrDefault(b => b.Parent is null)?.Handle ?? 0;
+        if (bone < 0) bone = RootBone(rig);
         ap.Bone = bone;
         ap.InHands = part.Point == "hands";
         ap.OnHead = limbs is not null && (uint)bone < (uint)limbs.LimbOfBone.Length && limbs.LimbOfBone[bone] == HeadLimb;
@@ -2148,6 +2163,28 @@ internal sealed class CharacterContent : IDisposable
         ap.AttachIndex = asset.AttachCount++;
         if (point is not null && part.Slot == AttachSlot.Weapon && part.Point != "hands") AddSway(asset, ap, part, bone);
     }
+
+    /// <summary>
+    /// A part held by <paramref name="boneName"/> (the root when the skeleton lacks it) where <paramref name="pose"/> puts it in the binding pose: its
+    /// offset is that placement in the bone's binding frame, its position undoing the bone's Y scale that <see cref="SkeletonRig.TagTransform"/>
+    /// applies (a carried light, posed per axis by the bone transform, undoes the scale per axis instead: <see cref="AddLights"/>).
+    /// </summary>
+    static void HoldAtBindPose(CharacterAsset asset, AssetPart ap, SkeletonRig rig, string boneName, Matrix4x4 pose)
+    {
+        int bone = rig.Handle(boneName) ?? RootBone(rig);
+        var toBone = Matrix4x4.CreateTranslation(-rig.BindPosition[bone]) * Matrix4x4.CreateFromQuaternion(rig.BindRotationInverse[bone]);
+        var offset = pose * toBone;
+        offset.Translation /= rig.BindScale[bone].Y;
+
+        ap.Bone = bone;
+        ap.Offset = offset;
+        ap.AttachIndex = asset.AttachCount++;
+    }
+
+    /// <summary>
+    /// The skeleton's root bone, where a part on a missing bone goes.
+    /// </summary>
+    static int RootBone(SkeletonRig rig) => rig.Skeleton.Bones.FirstOrDefault(b => b.Parent is null)?.Handle ?? 0;
 
     /// <summary>
     /// Puts a part hanging at a weapon point into its point's sway group (<see cref="CharacterAsset.Sways"/>), the group's lever going to its largest
@@ -2290,7 +2327,7 @@ internal sealed class CharacterContent : IDisposable
     {
         foreach (var carried in c.Lights)
         {
-            int bone = rig.Handle(carried.Bone) ?? rig.Skeleton.Bones.FirstOrDefault(b => b.Parent is null)?.Handle ?? 0;
+            int bone = rig.Handle(carried.Bone) ?? RootBone(rig);
             var local = Vector3.Transform(carried.Light.Position - rig.BindPosition[bone], rig.BindRotationInverse[bone]) / rig.BindScale[bone];
             asset.Lamps.Add((bone, Matrix4x4.CreateTranslation(local), asset.AttachCount++, carried.Light));
         }
@@ -2375,7 +2412,8 @@ internal sealed class CharacterContent : IDisposable
 
         // Shirt colour for vest colour masks: the first dyed vest's colour, as its meshes would be (the shader has one; the original's vest
         // colour source is Unknown).
-        var colour = c.BodyLayers.Take(3).Select(l => l.Colour).FirstOrDefault(x => x is not null);
+        var colour = c.BodyLayers.Take(3).Where(l => !ItemColours.HasDontColorise(l.Record)).Select(l => l.Colour).FirstOrDefault(x => x is not null);
+        var allColour = c.BodyLayers.Take(3).Select(l => l.Colour).FirstOrDefault(x => x is not null);
         var m = new PartMaterial
         {
             Shading = CharacterShaders.ShadeBody,
@@ -2386,6 +2424,7 @@ internal sealed class CharacterContent : IDisposable
             HairMult = Channel(c.Hair?.GetInt("head channel" + f) ?? 0),
             BeardAlpha = Channel(c.Beard?.GetInt("head alpha channel" + f, 1) ?? 1),
             ShirtColour = colour is null ? Vector3.One : CharacterAppearance.Rgb(colour.GetInt("color 1")),
+            AllShirtColour = allColour is null ? Vector3.One : CharacterAppearance.Rgb(allColour.GetInt("color 1")),
             HasShirtColour = colour is not null,
             // Animals: fur and hide; a robot race (RACE `is robot`, skeletons) is off by default (docs/character-renderer.md "Skin").
             Skin = c.Animal is null,
@@ -2414,6 +2453,7 @@ internal sealed class CharacterContent : IDisposable
             m.Tex[CharacterShaders.SlotVest + 3 * i + 2] = Texture(layer.ColourMap, true);
             m.VestCount = i + 1;
             m.VestColoured[i] = layer.ColourMap is not null && layer.Colour is not null;
+            m.VestExempt[i] = ItemColours.HasDontColorise(layer.Record);
             m.Sheen[i] = ClothSheen(layer.Record);
         }
         m.Swizzled = true;
@@ -2529,7 +2569,7 @@ internal sealed class CharacterContent : IDisposable
         var item = part.Record;
         string f = c.Female ? " female" : "";
         var m = new PartMaterial();
-        if (item.Type == FcsRecordType.Attachment) return HairMaterial(m, c, item, f);
+        if (item.Type == FcsRecordType.Attachment && part.BindPose is null) return HairMaterial(m, c, item, f);
 
         m.Shading = CharacterShaders.ShadeItem;
         bool worn = part.Mode == AttachMode.SharedSkeleton;
@@ -2542,7 +2582,8 @@ internal sealed class CharacterContent : IDisposable
         m.Sheen.W = m.ArmourMetal ? ownMetal : -1;
         m.LimbMetal = item.Type == FcsRecordType.LimbReplacement;
 
-        var spec = ClothingSpec(c, part, item);
+        // A lantern's meshes (a Garru Backpack's pole and lamp) wear their attachment's material, not their bag's clothing material.
+        var spec = part.BindPose is null ? ClothingSpec(c, part, item) : part.Material;
         if (spec is not null) return SpecMaterial(m, part, item, spec, worn);
 
         // A limb replacement without a material (the races' stumps, mesh material "default") wears the body's own material: its textures and skin
@@ -2623,6 +2664,7 @@ internal sealed class CharacterContent : IDisposable
             // Paint factors (the colours' alpha): the item's record, not the material; 0 when unset (docs/characters.md "Clothing colours").
             m.Tex[CharacterShaders.SlotColourMap] = Texture(Tex(spec, "color map"), false);
             m.Dyed = true;
+            m.DyeExempt = ItemColours.HasDontColorise(item);
             m.Colour1 = new Vector4(CharacterAppearance.Rgb(dye!.GetInt("color 1")), item.GetFloat("paint factor 1"));
             m.Colour2 = new Vector4(CharacterAppearance.Rgb(dye.GetInt("color 2")), item.GetFloat("paint factor 2"));
         }

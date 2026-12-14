@@ -1,0 +1,126 @@
+using Meitou.Data.Fcs;
+using Meitou.Data.Gameplay.Construction;
+
+namespace Meitou.Data.Gameplay;
+
+/// <summary>
+/// Meitou: a new game the player puts together on the Meitou new-game screen (docs/game/ui-screens.md "New game"): squad members (each with their
+/// own race, starting stats and gear), starting cash, tech level and start town. It is a start-off like the data's (<see cref="Build"/>): the base
+/// start's relations, races and character record made once per member, the town drawn as the data's starts draw theirs.
+/// </summary>
+public sealed record CustomStart
+{
+    /// <summary>
+    /// The string id of the start-off a custom start builds; no record of the data has it.
+    /// </summary>
+    public const string Id = "meitou-custom-start";
+
+    /// <summary>
+    /// The highest selectable <see cref="TechLevel"/>.
+    /// </summary>
+    public const int MaxTechLevel = 6;
+
+    /// <summary>
+    /// How many characters the squad starts with, at least 1 (ignored when <see cref="MemberKits"/> is non-empty).
+    /// </summary>
+    public int Characters { get; init; } = 1;
+
+    /// <summary>
+    /// The starting cash.
+    /// </summary>
+    public int Money { get; init; } = 1000;
+
+    /// <summary>
+    /// The TOWN record the squad starts in (any of its placements); null: a town drawn as for a start that lists none (a placed TOWN or VILLAGE of a
+    /// real faction, not bandits, not hostile to the player).
+    /// </summary>
+    public string? Town { get; init; }
+
+    /// <summary>
+    /// Starting tech level (0 keeps the base start's research; 1 to <see cref="MaxTechLevel"/> unlocks all non-blueprint research up to that level).
+    /// </summary>
+    public int TechLevel { get; init; }
+
+    /// <summary>
+    /// The shared gear every character wears when <see cref="MemberKits"/> is null or empty.
+    /// </summary>
+    public StartKit Kit { get; init; } = new();
+
+    /// <summary>
+    /// Per-character kits, one per starting squad member; when non-empty, its count sets the squad size and overrides <see cref="Characters"/> and
+    /// <see cref="Kit"/>.
+    /// </summary>
+    public IReadOnlyList<StartKit>? MemberKits { get; init; }
+
+    /// <summary>
+    /// The start-off of these choices on top of <paramref name="baseStart"/>: its relations and races; its squad's character record (the first
+    /// CHARACTER entry, else the first SQUAD_TEMPLATE's leader or first member) made once per member into one squad.
+    /// </summary>
+    public NewGameStart Build(GameDatabase db, NewGameStart baseStart, string name, string description)
+    {
+        bool perMember = MemberKits is { Count: > 0 };
+        int count = perMember ? MemberKits!.Count : Math.Max(1, Characters);
+        var squad = MemberRecord(db, baseStart) is { } member ? new[] { new RecordLink(member, count, 0, 0) } : [];
+        var research = TechLevel > 0 ? TechResearch(db, TechLevel) : baseStart.Research;
+        var memberKits = perMember && MemberKits!.Any(k => !k.IsEmpty) ? MemberKits : null;
+        var sharedKit = perMember || Kit.IsEmpty ? null : Kit;
+
+        return baseStart with
+        {
+            Id = Id,
+            Name = name,
+            BaseName = name,
+            Description = description,
+            Money = Math.Max(0, Money),
+            ForceStartPos = false,
+            Squad = squad,
+            Towns = Town is null ? [] : [new RecordLink(Town, 0, 0, 0)],
+            Research = research,
+            Kit = sharedKit,
+            MemberKits = memberKits,
+        };
+    }
+
+    /// <summary>
+    /// The non-blueprint RESEARCH records up to <paramref name="level"/> (plus the default start research when present).
+    /// </summary>
+    static IReadOnlyList<RecordLink> TechResearch(GameDatabase db, int level)
+    {
+        int cap = Math.Clamp(level, 1, MaxTechLevel);
+        var links = new List<RecordLink>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        if (db.Find(ResearchGate.DefaultStartId) is { Type: FcsRecordType.Research } def && seen.Add(def.StringId))
+            links.Add(new RecordLink(def.StringId, 0, 0, 0));
+
+        foreach (var record in db.OfType(FcsRecordType.Research))
+        {
+            if (record.GetBool("blueprint only") || record.GetInt("level") > cap) continue;
+            if (seen.Add(record.StringId)) links.Add(new RecordLink(record.StringId, 0, 0, 0));
+        }
+
+        return links;
+    }
+
+    /// <summary>
+    /// The CHARACTER record the base start's squad is made of; null when it lists none.
+    /// </summary>
+    static string? MemberRecord(GameDatabase db, NewGameStart baseStart)
+    {
+        foreach (var link in baseStart.Squad)
+        {
+            if (db.Find(link.Id) is { Type: FcsRecordType.Character }) return link.Id;
+        }
+
+        foreach (var link in baseStart.Squad)
+        {
+            if (db.Find(link.Id) is not { Type: FcsRecordType.SquadTemplate or FcsRecordType.UniqueSquadTemplate } record) continue;
+
+            var template = SquadTemplate.From(record);
+            if ((template.Leader?.Id ?? template.Squad.FirstOrDefault().Id) is { } id && db.Find(id) is { Type: FcsRecordType.Character })
+                return id;
+        }
+
+        return null;
+    }
+}

@@ -7,6 +7,66 @@ msgstr ""
 "Language: fr_FR\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
+msgid "Syncing mods"
+msgstr "Synchronisation des mods"
+
+msgid "Asking Steam to download {1} Workshop item(s). The game restarts to join once they are installed."
+msgstr "Demande à Steam de télécharger {1} élément(s) du Workshop. Le jeu redémarre pour rejoindre dès qu'ils sont installés."
+
+msgid "Could not sync: {1}"
+msgstr "Synchronisation impossible : {1}"
+
+msgid "These are not the server's copies after the download: {1}"
+msgstr "Après le téléchargement, ce ne sont pas les copies du serveur : {1}"
+
+msgid "Mods differ from the server's"
+msgstr "Les mods diffèrent de ceux du serveur"
+
+msgid "Sync from Steam Workshop and join"
+msgstr "Synchroniser depuis le Workshop Steam et rejoindre"
+
+msgid "Use the server's mods and join"
+msgstr "Utiliser les mods du serveur et rejoindre"
+
+msgid "{1} runs other mods than you. To join, these must match:"
+msgstr "{1} utilise d'autres mods que vous. Pour rejoindre, ils doivent correspondre :"
+
+msgid "And {1} more."
+msgstr "Et {1} de plus."
+
+msgid "Steam Workshop items are fetched through Steam only. Install these yourself: {1}"
+msgstr "Les éléments du Workshop Steam ne sont récupérés que via Steam. Installez ceux-ci vous-même : {1}"
+
+msgid "{1} (code mod: it runs programs on your computer)"
+msgstr "{1} (mod de code : il exécute des programmes sur votre ordinateur)"
+
+msgid "The server runs another version of the game ({1}, you run {2})."
+msgstr "Le serveur utilise une autre version du jeu ({1}, vous utilisez {2})."
+
+msgid "{1}: the server has {2}, you have {3}"
+msgstr "{1} : le serveur a {2}, vous avez {3}"
+
+msgid "Code mods changed the game data differently."
+msgstr "Des mods de code ont modifié les données du jeu différemment."
+
+msgid "Missing: {1}"
+msgstr "Manquant : {1}"
+
+msgid "Not on the server: {1}"
+msgstr "Absent du serveur : {1}"
+
+msgid "Out of date: {1}"
+msgstr "Obsolète : {1}"
+
+msgid "The load order is different."
+msgstr "L'ordre de chargement est différent."
+
+msgid "Steam's library was not found: {1}"
+msgstr "La bibliothèque Steam est introuvable : {1}"
+
+msgid "Steam is still downloading the items. Try again in a moment."
+msgstr "Steam télécharge encore les éléments. Réessayez dans un instant."
+
 msgid " (Vulkan loader missing)"
 msgstr " (chargeur Vulkan absent)"
 
@@ -1506,6 +1566,12 @@ msgstr "Les escouades hostiles qui se rencontrent loin de vos escouades s'affron
 msgid "Hot and dry"
 msgstr "Chaud et sec"
 
+msgid "Highlight range"
+msgstr "Portée de la surbrillance"
+
+msgid "How far from the camera's focus holding the Highlight key outlines characters, so it still helps when zoomed out. A longer range outlines more characters at once and can lower the frame rate, most in crowded towns."
+msgstr "Jusqu'à quelle distance du point visé par la caméra le maintien de la touche de surbrillance détoure les personnages, pour qu'elle reste utile en vue éloignée. Une portée plus longue détoure plus de personnages à la fois et peut faire baisser la fréquence d'images, surtout dans les villes animées."
+
 msgid "Hover outline"
 msgstr "Contour au survol"
 
@@ -1674,8 +1740,29 @@ msgstr "Installer {1}"
 msgid "Installed"
 msgstr "Installée"
 
-msgid "Installed · Play"
-msgstr "Installée · Jouer"
+msgid "Installed - Play"
+msgstr "Installée - Jouer"
+
+msgid "Nightly"
+msgstr "Nightly"
+
+msgid "Stable"
+msgstr "Stables"
+
+msgid "Latest nightly"
+msgstr "Dernière nightly"
+
+msgid "Latest stable"
+msgstr "Dernière stable"
+
+msgid "No stable release yet."
+msgstr "Aucune version stable pour l'instant."
+
+msgid "No nightly build yet."
+msgstr "Aucune version nightly pour l'instant."
+
+msgid "Tick Nightly builds beside Play to list the nightly builds."
+msgstr "Cochez Versions nightly à côté de Jouer pour lister les versions nightly."
 
 msgid "Installing"
 msgstr "Installation"
@@ -1953,6 +2040,15 @@ msgstr "Transitions de scène du menu principal"
 msgid "Main menu style"
 msgstr "Style du menu principal"
 
+msgid "Main menu scene"
+msgstr "Scène du menu principal"
+
+msgid "The world scene behind the Meitou main menu: the default view, or where your squad was in the save Continue loads (the nearest of the title's views, else one in its region, else the default). Takes effect at the next start."
+msgstr "La scène du monde derrière le menu principal de Meitou : la vue par défaut, ou l'endroit où se trouvait votre escouade dans la sauvegarde que charge Continuer (la vue de l'écran titre la plus proche, sinon une de sa région, sinon celle par défaut). Prend effet au prochain lancement."
+
+msgid "Where you left off"
+msgstr "Là où vous en étiez"
+
 msgid "Main menu transition speed"
 msgstr "Vitesse des transitions du menu principal"
 
@@ -2127,6 +2223,9 @@ msgstr "Minutes de jeu hors pause entre les sauvegardes automatiques (le jeu : 1
 msgid "Mod Warning"
 msgstr "Avertissement de mod"
 
+msgid "Mod folder '{1}' is skipped: Kenshi loads mods/<name>/<name>.mod, and it holds {2}. Rename the folder to the .mod file's name."
+msgstr "Le dossier de mod '{1}' est ignoré : Kenshi charge mods/<nom>/<nom>.mod, et il contient {2}. Renomme le dossier comme le fichier .mod."
+
 msgid "Mod list saved: {1} enabled."
 msgstr "Liste de mods enregistrée : {1} activés."
 
@@ -2198,6 +2297,12 @@ msgstr "AUCUN"
 
 msgid "Near tree fade"
 msgstr "Estompage des arbres proches"
+
+msgid "Near tree fade distance"
+msgstr "Distance d'estompage des arbres proches"
+
+msgid "Near tree fade distance (m)"
+msgstr "Distance d'estompage des arbres proches (m)"
 
 msgid "Needs a bench of tech level {1,num}"
 msgstr "Nécessite un établi de niveau technologique {1,num}"
@@ -3024,6 +3129,12 @@ msgstr "Épaule"
 msgid "Show names"
 msgstr "Afficher les noms"
 
+msgid "Player tag range"
+msgstr "Portée des noms des joueurs"
+
+msgid "How far horizontally from your characters other players' overhead name tags show in multiplayer. Off hides them."
+msgstr "Distance horizontale depuis vos personnages à laquelle les noms au-dessus des autres joueurs s'affichent en multijoueur. Désactivé les masque."
+
 msgid "Show only the mods whose name or author holds this text"
 msgstr "Afficher seulement les mods dont le nom ou l'auteur contient ce texte"
 
@@ -3523,8 +3634,11 @@ msgstr "Ombres d'herbe tracées"
 msgid "Traced sun shadows"
 msgstr "Ombres du soleil tracées"
 
-msgid "Trees close to the camera fade out round the middle of the view (not in the free camera). Off: as the original."
-msgstr "Les arbres proches de la caméra s'estompent autour du centre de la vue (pas en caméra libre). Désactivé : comme l'original."
+msgid "How far from the camera large trees fade out round the middle of the view."
+msgstr "Distance depuis la caméra jusqu'à laquelle les grands arbres s'estompent autour du centre de la vue."
+
+msgid "Trees within the fade distance of the camera fade out round the middle of the view (off by default in photo mode). Off: as the original."
+msgstr "Les arbres situés dans la distance d'estompage de la caméra s'estompent autour du centre de la vue (désactivé par défaut en mode photo). Désactivé : comme l'original."
 
 msgid "Turn"
 msgstr "Tourner"
@@ -5378,6 +5492,7 @@ msgstr "Le benchmark s'est arrêté."
 #. machine-translated
 msgid "{1} squad(s) given their own squad AI options by a mod that is not loaded follow yours again."
 msgstr "{1} escouade(s) dotée(s) par un mod non chargé de leurs propres options d'IA d'escouade suivent à nouveau les vôtres."
+
 msgid "Unavailable menu rows"
 msgstr "Lignes de menu indisponibles"
 
@@ -5790,6 +5905,7 @@ msgstr "Écran {1} : {2}"
 #. machine-translated
 msgid "The monitor the game starts and goes full screen on. Automatic: the one its window is on (on Wayland, the first monitor)."
 msgstr "L'écran sur lequel le jeu démarre et passe en plein écran. Automatique : celui où se trouve sa fenêtre (sous Wayland, le premier écran)."
+
 msgid "Put priority:"
 msgstr "Priorité de dépôt :"
 
@@ -7219,6 +7335,372 @@ msgstr "Supprimer le meuble placé"
 msgid "Days"
 msgstr "Jours"
 
+msgid "Only the server's host can do this."
+msgstr "Seul l'hôte du serveur peut faire cela."
+
+msgid "Clans are only available while every player has a faction of their own."
+msgstr "Les clans ne sont disponibles que lorsque chaque joueur a sa propre faction."
+
+msgid "The host's seat keeps its faction."
+msgstr "La place de l'hôte garde sa faction."
+
+msgid "Select characters of your faction to found a clan with."
+msgstr "Sélectionnez des personnages de votre faction pour fonder un clan."
+
+msgid "A faction named {1} exists already."
+msgstr "Une faction nommée {1} existe déjà."
+
+msgid "{1} founded the clan {2}."
+msgstr "{1} a fondé le clan {2}."
+
+msgid "{1} left to found the clan {2}."
+msgstr "{1} est parti fonder le clan {2}."
+
+msgid "You are the only player of your faction. Found a clan with some of its characters instead."
+msgstr "Vous êtes le seul joueur de votre faction. Fondez plutôt un clan avec certains de ses personnages."
+
+msgid "There is no such player to invite."
+msgstr "Ce joueur à inviter n'existe pas."
+
+msgid "{1} cannot join your faction."
+msgstr "{1} ne peut pas rejoindre votre faction."
+
+msgid "Invited {1} to play {2}."
+msgstr "{1} a été invité à jouer {2}."
+
+msgid "{1} invited you to play {2}."
+msgstr "{1} vous a invité à jouer {2}."
+
+msgid "There is no invitation to accept."
+msgstr "Il n'y a aucune invitation à accepter."
+
+msgid "The invitation is no longer open."
+msgstr "L'invitation n'est plus valable."
+
+msgid "{1} joined {2}."
+msgstr "{1} a rejoint {2}."
+
+msgid "{1}'s Faction"
+msgstr "Faction de {1}"
+
+msgid "Not every character could join {1}."
+msgstr "Tous les personnages n'ont pas pu rejoindre {1}."
+
+msgid "Characters another player of your faction has selected stay behind."
+msgstr "Les personnages qu'un autre joueur de votre faction a sélectionnés restent en arrière."
+
+msgid "Player {1}"
+msgstr "Joueur {1}"
+
+msgid "---Clan---"
+msgstr "---Clan---"
+
+msgid "Clan"
+msgstr "Clan"
+
+msgid "CLAN"
+msgstr "CLAN"
+
+msgid "Search faction or player..."
+msgstr "Rechercher une faction ou un joueur..."
+
+msgid "Your faction"
+msgstr "Votre faction"
+
+msgid "Players"
+msgstr "Joueurs"
+
+msgid "Clans need the free clans mode."
+msgstr "Les clans nécessitent le mode clans libres."
+
+msgid "Clan name"
+msgstr "Nom du clan"
+
+msgid "Found clan"
+msgstr "Fonder le clan"
+
+msgid "Leave faction"
+msgstr "Quitter la faction"
+
+msgid "Accept"
+msgstr "Accepter"
+
+msgid "Decline"
+msgstr "Refuser"
+
+msgid "Invite"
+msgstr "Inviter"
+
+msgid "Invited"
+msgstr "Invité"
+
+msgid "Bring selected characters"
+msgstr "Emmener les personnages sélectionnés"
+
+msgid "---Invitations---"
+msgstr "---Invitations---"
+
+msgid "---Invite a player---"
+msgstr "---Inviter un joueur---"
+
+msgid "No player matches the search."
+msgstr "Aucun joueur ne correspond à la recherche."
+
+msgid "{1} more: search to find them."
+msgstr "{1} de plus : cherchez pour les trouver."
+
+msgid "Invite to Faction"
+msgstr "Inviter dans la faction"
+
+msgid "Invite {1} to Faction"
+msgstr "Inviter {1} dans la faction"
+
+msgid "Search player or faction..."
+msgstr "Rechercher un joueur ou une faction..."
+
+msgid "Found a clan of the selected characters and play it."
+msgstr "Fonder un clan avec les personnages sélectionnés et le jouer."
+
+msgid "Leave this faction and found a clan of the selected characters."
+msgstr "Quitter cette faction et fonder un clan avec les personnages sélectionnés."
+
+msgid "Play this faction from now on, with the selected characters if ticked."
+msgstr "Jouer cette faction à partir de maintenant, avec les personnages sélectionnés si la case est cochée."
+
+msgid "Join links"
+msgstr "Liens pour rejoindre"
+
+msgid "Open meitou://join/ links (from a friend, Discord or a web page) in Meitou: it starts the game and joins."
+msgstr "Ouvrir les liens meitou://join/ (d'un ami, de Discord ou d'une page web) dans Meitou : il lance le jeu et rejoint la partie."
+
+msgid "meitou://join/ links open in Meitou, which starts the game and joins."
+msgstr "Les liens meitou://join/ s'ouvrent dans Meitou, qui lance le jeu et rejoint la partie."
+
+msgid "Register"
+msgstr "Enregistrer"
+
+msgid "Unregister"
+msgstr "Supprimer l'enregistrement"
+
+msgid "Join links now open in Meitou."
+msgstr "Les liens pour rejoindre s'ouvrent maintenant dans Meitou."
+
+msgid "Join links no longer open in Meitou."
+msgstr "Les liens pour rejoindre ne s'ouvrent plus dans Meitou."
+
+msgid "Could not change the join link handler: {1}"
+msgstr "Impossible de modifier le gestionnaire des liens pour rejoindre : {1}"
+
+msgid "Invite link"
+msgstr "Lien d'invitation"
+
+msgid "Copy the link of the game you are hosting now. Friends who open it join your game."
+msgstr "Copie le lien de la partie que vous hébergez actuellement. Les amis qui l'ouvrent rejoignent votre partie."
+
+msgid "Copy invite link"
+msgstr "Copier le lien d'invitation"
+
+msgid "No game is hosting right now."
+msgstr "Aucune partie n'est hébergée actuellement."
+
+msgid "Copied the invite link {1}."
+msgstr "Lien d'invitation {1} copié."
+
+msgid " Joining {1}."
+msgstr " Connexion à {1}."
+
+msgid "That join link is not valid, so no game was started."
+msgstr "Ce lien pour rejoindre n'est pas valide, aucune partie n'a donc été lancée."
+
+msgid "{1} (host)"
+msgstr "{1} (hôte)"
+
+msgid "{1} ms"
+msgstr "{1} ms"
+
+msgid "Address"
+msgstr "Adresse"
+
+msgid "An address (host:port), an invite link or a +connect text."
+msgstr "Une adresse (hôte:port), un lien d'invitation ou un texte +connect."
+
+msgid "away"
+msgstr "absent"
+
+msgid "disconnected"
+msgstr "déconnecté"
+
+msgid "[{1}] {2}"
+msgstr "[{1}] {2}"
+
+msgid "Connection"
+msgstr "Connexion"
+
+msgid "Could not join the game: {1}"
+msgstr "Impossible de rejoindre la partie : {1}"
+
+msgid "Connecting to {1}..."
+msgstr "Connexion à {1}…"
+
+msgid "Another join or a load is still running."
+msgstr "Une autre connexion ou un chargement est encore en cours."
+
+msgid "Join a friend's game"
+msgstr "Rejoindre la partie d'un ami"
+
+msgid "Leave the game in play to join {1}? Unsaved progress will be lost."
+msgstr "Quitter la partie en cours pour rejoindre {1} ? La progression non sauvegardée sera perdue."
+
+msgid "Leave the game in play to join {1}? The server saves the game and stops, and the other players are disconnected."
+msgstr "Quitter la partie en cours pour rejoindre {1} ? Le serveur sauvegarde la partie et s'arrête, et les autres joueurs sont déconnectés."
+
+msgid "Connection lost"
+msgstr "Connexion perdue"
+
+msgid "The connection to the server was lost: {1}. Joining it again, attempt {2} of {3}..."
+msgstr "La connexion au serveur a été perdue : {1}. Nouvelle tentative de connexion, essai {2} sur {3}…"
+
+msgid "Hosted game {1}"
+msgstr "Partie hébergée {1}"
+
+msgid "The server saves the game and stops, and the other players are disconnected."
+msgstr "Le serveur sauvegarde la partie et s'arrête, et les autres joueurs sont déconnectés."
+
+msgid "Are you sure you want to exit? The server saves the game and stops, and the other players are disconnected."
+msgstr "Voulez-vous vraiment quitter ? Le serveur sauvegarde la partie et s'arrête, et les autres joueurs sont déconnectés."
+
+msgid "Return to the main menu or quit the game? The server saves the game and stops, and the other players are disconnected."
+msgstr "Revenir au menu principal ou quitter le jeu ? Le serveur sauvegarde la partie et s'arrête, et les autres joueurs sont déconnectés."
+
+msgid "The connection to the server ended: {1}"
+msgstr "La connexion au serveur a pris fin : {1}"
+
+msgid "Game to host"
+msgstr "Partie à héberger"
+
+msgid "Host menu"
+msgstr "Menu de l'hôte"
+
+msgid "Joined"
+msgstr "Rejoint"
+
+msgid "Loading the save: the players join the loaded world."
+msgstr "Chargement de la sauvegarde : les joueurs rejoignent le monde chargé."
+
+msgid "Mode"
+msgstr "Mode"
+
+msgid "Multiplayer"
+msgstr "Multijoueur"
+
+msgid "MULTIPLAYER"
+msgstr "MULTIJOUEUR"
+
+msgid "Ping"
+msgstr "Ping"
+
+msgid "Player"
+msgstr "Joueur"
+
+msgid "Port"
+msgstr "Port"
+
+msgid "Recent servers"
+msgstr "Serveurs récents"
+
+msgid "Save name"
+msgstr "Nom de la sauvegarde"
+
+msgid "Saves"
+msgstr "Sauvegardes"
+
+msgid "Saving the game."
+msgstr "Sauvegarde de la partie."
+
+msgid "Server address"
+msgstr "Adresse du serveur"
+
+msgid "Starting the game..."
+msgstr "Démarrage du jeu..."
+
+msgid "Starting the server: loading the world ({1} s)..."
+msgstr "Démarrage du serveur : chargement du monde ({1} s)..."
+
+msgid "That is not an address. Use host:port, an invite link or a +connect text."
+msgstr "Ce n'est pas une adresse. Utilisez hôte:port, un lien d'invitation ou un texte +connect."
+
+msgid "That name cannot be used."
+msgstr "Ce nom ne peut pas être utilisé."
+
+msgid "That player is not connected."
+msgstr "Ce joueur n'est pas connecté."
+
+msgid "The game could not be started again."
+msgstr "Le jeu n'a pas pu être relancé."
+
+msgid "The name has 1 to 64 characters and no control characters."
+msgstr "Le nom compte de 1 à 64 caractères, sans caractères de contrôle."
+
+msgid "The players' mode is set."
+msgstr "Le mode des joueurs est défini."
+
+msgid "The player was kicked."
+msgstr "Le joueur a été expulsé."
+
+msgid "The port is a number from 1 to 65535."
+msgstr "Le port est un nombre de 1 à 65535."
+
+msgid "There is no such save."
+msgstr "Cette sauvegarde n'existe pas."
+
+msgid "The request could not be sent."
+msgstr "La demande n'a pas pu être envoyée."
+
+msgid "The server did not start listening in time."
+msgstr "Le serveur n'a pas commencé à écouter à temps."
+
+msgid "The server is busy saving or loading."
+msgstr "Le serveur est occupé à sauvegarder ou à charger."
+
+msgid "The server stopped with exit code {1}; server.log says why."
+msgstr "Le serveur s'est arrêté avec le code de sortie {1} ; server.log en donne la raison."
+
+msgid "Your name"
+msgstr "Votre nom"
+
+msgid "Load this save for every player? Unsaved progress will be lost."
+msgstr "Charger cette sauvegarde pour tous les joueurs ? La progression non sauvegardée sera perdue."
+
+msgid "Debug: admin login"
+msgstr "Débogage : connexion administrateur"
+
+msgid "Admin"
+msgstr "Admin"
+
+msgid "Admin password"
+msgstr "Mot de passe administrateur"
+
+msgid "Type the password   Enter log in   Esc/{1} close"
+msgstr "Saisissez le mot de passe   Entrée se connecter   Échap/{1} fermer"
+
+msgid "Type the server's admin password."
+msgstr "Saisissez le mot de passe administrateur du serveur."
+
+msgid "Logging in..."
+msgstr "Connexion en cours..."
+
+msgid "The connection to the server is down."
+msgstr "La connexion au serveur est interrompue."
+
+msgid "Wrong password."
+msgstr "Mot de passe incorrect."
+
+msgid "This server has no admin password: nobody can log in."
+msgstr "Ce serveur n'a pas de mot de passe administrateur : personne ne peut se connecter."
+
+msgid "Too many wrong passwords: try again in a few minutes."
+msgstr "Trop de mots de passe incorrects : réessayez dans quelques minutes."
+
 msgid "Shop restock clears all containers"
 msgstr "Le réapprovisionnement vide tous les conteneurs"
 
@@ -7315,9 +7797,6 @@ msgstr "Aucune recherche disponible"
 msgid "No research queued. Double-click an available parchment node or use Queue Research."
 msgstr "Aucune recherche en file. Double-cliquez sur un nœud en parchemin disponible ou utilisez Lancer la recherche."
 
-msgid "Player"
-msgstr "Joueur"
-
 msgid "Queue"
 msgstr "File"
 
@@ -7413,3 +7892,1781 @@ msgstr "Bordures de qualité d'objet"
 
 msgid "Colors item borders with a subtle inward glow based on weapon and armor quality."
 msgstr "Colore les bordures des objets avec une légère lueur intérieure selon la qualité de l'arme ou de l'armure."
+
+msgid "Custom start"
+msgstr "Départ personnalisé"
+
+msgid "Your own squad, cash, town and gear"
+msgstr "Votre escouade, argent, ville et équipement"
+
+msgid "Start setup"
+msgstr "Configuration du départ"
+
+msgid "World settings"
+msgstr "Paramètres du monde"
+
+msgid "Start town"
+msgstr "Ville de départ"
+
+msgid "Random friendly town"
+msgstr "Ville amicale au hasard"
+
+msgid "As rolled"
+msgstr "Tel que tiré"
+
+msgid "Search..."
+msgstr "Rechercher..."
+
+msgid "Every character wears the chosen gear in place of what they rolled for that slot."
+msgstr "Chaque personnage porte l'équipement choisi à la place de celui tiré pour cet emplacement."
+
+msgid "Move selected:"
+msgstr "Déplacer la sélection :"
+
+msgid "Move up 10 positions"
+msgstr "Monter de 10 positions"
+
+msgid "Move up 1 position"
+msgstr "Monter d'une position"
+
+msgid "Move down 1 position"
+msgstr "Descendre d'une position"
+
+msgid "Move down 10 positions"
+msgstr "Descendre de 10 positions"
+
+msgid "Meitou version"
+msgstr "Version Meitou"
+
+msgid "Squad size"
+msgstr "Taille de l'escouade"
+
+msgid "Cats"
+msgstr "Cats"
+
+msgid "Play time"
+msgstr "Temps de jeu"
+
+msgid "{1} h {2} m"
+msgstr "{1} h {2} min"
+
+msgid "{1}x"
+msgstr "{1}x"
+
+msgid "Bar colours: Paper"
+msgstr "Couleurs des barres : Papier"
+
+msgid "Bar colours: Colour"
+msgstr "Couleurs des barres : Couleur"
+
+msgid "The Left Inspector's health bars: the game's paper bars, or flat colours (green flesh, blue robotic limbs, amber hunger)."
+msgstr "Les barres de santé de l'inspecteur de gauche : les barres papier du jeu, ou des couleurs unies (chair verte, membres robotiques bleus, faim ambre)."
+
+msgid "Unconscious below {1}, dead at {2}."
+msgstr "Inconscient en dessous de {1}, mort à {2}."
+
+msgid "Vital part. Knocked out when hit below 0, down for good below {1}, dead at {2}."
+msgstr "Partie vitale. Assommé si frappé en dessous de 0, à terre pour de bon en dessous de {1}, mort à {2}."
+
+msgid "If damaged or lost, may prevent certain actions."
+msgstr "Endommagé ou perdu, il peut empêcher certaines actions."
+
+msgid "If damaged, may slow running or prevent standing."
+msgstr "Endommagée, elle peut ralentir la course ou empêcher de se tenir debout."
+
+msgid "Robot limb."
+msgstr "Membre robotique."
+
+msgid "Not fatal. Can be cut off below {1}."
+msgstr "Pas mortel. Peut être tranché en dessous de {1}."
+
+msgid "Not fatal."
+msgstr "Pas mortel."
+
+msgid "Stat penalty below {1}, passes out below {2}, starves at 0."
+msgstr "Pénalité de stats en dessous de {1}, évanouissement en dessous de {2}, mort de faim à 0."
+
+msgid "Stat penalty below {1}, starves at 0."
+msgstr "Pénalité de stats en dessous de {1}, mort de faim à 0."
+
+msgid "Remove mod"
+msgstr "Retirer le mod"
+
+msgid "Del"
+msgstr "Suppr"
+
+msgid "Remove this mod?"
+msgstr "Retirer ce mod ?"
+
+msgid "Remove {1} mods?"
+msgstr "Retirer {1} mods ?"
+
+msgid "Meitou asks Steam to unsubscribe from workshop mods; Steam then deletes their files."
+msgstr "Meitou demande à Steam de vous désabonner des mods du Workshop ; Steam supprime ensuite leurs fichiers."
+
+msgid "Local mods are deleted from Kenshi's mods folder."
+msgstr "Les mods locaux sont supprimés du dossier des mods de Kenshi."
+
+msgid "Asking Steam to unsubscribe..."
+msgstr "Demande de désabonnement à Steam..."
+
+msgid "Removed {1}."
+msgstr "{1} retiré."
+
+msgid "Removed {1} mods."
+msgstr "{1} mods retirés."
+
+msgid "Could not remove"
+msgstr "Impossible de retirer"
+
+msgid "Wait for Steam to answer first."
+msgstr "Attendez d'abord la réponse de Steam."
+
+msgid "Meitou cannot ask Steam to unsubscribe here: unsubscribe on the mod's workshop page."
+msgstr "Meitou ne peut pas demander à Steam de vous désabonner ici : désabonnez-vous sur la page Workshop du mod."
+
+msgid "This mod is not in Kenshi's mods folder."
+msgstr "Ce mod n'est pas dans le dossier des mods de Kenshi."
+
+msgid "Unsubscribing could not be started."
+msgstr "Le désabonnement n'a pas pu être lancé."
+
+msgid "Unsubscribing could not be started: {1}"
+msgstr "Le désabonnement n'a pas pu être lancé : {1}"
+
+msgid "Unsubscribing ended unexpectedly (exit code {1})."
+msgstr "Le désabonnement s'est terminé de façon inattendue (code de sortie {1})."
+
+msgid "Unable to complete action: {1}"
+msgstr "Action impossible : {1}"
+
+msgid "The building is not finished."
+msgstr "Le bâtiment n'est pas terminé."
+
+msgid "It is too far away."
+msgstr "C'est trop loin."
+
+msgid "No working arm."
+msgstr "Aucun bras valide."
+
+msgid "It is broken."
+msgstr "C'est cassé."
+
+msgid "Out of {1}."
+msgstr "Plus de {1}."
+
+msgid "No room to carry {1}."
+msgstr "Pas de place pour porter {1}."
+
+msgid "Nowhere to store {1}."
+msgstr "Nulle part où stocker {1}."
+
+msgid "{1} storage is full."
+msgstr "Le stockage de {1} est plein."
+
+msgid "Leftovers block an input."
+msgstr "Des restes bloquent une entrée."
+
+msgid "There is no one to follow."
+msgstr "Il n'y a personne à suivre."
+
+msgid "Paused by {1}"
+msgstr "Mis en pause par {1}"
+
+msgid "Asked for by {1}"
+msgstr "Demandé par {1}"
+
+msgid "Speed forced by admin {1}"
+msgstr "Vitesse imposée par l'admin {1}"
+
+msgid "Shift+click: force it for everyone (again to release)"
+msgstr "Maj+clic : l'imposer à tous (à nouveau pour la libérer)"
+
+msgid "Host game"
+msgstr "Héberger une partie"
+
+msgid "Join game"
+msgstr "Rejoindre une partie"
+
+msgid "Co-op"
+msgstr "Coop"
+
+msgid "Clans"
+msgstr "Clans"
+
+msgid "Host"
+msgstr "Héberger"
+
+msgid "Join"
+msgstr "Rejoindre"
+
+msgid "No servers joined yet."
+msgstr "Aucun serveur rejoint pour l'instant."
+
+msgid "Joined {1}"
+msgstr "Rejoint le {1}"
+
+msgid "Players who type it in the F10 menu may use the cheats. You are admin as the host."
+msgstr "Les joueurs qui le saisissent dans le menu F10 peuvent utiliser les triches. En tant qu'hôte, vous êtes administrateur."
+
+msgid "Kick"
+msgstr "Expulser"
+
+msgid "Quick save"
+msgstr "Sauvegarde rapide"
+
+msgid "No saves yet."
+msgstr "Aucune sauvegarde pour l'instant."
+
+msgid "Each player can found a clan of their own; the game runs at the slowest speed anyone votes for."
+msgstr "Chaque joueur peut fonder son propre clan ; le jeu tourne à la vitesse la plus lente votée par un joueur."
+
+msgid "Everyone plays one faction; the game runs at the slowest speed anyone picks."
+msgstr "Tout le monde joue la même faction ; la partie tourne à la vitesse la plus lente choisie."
+
+msgid "Kick {1}? They cannot rejoin for 10 minutes."
+msgstr "Expulser {1} ? Impossible de revenir pendant 10 minutes."
+
+msgid "Allow"
+msgstr "Autoriser"
+
+msgid "The player is on the allowlist."
+msgstr "Le joueur est sur la liste d'autorisation."
+
+msgid "The server's allowlist could not be written."
+msgstr "La liste d'autorisation du serveur n'a pas pu être écrite."
+
+msgid "Add {1} to the allowlist? While the server has one, only the players on it can join."
+msgstr "Ajouter {1} à la liste d'autorisation ? Tant que le serveur en a une, seuls les joueurs qui y figurent peuvent rejoindre."
+
+msgid "Give a faction"
+msgstr "Donner une faction"
+
+msgid "Give"
+msgstr "Donner"
+
+msgid "Give {1} to {2}? They play it from now on; the faction they play now keeps its characters."
+msgstr "Donner {1} à {2} ? Cette faction sera la sienne désormais ; celle qu'il joue maintenant garde ses personnages."
+
+msgid "The faction was given."
+msgstr "La faction a été donnée."
+
+msgid "Kick, ban and mute players, add them to the allowlist or give one a faction."
+msgstr "Expulser, bannir et rendre muets des joueurs, les ajouter à la liste autorisée ou donner une faction à l'un d'eux."
+
+msgid "{1} · muted"
+msgstr "{1} · muet"
+
+msgid "Players ({1} online of {2})"
+msgstr "Joueurs ({1} en ligne sur {2})"
+
+msgid "Select a player"
+msgstr "Choisissez un joueur"
+
+msgid "Ban"
+msgstr "Bannir"
+
+msgid "Kick (10 min)"
+msgstr "Expulser (10 min)"
+
+msgid "Unmute"
+msgstr "Rétablir la parole"
+
+msgid "Mute"
+msgstr "Rendre muet"
+
+msgid "Reason"
+msgstr "Motif"
+
+msgid "Give a faction: {1}"
+msgstr "Donner une faction : {1}"
+
+msgid "Bans"
+msgstr "Bannissements"
+
+msgid "Unban"
+msgstr "Lever le bannissement"
+
+msgid "No bans."
+msgstr "Aucun bannissement."
+
+msgid "no reason given"
+msgstr "aucun motif donné"
+
+msgid "{1} · {2} · by {3}"
+msgstr "{1} · {2} · par {3}"
+
+msgid "1 hour"
+msgstr "1 heure"
+
+msgid "1 day"
+msgstr "1 jour"
+
+msgid "1 week"
+msgstr "1 semaine"
+
+msgid "30 days"
+msgstr "30 jours"
+
+msgid "For good"
+msgstr "Définitivement"
+
+msgid "Chat"
+msgstr "Discussion"
+
+msgid "muted"
+msgstr "muet"
+
+msgid "Ban for"
+msgstr "Bannir pour"
+
+msgid "Until"
+msgstr "Jusqu'au"
+
+msgid "Banned by"
+msgstr "Banni par"
+
+msgid "for good"
+msgstr "définitivement"
+
+msgid "The player was kicked for 10 minutes."
+msgstr "Le joueur a été expulsé pour 10 minutes."
+
+msgid "The player was banned."
+msgstr "Le joueur a été banni."
+
+msgid "The ban was lifted."
+msgstr "Le bannissement a été levé."
+
+msgid "The player was muted."
+msgstr "Le joueur a été rendu muet."
+
+msgid "The player can chat again."
+msgstr "Le joueur peut de nouveau discuter."
+
+msgid "Global"
+msgstr "Global"
+
+msgid "Local"
+msgstr "Local"
+
+msgid "You are muted on this server."
+msgstr "Vous êtes rendu muet sur ce serveur."
+
+msgid "Select one of your characters to speak in Local chat."
+msgstr "Sélectionnez l'un de vos personnages pour parler dans la discussion locale."
+
+msgid "You are sending messages too fast."
+msgstr "Vous envoyez des messages trop vite."
+
+msgid "The message could not be sent."
+msgstr "Le message n'a pas pu être envoyé."
+
+msgid "No one named {1} has written in the chat."
+msgstr "Personne du nom de {1} n'a écrit dans la discussion."
+
+msgid "You ignore {1}."
+msgstr "Vous ignorez {1}."
+
+msgid "You no longer ignore {1}."
+msgstr "Vous n'ignorez plus {1}."
+
+msgid "You do not ignore {1}."
+msgstr "Vous n'ignorez pas {1}."
+
+msgid "Ignored: {1}"
+msgstr "Ignorés : {1}"
+
+msgid "You ignore no one."
+msgstr "Vous n'ignorez personne."
+
+msgid "Enter sends, Tab changes the channel, Esc cancels."
+msgstr "Entrée envoie, Tab change de canal, Échap annule."
+
+msgid "On a server: start typing a chat message (Enter sends it, Tab changes the channel, Esc cancels)."
+msgstr "Sur un serveur : commencer à écrire un message (Entrée l'envoie, Tab change de canal, Échap annule)."
+
+msgid "On a server: open or close the players window."
+msgstr "Sur un serveur : ouvrir ou fermer la fenêtre des joueurs."
+
+msgid "Only the server's host and its admins can do this."
+msgstr "Seuls l'hôte du serveur et ses administrateurs peuvent faire cela."
+
+msgid "Neither the host nor you yourself can be kicked, banned or muted."
+msgstr "Ni l'hôte ni vous-même ne pouvez être expulsés, bannis ou rendus muets."
+
+msgid "The server's moderation file could not be read or written."
+msgstr "Le fichier de modération du serveur n'a pas pu être lu ou écrit."
+
+msgid "That player is not banned or muted."
+msgstr "Ce joueur n'est ni banni ni muet."
+
+msgid "Ban {1} for good? They cannot rejoin until the ban is lifted."
+msgstr "Bannir {1} définitivement ? Ce joueur ne pourra revenir qu'une fois le bannissement levé."
+
+msgid "Ban {1} for {2}? They cannot rejoin until the ban ends or is lifted."
+msgstr "Bannir {1} pour {2} ? Ce joueur ne pourra revenir qu'à la fin ou à la levée du bannissement."
+
+msgid "Lift the ban of {1}? They can join again at once."
+msgstr "Lever le bannissement de {1} ? Ce joueur pourra revenir aussitôt."
+
+msgid "There is no other player faction to give it to."
+msgstr "Il n'y a aucune autre faction de joueur à qui le donner."
+
+msgid "Offered {1} to {2}."
+msgstr "{1} a été offert à {2}."
+
+msgid "{1} offers you {2}. Accept or decline on the Clan tab."
+msgstr "{1} vous offre {2}. Acceptez ou refusez dans l'onglet Clan."
+
+msgid "There is no such offer to withdraw."
+msgstr "Il n'y a aucune offre de ce type à retirer."
+
+msgid "The offer of {1} was withdrawn."
+msgstr "L'offre de {1} a été retirée."
+
+msgid "There is no such offer to decline."
+msgstr "Il n'y a aucune offre de ce type à refuser."
+
+msgid "The offer of {1} was declined."
+msgstr "L'offre de {1} a été refusée."
+
+msgid "The offer is no longer open."
+msgstr "L'offre n'est plus valable."
+
+msgid "The offer of {1} is void: the property changed."
+msgstr "L'offre de {1} est annulée : la propriété a changé."
+
+msgid "{1} now belongs to {2}."
+msgstr "{1} appartient désormais à {2}."
+
+msgid "Your faction cannot give that away."
+msgstr "Votre faction ne peut pas donner cela."
+
+msgid "Give outpost:"
+msgstr "Donner l'avant-poste :"
+
+msgid "Give house:"
+msgstr "Donner la maison :"
+
+msgid "Offered to {1}. Click to withdraw the offer."
+msgstr "Offert à {1}. Cliquez pour retirer l'offre."
+
+msgid "Withdraw"
+msgstr "Retirer"
+
+msgid "Included: {1} buildings, {2} unfinished, {3} furniture, {4} storages holding {5} items, {6} worked rocks. Characters, squads, research and money stay with their faction."
+msgstr "Inclus : {1} bâtiments, {2} inachevés, {3} meubles, {4} entrepôts contenant {5} objets, {6} roches exploitées. Les personnages, les escouades, les recherches et l'argent restent à leur faction."
+
+msgid "Give {1} to {2}? A player of that faction has to accept the offer."
+msgstr "Donner {1} à {2} ? Un joueur de cette faction doit accepter l'offre."
+
+msgid "Other faction"
+msgstr "Autre faction"
+
+msgid "Offer"
+msgstr "Offrir"
+
+msgid "---Property offers---"
+msgstr "---Offres de propriétés---"
+
+msgid "The host gave this faction to {1}."
+msgstr "L'hôte a donné cette faction à {1}."
+
+msgid "{1} joined the game."
+msgstr "{1} a rejoint la partie."
+
+msgid "{1} left the game."
+msgstr "{1} a quitté la partie."
+
+msgid "Multiplayer (experimental)"
+msgstr "Multijoueur (expérimental)"
+
+msgid "MULTIPLAYER (EXPERIMENTAL)"
+msgstr "MULTIJOUEUR (EXPÉRIMENTAL)"
+
+msgid "Multiplayer is experimental"
+msgstr "Le multijoueur est expérimental"
+
+msgid "Multiplayer is currently in development and will contain many issues.\n\nExpect desyncs, crashes, missing features and lost progress. Back up every save before you host it."
+msgstr "Le multijoueur est en cours de développement et comportera de nombreux problèmes.\n\nAttendez-vous à des désynchronisations, des plantages, des fonctions manquantes et de la progression perdue. Sauvegardez chaque partie avant de l'héberger."
+
+msgid "Click a placed building to move or rotate"
+msgstr "Cliquez sur un bâtiment placé pour le déplacer ou le pivoter"
+
+msgid "Rotate"
+msgstr "Pivoter"
+
+msgid "Delete placed building"
+msgstr "Supprimer le bâtiment placé"
+
+msgid "Drag to pitch (X)"
+msgstr "Glisser pour incliner (X)"
+
+msgid "Drag to roll (Z)"
+msgstr "Glisser pour rouler (Z)"
+
+msgid "Max players"
+msgstr "Joueurs max."
+
+msgid "No limit"
+msgstr "Aucune limite"
+
+msgid "The player limit is a number from 0 (no limit) to {1}."
+msgstr "La limite de joueurs est un nombre de 0 (aucune limite) à {1}."
+
+msgid "Offered peace to {1}."
+msgstr "Paix proposée à {1}."
+
+msgid "There is no such player faction."
+msgstr "Cette faction de joueur n'existe pas."
+
+msgid "You are already at war with {1}."
+msgstr "Vous êtes déjà en guerre contre {1}."
+
+msgid "You are not at war with {1}."
+msgstr "Vous n'êtes pas en guerre contre {1}."
+
+msgid "{1} and {2} made peace."
+msgstr "{1} et {2} ont fait la paix."
+
+msgid "{1} declared war on {2}."
+msgstr "{1} a déclaré la guerre à {2}."
+
+msgid "{1} declined peace with {2}."
+msgstr "{1} a refusé la paix avec {2}."
+
+msgid "{1} offers peace. Accept or decline on the Faction tab."
+msgstr "{1} propose la paix. Acceptez ou refusez dans l'onglet Faction."
+
+msgid "{1} withdrew its peace offer to {2}."
+msgstr "{1} a retiré son offre de paix à {2}."
+
+msgid "Confirm war"
+msgstr "Confirmer la guerre"
+
+msgid "Declare war"
+msgstr "Déclarer la guerre"
+
+msgid "Declare war on this faction. Peace needs both sides to agree."
+msgstr "Déclarer la guerre à cette faction. La paix exige l'accord des deux camps."
+
+msgid "At war"
+msgstr "En guerre"
+
+msgid "Accept peace"
+msgstr "Accepter la paix"
+
+msgid "Withdraw offer"
+msgstr "Retirer l'offre"
+
+msgid "Offer peace"
+msgstr "Proposer la paix"
+
+msgid "Allied"
+msgstr "Alliés"
+
+msgid "Hair style"
+msgstr "Coiffure"
+
+msgid "Hair saturation"
+msgstr "Saturation des cheveux"
+
+msgid "Hair brightness"
+msgstr "Luminosité des cheveux"
+
+msgid "Restart"
+msgstr "Recommencer"
+
+msgid "Start a new clan? All your characters will die and leave corpses. The main faction and shared clans are spared."
+msgstr "Fonder un nouveau clan ? Tous vos personnages mourront et leurs corps resteront sur place. La faction principale et les clans partagés seront épargnés."
+
+msgid "Nobody is left in your faction. Start a new one?"
+msgstr "Il ne reste plus personne dans votre faction. En fonder une nouvelle ?"
+
+msgid "{1} and {2} are now at war."
+msgstr "{1} et {2} sont maintenant en guerre."
+
+msgid "Declared war on {1}. It starts when they declare war too."
+msgstr "Guerre déclarée à {1}. Elle commence quand ils la déclarent aussi."
+
+msgid "{1} declares war on you. Declare war back on the Faction tab to start it, or decline."
+msgstr "{1} vous déclare la guerre. Déclarez-la à votre tour dans l'onglet Faction pour la commencer, ou refusez."
+
+msgid "{1} withdrew its war declaration on {2}."
+msgstr "{1} a retiré sa déclaration de guerre à {2}."
+
+msgid "{1} declined war with {2}."
+msgstr "{1} a refusé la guerre avec {2}."
+
+msgid "Mutual war is on: a war starts only when both factions declare it, and factions not at war cannot attack or rob each other."
+msgstr "La guerre mutuelle est activée : une guerre ne commence que si les deux factions la déclarent, et les factions qui ne sont pas en guerre ne peuvent ni s'attaquer ni se voler."
+
+msgid "Mutual war is off: a faction may declare war alone."
+msgstr "La guerre mutuelle est désactivée : une faction peut déclarer la guerre seule."
+
+msgid "Mutual war"
+msgstr "Guerre mutuelle"
+
+msgid "Mutual war is set."
+msgstr "Guerre mutuelle réglée."
+
+msgid "Off"
+msgstr "Désactivé"
+
+msgid "A war needs both factions to declare it; factions not at war cannot attack or rob each other."
+msgstr "Une guerre doit être déclarée par les deux factions ; les factions qui ne sont pas en guerre ne peuvent ni s'attaquer ni se voler."
+
+msgid "Withdraw war"
+msgstr "Retirer la guerre"
+
+msgid "Declare war back"
+msgstr "Déclarer la guerre à son tour"
+
+msgid "Declare war on this faction. The war starts when they declare it too."
+msgstr "Déclarer la guerre à cette faction. La guerre commence quand ils la déclarent aussi."
+
+msgid "{1} is carried by {2}"
+msgstr "{1} est porté par {2}"
+
+msgid "Get dropped"
+msgstr "Se faire poser"
+
+msgid "Have the carrier put this character down. Factions not at war cannot keep each other's characters."
+msgstr "Faire poser ce personnage par son porteur. Les factions qui ne sont pas en guerre ne peuvent pas retenir les personnages de l'autre."
+
+msgid "Search chat..."
+msgstr "Rechercher dans la discussion..."
+
+msgid "No chat messages yet"
+msgstr "Aucun message de discussion pour l'instant"
+
+msgid "Blueprints stay where they lie. Right-click one to learn it."
+msgstr "Les plans restent là où ils sont. Faites un clic droit sur l'un d'eux pour l'apprendre."
+
+msgid "---Members---"
+msgstr "---Membres---"
+
+msgid "A player"
+msgstr "Un joueur"
+
+msgid "CONTROL"
+msgstr "CONTRÔLE"
+
+msgid "Choose which players of your faction may control this squad."
+msgstr "Choisissez quels joueurs de votre faction peuvent contrôler cette escouade."
+
+msgid "Control:"
+msgstr "Contrôle :"
+
+msgid "Demote"
+msgstr "Rétrograder"
+
+msgid "Leader"
+msgstr "Chef"
+
+msgid "Leaders only"
+msgstr "Chefs seulement"
+
+msgid "Leave"
+msgstr "Quitter"
+
+msgid "Let {1} control this squad."
+msgstr "Laisser {1} contrôler cette escouade."
+
+msgid "Make this player a leader: leaders can declare war."
+msgstr "Faire de ce joueur un chef : les chefs peuvent déclarer la guerre."
+
+msgid "Make this player a member again: they can no longer declare war."
+msgstr "Refaire de ce joueur un simple membre : il ne pourra plus déclarer la guerre."
+
+msgid "Member"
+msgstr "Membre"
+
+msgid "Only the owner of your faction can do that."
+msgstr "Seul le propriétaire de votre faction peut faire cela."
+
+msgid "Only your faction's leaders can declare war."
+msgstr "Seuls les chefs de votre faction peuvent déclarer la guerre."
+
+msgid "Owner"
+msgstr "Propriétaire"
+
+msgid "Promote"
+msgstr "Promouvoir"
+
+msgid "That player is not another member of your faction."
+msgstr "Ce joueur n'est pas un autre membre de votre faction."
+
+msgid "That squad is not your faction's."
+msgstr "Cette escouade n'appartient pas à votre faction."
+
+msgid "The faction's owner has not let you control this squad."
+msgstr "Le propriétaire de la faction ne vous laisse pas contrôler cette escouade."
+
+msgid "You do not control that squad."
+msgstr "Vous ne contrôlez pas cette escouade."
+
+msgid "nobody. Select the characters to take with you first."
+msgstr "personne. Sélectionnez d'abord les personnages à emmener."
+
+msgid "{1} is no longer a leader of the faction."
+msgstr "{1} n'est plus chef de la faction."
+
+msgid "{1} is now a leader of the faction."
+msgstr "{1} est désormais chef de la faction."
+
+msgid "{1} now owns the faction."
+msgstr "{1} est désormais propriétaire de la faction."
+
+msgid "{1}: may control"
+msgstr "{1} : peut contrôler"
+
+msgid "{1}: may not control"
+msgstr "{1} : ne peut pas contrôler"
+
+msgid "Are you sure you want to exit the faction?\nYou will take: {1}"
+msgstr "Voulez-vous vraiment quitter la faction ?\nVous emmènerez : {1}"
+
+msgid "Healing rate"
+msgstr "Vitesse de guérison"
+
+msgid "How fast every character recovers: treated wounds heal, stun wears off and lost blood comes back this many times faster (the game: 1x). Bleeding, untreated wounds and repair beds are unchanged."
+msgstr "La vitesse à laquelle chaque personnage récupère : les blessures soignées guérissent, l'étourdissement se dissipe et le sang perdu revient autant de fois plus vite (le jeu : 1x). Les saignements, les blessures non soignées et les lits de réparation ne changent pas."
+
+msgid "Message of the day"
+msgstr "Message du jour"
+
+msgid "PvP zone: {1}"
+msgstr "Zone JcJ : {1}"
+
+msgid "Characters standing in the PvP zone may attack and rob each other without a war, and doing so starts none."
+msgstr "Les personnages qui se trouvent dans la zone JcJ peuvent s'attaquer et se voler sans être en guerre, et cela n'en déclenche aucune."
+
+msgid "Nobody can claim that."
+msgstr "Personne ne peut revendiquer cela."
+
+msgid "A character of your faction must be near it to claim it."
+msgstr "Un personnage de votre faction doit être à proximité pour le revendiquer."
+
+msgid "{1} claimed {2}."
+msgstr "{1} a revendiqué {2}."
+
+msgid "The clan {1} is no more. What it owned lies abandoned for anyone to claim."
+msgstr "Le clan {1} n'existe plus. Ce qu'il possédait est abandonné et peut être revendiqué par n'importe qui."
+
+msgid "Abandoned by a clan nobody is left in. Claim it for your faction: a character of yours must be near it."
+msgstr "Abandonné par un clan dont il ne reste personne. Revendiquez-le pour votre faction : l'un de vos personnages doit être à proximité."
+
+msgid "Abandoned:"
+msgstr "Abandonné :"
+
+msgid "Claim"
+msgstr "Revendiquer"
+
+msgid "Trade"
+msgstr "Commerce"
+
+msgid "Buy"
+msgstr "Acheter"
+
+msgid "Sell"
+msgstr "Vendre"
+
+msgid "Buy order"
+msgstr "Ordre d’achat"
+
+
+msgid "Add to offer"
+msgstr "Ajouter à l'offre"
+
+msgid "Set"
+msgstr "Définir"
+
+msgid "Characters"
+msgstr "Personnages"
+
+msgid "Property"
+msgstr "Propriété"
+
+msgid "Item"
+msgstr "Objet"
+
+msgid "You give"
+msgstr "Vous donnez"
+
+msgid "{1} gives"
+msgstr "{1} donne"
+
+msgid "Accepted"
+msgstr "Accepté"
+
+msgid "Not ready"
+msgstr "Pas prêt"
+
+msgid "Waiting"
+msgstr "En attente"
+
+msgid "Nothing offered yet."
+msgstr "Rien n'est encore proposé."
+
+msgid "Select characters to offer them or their items."
+msgstr "Sélectionnez des personnages pour les proposer ou proposer leurs objets."
+
+msgid "Both factions must accept to complete the trade. Any change resets approval."
+msgstr "Les deux factions doivent accepter pour conclure l'échange. Toute modification réinitialise l'accord."
+
+msgid "Shop counter"
+msgstr "Comptoir de boutique"
+
+msgid "Shop: Open"
+msgstr "Boutique : Ouverte"
+
+msgid "Shop: Closed"
+msgstr "Boutique : Fermée"
+
+msgid "Configure items"
+msgstr "Configurer les articles"
+
+msgid "Price"
+msgstr "Prix"
+
+msgid "Quantity"
+msgstr "Quantité"
+
+msgid "Active listings"
+msgstr "Offres actives"
+
+msgid "For sale"
+msgstr "À vendre"
+
+msgid "Buy orders"
+msgstr "Ordres d'achat"
+
+msgid "No active listings."
+msgstr "Aucune offre active."
+
+msgid "Nothing for sale."
+msgstr "Rien à vendre."
+
+msgid "This shop is closed."
+msgstr "Cette boutique est fermée."
+
+msgid "No buy orders."
+msgstr "Aucun ordre d'achat."
+
+msgid "You can sell"
+msgstr "Vous pouvez vendre"
+
+msgid "Place goods in the counter or select a character carrying items."
+msgstr "Placez des marchandises dans le comptoir ou sélectionnez un personnage portant des objets."
+
+msgid "Restock in:"
+msgstr "Réassort dans :"
+
+msgid "Refills in:"
+msgstr "Réapprovisionnement dans :"
+
+msgid "Items left inside are removed."
+msgstr "Les objets laissés à l'intérieur sont retirés."
+
+msgid "Set username"
+msgstr "Définir le nom d'utilisateur"
+
+msgid "Choose a username for multiplayer."
+msgstr "Choisissez un nom d'utilisateur pour le multijoueur."
+
+msgid "Faction colour"
+msgstr "Couleur de faction"
+
+msgid "Primary"
+msgstr "Principale"
+
+msgid "Clear custom faction dye"
+msgstr "Effacer la teinture personnalisée de faction"
+
+msgid "Apply colour to faction uniforms"
+msgstr "Appliquer la couleur aux uniformes de la faction"
+
+msgid "Drag to rotate preview"
+msgstr "Faire glisser pour faire pivoter l'aperçu"
+
+msgid "Random NPC"
+msgstr "PNJ aléatoire"
+
+msgid "Roll a random NPC and outfit"
+msgstr "Générer un PNJ et une tenue aléatoires"
+
+msgid "Click to cycle preview item"
+msgstr "Cliquer pour changer l'objet d'aperçu"
+
+msgid "Next item"
+msgstr "Objet suivant"
+
+msgid "Preview another colourisable item"
+msgstr "Afficher un autre objet teintable"
+
+msgid "Drag to adjust saturation and brightness"
+msgstr "Faire glisser pour régler la saturation et la luminosité"
+
+msgid "Drag to adjust hue"
+msgstr "Faire glisser pour régler la teinte"
+
+msgid "Server"
+msgstr "Serveur"
+
+msgid "Workers carry what no storage takes"
+msgstr "Les ouvriers portent ce qu'aucun entrepôt ne prend"
+
+msgid "Faithful, as in the game: a worker stops at a full farm, mine or machine when no storage takes its output. Meitou: it carries the output and keeps working until its inventory is full."
+msgstr "Faithful, comme dans le jeu : un ouvrier s'arrête devant une ferme, une mine ou une machine pleine quand aucun entrepôt ne prend sa production. Meitou : il porte lui-même la production et continue de travailler jusqu'à ce que son inventaire soit plein."
+
+msgid "Race"
+msgstr "Race"
+
+msgid "Sidearm"
+msgstr "Arme secondaire"
+
+msgid "Crossbow"
+msgstr "Arbalète"
+
+msgid "Cloth"
+msgstr "Tissu"
+
+msgid "Character {1} of {2}"
+msgstr "Personnage {1} sur {2}"
+
+
+msgid "{1} ({2}) has active buy orders."
+msgstr "{1} ({2}) a des ordres d'achat actifs."
+
+msgid "{1} ({2}) has items for sale and active buy orders."
+msgstr "{1} ({2}) a des objets en vente et des ordres d'achat actifs."
+
+msgid "{1} ({2}) has items for sale."
+msgstr "{1} ({2}) a des objets en vente."
+
+msgid "{1} and {2} are now allied."
+msgstr "{1} et {2} sont maintenant alliés."
+
+msgid "{1} declined an alliance with {2}."
+msgstr "{1} a refusé une alliance avec {2}."
+
+msgid "{1} ended the alliance with {2}."
+msgstr "{1} a mis fin à l'alliance avec {2}."
+
+msgid "{1} more items: type to filter."
+msgstr "{1} objets supplémentaires : tapez pour filtrer."
+
+msgid "{1} offers an alliance. Accept or decline on the Faction tab."
+msgstr "{1} propose une alliance. Acceptez ou refusez dans l'onglet Faction."
+
+msgid "{1} orders across {2} outposts"
+msgstr "{1} ordres dans {2} avant-postes"
+
+msgid "{1} withdrew its alliance offer to {2}."
+msgstr "{1} a retiré son offre d'alliance à {2}."
+
+msgid "+ Pin"
+msgstr "+ Repère"
+
+msgid "+{1} more orders"
+msgstr "+{1} autres ordres"
+
+msgid "Accept alliance"
+msgstr "Accepter l'alliance"
+
+msgid "Accept this faction's alliance offer. Allies share allied outpost visibility and allied map pins."
+msgstr "Accepter l'offre d'alliance de cette faction. Les alliés partagent la visibilité des avant-postes alliés et les repères alliés."
+
+msgid "Add and configure items"
+msgstr "Ajouter et configurer les objets"
+
+msgid "All items (Buy order)"
+msgstr "Tous les objets (Achat)"
+
+msgid "Allies"
+msgstr "Alliés"
+
+msgid "Allies only"
+msgstr "Alliés uniquement"
+
+msgid "Armour"
+msgstr "Armure"
+
+msgid "Bag"
+msgstr "Sac"
+
+msgid "Break alliance"
+msgstr "Rompre l'alliance"
+
+msgid "By:"
+msgstr "Par :"
+
+msgid "Click anywhere on the map to place a pin (Right-click to cancel)"
+msgstr "Cliquez sur la carte pour placer un repère (clic droit pour annuler)"
+
+msgid "Controls whether everyone or only allied factions can see this outpost's location and shop orders in the Market tab."
+msgstr "Détermine si tout le monde ou uniquement les factions alliées peuvent voir la position et les ordres de cet avant-poste dans l'onglet Marché."
+
+msgid "Coords:"
+msgstr "Coords :"
+
+msgid "Edit"
+msgstr "Modifier"
+
+msgid "Edit map pin"
+msgstr "Modifier le repère"
+
+msgid "End your alliance with this faction and return to neutral."
+msgstr "Mettre fin à votre alliance avec cette faction et redevenir neutre."
+
+msgid "Everyone"
+msgstr "Tout le monde"
+
+msgid "In bag"
+msgstr "Dans le sac"
+
+msgid "In counter & bags"
+msgstr "Comptoir & sacs"
+
+msgid "Limb"
+msgstr "Membre"
+
+msgid "Location: X {1}, Z {2}. Toggle map pin for {3}."
+msgstr "Position : X {1}, Z {2}. Basculer le repère pour {3}."
+
+msgid "Make peace with {1} before offering an alliance."
+msgstr "Faites la paix avec {1} avant de proposer une alliance."
+
+msgid "Map pin"
+msgstr "Repère"
+
+msgid "Map pins"
+msgstr "Repères"
+
+msgid "Market"
+msgstr "Marché"
+
+msgid "MARKET"
+msgstr "MARCHÉ"
+
+msgid "Market visibility"
+msgstr "Visibilité du marché"
+
+msgid "My faction"
+msgstr "Ma faction"
+
+msgid "New map pin"
+msgstr "Nouveau repère"
+
+msgid "No items match your search."
+msgstr "Aucun objet ne correspond à votre recherche."
+
+msgid "No map pins yet. Click '+ Pin' or Shift-click the map to add one."
+msgstr "Aucun repère pour le moment. Cliquez sur '+ Repère' ou Maj+clic sur la carte pour en ajouter un."
+
+msgid "No visible shop orders or listings right now. Open a Shop Counter at an outpost to list items or post buy orders."
+msgstr "Aucun ordre ou article en vente visible pour l'instant. Ouvrez un comptoir de vente dans un avant-poste pour lister des objets ou créer des ordres d'achat."
+
+msgid "Offer alliance"
+msgstr "Proposer une alliance"
+
+msgid "Offer an alliance to this faction. Both sides must accept."
+msgstr "Proposer une alliance à cette faction. Les deux camps doivent accepter."
+
+msgid "Offered an alliance to {1}."
+msgstr "Alliance proposée à {1}."
+
+msgid "Only me"
+msgstr "Moi seul"
+
+msgid "Only your faction's leaders can end an alliance."
+msgstr "Seuls les chefs de votre faction peuvent rompre une alliance."
+
+msgid "Open the shop so visiting players can buy stocked goods and fill your buy orders."
+msgstr "Ouvrez la boutique pour que les visiteurs puissent acheter vos articles en stock et honorer vos ordres d'achat."
+
+msgid "out of stock"
+msgstr "en rupture"
+
+msgid "Owner:"
+msgstr "Propriétaire :"
+
+msgid "Pin"
+msgstr "Épingler"
+
+msgid "Pin and center the Map on {1}."
+msgstr "Épingler et centrer la carte sur {1}."
+
+msgid "Pin name..."
+msgstr "Nom du repère..."
+
+msgid "Pin on map"
+msgstr "Épingler sur carte"
+
+msgid "Pinned"
+msgstr "Épinglé"
+
+msgid "Pinned markets"
+msgstr "Marchés épinglés"
+
+msgid "Pins"
+msgstr "Repères"
+
+msgid "Pins ({1})"
+msgstr "Repères ({1})"
+
+msgid "Place a custom map pin (or Shift-click anywhere on the map)."
+msgstr "Placer un repère personnalisé (ou Maj+clic n'importe où sur la carte)."
+
+msgid "Place pin"
+msgstr "Placer"
+
+msgid "Post a buy order for {1} x {2} at c.{3} each."
+msgstr "Publier un ordre d'achat pour {1} x {2} à c.{3} l'unité."
+
+msgid "Price / Qty"
+msgstr "Prix / Qté"
+
+msgid "Search any item to place a buy order..."
+msgstr "Rechercher un objet pour un ordre d'achat..."
+
+msgid "Search item, outpost, or owner..."
+msgstr "Rechercher objet, avant-poste ou propriétaire..."
+
+msgid "Sell {1} at c.{2} each from this counter's storage."
+msgstr "Vendre {1} à c.{2} l'unité depuis le stock de ce comptoir."
+
+msgid "Sells"
+msgstr "Vend"
+
+msgid "Set a unit price above 0 first."
+msgstr "Définissez d'abord un prix unitaire supérieur à 0."
+
+msgid "Set sell"
+msgstr "Vendre"
+
+msgid "Shared:"
+msgstr "Partagé :"
+
+msgid "Shift-click to pin | Right-click to move"
+msgstr "Maj+clic : repère | Clic droit : déplacer"
+
+msgid "To request any item: switch to 'All items (Buy order)' above and search."
+msgstr "Pour demander un objet : passez à 'Tous les objets (Achat)' ci-dessus et recherchez."
+
+msgid "To sell goods: drop items into this counter's Storage window, then set a price here."
+msgstr "Pour vendre : placez les objets dans le stockage de ce comptoir, puis fixez un prix ici."
+
+msgid "Type"
+msgstr "Type"
+
+msgid "Unit price"
+msgstr "Prix unit."
+
+msgid "Unpin"
+msgstr "Retirer"
+
+msgid "Wants"
+msgstr "Achète"
+
+msgid "Withdraw alliance"
+msgstr "Retirer l'alliance"
+
+msgid "x{1} stocked"
+msgstr "x{1} en stock"
+
+msgid "You are already allied with {1}."
+msgstr "Vous êtes déjà allié avec {1}."
+
+msgid "You are not allied with {1}."
+msgstr "Vous n'êtes pas allié avec {1}."
+
+msgid "You have reached the maximum number of map pins ({1})."
+msgstr "Vous avez atteint le nombre maximum de repères sur la carte ({1})."
+
+msgid "Tier {1}: any one of"
+msgstr "Rang {1} : l'un de ces critères"
+
+msgid "Tier {1}: a gate and any one of"
+msgstr "Rang {1} : une porte et l'un de ces critères"
+
+msgid "Tier {1}: a gate and all of"
+msgstr "Rang {1} : une porte et tous ces critères"
+
+msgid "Gates"
+msgstr "Portes"
+
+msgid "Buildings with rooms"
+msgstr "Bâtiments avec intérieur"
+
+msgid "Turrets"
+msgstr "Tourelles"
+
+msgid "Research bench level"
+msgstr "Niveau du banc de recherche"
+
+msgid "Reached"
+msgstr "Atteint"
+
+msgid "Some raids only come for outposts of a high enough tier."
+msgstr "Certains raids ne visent que les avant-postes d'un rang suffisant."
+
+msgid "This town's tier is worked out again when you leave build mode."
+msgstr "Le rang de cette ville est recalculé quand vous quittez le mode construction."
+
+msgid "Chat pings"
+msgstr "Mentions du chat"
+
+msgid "A multiplayer chat message with @ and your name plays a sound and flashes the chat. Off, only an admin's still does."
+msgstr "Un message du chat multijoueur contenant @ et votre nom joue un son et fait clignoter le chat. Désactivé, seuls ceux d'un administrateur le font encore."
+
+msgid "No matching factions"
+msgstr "Aucune faction correspondante"
+
+msgid "All factions"
+msgstr "Toutes les factions"
+
+msgid "Player factions"
+msgstr "Factions de joueurs"
+
+msgid "No players currently seated."
+msgstr "Aucun joueur actuellement en place."
+
+msgid "Away"
+msgstr "Absent"
+
+msgid "Click to view players in this faction"
+msgstr "Cliquer pour voir les joueurs de cette faction"
+
+msgid "You"
+msgstr "Vous"
+
+msgid "Unstuck"
+msgstr "Débloquer"
+
+msgid "Unstucking"
+msgstr "Déblocage"
+
+msgid "Select a character to unstuck."
+msgstr "Sélectionnez un personnage à débloquer."
+
+msgid "{1} cannot unstuck while dead."
+msgstr "{1} ne peut pas se débloquer en étant mort."
+
+msgid "{1} cannot unstuck while imprisoned."
+msgstr "{1} ne peut pas se débloquer en étant emprisonné."
+
+msgid "{1} cannot unstuck while being carried."
+msgstr "{1} ne peut pas se débloquer en étant porté."
+
+msgid "{1} cannot unstuck while in combat."
+msgstr "{1} ne peut pas se débloquer en combat."
+
+msgid "{1} cannot unstuck yet ({2} remaining)."
+msgstr "{1} ne peut pas encore se débloquer ({2} restantes)."
+
+msgid "Unstucking {1} in {2}s..."
+msgstr "Déblocage de {1} dans {2}s..."
+
+msgid "Unstuck cancelled for {1}."
+msgstr "Déblocage annulé pour {1}."
+
+msgid "{1} has been unstuck."
+msgstr "{1} a été débloqué."
+
+msgid "Could not find a safe spot to unstuck {1}."
+msgstr "Impossible de trouver un endroit sûr pour débloquer {1}."
+
+msgid "{1} has been unstuck by the server."
+msgstr "{1} a été débloqué par le serveur."
+
+msgid "Pick Up (Admin only)"
+msgstr "Ramasser (Admin uniquement)"
+
+msgid "Rusted"
+msgstr "Rouillée"
+
+msgid "Refitted"
+msgstr "Reforgée"
+
+msgid "Catun"
+msgstr "Catun"
+
+msgid "Mk"
+msgstr "Mk"
+
+msgid "Edge"
+msgstr "Tranchant"
+
+msgid "Any"
+msgstr "Toutes"
+
+msgid "Buy order quality"
+msgstr "Qualité d'achat"
+
+msgid "Exact only"
+msgstr "Exacte seul."
+
+msgid "or higher"
+msgstr "ou plus"
+
+msgid "Switch between accepting this quality or higher, or only this exact quality."
+msgstr "Basculer entre accepter cette qualité ou supérieure, ou uniquement cette qualité exacte."
+
+msgid "Minimum or exact quality required for gear buy orders (ignored for non-gear items)."
+msgstr "Qualité minimale ou exacte requise pour les ordres d'achat d'équipement (ignorée pour les autres objets)."
+
+msgid "Post a buy order for {1} x {2} ({3}) at c.{4} each."
+msgstr "Publier un ordre d'achat pour {1} x {2} ({3}) à c.{4} pièce."
+
+msgid "Profile"
+msgstr "Profil"
+
+msgid "Save profile"
+msgstr "Enregistrer le profil"
+
+msgid "Delete profile"
+msgstr "Supprimer le profil"
+
+msgid "Profile name..."
+msgstr "Nom du profil..."
+
+msgid "---Leave faction---"
+msgstr "---Quitter la faction---"
+
+msgid "---Characters to take---"
+msgstr "---Personnages à emmener---"
+
+msgid "Leave this faction and choose which characters to take into your new clan."
+msgstr "Quittez cette faction et choisissez les personnages à emmener dans votre nouveau clan."
+
+msgid "Confirm leave"
+msgstr "Confirmer le départ"
+
+msgid "Leave this faction with the picked characters and found your new clan."
+msgstr "Quittez cette faction avec les personnages choisis et fondez votre nouveau clan."
+
+msgid "Taking"
+msgstr "Pris"
+
+msgid "Take squad"
+msgstr "Prendre l'escouade"
+
+msgid "In use"
+msgstr "Occupé"
+
+msgid "Selected by another player of your faction."
+msgstr "Sélectionné par un autre joueur de votre faction."
+
+msgid "Your faction must keep at least one character."
+msgstr "Votre faction doit garder au moins un personnage."
+
+msgid "Pick at least one character to take with you."
+msgstr "Choisissez au moins un personnage à emmener."
+
+msgid "You can take at most {1} characters."
+msgstr "Vous pouvez emmener au plus {1} personnages."
+
+msgid "No characters available to take."
+msgstr "Aucun personnage disponible à emmener."
+
+msgid "No character matches the search."
+msgstr "Aucun personnage ne correspond à la recherche."
+
+msgid "Pick your delegated squads, or your selected characters."
+msgstr "Choisit vos escouades déléguées ou vos personnages sélectionnés."
+
+msgid "Unpick every character."
+msgstr "Désélectionner tous les personnages."
+
+msgid "{1} (delegated)"
+msgstr "{1} (déléguée)"
+
+msgid "You are the only player of your faction."
+msgstr "Vous êtes le seul joueur de votre faction."
+
+msgid "Search squad or character..."
+msgstr "Rechercher une escouade ou un personnage..."
+
+msgid "No animations"
+msgstr "Aucune animation"
+
+msgid "Windows, menus and the HUD open and close without sliding or fading, hover glows and bars change at once, lists scroll without easing and alert pulses hold steady."
+msgstr "Les fenêtres, les menus et le HUD s'ouvrent et se ferment sans glissement ni fondu, les surbrillances et les barres changent aussitôt, les listes défilent sans lissage et les alertes cessent de pulser."
+
+msgid "Highlight idle portraits"
+msgstr "Mettre en évidence les portraits inactifs"
+
+msgid "Highlights a squad member's portrait when the character is idle with no active task."
+msgstr "Met en évidence le portrait d'un membre de l'escouade lorsque le personnage est inactif sans tâche en cours."
+
+msgid "Trade offer"
+msgstr "Offre d'échange"
+
+msgid "Negotiating"
+msgstr "Négociation en cours"
+
+msgid "Waiting for {1}"
+msgstr "En attente de {1}"
+
+msgid "{1} accepted"
+msgstr "{1} a accepté"
+
+msgid "Opening trade..."
+msgstr "Ouverture de l'échange..."
+
+msgid "Hide"
+msgstr "Masquer"
+
+msgid "Dye all colourable player gear"
+msgstr "Teindre tout l'équipement colorable du joueur"
+
+msgid "Player faction armour and backpacks whose material has a colour map take faction and character dyes even when their record has dont colorise set, such as Samurai Armour, Armoured Rags, Cargopants and standard backpacks. Off, items marked dont colorise stay undyed as in the game."
+msgstr "Les armures et sacs à dos de la faction du joueur dont le matériau possède une carte de couleur prennent les teintures de faction et de personnage même si leur entrée active dont colorise, comme l'armure de samouraï, les haillons blindés, les pantalons cargo et les sacs standard. Désactivé, les objets marqués dont colorise restent non teints comme dans le jeu."
+
+msgid "Removed {1} from the market."
+msgstr "{1} retirée du marché."
+
+msgid "Your faction cannot list that house for sale."
+msgstr "Votre faction ne peut pas mettre cette maison en vente."
+
+msgid "Listed {1} for sale at c.{2,num}."
+msgstr "{1} mise en vente pour c.{2,num}."
+
+msgid "That house is no longer for sale at that price."
+msgstr "Cette maison n'est plus en vente à ce prix."
+
+msgid "The listing for {1} expired: the property changed."
+msgstr "L'annonce pour {1} a expiré : la propriété a changé."
+
+msgid "Bought {1} for c.{2,num}."
+msgstr "{1} achetée pour c.{2,num}."
+
+msgid "{1} bought {2} for c.{3,num}."
+msgstr "{1} a acheté {2} pour c.{3,num}."
+
+msgid "Listed by {1}. Click to buy this house."
+msgstr "Mise en vente par {1}. Cliquez pour acheter cette maison."
+
+msgid "Market listing:"
+msgstr "Annonce :"
+
+msgid "Unlist"
+msgstr "Retirer"
+
+msgid "Listed for c.{1,num}. Click to remove from the market."
+msgstr "En vente pour c.{1,num}. Cliquez pour la retirer du marché."
+
+msgid "Market:"
+msgstr "Marché :"
+
+msgid "List this house on the global market so any player faction can buy it."
+msgstr "Mettre cette maison sur le marché global afin que toute faction de joueurs puisse l'acheter."
+
+msgid "Sell house"
+msgstr "Vendre la maison"
+
+msgid "Enter asking price in cats (1 to 1,000,000,000)."
+msgstr "Saisissez le prix demandé en cats (de 1 à 1 000 000 000)."
+
+msgid "Price in cats"
+msgstr "Prix en cats"
+
+msgid "List"
+msgstr "Mettre en vente"
+
+msgid "Enter a price between 1 and {1,num} cats."
+msgstr "Saisissez un prix compris entre 1 et {1,num} cats."
+
+msgid "Buy {1} from {2} for c.{3,num}?"
+msgstr "Acheter {1} à {2} pour c.{3,num} ?"
+
+msgid "Houses"
+msgstr "Maisons"
+
+msgid "{1} houses for sale"
+msgstr "{1} maisons en vente"
+
+msgid "{1} orders, {2} houses"
+msgstr "{1} offres, {2} maisons"
+
+msgid "House"
+msgstr "Maison"
+
+msgid "Center the Map on {1}."
+msgstr "Centrer la carte sur {1}."
+
+msgid "No houses are currently listed for sale."
+msgstr "Aucune maison n'est actuellement en vente."
+
+msgid "Buy c.{1,num}"
+msgstr "Acheter c.{1,num}"
+
+msgid "Nobody can reclaim that."
+msgstr "Personne ne peut réclamer cela."
+
+msgid "Only the leaders of the town's faction can reclaim its houses."
+msgstr "Seuls les chefs de la faction de la ville peuvent réclamer ses maisons."
+
+msgid "The compensation for {1} changed to c.{2,num}."
+msgstr "L'indemnité pour {1} est passée à c.{2,num}."
+
+msgid "{1} will be reclaimed by eminent domain in {2,num} hours, paying you c.{3,num}. Empty it before then."
+msgstr "{1} sera exproprié dans {2,num} heures et vous recevrez c.{3,num}. Videz-le avant."
+
+msgid "Reclaiming {1} in {2,num} hours for c.{3,num}."
+msgstr "Réclamation de {1} dans {2,num} heures pour c.{3,num}."
+
+msgid "Reclaiming {1} for its town in {2,num} hours."
+msgstr "Réclamation de {1} pour sa ville dans {2,num} heures."
+
+msgid "The reclaim of {1} was called off."
+msgstr "La réclamation de {1} a été annulée."
+
+msgid "The reclaim of {1} is void: the house changed hands."
+msgstr "La réclamation de {1} est nulle : la maison a changé de mains."
+
+msgid "The reclaim of {1} failed: the compensation of c.{2,num} could not be paid."
+msgstr "La réclamation de {1} a échoué : l'indemnité de c.{2,num} n'a pas pu être payée."
+
+msgid "{1} was reclaimed by eminent domain for c.{2,num}."
+msgstr "{1} a été exproprié pour c.{2,num}."
+
+msgid "Your faction holds a building in this outpost, so it may open and close its gates."
+msgstr "Votre faction possède un bâtiment dans cet avant-poste, elle peut donc ouvrir et fermer ses portes."
+
+msgid "Gate:"
+msgstr "Porte :"
+
+msgid "Reclaimed by eminent domain in {1,num} hours; your faction is paid c.{2,num}. Empty it before then."
+msgstr "Exproprié dans {1,num} heures ; votre faction reçoit c.{2,num}. Videz-le avant."
+
+msgid "Reclaimed in:"
+msgstr "Exproprié dans :"
+
+msgid "{1,num} h"
+msgstr "{1,num} h"
+
+msgid "Reclaiming in {1,num} hours for c.{2,num}. Click to call it off."
+msgstr "Réclamation dans {1,num} heures pour c.{2,num}. Cliquez pour l'annuler."
+
+msgid "Eminent domain:"
+msgstr "Expropriation :"
+
+msgid "Call off"
+msgstr "Annuler"
+
+msgid "Take it back from {1} by eminent domain: c.{2,num} in compensation, after {3,num} hours' notice."
+msgstr "Le reprendre à {1} par expropriation : c.{2,num} d'indemnité, après {3,num} heures de préavis."
+
+msgid "Reclaim"
+msgstr "Réclamer"
+
+msgid "The town pays it."
+msgstr "La ville la paie."
+
+msgid "Your faction pays it when the notice runs out."
+msgstr "Votre faction la paie à la fin du préavis."
+
+msgid "Reclaim {1} from {2} by eminent domain? They get {3,num} hours' notice and c.{4,num} in compensation."
+msgstr "Exproprier {1} de {2} ? Ils auront {3,num} heures de préavis et c.{4,num} d'indemnité."
+
+msgid "Reclaimed by eminent domain in {1,num} hours; the lease ends then and the unused rent is refunded. Empty it before then."
+msgstr "Expropriée dans {1,num} heures ; le bail prend alors fin et le loyer non utilisé est remboursé. Videz-la avant."
+
+msgid "For rent:"
+msgstr "À louer :"
+
+msgid "Listed by {1}. Click to rent this house: the first day is paid now, each later day when it falls due."
+msgstr "Proposée par {1}. Cliquez pour louer cette maison : le premier jour est payé maintenant, chaque jour suivant à son échéance."
+
+msgid "c.{1,num} a day"
+msgstr "c.{1,num} par jour"
+
+msgid "Listed for rent at c.{1,num} a day. Click to remove from the market."
+msgstr "À louer pour c.{1,num} par jour. Cliquez pour la retirer du marché."
+
+msgid "List this house for rent on the global market: the tenant pays a rent each game day and the house comes back to you when the lease ends, with what is in it."
+msgstr "Mettez cette maison en location sur le marché global : le locataire paie un loyer chaque jour de jeu et la maison vous revient avec son contenu à la fin du bail."
+
+msgid "Rent out:"
+msgstr "Mettre en location :"
+
+msgid "Rent out"
+msgstr "Mettre en location"
+
+msgid "Rent out house"
+msgstr "Mettre la maison en location"
+
+msgid "Enter the rent per game day in cats (1 to 1,000,000,000)."
+msgstr "Saisissez le loyer par jour de jeu en cats (de 1 à 1 000 000 000)."
+
+msgid "Rent in cats"
+msgstr "Loyer en cats"
+
+msgid "Rent {1} from {2} for c.{3,num} a day? The first day is paid now. If a rent can't be paid for a day after it falls due, or the lease ends, the house goes back with what is in it."
+msgstr "Louer {1} à {2} pour c.{3,num} par jour ? Le premier jour est payé maintenant. Si un loyer ne peut être payé un jour après son échéance, ou à la fin du bail, la maison est rendue avec son contenu."
+
+msgid "Rent"
+msgstr "Louer"
+
+msgid "For rent"
+msgstr "À louer"
+
+msgid "Rent c.{1,num} a day"
+msgstr "Louer c.{1,num} par jour"
+
+msgid "That house is rented out; it can't be changed while the lease lasts."
+msgstr "Cette maison est louée ; elle ne peut pas être modifiée tant que dure le bail."
+
+msgid "Your faction cannot rent out that house."
+msgstr "Votre faction ne peut pas mettre cette maison en location."
+
+msgid "Listed {1} for rent at c.{2,num} a day."
+msgstr "{1} mise en location pour c.{2,num} par jour."
+
+msgid "Rented {1} for c.{2,num} a day."
+msgstr "{1} louée pour c.{2,num} par jour."
+
+msgid "{1} rented {2} for c.{3,num} a day."
+msgstr "{1} a loué {2} pour c.{3,num} par jour."
+
+msgid "That house is no longer for rent at that price."
+msgstr "Cette maison n'est plus à louer à ce prix."
+
+msgid "The lease of {1} was ended by its tenant."
+msgstr "Le bail de {1} a été résilié par son locataire."
+
+msgid "The lease of {1} ends in {2,num} hours on its landlord's notice. Empty it before then."
+msgstr "Le bail de {1} prend fin dans {2,num} heures sur préavis du propriétaire. Videz-la avant."
+
+msgid "The lease of {1} ended: its landlord is gone. It is yours now."
+msgstr "Le bail de {1} a pris fin : le propriétaire n'existe plus. Elle est à vous désormais."
+
+msgid "The lease of {1} ended: its tenant is gone."
+msgstr "Le bail de {1} a pris fin : le locataire n'existe plus."
+
+msgid "The lease of {1} ended."
+msgstr "Le bail de {1} a pris fin."
+
+msgid "The lease of {1} ended: the rent was not paid."
+msgstr "Le bail de {1} a pris fin : le loyer n'a pas été payé."
+
+msgid "The rent of c.{1,num} for {2} is overdue; the house goes back to its landlord in {3,num} hours unless it is paid."
+msgstr "Le loyer de c.{1,num} pour {2} est en retard ; la maison revient à son propriétaire dans {3,num} heures s'il n'est pas payé."
+
+msgid "Next rent due in {1,num} hours."
+msgstr "Prochain loyer dû dans {1,num} heures."
+
+msgid "The rent is overdue; the house goes back to its landlord a day after it fell due unless it is paid."
+msgstr "Le loyer est en retard ; s'il n'est pas payé, la maison revient à son propriétaire un jour après l'échéance."
+
+msgid "Rented from {1}:"
+msgstr "Propriétaire {1} :"
+
+msgid "Rented to {1}:"
+msgstr "Locataire {1} :"
+
+msgid "Lease ends in:"
+msgstr "Fin du bail dans :"
+
+msgid "Hand the house back to its landlord now, with what is in it. Rent already paid is not refunded."
+msgstr "Rendez la maison à son propriétaire maintenant, avec son contenu. Le loyer déjà payé n'est pas remboursé."
+
+msgid "Give the tenant notice: the house comes back after {1,num} hours and the unused part of the day's rent is refunded."
+msgstr "Donner congé au locataire : la maison revient après {1,num} heures et la part non utilisée du loyer du jour est remboursée."
+
+msgid "Lease:"
+msgstr "Bail :"
+
+msgid "End lease"
+msgstr "Résilier le bail"
+
+msgid "End the lease of {1} and hand it back now, with what is in it? Rent already paid is not refunded."
+msgstr "Résilier le bail de {1} et la rendre maintenant, avec son contenu ? Le loyer déjà payé n'est pas remboursé."
+
+msgid "Give the tenant of {1} notice to leave?"
+msgstr "Donner congé au locataire de {1} ?"
+
+msgid "{1} will be reclaimed by eminent domain in {2,num} hours; the lease ends then and the unused rent is refunded. Empty it before then."
+msgstr "{1} sera expropriée dans {2,num} heures ; le bail prend alors fin et le loyer non utilisé est remboursé. Videz-la avant."
+
+msgid "New offer"
+msgstr "Nouvelle offre"
+
+msgid "Click for war and peace with this faction."
+msgstr "Cliquer pour la guerre et la paix avec cette faction."
+
+msgid "Click to view players in this faction and war and peace with it"
+msgstr "Cliquer pour voir les joueurs de cette faction et la guerre et la paix avec elle"
+
+msgid "{1}'s outpost"
+msgstr "Avant-poste de {1}"
+
+msgid "Reset name to original"
+msgstr "Réinitialiser le nom"
+
+msgid "Equipped"
+msgstr "Équipé"
+
+msgid "Outpost"
+msgstr "Avant-poste"
+
+msgid "Near {1}"
+msgstr "Près de {1}"
+
+msgid "Location"
+msgstr "Emplacement"
+
+msgid "Buildings"
+msgstr "Bâtiments"
+
+msgid "Drop item here to add it to your offer."
+msgstr "Déposez l'objet ici pour l'ajouter à votre offre."
+
+msgid "Drag and drop items from your inventory here to offer them."
+msgstr "Glissez et déposez des objets de votre inventaire ici pour les proposer."
+
+msgid "No offerable characters, items, or property in this squad."
+msgstr "Aucun personnage, objet ou bâtiment à proposer dans cette escouade."
+
+msgid "Info"
+msgstr "Infos"
+
+msgid "Chat: @name pings a player, @location shares where your camera is, /help lists every command."
+msgstr "Chat : @nom mentionne un joueur, @location partage la position de votre caméra, /help liste toutes les commandes."
+
+msgid "Chat commands:"
+msgstr "Commandes du chat :"
+
+msgid "@name pings that player (Tab completes the name)."
+msgstr "@nom mentionne ce joueur (Tab complète le nom)."
+
+msgid "@location puts your camera's map position in the message."
+msgstr "@location insère dans le message la position de votre caméra sur la carte."
+
+msgid "/players opens the list of players."
+msgstr "/players ouvre la liste des joueurs."
+
+msgid "/unstuck frees your selected characters when they are stuck."
+msgstr "/unstuck libère vos personnages sélectionnés quand ils sont coincés."
+
+msgid "/ignore name hides a player's messages, /unignore name shows them again, /ignored lists whom you ignore."
+msgstr "/ignore nom masque les messages d'un joueur, /unignore nom les affiche de nouveau, /ignored liste qui vous ignorez."
+
+msgid "/help shows this list."
+msgstr "/help affiche cette liste."
+
+msgid "/announce text or /say text announces to every player as the server."
+msgstr "/announce texte ou /say texte l'annonce à tous les joueurs au nom du serveur."
+
+msgid "Faction invite"
+msgstr "Invitation de faction"
+
+msgid "Invited by {1}"
+msgstr "Invité par {1}"
+
+msgid "{1} brought {2,num} cats."
+msgstr "{1} a apporté {2,num} cats."

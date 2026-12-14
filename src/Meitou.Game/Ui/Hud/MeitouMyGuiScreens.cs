@@ -1,6 +1,7 @@
 using System.Numerics;
 using Meitou.Data.Ui;
 using Meitou.Game.Ui.Kit;
+using Meitou.Game.Rendering.Ui;
 
 namespace Meitou.Game.Ui.Hud;
 
@@ -30,12 +31,25 @@ internal sealed class MeitouMyGuiScreens
     readonly HashSet<string> _seen = new(StringComparer.Ordinal);
 
     /// <summary>
+    /// The control painter that records the edit boxes drawn here for click-to-caret and draws their caret and selection.
+    /// </summary>
+    readonly MeitouControlPainter _painter;
+
+    /// <summary>
+    /// A renderer whose edit boxes go through <paramref name="painter"/>.
+    /// </summary>
+    public MeitouMyGuiScreens(MeitouControlPainter painter) => _painter = painter;
+
+    /// <summary>
     /// Returns whether <paramref name="screenId"/> is rendered natively by this class in Meitou UI mode.
     /// </summary>
     public static bool HandlesScreen(string screenId) => screenId is "tutorials" or "feedback" or "leveleditor"
         || screenId == TradeWindows.CharacterTradeScreen
         || screenId == DevTools.DebugCharactersLayout.Screen
-        || screenId == DevTools.DebugItemsLayout.Screen;
+        || screenId == DevTools.DebugItemsLayout.Screen
+        || screenId == DevTools.DebugSpawnLayout.Screen
+        || screenId == DevTools.DebugResearchLayout.Screen
+        || screenId == Editor.LevelTransformWindow.Screen;
 
     /// <summary>
     /// Returns whether a non-screen overlay <paramref name="c"/> (left-edge tutorial strip or top-right Feedback button) is rendered natively by
@@ -63,7 +77,6 @@ internal sealed class MeitouMyGuiScreens
             return false;
         }
 
-        float dt = canvas.Motion.DeltaTime;
         float prevScale = canvas.Scale;
         canvas.Scale = baseScale;
         var ptr = player.Mouse;
@@ -84,6 +97,7 @@ internal sealed class MeitouMyGuiScreens
                 continue;
             }
 
+            canvas.Input.CoverWith(c);
             if (c.Name == FeedbackPanel.FeedbackButton)
             {
                 DrawForgedButton(canvas, c, ptr, mouseDown, primary: false, danger: false, baseScale);
@@ -100,7 +114,7 @@ internal sealed class MeitouMyGuiScreens
             {
                 string pillKey = PillKeyOf(c.Name);
                 _seen.Add(pillKey);
-                float pVis = Math.Clamp(_pillVis.GetValueOrDefault(pillKey) + dt / 0.18f, 0f, 1f);
+                float pVis = canvas.Motion.Advance(_pillVis.GetValueOrDefault(pillKey), 0.18f);
                 _pillVis[pillKey] = pVis;
                 float pEase = 1f - MathF.Pow(1f - pVis, 3f);
 
@@ -132,7 +146,7 @@ internal sealed class MeitouMyGuiScreens
         {
             bool justOpened = !_screenVis.ContainsKey("tutorial-popup");
             if (justOpened) player.InterfaceSounds.Sound("General_Click");
-            float tVis = Math.Clamp(_screenVis.GetValueOrDefault("tutorial-popup") + dt / 0.16f, 0f, 1f);
+            float tVis = canvas.Motion.Advance(_screenVis.GetValueOrDefault("tutorial-popup"), 0.16f);
             _screenVis["tutorial-popup"] = tVis;
             float tEase = 1f - MathF.Pow(1f - tVis, 3f);
 
@@ -161,7 +175,6 @@ internal sealed class MeitouMyGuiScreens
         if (!player.UiVisible || player.HideHudForSettings) return false;
 
         var frames = player.FaithfulScreens.LastFrame;
-        float dt = canvas.Motion.DeltaTime;
         float prevScale = canvas.Scale;
         canvas.Scale = baseScale;
         var ptr = player.Mouse;
@@ -177,7 +190,7 @@ internal sealed class MeitouMyGuiScreens
             if (isModal != modalPass) continue;
 
             _seen.Add(frame.Id);
-            float vis = Math.Clamp(_screenVis.GetValueOrDefault(frame.Id) + dt / 0.16f, 0f, 1f);
+            float vis = canvas.Motion.Advance(_screenVis.GetValueOrDefault(frame.Id), 0.16f);
             _screenVis[frame.Id] = vis;
             float ease = 1f - MathF.Pow(1f - vis, 3f);
 
@@ -227,9 +240,10 @@ internal sealed class MeitouMyGuiScreens
     /// Renders one arranged MyGUI screen onto <paramref name="canvas"/> using unified Meitou rust plates, folded parchment headers, dark iron
     /// wells, forged buttons, Kenshi tickboxes, and forged sliders.
     /// </summary>
-    static void DrawScreen(KitCanvas canvas, PlayerInterface player, string screenId, IReadOnlyList<UiControl> controls, Vector2 ptr,
+    void DrawScreen(KitCanvas canvas, PlayerInterface player, string screenId, IReadOnlyList<UiControl> controls, Vector2 ptr,
         bool mouseDown, float s)
     {
+        canvas.Input.CoverWith(controls);
         var textures = player.UiTextures;
         var windowHeaders = new HashSet<UiControl>();
         var windowHeaderRects = new List<UiRect>();
@@ -262,16 +276,21 @@ internal sealed class MeitouMyGuiScreens
             if (captionCtrl is not null) windowHeaders.Add(captionCtrl);
         }
 
-        // Pass 2: Draw all inner controls in exact order.
+        // Pass 2: Draw all inner controls in exact order. A scroll bar's parts follow it, so the last bar seen owns them and says which way they run.
+        UiControl? scrollBar = null;
         for (int i = 0; i < controls.Count; i++)
         {
             var c = controls[i];
+            if (c.Type == "ScrollBar") scrollBar = c;
             if (c.Type == "Window" || windowHeaders.Contains(c)) continue;
             if (c.Bounds.Width <= 0.5f || c.Bounds.Height <= 0.5f) continue;
+            if (MeitouPanelHelpers.ClippedAway(c)) continue;
 
             if (IsHiddenChrome(c))
             {
-                if (!string.IsNullOrWhiteSpace(c.Caption) && c.Properties.GetValueOrDefault("TemplatePart") == "Client")
+                if (UiPainter.IsEditCaption(c))
+                    DrawEditText(canvas, c, s);
+                else if (!string.IsNullOrWhiteSpace(c.Caption) && c.Properties.GetValueOrDefault("TemplatePart") == "Client")
                     DrawControlText(canvas, c, onPaper: false, s);
                 continue;
             }
@@ -279,7 +298,7 @@ internal sealed class MeitouMyGuiScreens
             if (c.Type == "Widget" && OverlapsWindowHeader(c.Bounds, windowHeaderRects)) continue;
 
             bool pushedClip = false;
-            if (c.Clip is { Width: > 0f, Height: > 0f } clip)
+            if (c.Clip is { } clip)
             {
                 canvas.Renderer.PushClip(clip);
                 pushedClip = true;
@@ -297,21 +316,27 @@ internal sealed class MeitouMyGuiScreens
             {
                 DrawHorizontalSliderPart(canvas, c, ptr, s);
             }
+            else if (IsScrollPart(c) && IsPartOf(c, scrollBar))
+            {
+                // Before the slider checks: Kenshi_ScrollBar's thumb is a Kenshi_SliderButtonSkin button.
+                DrawScrollPart(canvas, c, ptr, s, scrollBar?.Properties.GetValueOrDefault("BarVertical") == "false");
+            }
             else if (IsSliderTrack(c))
             {
-                DrawSliderTrack(canvas, c, s);
+                DrawSliderTrack(canvas, c);
             }
             else if (IsSliderThumb(c))
             {
-                DrawSliderThumb(canvas, c, ptr, s);
+                DrawSliderThumb(canvas, c, ptr);
             }
             else if (IsScrollPart(c))
             {
-                DrawScrollPart(canvas, c, ptr, s);
+                DrawScrollPart(canvas, c, ptr, s, horizontal: false);
             }
             else if (c.Type == "ImageBox")
             {
-                DrawImageControl(canvas, player, textures, c, s);
+                // The screens' controls as arranged: a portrait's cell is given after (RecordPortraits.Resolve).
+                DrawImageControl(canvas, player, textures, player.RecordPortraits.Shown(c), s);
             }
             else if (c.Type == "Button")
             {
@@ -464,103 +489,142 @@ internal sealed class MeitouMyGuiScreens
     }
 
     /// <summary>
-    /// Draws a recessed weathered dark iron slider track.
+    /// Draws a slider's track as the Meitou slider's groove (<see cref="SliderLook"/>); the knob is a control of its own.
     /// </summary>
-    static void DrawSliderTrack(KitCanvas canvas, UiControl c, float s)
-    {
-        float h = MathF.Min(c.Bounds.Height, 9f * s);
-        var r = new UiRect(c.Bounds.X, c.Bounds.Y + (c.Bounds.Height - h) * 0.5f, c.Bounds.Width, h);
-        canvas.Renderer.Rect(r, UiTokens.Rgba(12, 10, 9, 0.92f), h * 0.5f, canvas.Tokens.MetalEdge, 1f);
-    }
+    static void DrawSliderTrack(KitCanvas canvas, UiControl c) => canvas.SliderGroove(c.Bounds, 0f);
 
     /// <summary>
-    /// Draws a forged slider thumb with brass rim.
+    /// Draws a slider's thumb as the Meitou slider's knob, centred on the control.
     /// </summary>
-    static void DrawSliderThumb(KitCanvas canvas, UiControl c, Vector2 ptr, float s)
-    {
-        bool hov = c.Bounds.Contains(ptr.X, ptr.Y);
-        var fill = hov ? canvas.Tokens.PaperLight : canvas.Tokens.BrassLight;
-        canvas.Renderer.Rect(c.Bounds, fill, 3f * s, canvas.Tokens.Secondary, 1f);
-    }
+    static void DrawSliderThumb(KitCanvas canvas, UiControl c, Vector2 ptr) => canvas.SliderKnob(c.Bounds, 0.5f, c.Bounds.Contains(ptr.X, ptr.Y));
 
     /// <summary>
     /// Draws a weathered dark iron EditBox / ListBox / ScrollView well with text and optional caret.
     /// </summary>
-    static void DrawWellControl(KitCanvas canvas, UiControl c, Vector2 ptr, float s)
+    void DrawWellControl(KitCanvas canvas, UiControl c, Vector2 ptr, float s)
     {
         MeitouPanelHelpers.DrawWarmWell(canvas, c.Bounds, 4f);
         if (c.Properties.GetValueOrDefault("Focused") == "true")
             canvas.Renderer.Rect(c.Bounds, Vector4.Zero, 4f * s, canvas.Tokens.BrassLight with { W = 0.65f }, 1.2f);
-        if (!string.IsNullOrEmpty(c.Caption))
+
+        if (UiPainter.IsEditCaption(c))
+            DrawEditText(canvas, c, s);
+        else if (!string.IsNullOrEmpty(c.Caption))
             DrawControlText(canvas, c, onPaper: false, s);
         _ = ptr;
     }
 
     /// <summary>
-    /// Draws a sleek horizontal slider part (<c>FirstPart</c>, <c>SecondPart</c>, <c>Track</c>, <c>Start</c>, <c>End</c>) for MyGUI slider
-    /// templates such as the Character Editor morph bars.
+    /// Draws an edit box's text unshortened on its one line, then hands it to <see cref="MeitouControlPainter.PaintEditCaret"/> for its caret,
+    /// selection and click-to-caret; a wrapped box is drawn as plain text.
+    /// </summary>
+    void DrawEditText(KitCanvas canvas, UiControl c, float s)
+    {
+        var (plain, inlineHex) = MeitouPanelHelpers.StripMyGuiTags(c.Caption);
+        if (IsWrapped(c, plain))
+        {
+            DrawControlText(canvas, c, onPaper: false, s);
+            return;
+        }
+
+        var colour = TextColour(canvas, c, onPaper: false, inlineHex);
+        float px = TextPixels(c, s);
+        float lineH = canvas.Renderer.LineHeight(px);
+        var origin = new Vector2(EditTextLeft(canvas, c, plain, px, s), c.Bounds.Y + (c.Bounds.Height - lineH) * 0.5f);
+
+        canvas.Renderer.PushClip(c.Bounds);
+        canvas.Renderer.DrawText(plain, origin.X, origin.Y, px, colour);
+        _painter.PaintEditCaret(canvas.Renderer, c, plain, c.Bounds, origin, px, lineH, colour);
+        canvas.Renderer.PopClip();
+    }
+
+    /// <summary>
+    /// Where an edit box's one line of <paramref name="plain"/> text starts, by its <c>TextAlign</c>.
+    /// </summary>
+    static float EditTextLeft(KitCanvas canvas, UiControl c, string plain, float px, float s)
+    {
+        string align = c.Properties.GetValueOrDefault("TextAlign") ?? "Left VCenter";
+        float padX = 6f * s;
+        float width = canvas.Renderer.MeasureText(plain, px);
+        if (align.Contains("Right", StringComparison.OrdinalIgnoreCase)) return c.Bounds.X + c.Bounds.Width - padX - width;
+        if (align.Contains("Left", StringComparison.OrdinalIgnoreCase)) return c.Bounds.X + padX;
+
+        return c.Bounds.X + (c.Bounds.Width - width) * 0.5f;
+    }
+
+    /// <summary>
+    /// Draws a horizontal slider part (<c>FirstPart</c>, <c>SecondPart</c>, <c>Track</c>, <c>Start</c>, <c>End</c>) of MyGUI slider templates such
+    /// as the Character Editor morph bars in the Meitou slider look: the groove filled left of the knob, the knob, the steppers.
     /// </summary>
     static void DrawHorizontalSliderPart(KitCanvas canvas, UiControl c, Vector2 ptr, float s)
     {
         string part = c.Properties.GetValueOrDefault("TemplatePart") ?? "";
-        float barH = 7f * s;
-        float barY = c.Bounds.Y + (c.Bounds.Height - barH) * 0.5f;
-
-        if (part == "FirstPart" || c.Name.Contains("@FirstPart", StringComparison.OrdinalIgnoreCase))
+        bool hov = c.Bounds.Contains(ptr.X, ptr.Y);
+        if (IsPart(c, part, "FirstPart"))
         {
-            var r = new UiRect(c.Bounds.X, barY, c.Bounds.Width, barH);
-            canvas.Renderer.Rect(r, canvas.Tokens.Brass with { W = 0.85f }, barH * 0.5f);
+            canvas.SliderGroove(c.Bounds, 1f);
         }
-        else if (part == "SecondPart" || c.Name.Contains("@SecondPart", StringComparison.OrdinalIgnoreCase))
+        else if (IsPart(c, part, "SecondPart"))
         {
-            var r = new UiRect(c.Bounds.X, barY, c.Bounds.Width, barH);
-            canvas.Renderer.Rect(r, UiTokens.Rgba(10, 8, 7, 0.90f), barH * 0.5f, canvas.Tokens.MetalEdge, 1f);
+            canvas.SliderGroove(c.Bounds, 0f);
         }
-        else if (part == "Track" || c.Name.Contains("@Track", StringComparison.OrdinalIgnoreCase))
+        else if (IsPart(c, part, "Track"))
         {
-            bool hov = c.Bounds.Contains(ptr.X, ptr.Y);
-            float thumbW = MathF.Min(c.Bounds.Width, 12f * s);
-            float thumbH = MathF.Min(c.Bounds.Height, 22f * s);
-            var thumbR = new UiRect(c.Bounds.X + (c.Bounds.Width - thumbW) * 0.5f,
-                c.Bounds.Y + (c.Bounds.Height - thumbH) * 0.5f, thumbW, thumbH);
-            canvas.Renderer.Rect(thumbR, hov ? canvas.Tokens.PaperLight : canvas.Tokens.BrassLight, 3f * s, canvas.Tokens.Secondary, 1f);
+            canvas.SliderKnob(c.Bounds, 0.5f, hov);
         }
-        else if (string.Equals(part, "start", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(part, "end", StringComparison.OrdinalIgnoreCase)
-            || c.Name.Contains("@start", StringComparison.OrdinalIgnoreCase)
-            || c.Name.Contains("@end", StringComparison.OrdinalIgnoreCase))
+        else if (IsPart(c, part, "start") || IsPart(c, part, "end"))
         {
-            bool hov = c.Bounds.Contains(ptr.X, ptr.Y);
-            bool isStart = string.Equals(part, "start", StringComparison.OrdinalIgnoreCase)
-                || c.Name.Contains("@start", StringComparison.OrdinalIgnoreCase);
-            float sz = MathF.Min(MathF.Min(c.Bounds.Width, c.Bounds.Height), 18f * s);
+            float sz = MathF.Min(MathF.Min(c.Bounds.Width, c.Bounds.Height), SliderLook.StepperSize * s);
             var btnR = new UiRect(c.Bounds.X + (c.Bounds.Width - sz) * 0.5f, c.Bounds.Y + (c.Bounds.Height - sz) * 0.5f, sz, sz);
-            canvas.Renderer.Rect(btnR, hov ? UiTokens.Rgba(44, 36, 30, 0.92f) : UiTokens.Rgba(22, 18, 15, 0.85f),
-                3f * s, hov ? canvas.Tokens.BrassLight with { W = 0.7f } : canvas.Tokens.PlateRimSoft, 1f);
-            canvas.DrawCenteredText(isStart ? "<" : ">", btnR, 10f * s, hov ? canvas.Tokens.PaperLight : canvas.Tokens.GreyedBright);
+            canvas.SliderStepperFace(btnR, IsPart(c, part, "start") ? "<" : ">", hov);
         }
     }
 
     /// <summary>
-    /// Draws a forged scrollbar track or thumb.
+    /// Whether <paramref name="c"/> is the slider template part <paramref name="name"/> (by its template part, else by its name).
     /// </summary>
-    static void DrawScrollPart(KitCanvas canvas, UiControl c, Vector2 ptr, float s)
+    static bool IsPart(UiControl c, string part, string name) =>
+        string.Equals(part, name, StringComparison.OrdinalIgnoreCase) || c.Name.Contains("@" + name, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Draws a forged scrollbar track or thumb: a slim pill along the bar; a <paramref name="horizontal"/> one (a slider) as the Meitou slider.
+    /// </summary>
+    static void DrawScrollPart(KitCanvas canvas, UiControl c, Vector2 ptr, float s, bool horizontal)
     {
         string part = c.Properties.GetValueOrDefault("TemplatePart") ?? "";
-        if (part == "Track" || c.Name.EndsWith("-thumb", StringComparison.Ordinal))
+        var b = c.Bounds;
+        bool thumb = part == "Track" || c.Name.EndsWith("-thumb", StringComparison.Ordinal);
+        bool track = part == "TrackPlace" || c.Name.EndsWith("-track", StringComparison.Ordinal);
+
+        // A horizontal bar is a slider: the Meitou slider's knob and groove.
+        if (horizontal)
         {
-            bool hov = c.Bounds.Contains(ptr.X, ptr.Y);
-            float w = MathF.Min(c.Bounds.Width - 2f, 7f * s);
-            var thumbR = new UiRect(c.Bounds.X + (c.Bounds.Width - w) * 0.5f, c.Bounds.Y + 1f, MathF.Max(4f, w), MathF.Max(14f, c.Bounds.Height - 2f));
+            if (thumb) canvas.SliderKnob(b, 0.5f, b.Contains(ptr.X, ptr.Y));
+            else if (track) canvas.SliderGroove(b, 0f);
+            return;
+        }
+
+        if (thumb)
+        {
+            bool hov = b.Contains(ptr.X, ptr.Y);
+            var thumbR = Along(b, 7f * s, 14f);
             var col = hov ? canvas.Tokens.PaperLight with { W = 0.88f } : canvas.Tokens.BrassLight with { W = 0.62f };
-            canvas.Renderer.Rect(thumbR, col, thumbR.Width * 0.5f);
+            canvas.Renderer.Rect(thumbR, col, MathF.Min(thumbR.Width, thumbR.Height) * 0.5f);
         }
-        else if (part == "TrackPlace" || c.Name.EndsWith("-track", StringComparison.Ordinal))
+        else if (track)
         {
-            float w = MathF.Min(c.Bounds.Width - 2f, 5f * s);
-            var trackR = new UiRect(c.Bounds.X + (c.Bounds.Width - w) * 0.5f, c.Bounds.Y, MathF.Max(3f, w), c.Bounds.Height);
-            canvas.Renderer.Rect(trackR, UiTokens.Rgba(8, 6, 5, 0.60f), trackR.Width * 0.5f);
+            var trackR = Along(b, 5f * s, 0f);
+            canvas.Renderer.Rect(trackR, UiTokens.Rgba(8, 6, 5, 0.60f), MathF.Min(trackR.Width, trackR.Height) * 0.5f);
         }
+    }
+
+    /// <summary>
+    /// A vertical bar part's pill: at most <paramref name="thickness"/> wide, centred, the part's height (at least <paramref name="minLength"/>).
+    /// </summary>
+    static UiRect Along(UiRect b, float thickness, float minLength)
+    {
+        float w = MathF.Max(3f, MathF.Min(b.Width - 2f, thickness));
+        return new UiRect(b.X + (b.Width - w) * 0.5f, b.Y + 1f, w, MathF.Max(minLength, b.Height - 2f));
     }
 
     /// <summary>
@@ -570,11 +634,10 @@ internal sealed class MeitouMyGuiScreens
     {
         if (textures is null) return;
 
-        if (c.Properties.TryGetValue("ImageTexture", out string? texName) && !string.IsNullOrEmpty(texName)
-            && textures.TryGetTextureSampled(texName) is { } tex)
+        // A texture's ImageRect picks its part: a trade row's portrait is one cell of the portrait atlas.
+        if (!string.IsNullOrEmpty(c.Properties.GetValueOrDefault("ImageTexture")))
         {
-            bool flipV = c.Properties.GetValueOrDefault("ImageFlipV") == "true";
-            canvas.Renderer.Texture(tex.Sampled, c.Bounds, new Vector4(0f, 0f, 1f, 1f), Vector4.One, radius: 2f * s, flipV: flipV);
+            MeitouControlPainter.PaintImage(canvas, player.UiResources, textures, c, c.Bounds, 2f * s);
         }
         else if (c.Properties.TryGetValue("ImageSet", out string? set)
             && c.Properties.TryGetValue("ImageGroup", out string? group)
@@ -593,31 +656,11 @@ internal sealed class MeitouMyGuiScreens
         var (plain, inlineHex) = MeitouPanelHelpers.StripMyGuiTags(c.Caption);
         if (string.IsNullOrWhiteSpace(plain)) return;
 
-        Vector4 col;
-        if (onPaper)
-        {
-            col = MeitouPanelHelpers.PaperInkFor(canvas.Tokens, inlineHex);
-        }
-        else if (inlineHex is not null)
-        {
-            col = MeitouPanelHelpers.DarkInkFor(canvas.Tokens, inlineHex);
-        }
-        else if (c.TextColour is { } tc)
-        {
-            // Kenshi's parchment EditBoxes carry dark Secondary ink; lift dark ink onto warm off-white for dark iron wells.
-            float luma = tc.X * 0.299f + tc.Y * 0.587f + tc.Z * 0.114f;
-            col = luma < 0.35f ? canvas.Tokens.Main : tc;
-        }
-        else
-        {
-            col = canvas.Tokens.Main;
-        }
-
-        float px = Math.Clamp(12.5f * s * (c.TextScale is { } ts and > 0.01f ? ts : 1f), 10f * s, 16f * s);
-        bool wrap = c.Properties.GetValueOrDefault("WordWrap") == "true" || plain.Contains('\n');
+        var col = TextColour(canvas, c, onPaper, inlineHex);
+        float px = TextPixels(c, s);
         float padX = 6f * s, padY = 4f * s;
 
-        if (wrap)
+        if (IsWrapped(c, plain))
         {
             canvas.Renderer.DrawWrappedText(plain, c.Bounds.X + padX, c.Bounds.Y + padY, MathF.Max(16f, c.Bounds.Width - padX * 2f), px, col);
             return;
@@ -631,6 +674,30 @@ internal sealed class MeitouMyGuiScreens
             canvas.DrawRightText(fitted, new UiRect(c.Bounds.X, c.Bounds.Y, c.Bounds.Width - padX, c.Bounds.Height), px, col);
         else
             canvas.Renderer.DrawText(fitted, c.Bounds.X + padX, c.Bounds.Y + (c.Bounds.Height - canvas.Renderer.LineHeight(px)) * 0.5f, px, col);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="c"/>'s text (<paramref name="plain"/>) is drawn wrapped over several lines.
+    /// </summary>
+    static bool IsWrapped(UiControl c, string plain) => c.Properties.GetValueOrDefault("WordWrap") == "true" || plain.Contains('\n');
+
+    /// <summary>
+    /// The pixel size of <paramref name="c"/>'s text at scale <paramref name="s"/>.
+    /// </summary>
+    static float TextPixels(UiControl c, float s) => Math.Clamp(12.5f * s * (c.TextScale is { } ts and > 0.01f ? ts : 1f), 10f * s, 16f * s);
+
+    /// <summary>
+    /// The ink of <paramref name="c"/>'s text: its inline colour (<paramref name="inlineHex"/>) or its own, mapped onto parchment or a dark well.
+    /// </summary>
+    static Vector4 TextColour(KitCanvas canvas, UiControl c, bool onPaper, string? inlineHex)
+    {
+        if (onPaper) return MeitouPanelHelpers.PaperInkFor(canvas.Tokens, inlineHex);
+        if (inlineHex is not null) return MeitouPanelHelpers.DarkInkFor(canvas.Tokens, inlineHex);
+        if (c.TextColour is not { } tc) return canvas.Tokens.Main;
+
+        // Kenshi's parchment EditBoxes carry dark Secondary ink; lift dark ink onto warm off-white for dark iron wells.
+        float luma = tc.X * 0.299f + tc.Y * 0.587f + tc.Z * 0.114f;
+        return luma < 0.35f ? canvas.Tokens.Main : tc;
     }
 
     #endregion
@@ -698,6 +765,12 @@ internal sealed class MeitouMyGuiScreens
     /// </summary>
     static bool IsSliderThumb(UiControl c) =>
         c.Skin.Contains("SliderButton", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether <paramref name="c"/> is the scroll bar itself or one of its template parts.
+    /// </summary>
+    static bool IsPartOf(UiControl c, UiControl? bar) =>
+        bar is not null && (ReferenceEquals(c, bar) || c.Properties.GetValueOrDefault("TemplateOwner") == bar.Name);
 
     /// <summary>
     /// Whether <paramref name="c"/> is a scrollbar track, thumb, or stepper part.

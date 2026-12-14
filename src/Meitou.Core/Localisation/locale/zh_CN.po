@@ -11,6 +11,66 @@ msgstr ""
 msgid "Frames per second while vertical sync is off."
 msgstr "关闭垂直同步时的每秒帧数。"
 
+msgid "Syncing mods"
+msgstr "正在同步模组"
+
+msgid "Asking Steam to download {1} Workshop item(s). The game restarts to join once they are installed."
+msgstr "正在请求 Steam 下载 {1} 个创意工坊物品。安装完成后游戏将重新启动并加入。"
+
+msgid "Could not sync: {1}"
+msgstr "无法同步：{1}"
+
+msgid "These are not the server's copies after the download: {1}"
+msgstr "下载后，以下模组与服务器的副本不一致：{1}"
+
+msgid "Mods differ from the server's"
+msgstr "模组与服务器不一致"
+
+msgid "Sync from Steam Workshop and join"
+msgstr "从 Steam 创意工坊同步并加入"
+
+msgid "Use the server's mods and join"
+msgstr "使用服务器的模组并加入"
+
+msgid "{1} runs other mods than you. To join, these must match:"
+msgstr "{1} 使用的模组与你的不同。要加入，以下内容必须一致："
+
+msgid "And {1} more."
+msgstr "另有 {1} 项。"
+
+msgid "Steam Workshop items are fetched through Steam only. Install these yourself: {1}"
+msgstr "Steam 创意工坊物品只通过 Steam 获取。请自行安装这些模组：{1}"
+
+msgid "{1} (code mod: it runs programs on your computer)"
+msgstr "{1}（代码模组：会在你的电脑上运行程序）"
+
+msgid "The server runs another version of the game ({1}, you run {2})."
+msgstr "服务器运行的游戏版本不同（{1}，你的是 {2}）。"
+
+msgid "{1}: the server has {2}, you have {3}"
+msgstr "{1}：服务器为 {2}，你为 {3}"
+
+msgid "Code mods changed the game data differently."
+msgstr "代码模组对游戏数据的修改不同。"
+
+msgid "Missing: {1}"
+msgstr "缺少：{1}"
+
+msgid "Not on the server: {1}"
+msgstr "服务器上没有：{1}"
+
+msgid "Out of date: {1}"
+msgstr "已过期：{1}"
+
+msgid "The load order is different."
+msgstr "加载顺序不同。"
+
+msgid "Steam's library was not found: {1}"
+msgstr "未找到 Steam 库：{1}"
+
+msgid "Steam is still downloading the items. Try again in a moment."
+msgstr "Steam 仍在下载这些物品。请稍后再试。"
+
 msgid "Minimise"
 msgstr "最小化"
 
@@ -299,8 +359,29 @@ msgstr "每日构建"
 msgid "Installed"
 msgstr "已安装"
 
-msgid "Installed · Play"
-msgstr "已安装 · 游玩"
+msgid "Installed - Play"
+msgstr "已安装 - 游玩"
+
+msgid "Nightly"
+msgstr "每日构建"
+
+msgid "Stable"
+msgstr "稳定版"
+
+msgid "Latest nightly"
+msgstr "最新每日构建"
+
+msgid "Latest stable"
+msgstr "最新稳定版"
+
+msgid "No stable release yet."
+msgstr "还没有稳定版。"
+
+msgid "No nightly build yet."
+msgstr "还没有每日构建。"
+
+msgid "Tick Nightly builds beside Play to list the nightly builds."
+msgstr "在开始游戏旁勾选每日构建即可列出每日构建。"
 
 msgid "Cancel"
 msgstr "取消"
@@ -1270,6 +1351,12 @@ msgstr "城镇保持作息"
 msgid "Townspeople you come back to after an hour or more are where their day puts them: in bed at night, at the counter, at their posts and seats. In the game they are where they stood when you left."
 msgstr "一小时后或更久才回来的城镇居民，会按作息出现在该在的位置：夜里在床上，在柜台后，在岗位和座位上。在游戏里他们还站在你离开时的位置。"
 
+msgid "Highlight range"
+msgstr "高亮范围"
+
+msgid "How far from the camera's focus holding the Highlight key outlines characters, so it still helps when zoomed out. A longer range outlines more characters at once and can lower the frame rate, most in crowded towns."
+msgstr "按住高亮键时，在离镜头焦点多远的范围内描边角色，让镜头拉远时也能使用。范围越大，同时描边的角色越多，可能降低帧率，在人多的城镇尤其明显。"
+
 msgid "Hover outline"
 msgstr "悬停描边"
 
@@ -2195,6 +2282,9 @@ msgstr "无法把版本移动到 {1}：{2}"
 
 msgid "Could not save the mod list: {1}"
 msgstr "无法保存模组列表：{1}"
+
+msgid "Mod folder '{1}' is skipped: Kenshi loads mods/<name>/<name>.mod, and it holds {2}. Rename the folder to the .mod file's name."
+msgstr "已跳过模组文件夹“{1}”：Kenshi 只加载 mods/<名称>/<名称>.mod，而该文件夹中是 {2}。请将文件夹重命名为 .mod 文件的名称。"
 
 msgid "Mod list saved: {1} enabled."
 msgstr "模组列表已保存：已启用 {1} 个。"
@@ -3939,6 +4029,12 @@ msgstr "远处草地覆盖"
 msgid "Near tree fade"
 msgstr "近处树木淡化"
 
+msgid "Near tree fade distance"
+msgstr "近处树木淡化距离"
+
+msgid "Near tree fade distance (m)"
+msgstr "近处树木淡化距离 (m)"
+
 msgid "Rain drops and puddles"
 msgstr "雨滴和水洼"
 
@@ -4191,6 +4287,15 @@ msgstr "最快速度"
 msgid "Main menu style"
 msgstr "主菜单样式"
 
+msgid "Main menu scene"
+msgstr "主菜单场景"
+
+msgid "The world scene behind the Meitou main menu: the default view, or where your squad was in the save Continue loads (the nearest of the title's views, else one in its region, else the default). Takes effect at the next start."
+msgstr "Meitou 主菜单背后的世界场景：默认景色，或“继续”所载入存档中你的小队所在的位置（最近的标题画面景色，否则该地区的一处景色，否则默认）。下次启动时生效。"
+
+msgid "Where you left off"
+msgstr "上次离开的地方"
+
 msgid "Choose the original Kenshi title screen or the Meitou main menu over a live world scene, whatever the UI style."
 msgstr "选择原版 Kenshi 标题画面，或以实时世界场景为背景的 Meitou 主菜单，与界面样式无关。"
 
@@ -4211,6 +4316,12 @@ msgstr "整个界面的大小：文字、按钮和窗口（100%：由窗口高�
 
 msgid "Show names"
 msgstr "显示名字"
+
+msgid "Player tag range"
+msgstr "玩家标签范围"
+
+msgid "How far horizontally from your characters other players' overhead name tags show in multiplayer. Off hides them."
+msgstr "多人游戏中，在距你的角色多远的水平距离内显示其他玩家头顶的名称标签。关闭则隐藏。"
 
 msgid "The name over each of your characters (the game's Show names option). Off, only the stealth and light icons stay."
 msgstr "你每个角色头上的名字（游戏的“显示名字”选项）。关闭时只保留潜行和光照图标。"
@@ -4783,8 +4894,11 @@ msgstr "草会在地面上投下光线追踪阴影：在草原上这是光线追
 msgid "Thin grass stays visible far away instead of fading out. Off: as the original."
 msgstr "细草在远处仍然可见，而不是淡出。关：与原版相同。"
 
-msgid "Trees close to the camera fade out round the middle of the view (not in the free camera). Off: as the original."
-msgstr "靠近镜头的树木在视野中间附近淡出（自由镜头中不会）。关：与原版相同。"
+msgid "How far from the camera large trees fade out round the middle of the view."
+msgstr "距离镜头多远以内的大型树木会在视野中间附近淡出。"
+
+msgid "Trees within the fade distance of the camera fade out round the middle of the view (off by default in photo mode). Off: as the original."
+msgstr "处于镜头淡化距离内的树木会在视野中间附近淡出（拍照模式默认关闭）。关：与原版相同。"
 
 msgid "Plate, tanks and machinery read as metal; rust and paint stay matte."
 msgstr "板材、水箱和机械看起来像金属；锈迹和油漆保持哑光。"
@@ -6209,6 +6323,7 @@ msgstr "基准测试已停止。"
 #. machine-translated
 msgid "{1} squad(s) given their own squad AI options by a mod that is not loaded follow yours again."
 msgstr "{1} 个由未加载的模组设置了独立小队 AI 选项的小队重新遵循你的选项。"
+
 msgid "Unavailable menu rows"
 msgstr "不可用的菜单项"
 
@@ -6620,6 +6735,7 @@ msgstr "显示器 {1}：{2}"
 #. machine-translated
 msgid "The monitor the game starts and goes full screen on. Automatic: the one its window is on (on Wayland, the first monitor)."
 msgstr "游戏启动并进入全屏的显示器。自动：窗口所在的显示器（在 Wayland 上为第一个显示器）。"
+
 msgid "Put priority:"
 msgstr "存放优先级："
 
@@ -8037,6 +8153,372 @@ msgstr "删除已放置家具"
 msgid "Days"
 msgstr "天数"
 
+msgid "Only the server's host can do this."
+msgstr "只有服务器主机才能执行此操作。"
+
+msgid "Clans are only available while every player has a faction of their own."
+msgstr "只有在每位玩家各有自己的帮派时，才能使用氏族。"
+
+msgid "The host's seat keeps its faction."
+msgstr "主机玩家的席位保持在自己的帮派中。"
+
+msgid "Select characters of your faction to found a clan with."
+msgstr "请选择你所在帮派的角色来创建氏族。"
+
+msgid "A faction named {1} exists already."
+msgstr "名为{1}的帮派已经存在。"
+
+msgid "{1} founded the clan {2}."
+msgstr "{1}创建了氏族{2}。"
+
+msgid "{1} left to found the clan {2}."
+msgstr "{1}离开去创建氏族{2}。"
+
+msgid "You are the only player of your faction. Found a clan with some of its characters instead."
+msgstr "你是所在帮派唯一的玩家。请改为用其中一部分角色创建氏族。"
+
+msgid "There is no such player to invite."
+msgstr "没有可邀请的这名玩家。"
+
+msgid "{1} cannot join your faction."
+msgstr "{1}无法加入你的帮派。"
+
+msgid "Invited {1} to play {2}."
+msgstr "已邀请{1}加入{2}。"
+
+msgid "{1} invited you to play {2}."
+msgstr "{1}邀请你加入{2}。"
+
+msgid "There is no invitation to accept."
+msgstr "没有可接受的邀请。"
+
+msgid "The invitation is no longer open."
+msgstr "该邀请已不再有效。"
+
+msgid "{1} joined {2}."
+msgstr "{1}加入了{2}。"
+
+msgid "{1}'s Faction"
+msgstr "{1}的帮派"
+
+msgid "Not every character could join {1}."
+msgstr "并非所有角色都能加入{1}。"
+
+msgid "Characters another player of your faction has selected stay behind."
+msgstr "本势力其他玩家选中的角色会留下。"
+
+msgid "Player {1}"
+msgstr "玩家{1}"
+
+msgid "---Clan---"
+msgstr "---氏族---"
+
+msgid "Clan"
+msgstr "氏族"
+
+msgid "CLAN"
+msgstr "氏族"
+
+msgid "Search faction or player..."
+msgstr "搜索势力或玩家..."
+
+msgid "Your faction"
+msgstr "你的帮派"
+
+msgid "Players"
+msgstr "玩家"
+
+msgid "Clans need the free clans mode."
+msgstr "氏族需要自由氏族模式。"
+
+msgid "Clan name"
+msgstr "氏族名称"
+
+msgid "Found clan"
+msgstr "创建氏族"
+
+msgid "Leave faction"
+msgstr "离开帮派"
+
+msgid "Accept"
+msgstr "接受"
+
+msgid "Decline"
+msgstr "拒绝"
+
+msgid "Invite"
+msgstr "邀请"
+
+msgid "Invited"
+msgstr "已邀请"
+
+msgid "Bring selected characters"
+msgstr "带上选中的角色"
+
+msgid "---Invitations---"
+msgstr "---邀请---"
+
+msgid "---Invite a player---"
+msgstr "---邀请玩家---"
+
+msgid "No player matches the search."
+msgstr "没有符合搜索的玩家。"
+
+msgid "{1} more: search to find them."
+msgstr "还有 {1} 名: 搜索以找到他们。"
+
+msgid "Invite to Faction"
+msgstr "邀请加入派系"
+
+msgid "Invite {1} to Faction"
+msgstr "邀请 {1} 加入派系"
+
+msgid "Search player or faction..."
+msgstr "搜索玩家或派系..."
+
+msgid "Found a clan of the selected characters and play it."
+msgstr "用选中的角色创建氏族，并以其身份游玩。"
+
+msgid "Leave this faction and found a clan of the selected characters."
+msgstr "离开此帮派，并用选中的角色创建氏族。"
+
+msgid "Play this faction from now on, with the selected characters if ticked."
+msgstr "从现在起使用此帮派游玩；勾选后会带上选中的角色。"
+
+msgid "Join links"
+msgstr "加入链接"
+
+msgid "Open meitou://join/ links (from a friend, Discord or a web page) in Meitou: it starts the game and joins."
+msgstr "在 Meitou 中打开 meitou://join/ 链接（来自好友、Discord 或网页）：它会启动游戏并加入。"
+
+msgid "meitou://join/ links open in Meitou, which starts the game and joins."
+msgstr "meitou://join/ 链接会在 Meitou 中打开，启动游戏并加入。"
+
+msgid "Register"
+msgstr "注册"
+
+msgid "Unregister"
+msgstr "取消注册"
+
+msgid "Join links now open in Meitou."
+msgstr "加入链接现在会在 Meitou 中打开。"
+
+msgid "Join links no longer open in Meitou."
+msgstr "加入链接不再在 Meitou 中打开。"
+
+msgid "Could not change the join link handler: {1}"
+msgstr "无法更改加入链接处理程序：{1}"
+
+msgid "Invite link"
+msgstr "邀请链接"
+
+msgid "Copy the link of the game you are hosting now. Friends who open it join your game."
+msgstr "复制你当前正在主持的游戏的链接。打开该链接的好友将加入你的游戏。"
+
+msgid "Copy invite link"
+msgstr "复制邀请链接"
+
+msgid "No game is hosting right now."
+msgstr "当前没有正在主持的游戏。"
+
+msgid "Copied the invite link {1}."
+msgstr "已复制邀请链接 {1}。"
+
+msgid " Joining {1}."
+msgstr " 正在加入 {1}。"
+
+msgid "That join link is not valid, so no game was started."
+msgstr "该加入链接无效，因此没有启动游戏。"
+
+msgid "{1} (host)"
+msgstr "{1}（主机）"
+
+msgid "{1} ms"
+msgstr "{1} 毫秒"
+
+msgid "Address"
+msgstr "地址"
+
+msgid "An address (host:port), an invite link or a +connect text."
+msgstr "地址（主机:端口）、邀请链接或 +connect 文本。"
+
+msgid "away"
+msgstr "离开"
+
+msgid "disconnected"
+msgstr "已断开"
+
+msgid "[{1}] {2}"
+msgstr "[{1}] {2}"
+
+msgid "Connection"
+msgstr "连接"
+
+msgid "Could not join the game: {1}"
+msgstr "无法加入游戏：{1}"
+
+msgid "Connecting to {1}..."
+msgstr "正在连接 {1}……"
+
+msgid "Another join or a load is still running."
+msgstr "另一个加入或加载仍在进行中。"
+
+msgid "Join a friend's game"
+msgstr "加入好友的游戏"
+
+msgid "Leave the game in play to join {1}? Unsaved progress will be lost."
+msgstr "离开当前游戏以加入 {1}？未保存的进度将会丢失。"
+
+msgid "Leave the game in play to join {1}? The server saves the game and stops, and the other players are disconnected."
+msgstr "离开当前游戏以加入 {1}？服务器会保存游戏并停止，其他玩家将断开连接。"
+
+msgid "Connection lost"
+msgstr "连接中断"
+
+msgid "The connection to the server was lost: {1}. Joining it again, attempt {2} of {3}..."
+msgstr "与服务器的连接已中断：{1}。正在重新加入，第 {2} 次尝试，共 {3} 次..."
+
+msgid "Hosted game {1}"
+msgstr "主持的游戏 {1}"
+
+msgid "The server saves the game and stops, and the other players are disconnected."
+msgstr "服务器会保存游戏并停止，其他玩家将断开连接。"
+
+msgid "Are you sure you want to exit? The server saves the game and stops, and the other players are disconnected."
+msgstr "确定要退出吗？服务器会保存游戏并停止，其他玩家将断开连接。"
+
+msgid "Return to the main menu or quit the game? The server saves the game and stops, and the other players are disconnected."
+msgstr "返回主菜单还是退出游戏？服务器会保存游戏并停止，其他玩家将断开连接。"
+
+msgid "The connection to the server ended: {1}"
+msgstr "与服务器的连接已结束：{1}"
+
+msgid "Game to host"
+msgstr "要主持的游戏"
+
+msgid "Host menu"
+msgstr "主机菜单"
+
+msgid "Joined"
+msgstr "加入时间"
+
+msgid "Loading the save: the players join the loaded world."
+msgstr "正在读取存档：玩家将加入读取后的世界。"
+
+msgid "Mode"
+msgstr "模式"
+
+msgid "Multiplayer"
+msgstr "多人游戏"
+
+msgid "MULTIPLAYER"
+msgstr "多人游戏"
+
+msgid "Ping"
+msgstr "延迟"
+
+msgid "Player"
+msgstr "玩家"
+
+msgid "Port"
+msgstr "端口"
+
+msgid "Recent servers"
+msgstr "最近的服务器"
+
+msgid "Save name"
+msgstr "存档名称"
+
+msgid "Saves"
+msgstr "存档"
+
+msgid "Saving the game."
+msgstr "正在保存游戏。"
+
+msgid "Server address"
+msgstr "服务器地址"
+
+msgid "Starting the game..."
+msgstr "正在启动游戏……"
+
+msgid "Starting the server: loading the world ({1} s)..."
+msgstr "正在启动服务器：正在载入世界（{1} 秒）……"
+
+msgid "That is not an address. Use host:port, an invite link or a +connect text."
+msgstr "这不是有效地址。请使用 主机:端口、邀请链接或 +connect 文本。"
+
+msgid "That name cannot be used."
+msgstr "无法使用该名称。"
+
+msgid "That player is not connected."
+msgstr "该玩家未连接。"
+
+msgid "The game could not be started again."
+msgstr "无法重新启动游戏。"
+
+msgid "The name has 1 to 64 characters and no control characters."
+msgstr "名称为 1 到 64 个字符，不能包含控制字符。"
+
+msgid "The players' mode is set."
+msgstr "已设置玩家模式。"
+
+msgid "The player was kicked."
+msgstr "已踢出该玩家。"
+
+msgid "The port is a number from 1 to 65535."
+msgstr "端口是 1 到 65535 之间的数字。"
+
+msgid "There is no such save."
+msgstr "没有这个存档。"
+
+msgid "The request could not be sent."
+msgstr "无法发送请求。"
+
+msgid "The server did not start listening in time."
+msgstr "服务器未能及时开始监听。"
+
+msgid "The server is busy saving or loading."
+msgstr "服务器正忙于保存或读取。"
+
+msgid "The server stopped with exit code {1}; server.log says why."
+msgstr "服务器已停止，退出代码为 {1}；原因见 server.log。"
+
+msgid "Your name"
+msgstr "你的名称"
+
+msgid "Load this save for every player? Unsaved progress will be lost."
+msgstr "为所有玩家读取此存档？未保存的进度将会丢失。"
+
+msgid "Debug: admin login"
+msgstr "调试：管理员登录"
+
+msgid "Admin"
+msgstr "管理员"
+
+msgid "Admin password"
+msgstr "管理员密码"
+
+msgid "Type the password   Enter log in   Esc/{1} close"
+msgstr "输入密码   Enter 登录   Esc/{1} 关闭"
+
+msgid "Type the server's admin password."
+msgstr "请输入服务器的管理员密码。"
+
+msgid "Logging in..."
+msgstr "正在登录..."
+
+msgid "The connection to the server is down."
+msgstr "与服务器的连接已断开。"
+
+msgid "Wrong password."
+msgstr "密码错误。"
+
+msgid "This server has no admin password: nobody can log in."
+msgstr "此服务器没有管理员密码：任何人都无法登录。"
+
+msgid "Too many wrong passwords: try again in a few minutes."
+msgstr "密码错误次数过多：请几分钟后再试。"
+
 msgid "Shop restock clears all containers"
 msgstr "商店补货清空所有容器"
 
@@ -8133,9 +8615,6 @@ msgstr "暂无可用研究"
 msgid "No research queued. Double-click an available parchment node or use Queue Research."
 msgstr "研究队列为空。双击可研究的羊皮纸节点或点击加入研究队列。"
 
-msgid "Player"
-msgstr "玩家"
-
 msgid "Queue"
 msgstr "队列"
 
@@ -8231,3 +8710,1773 @@ msgstr "物品品质边框"
 
 msgid "Colors item borders with a subtle inward glow based on weapon and armor quality."
 msgstr "根据武器和护甲的品质为物品边框着色并带有柔和内发光。"
+
+msgid "Custom start"
+msgstr "自定义开局"
+
+msgid "Your own squad, cash, town and gear"
+msgstr "自选小队、资金、城镇和装备"
+
+msgid "Start setup"
+msgstr "开局设置"
+
+msgid "World settings"
+msgstr "世界设置"
+
+msgid "Start town"
+msgstr "起始城镇"
+
+msgid "Random friendly town"
+msgstr "随机友好城镇"
+
+msgid "As rolled"
+msgstr "保持随机"
+
+msgid "Search..."
+msgstr "搜索..."
+
+msgid "Every character wears the chosen gear in place of what they rolled for that slot."
+msgstr "每个角色都会穿戴所选装备，替换该栏位随机生成的物品。"
+
+msgid "Move selected:"
+msgstr "移动所选："
+
+msgid "Move up 10 positions"
+msgstr "上移 10 位"
+
+msgid "Move up 1 position"
+msgstr "上移 1 位"
+
+msgid "Move down 1 position"
+msgstr "下移 1 位"
+
+msgid "Move down 10 positions"
+msgstr "下移 10 位"
+
+msgid "Meitou version"
+msgstr "Meitou 版本"
+
+msgid "Squad size"
+msgstr "小队人数"
+
+msgid "Cats"
+msgstr "猫币"
+
+msgid "Play time"
+msgstr "游玩时长"
+
+msgid "{1} h {2} m"
+msgstr "{1} 小时 {2} 分"
+
+msgid "{1}x"
+msgstr "{1}倍速"
+
+msgid "Bar colours: Paper"
+msgstr "血条颜色：纸质"
+
+msgid "Bar colours: Colour"
+msgstr "血条颜色：彩色"
+
+msgid "The Left Inspector's health bars: the game's paper bars, or flat colours (green flesh, blue robotic limbs, amber hunger)."
+msgstr "左侧检视面板的生命条：游戏原有的纸质条，或纯色（肉体为绿色，机械肢体为蓝色，饥饿为琥珀色）。"
+
+msgid "Unconscious below {1}, dead at {2}."
+msgstr "低于 {1} 时昏迷，{2} 时死亡。"
+
+msgid "Vital part. Knocked out when hit below 0, down for good below {1}, dead at {2}."
+msgstr "要害部位。低于 0 时被击中会昏迷，低于 {1} 时将无法起身，{2} 时死亡。"
+
+msgid "If damaged or lost, may prevent certain actions."
+msgstr "受损或失去时，可能无法进行某些动作。"
+
+msgid "If damaged, may slow running or prevent standing."
+msgstr "受损时，可能减慢奔跑或无法站立。"
+
+msgid "Robot limb."
+msgstr "机械肢体。"
+
+msgid "Not fatal. Can be cut off below {1}."
+msgstr "不致命。低于 {1} 时可能被斩断。"
+
+msgid "Not fatal."
+msgstr "不致命。"
+
+msgid "Stat penalty below {1}, passes out below {2}, starves at 0."
+msgstr "低于 {1} 时属性受罚，低于 {2} 时昏倒，0 时饿死。"
+
+msgid "Stat penalty below {1}, starves at 0."
+msgstr "低于 {1} 时属性受罚，0 时饿死。"
+
+msgid "Remove mod"
+msgstr "移除模组"
+
+msgid "Del"
+msgstr "Del"
+
+msgid "Remove this mod?"
+msgstr "移除这个模组？"
+
+msgid "Remove {1} mods?"
+msgstr "移除 {1} 个模组？"
+
+msgid "Meitou asks Steam to unsubscribe from workshop mods; Steam then deletes their files."
+msgstr "Meitou 会请求 Steam 取消订阅创意工坊模组，随后 Steam 会删除它们的文件。"
+
+msgid "Local mods are deleted from Kenshi's mods folder."
+msgstr "本地模组会从 Kenshi 的 mods 文件夹中删除。"
+
+msgid "Asking Steam to unsubscribe..."
+msgstr "正在请求 Steam 取消订阅..."
+
+msgid "Removed {1}."
+msgstr "已移除 {1}。"
+
+msgid "Removed {1} mods."
+msgstr "已移除 {1} 个模组。"
+
+msgid "Could not remove"
+msgstr "无法移除"
+
+msgid "Wait for Steam to answer first."
+msgstr "请先等待 Steam 回应。"
+
+msgid "Meitou cannot ask Steam to unsubscribe here: unsubscribe on the mod's workshop page."
+msgstr "Meitou 无法在此请求 Steam 取消订阅：请在该模组的创意工坊页面取消订阅。"
+
+msgid "This mod is not in Kenshi's mods folder."
+msgstr "这个模组不在 Kenshi 的 mods 文件夹中。"
+
+msgid "Unsubscribing could not be started."
+msgstr "无法开始取消订阅。"
+
+msgid "Unsubscribing could not be started: {1}"
+msgstr "无法开始取消订阅：{1}"
+
+msgid "Unsubscribing ended unexpectedly (exit code {1})."
+msgstr "取消订阅意外结束（退出代码 {1}）。"
+
+msgid "Unable to complete action: {1}"
+msgstr "无法完成行动：{1}"
+
+msgid "The building is not finished."
+msgstr "建筑尚未完工。"
+
+msgid "It is too far away."
+msgstr "距离太远。"
+
+msgid "No working arm."
+msgstr "没有能用的手臂。"
+
+msgid "It is broken."
+msgstr "已损坏。"
+
+msgid "Out of {1}."
+msgstr "缺少{1}。"
+
+msgid "No room to carry {1}."
+msgstr "没有空间搬运{1}。"
+
+msgid "Nowhere to store {1}."
+msgstr "没有地方存放{1}。"
+
+msgid "{1} storage is full."
+msgstr "{1}仓库已满。"
+
+msgid "Leftovers block an input."
+msgstr "残留物堵住了投料口。"
+
+msgid "There is no one to follow."
+msgstr "没有可跟随的人。"
+
+msgid "Paused by {1}"
+msgstr "暂停者：{1}"
+
+msgid "Asked for by {1}"
+msgstr "选择者：{1}"
+
+msgid "Speed forced by admin {1}"
+msgstr "管理员 {1} 已锁定速度"
+
+msgid "Shift+click: force it for everyone (again to release)"
+msgstr "Shift+单击：为所有人锁定（再次单击解除）"
+
+msgid "Host game"
+msgstr "主持游戏"
+
+msgid "Join game"
+msgstr "加入游戏"
+
+msgid "Co-op"
+msgstr "合作"
+
+msgid "Clans"
+msgstr "氏族"
+
+msgid "Host"
+msgstr "主持"
+
+msgid "Join"
+msgstr "加入"
+
+msgid "No servers joined yet."
+msgstr "尚未加入过服务器。"
+
+msgid "Joined {1}"
+msgstr "加入于 {1}"
+
+msgid "Players who type it in the F10 menu may use the cheats. You are admin as the host."
+msgstr "在 F10 菜单中输入该密码的玩家可以使用作弊。作为主机，你是管理员。"
+
+msgid "Kick"
+msgstr "踢出"
+
+msgid "Quick save"
+msgstr "快速存档"
+
+msgid "No saves yet."
+msgstr "还没有存档。"
+
+msgid "Each player can found a clan of their own; the game runs at the slowest speed anyone votes for."
+msgstr "每位玩家都可以创建自己的氏族；游戏按投票中最慢的速度运行。"
+
+msgid "Everyone plays one faction; the game runs at the slowest speed anyone picks."
+msgstr "所有人共同操控一个派系；游戏以任何人所选的最慢速度运行。"
+
+msgid "Kick {1}? They cannot rejoin for 10 minutes."
+msgstr "要踢出 {1} 吗？10 分钟内无法重新加入。"
+
+msgid "Allow"
+msgstr "允许"
+
+msgid "The player is on the allowlist."
+msgstr "该玩家已在允许列表中。"
+
+msgid "The server's allowlist could not be written."
+msgstr "无法写入服务器的允许列表。"
+
+msgid "Add {1} to the allowlist? While the server has one, only the players on it can join."
+msgstr "将{1}加入允许列表？只要服务器有允许列表，就只有列表中的玩家可以加入。"
+
+msgid "Give a faction"
+msgstr "移交势力"
+
+msgid "Give"
+msgstr "移交"
+
+msgid "Give {1} to {2}? They play it from now on; the faction they play now keeps its characters."
+msgstr "将{1}移交给{2}？从现在起由其操控；其当前操控的势力保留所有角色。"
+
+msgid "The faction was given."
+msgstr "势力已移交。"
+
+msgid "Kick, ban and mute players, add them to the allowlist or give one a faction."
+msgstr "踢出、封禁和禁言玩家，将其加入允许名单，或把势力移交给某位玩家。"
+
+msgid "{1} · muted"
+msgstr "{1} · 已禁言"
+
+msgid "Players ({1} online of {2})"
+msgstr "玩家（{1}/{2} 在线）"
+
+msgid "Select a player"
+msgstr "选择一名玩家"
+
+msgid "Ban"
+msgstr "封禁"
+
+msgid "Kick (10 min)"
+msgstr "踢出（10 分钟）"
+
+msgid "Unmute"
+msgstr "解除禁言"
+
+msgid "Mute"
+msgstr "禁言"
+
+msgid "Reason"
+msgstr "原因"
+
+msgid "Give a faction: {1}"
+msgstr "移交势力：{1}"
+
+msgid "Bans"
+msgstr "封禁列表"
+
+msgid "Unban"
+msgstr "解除封禁"
+
+msgid "No bans."
+msgstr "没有封禁。"
+
+msgid "no reason given"
+msgstr "未给出原因"
+
+msgid "{1} · {2} · by {3}"
+msgstr "{1} · {2} · 由 {3} 执行"
+
+msgid "1 hour"
+msgstr "1 小时"
+
+msgid "1 day"
+msgstr "1 天"
+
+msgid "1 week"
+msgstr "1 周"
+
+msgid "30 days"
+msgstr "30 天"
+
+msgid "For good"
+msgstr "永久"
+
+msgid "Chat"
+msgstr "聊天"
+
+msgid "muted"
+msgstr "已禁言"
+
+msgid "Ban for"
+msgstr "封禁时长"
+
+msgid "Until"
+msgstr "截止"
+
+msgid "Banned by"
+msgstr "执行者"
+
+msgid "for good"
+msgstr "永久"
+
+msgid "The player was kicked for 10 minutes."
+msgstr "已将该玩家踢出 10 分钟。"
+
+msgid "The player was banned."
+msgstr "已封禁该玩家。"
+
+msgid "The ban was lifted."
+msgstr "已解除封禁。"
+
+msgid "The player was muted."
+msgstr "已禁言该玩家。"
+
+msgid "The player can chat again."
+msgstr "该玩家可以再次聊天。"
+
+msgid "Global"
+msgstr "全体"
+
+msgid "Local"
+msgstr "附近"
+
+msgid "You are muted on this server."
+msgstr "你在此服务器上已被禁言。"
+
+msgid "Select one of your characters to speak in Local chat."
+msgstr "请选中你的一个角色，才能在附近频道发言。"
+
+msgid "You are sending messages too fast."
+msgstr "你发送消息太快了。"
+
+msgid "The message could not be sent."
+msgstr "消息无法发送。"
+
+msgid "No one named {1} has written in the chat."
+msgstr "没有名为 {1} 的人在聊天中发过言。"
+
+msgid "You ignore {1}."
+msgstr "你屏蔽了 {1}。"
+
+msgid "You no longer ignore {1}."
+msgstr "你不再屏蔽 {1}。"
+
+msgid "You do not ignore {1}."
+msgstr "你没有屏蔽 {1}。"
+
+msgid "Ignored: {1}"
+msgstr "已屏蔽：{1}"
+
+msgid "You ignore no one."
+msgstr "你没有屏蔽任何人。"
+
+msgid "Enter sends, Tab changes the channel, Esc cancels."
+msgstr "Enter 发送，Tab 切换频道，Esc 取消。"
+
+msgid "On a server: start typing a chat message (Enter sends it, Tab changes the channel, Esc cancels)."
+msgstr "在服务器上：开始输入聊天消息（Enter 发送，Tab 切换频道，Esc 取消）。"
+
+msgid "On a server: open or close the players window."
+msgstr "在服务器上：打开或关闭玩家窗口。"
+
+msgid "Only the server's host and its admins can do this."
+msgstr "只有服务器的主机和管理员才能这样做。"
+
+msgid "Neither the host nor you yourself can be kicked, banned or muted."
+msgstr "不能踢出、封禁或禁言主机和你自己。"
+
+msgid "The server's moderation file could not be read or written."
+msgstr "无法读取或写入服务器的管理文件。"
+
+msgid "That player is not banned or muted."
+msgstr "该玩家未被封禁或禁言。"
+
+msgid "Ban {1} for good? They cannot rejoin until the ban is lifted."
+msgstr "永久封禁 {1}？在解除封禁之前对方无法重新加入。"
+
+msgid "Ban {1} for {2}? They cannot rejoin until the ban ends or is lifted."
+msgstr "封禁 {1} {2}？在封禁结束或解除之前对方无法重新加入。"
+
+msgid "Lift the ban of {1}? They can join again at once."
+msgstr "解除 {1} 的封禁？对方可以立即重新加入。"
+
+msgid "There is no other player faction to give it to."
+msgstr "没有其他玩家帮派可以接收它。"
+
+msgid "Offered {1} to {2}."
+msgstr "已将{1}提供给{2}。"
+
+msgid "{1} offers you {2}. Accept or decline on the Clan tab."
+msgstr "{1}向你提供{2}。请在氏族标签页中接受或拒绝。"
+
+msgid "There is no such offer to withdraw."
+msgstr "没有可撤回的此项提议。"
+
+msgid "The offer of {1} was withdrawn."
+msgstr "{1}的提议已撤回。"
+
+msgid "There is no such offer to decline."
+msgstr "没有可拒绝的此项提议。"
+
+msgid "The offer of {1} was declined."
+msgstr "{1}的提议已被拒绝。"
+
+msgid "The offer is no longer open."
+msgstr "该提议已不再有效。"
+
+msgid "The offer of {1} is void: the property changed."
+msgstr "{1}的提议已失效：该财产已发生变化。"
+
+msgid "{1} now belongs to {2}."
+msgstr "{1}现在归{2}所有。"
+
+msgid "Your faction cannot give that away."
+msgstr "你的帮派无法赠出此物。"
+
+msgid "Give outpost:"
+msgstr "赠出据点："
+
+msgid "Give house:"
+msgstr "赠出房屋："
+
+msgid "Offered to {1}. Click to withdraw the offer."
+msgstr "已提供给{1}。点击撤回提议。"
+
+msgid "Withdraw"
+msgstr "撤回"
+
+msgid "Included: {1} buildings, {2} unfinished, {3} furniture, {4} storages holding {5} items, {6} worked rocks. Characters, squads, research and money stay with their faction."
+msgstr "包括：建筑{1}座，未完成{2}处，家具{3}件，存放{5}件物品的仓库{4}座，开采中的岩石{6}块。角色、小队、研究和金钱仍归其原帮派所有。"
+
+msgid "Give {1} to {2}? A player of that faction has to accept the offer."
+msgstr "要将{1}赠给{2}吗？该帮派的一名玩家需要接受此提议。"
+
+msgid "Other faction"
+msgstr "其他帮派"
+
+msgid "Offer"
+msgstr "提供"
+
+msgid "---Property offers---"
+msgstr "---财产提议---"
+
+msgid "The host gave this faction to {1}."
+msgstr "主机已将此势力移交给{1}。"
+
+msgid "{1} joined the game."
+msgstr "{1}加入了游戏。"
+
+msgid "{1} left the game."
+msgstr "{1}离开了游戏。"
+
+msgid "Multiplayer (experimental)"
+msgstr "多人游戏（实验性）"
+
+msgid "MULTIPLAYER (EXPERIMENTAL)"
+msgstr "多人游戏（实验性）"
+
+msgid "Multiplayer is experimental"
+msgstr "多人游戏为实验性功能"
+
+msgid "Multiplayer is currently in development and will contain many issues.\n\nExpect desyncs, crashes, missing features and lost progress. Back up every save before you host it."
+msgstr "多人游戏目前仍在开发中，会存在许多问题。\n\n可能出现不同步、崩溃、功能缺失和进度丢失。主持存档前请务必先备份。"
+
+msgid "Click a placed building to move or rotate"
+msgstr "点击已放置的建筑以移动或旋转"
+
+msgid "Rotate"
+msgstr "旋转"
+
+msgid "Delete placed building"
+msgstr "删除已放置建筑"
+
+msgid "Drag to pitch (X)"
+msgstr "拖动俯仰旋转 (X)"
+
+msgid "Drag to roll (Z)"
+msgstr "拖动翻滚旋转 (Z)"
+
+msgid "Max players"
+msgstr "最大玩家数"
+
+msgid "No limit"
+msgstr "无限制"
+
+msgid "The player limit is a number from 0 (no limit) to {1}."
+msgstr "玩家上限是 0(无限制)到 {1} 之间的数字。"
+
+msgid "Offered peace to {1}."
+msgstr "已向 {1} 提议和平。"
+
+msgid "There is no such player faction."
+msgstr "没有这个玩家势力。"
+
+msgid "You are already at war with {1}."
+msgstr "你已经与 {1} 处于战争状态。"
+
+msgid "You are not at war with {1}."
+msgstr "你没有与 {1} 处于战争状态。"
+
+msgid "{1} and {2} made peace."
+msgstr "{1} 与 {2} 达成了和平。"
+
+msgid "{1} declared war on {2}."
+msgstr "{1} 向 {2} 宣战。"
+
+msgid "{1} declined peace with {2}."
+msgstr "{1} 拒绝了与 {2} 的和平。"
+
+msgid "{1} offers peace. Accept or decline on the Faction tab."
+msgstr "{1} 提议和平。请在派系标签页中接受或拒绝。"
+
+msgid "{1} withdrew its peace offer to {2}."
+msgstr "{1} 撤回了对 {2} 的和平提议。"
+
+msgid "Confirm war"
+msgstr "确认宣战"
+
+msgid "Declare war"
+msgstr "宣战"
+
+msgid "Declare war on this faction. Peace needs both sides to agree."
+msgstr "向该势力宣战。和平需要双方同意。"
+
+msgid "At war"
+msgstr "交战中"
+
+msgid "Accept peace"
+msgstr "接受和平"
+
+msgid "Withdraw offer"
+msgstr "撤回提议"
+
+msgid "Offer peace"
+msgstr "提议和平"
+
+msgid "Allied"
+msgstr "同盟"
+
+msgid "Hair style"
+msgstr "发型"
+
+msgid "Hair saturation"
+msgstr "发色饱和度"
+
+msgid "Hair brightness"
+msgstr "发色亮度"
+
+msgid "Restart"
+msgstr "重新开始"
+
+msgid "Start a new clan? All your characters will die and leave corpses. The main faction and shared clans are spared."
+msgstr "要以新氏族重新开始吗？你的所有角色都会死亡，尸体将留在原地。主阵营和多人共有的氏族不受影响。"
+
+msgid "Nobody is left in your faction. Start a new one?"
+msgstr "你的帮派里已经没有人了。要重新建立一个吗？"
+
+msgid "{1} and {2} are now at war."
+msgstr "{1} 与 {2} 现已处于战争状态。"
+
+msgid "Declared war on {1}. It starts when they declare war too."
+msgstr "已向 {1} 宣战。对方也宣战后战争才会开始。"
+
+msgid "{1} declares war on you. Declare war back on the Faction tab to start it, or decline."
+msgstr "{1} 向你宣战。在派系标签页中回应宣战以开始战争，或拒绝。"
+
+msgid "{1} withdrew its war declaration on {2}."
+msgstr "{1} 撤回了对 {2} 的宣战。"
+
+msgid "{1} declined war with {2}."
+msgstr "{1} 拒绝了与 {2} 的战争。"
+
+msgid "Mutual war is on: a war starts only when both factions declare it, and factions not at war cannot attack or rob each other."
+msgstr "双向宣战已开启：只有双方势力都宣战时战争才会开始，未交战的势力不能互相攻击或偷窃。"
+
+msgid "Mutual war is off: a faction may declare war alone."
+msgstr "双向宣战已关闭：势力可以单方面宣战。"
+
+msgid "Mutual war"
+msgstr "双向宣战"
+
+msgid "Mutual war is set."
+msgstr "已设置双向宣战。"
+
+msgid "A war needs both factions to declare it; factions not at war cannot attack or rob each other."
+msgstr "战争需要双方势力都宣战；未交战的势力不能互相攻击或偷窃。"
+
+msgid "Withdraw war"
+msgstr "撤回宣战"
+
+msgid "Declare war back"
+msgstr "回应宣战"
+
+msgid "Declare war on this faction. The war starts when they declare it too."
+msgstr "向该势力宣战。对方也宣战后战争才会开始。"
+
+msgid "{1} is carried by {2}"
+msgstr "{1} 正被 {2} 搬运"
+
+msgid "Get dropped"
+msgstr "让对方放下"
+
+msgid "Have the carrier put this character down. Factions not at war cannot keep each other's characters."
+msgstr "让搬运者放下这个角色。未交战的势力不能扣留彼此的角色。"
+
+msgid "Search chat..."
+msgstr "搜索聊天..."
+
+msgid "No chat messages yet"
+msgstr "暂无聊天消息"
+
+msgid "Blueprints stay where they lie. Right-click one to learn it."
+msgstr "蓝图留在原处。右键点击即可学习。"
+
+msgid "---Members---"
+msgstr "---成员---"
+
+msgid "A player"
+msgstr "一名玩家"
+
+msgid "CONTROL"
+msgstr "控制权"
+
+msgid "Choose which players of your faction may control this squad."
+msgstr "选择你的势力中哪些玩家可以控制这支小队。"
+
+msgid "Control:"
+msgstr "控制权："
+
+msgid "Demote"
+msgstr "降职"
+
+msgid "Leader"
+msgstr "首领"
+
+msgid "Leaders only"
+msgstr "仅限首领"
+
+msgid "Leave"
+msgstr "退出"
+
+msgid "Let {1} control this squad."
+msgstr "允许{1}控制这支小队。"
+
+msgid "Make this player a leader: leaders can declare war."
+msgstr "让该玩家成为首领：首领可以宣战。"
+
+msgid "Make this player a member again: they can no longer declare war."
+msgstr "让该玩家重新成为成员：其将无法再宣战。"
+
+msgid "Member"
+msgstr "成员"
+
+msgid "Only the owner of your faction can do that."
+msgstr "只有你势力的所有者才能这样做。"
+
+msgid "Only your faction's leaders can declare war."
+msgstr "只有你势力的首领才能宣战。"
+
+msgid "Owner"
+msgstr "所有者"
+
+msgid "Promote"
+msgstr "晋升"
+
+msgid "That player is not another member of your faction."
+msgstr "该玩家不是你势力的其他成员。"
+
+msgid "That squad is not your faction's."
+msgstr "那支小队不属于你的势力。"
+
+msgid "The faction's owner has not let you control this squad."
+msgstr "势力所有者不允许你控制这支小队。"
+
+msgid "You do not control that squad."
+msgstr "你无法控制那支小队。"
+
+msgid "nobody. Select the characters to take with you first."
+msgstr "无人。请先选择要带走的角色。"
+
+msgid "{1} is no longer a leader of the faction."
+msgstr "{1}不再是势力的首领。"
+
+msgid "{1} is now a leader of the faction."
+msgstr "{1}现在是势力的首领。"
+
+msgid "{1} now owns the faction."
+msgstr "{1}现在拥有该势力。"
+
+msgid "{1}: may control"
+msgstr "{1}：可控制"
+
+msgid "{1}: may not control"
+msgstr "{1}：不可控制"
+
+msgid "Are you sure you want to exit the faction?\nYou will take: {1}"
+msgstr "你确定要退出该势力吗？\n你将带走：{1}"
+
+msgid "Healing rate"
+msgstr "治疗速度"
+
+msgid "How fast every character recovers: treated wounds heal, stun wears off and lost blood comes back this many times faster (the game: 1x). Bleeding, untreated wounds and repair beds are unchanged."
+msgstr "每个角色恢复的速度：已处理的伤口愈合、眩晕消退、失去的血液恢复都按此倍数加快（游戏：1x）。流血、未处理的伤口和修理床不变。"
+
+msgid "Message of the day"
+msgstr "每日消息"
+
+msgid "PvP zone: {1}"
+msgstr "PvP 区域：{1}"
+
+msgid "Characters standing in the PvP zone may attack and rob each other without a war, and doing so starts none."
+msgstr "站在 PvP 区域内的角色可以在没有战争的情况下互相攻击和抢劫，这样做也不会引发战争。"
+
+msgid "Nobody can claim that."
+msgstr "没有人能认领它。"
+
+msgid "A character of your faction must be near it to claim it."
+msgstr "你的势力必须有角色在附近才能认领它。"
+
+msgid "{1} claimed {2}."
+msgstr "{1}认领了{2}。"
+
+msgid "The clan {1} is no more. What it owned lies abandoned for anyone to claim."
+msgstr "氏族{1}已不复存在。它拥有的一切已被遗弃，任何人都可以认领。"
+
+msgid "Abandoned by a clan nobody is left in. Claim it for your faction: a character of yours must be near it."
+msgstr "由一个已无人留下的氏族遗弃。为你的势力认领它：你的一名角色必须在附近。"
+
+msgid "Abandoned:"
+msgstr "遗弃："
+
+msgid "Claim"
+msgstr "认领"
+
+msgid "Trade"
+msgstr "交易"
+
+msgid "Buy"
+msgstr "购买"
+
+msgid "Sell"
+msgstr "出售"
+
+msgid "Buy order"
+msgstr "求购单"
+
+
+msgid "Add to offer"
+msgstr "添加到报价"
+
+msgid "Set"
+msgstr "设置"
+
+msgid "Property"
+msgstr "房产"
+
+msgid "Item"
+msgstr "物品"
+
+msgid "You give"
+msgstr "你提供"
+
+msgid "{1} gives"
+msgstr "{1}提供"
+
+msgid "Accepted"
+msgstr "已同意"
+
+msgid "Not ready"
+msgstr "未就绪"
+
+msgid "Waiting"
+msgstr "等待中"
+
+msgid "Nothing offered yet."
+msgstr "尚未提供任何内容。"
+
+msgid "Select characters to offer them or their items."
+msgstr "选择角色以提供角色或其物品。"
+
+msgid "Both factions must accept to complete the trade. Any change resets approval."
+msgstr "双方派系均须同意才能完成交易。任何更改都会重置同意状态。"
+
+msgid "Shop counter"
+msgstr "商店柜台"
+
+msgid "Shop: Open"
+msgstr "商店：营业中"
+
+msgid "Shop: Closed"
+msgstr "商店：已关闭"
+
+msgid "Configure items"
+msgstr "配置商品"
+
+msgid "Price"
+msgstr "价格"
+
+msgid "Quantity"
+msgstr "数量"
+
+msgid "Active listings"
+msgstr "当前上架"
+
+msgid "For sale"
+msgstr "正在出售"
+
+msgid "Buy orders"
+msgstr "收购订单"
+
+msgid "No active listings."
+msgstr "暂无上架或收购项。"
+
+msgid "Nothing for sale."
+msgstr "暂无在售商品。"
+
+msgid "This shop is closed."
+msgstr "该商店已关闭。"
+
+msgid "No buy orders."
+msgstr "暂无收购订单。"
+
+msgid "You can sell"
+msgstr "可出售"
+
+msgid "Place goods in the counter or select a character carrying items."
+msgstr "将商品放入柜台，或选择携带物品的角色。"
+
+msgid "Restock in:"
+msgstr "补货倒计时："
+
+msgid "Refills in:"
+msgstr "补充倒计时："
+
+msgid "Items left inside are removed."
+msgstr "留在里面的物品会被清除。"
+
+msgid "Set username"
+msgstr "设置用户名"
+
+msgid "Choose a username for multiplayer."
+msgstr "请为多人游戏选择一个用户名。"
+
+msgid "Faction colour"
+msgstr "派系颜色"
+
+msgid "Primary"
+msgstr "主色"
+
+msgid "Clear custom faction dye"
+msgstr "清除自定义派系染料"
+
+msgid "Apply colour to faction uniforms"
+msgstr "将颜色应用到派系制服"
+
+msgid "Drag to rotate preview"
+msgstr "拖动以旋转预览"
+
+msgid "Random NPC"
+msgstr "随机NPC"
+
+msgid "Roll a random NPC and outfit"
+msgstr "随机生成NPC与装备"
+
+msgid "Click to cycle preview item"
+msgstr "点击切换预览物品"
+
+msgid "Next item"
+msgstr "下一件"
+
+msgid "Preview another colourisable item"
+msgstr "预览另一件可染色物品"
+
+msgid "Drag to adjust saturation and brightness"
+msgstr "拖动以调整饱和度和亮度"
+
+msgid "Drag to adjust hue"
+msgstr "拖动以调整色相"
+
+msgid "Server"
+msgstr "服务器"
+
+msgid "Workers carry what no storage takes"
+msgstr "没有仓库收的产出由工人自己带着"
+
+msgid "Faithful, as in the game: a worker stops at a full farm, mine or machine when no storage takes its output. Meitou: it carries the output and keeps working until its inventory is full."
+msgstr "Faithful（与游戏相同）：如果没有仓库收农场、矿井或机器的产出，工人会在已满的设施前停工。Meitou：工人自己带着产出继续干活，直到背包装满。"
+
+msgid "Race"
+msgstr "种族"
+
+msgid "Sidearm"
+msgstr "副武器"
+
+msgid "Crossbow"
+msgstr "弩"
+
+msgid "Cloth"
+msgstr "布甲"
+
+msgid "Character {1} of {2}"
+msgstr "角色 {1} / {2}"
+
+
+msgid "{1} ({2}) has active buy orders."
+msgstr "{1}（{2}）有正在进行的收购订单。"
+
+msgid "{1} ({2}) has items for sale and active buy orders."
+msgstr "{1}（{2}）有商品出售且有正在进行的收购订单。"
+
+msgid "{1} ({2}) has items for sale."
+msgstr "{1}（{2}）有商品正在出售。"
+
+msgid "{1} and {2} are now allied."
+msgstr "{1} 与 {2} 现已结盟。"
+
+msgid "{1} declined an alliance with {2}."
+msgstr "{1} 拒绝了与 {2} 结盟。"
+
+msgid "{1} ended the alliance with {2}."
+msgstr "{1} 结束了与 {2} 的同盟关系。"
+
+msgid "{1} more items: type to filter."
+msgstr "还有 {1} 件物品：输入关键词筛选。"
+
+msgid "{1} offers an alliance. Accept or decline on the Faction tab."
+msgstr "{1} 提出结盟。请在派系标签页接受或拒绝。"
+
+msgid "{1} orders across {2} outposts"
+msgstr "{2} 个据点共 {1} 条订单"
+
+msgid "{1} withdrew its alliance offer to {2}."
+msgstr "{1} 撤回了对 {2} 的结盟提议。"
+
+msgid "+ Pin"
+msgstr "+ 标记"
+
+msgid "+{1} more orders"
+msgstr "另有 +{1} 条订单"
+
+msgid "Accept alliance"
+msgstr "接受结盟"
+
+msgid "Accept this faction's alliance offer. Allies share allied outpost visibility and allied map pins."
+msgstr "接受该派系的结盟提议。盟友可共享盟友据点可见性与盟友地图标记。"
+
+msgid "Add and configure items"
+msgstr "添加与配置物品"
+
+msgid "All items (Buy order)"
+msgstr "全部物品（收购）"
+
+msgid "Allies"
+msgstr "盟友"
+
+msgid "Allies only"
+msgstr "仅盟友"
+
+msgid "Armour"
+msgstr "护甲"
+
+msgid "Bag"
+msgstr "背包"
+
+msgid "Break alliance"
+msgstr "解除同盟"
+
+msgid "By:"
+msgstr "创建者："
+
+msgid "Click anywhere on the map to place a pin (Right-click to cancel)"
+msgstr "点击地图任意位置放置标记（右键取消）"
+
+msgid "Controls whether everyone or only allied factions can see this outpost's location and shop orders in the Market tab."
+msgstr "控制所有人还是仅盟友派系可在市场标签页查看此据点的位置与商店订单。"
+
+msgid "Coords:"
+msgstr "坐标："
+
+msgid "Edit"
+msgstr "编辑"
+
+msgid "Edit map pin"
+msgstr "编辑地图标记"
+
+msgid "End your alliance with this faction and return to neutral."
+msgstr "结束与此派系的同盟并恢复中立。"
+
+msgid "Everyone"
+msgstr "所有人"
+
+msgid "In bag"
+msgstr "在背包中"
+
+msgid "In counter & bags"
+msgstr "柜台与背包"
+
+msgid "Limb"
+msgstr "义肢"
+
+msgid "Location: X {1}, Z {2}. Toggle map pin for {3}."
+msgstr "位置：X {1}, Z {2}。切换 {3} 的地图标记。"
+
+msgid "Make peace with {1} before offering an alliance."
+msgstr "请先与 {1} 议和，再提出结盟。"
+
+msgid "Map pin"
+msgstr "地图标记"
+
+msgid "Map pins"
+msgstr "地图标记"
+
+msgid "Market"
+msgstr "市场"
+
+msgid "MARKET"
+msgstr "市场"
+
+msgid "Market visibility"
+msgstr "市场可见性"
+
+msgid "My faction"
+msgstr "本派系"
+
+msgid "New map pin"
+msgstr "新建地图标记"
+
+msgid "No items match your search."
+msgstr "没有符合搜索条件的物品。"
+
+msgid "No map pins yet. Click '+ Pin' or Shift-click the map to add one."
+msgstr "暂无地图标记。点击“+ 标记”或按住 Shift 点击地图即可添加。"
+
+msgid "No visible shop orders or listings right now. Open a Shop Counter at an outpost to list items or post buy orders."
+msgstr "当前没有可见的商店订单或商品。请在据点打开商店柜台上架商品或发布收购订单。"
+
+msgid "Offer alliance"
+msgstr "提议结盟"
+
+msgid "Offer an alliance to this faction. Both sides must accept."
+msgstr "向该派系提议结盟。需要双方共同同意。"
+
+msgid "Offered an alliance to {1}."
+msgstr "已向 {1} 提议结盟。"
+
+msgid "Only me"
+msgstr "仅自己"
+
+msgid "Only your faction's leaders can end an alliance."
+msgstr "只有派系领袖才能解除同盟。"
+
+msgid "Open the shop so visiting players can buy stocked goods and fill your buy orders."
+msgstr "开启商店，让来访玩家能够购买库存商品并向你的收购订单出售物品。"
+
+msgid "out of stock"
+msgstr "缺货"
+
+msgid "Owner:"
+msgstr "所有者："
+
+msgid "Pin"
+msgstr "标记"
+
+msgid "Pin and center the Map on {1}."
+msgstr "在地图上标记并定位到 {1}。"
+
+msgid "Pin name..."
+msgstr "标记名称..."
+
+msgid "Pin on map"
+msgstr "在地图标记"
+
+msgid "Pinned"
+msgstr "已标记"
+
+msgid "Pinned markets"
+msgstr "已标记的市场"
+
+msgid "Pins"
+msgstr "标记"
+
+msgid "Pins ({1})"
+msgstr "标记 ({1})"
+
+msgid "Place a custom map pin (or Shift-click anywhere on the map)."
+msgstr "放置自定义地图标记（或按住 Shift 点击地图任意位置）。"
+
+msgid "Place pin"
+msgstr "放置标记"
+
+msgid "Post a buy order for {1} x {2} at c.{3} each."
+msgstr "以单价 c.{3} 发布 {1} x {2} 的收购订单。"
+
+msgid "Price / Qty"
+msgstr "价格 / 数量"
+
+msgid "Search any item to place a buy order..."
+msgstr "搜索任意物品以发布收购订单..."
+
+msgid "Search item, outpost, or owner..."
+msgstr "搜索物品、据点或所有者..."
+
+msgid "Sell {1} at c.{2} each from this counter's storage."
+msgstr "从此柜台仓库以单价 c.{2} 出售 {1}。"
+
+msgid "Sells"
+msgstr "出售"
+
+msgid "Set a unit price above 0 first."
+msgstr "请先设置大于 0 的单价。"
+
+msgid "Set sell"
+msgstr "设为出售"
+
+msgid "Shared:"
+msgstr "共享范围："
+
+msgid "Shift-click to pin | Right-click to move"
+msgstr "Shift+左键：标记 | 右键：移动"
+
+msgid "To request any item: switch to 'All items (Buy order)' above and search."
+msgstr "要收购任意物品：切换到上方的“全部物品（收购）”并搜索。"
+
+msgid "To sell goods: drop items into this counter's Storage window, then set a price here."
+msgstr "要出售商品：将物品放入此柜台的存储窗口，然后在此设置价格。"
+
+msgid "Type"
+msgstr "类型"
+
+msgid "Unit price"
+msgstr "单价"
+
+msgid "Unpin"
+msgstr "取消标记"
+
+msgid "Wants"
+msgstr "收购"
+
+msgid "Withdraw alliance"
+msgstr "撤回结盟"
+
+msgid "x{1} stocked"
+msgstr "库存 x{1}"
+
+msgid "You are already allied with {1}."
+msgstr "你已经与 {1} 结盟。"
+
+msgid "You are not allied with {1}."
+msgstr "你尚未与 {1} 结盟。"
+
+msgid "You have reached the maximum number of map pins ({1})."
+msgstr "你已达到地图标记数量上限（{1}）。"
+
+msgid "Tier {1}: any one of"
+msgstr "{1} 级：满足任一项"
+
+msgid "Tier {1}: a gate and any one of"
+msgstr "{1} 级：有大门且满足任一项"
+
+msgid "Tier {1}: a gate and all of"
+msgstr "{1} 级：有大门且满足全部"
+
+msgid "Gates"
+msgstr "大门"
+
+msgid "Buildings with rooms"
+msgstr "有室内的建筑"
+
+msgid "Turrets"
+msgstr "炮塔"
+
+msgid "Research bench level"
+msgstr "研究台等级"
+
+msgid "Reached"
+msgstr "已达成"
+
+msgid "Some raids only come for outposts of a high enough tier."
+msgstr "部分袭击只会针对等级足够高的据点。"
+
+msgid "This town's tier is worked out again when you leave build mode."
+msgstr "该城镇的等级会在你退出建造模式时重新计算。"
+
+msgid "Chat pings"
+msgstr "聊天提及提醒"
+
+msgid "A multiplayer chat message with @ and your name plays a sound and flashes the chat. Off, only an admin's still does."
+msgstr "多人聊天中带有 @ 和你名字的消息会播放提示音并使聊天框闪烁。关闭后，只有管理员的消息仍会提醒。"
+
+msgid "No matching factions"
+msgstr "没有匹配的派系"
+
+msgid "All factions"
+msgstr "所有派系"
+
+msgid "Player factions"
+msgstr "玩家派系"
+
+msgid "No players currently seated."
+msgstr "当前没有玩家加入此派系。"
+
+msgid "Away"
+msgstr "离开"
+
+msgid "Click to view players in this faction"
+msgstr "点击查看此派系中的玩家"
+
+msgid "You"
+msgstr "你"
+
+msgid "Unstuck"
+msgstr "脱离卡死"
+
+msgid "Unstucking"
+msgstr "正在脱离卡死"
+
+msgid "Select a character to unstuck."
+msgstr "请选择需要脱离卡死的角色。"
+
+msgid "{1} cannot unstuck while dead."
+msgstr "{1}已死亡，无法脱离卡死。"
+
+msgid "{1} cannot unstuck while imprisoned."
+msgstr "{1}处于监禁状态，无法脱离卡死。"
+
+msgid "{1} cannot unstuck while being carried."
+msgstr "{1}正被扛起，无法脱离卡死。"
+
+msgid "{1} cannot unstuck while in combat."
+msgstr "{1}处于战斗中，无法脱离卡死。"
+
+msgid "{1} cannot unstuck yet ({2} remaining)."
+msgstr "{1}暂时无法脱离卡死（剩余 {2}）。"
+
+msgid "Unstucking {1} in {2}s..."
+msgstr "{1}将在 {2}秒后脱离卡死..."
+
+msgid "Unstuck cancelled for {1}."
+msgstr "已取消{1}的脱离卡死。"
+
+msgid "{1} has been unstuck."
+msgstr "{1}已脱离卡死。"
+
+msgid "Could not find a safe spot to unstuck {1}."
+msgstr "找不到可供{1}脱离卡死的安全位置。"
+
+msgid "{1} has been unstuck by the server."
+msgstr "服务器已使{1}脱离卡死。"
+
+msgid "Pick Up (Admin only)"
+msgstr "抱起（仅管理员）"
+
+msgid "Rusted"
+msgstr "生锈"
+
+msgid "Refitted"
+msgstr "改制"
+
+msgid "Catun"
+msgstr "卡顿"
+
+msgid "Mk"
+msgstr "Mk"
+
+msgid "Edge"
+msgstr "刃"
+
+msgid "Any"
+msgstr "任意"
+
+msgid "Buy order quality"
+msgstr "求购品质"
+
+msgid "Exact only"
+msgstr "仅限此品质"
+
+msgid "or higher"
+msgstr "及以上"
+
+msgid "Switch between accepting this quality or higher, or only this exact quality."
+msgstr "切换接受该品质及以上，或仅限该品质。"
+
+msgid "Minimum or exact quality required for gear buy orders (ignored for non-gear items)."
+msgstr "装备求购单所需的最低或指定品质（非装备物品会忽略此项）。"
+
+msgid "Post a buy order for {1} x {2} ({3}) at c.{4} each."
+msgstr "以单价 c.{4} 发布 {1} x {2}（{3}）的求购单。"
+
+msgid "Profile"
+msgstr "配置"
+
+msgid "Save profile"
+msgstr "保存配置"
+
+msgid "Delete profile"
+msgstr "删除配置"
+
+msgid "Profile name..."
+msgstr "配置名称..."
+
+msgid "---Leave faction---"
+msgstr "---离开派系---"
+
+msgid "---Characters to take---"
+msgstr "---要带走的角色---"
+
+msgid "Leave this faction and choose which characters to take into your new clan."
+msgstr "离开此派系，并选择要带入新氏族的角色。"
+
+msgid "Confirm leave"
+msgstr "确认离开"
+
+msgid "Leave this faction with the picked characters and found your new clan."
+msgstr "带着所选角色离开此派系并建立你的新氏族。"
+
+msgid "Taking"
+msgstr "已选"
+
+msgid "Take squad"
+msgstr "选择小队"
+
+msgid "In use"
+msgstr "使用中"
+
+msgid "Selected by another player of your faction."
+msgstr "正被同派系的其他玩家选中。"
+
+msgid "Your faction must keep at least one character."
+msgstr "你的派系必须至少保留一名角色。"
+
+msgid "Pick at least one character to take with you."
+msgstr "请至少选择一名要带走的角色。"
+
+msgid "You can take at most {1} characters."
+msgstr "最多只能带走 {1} 名角色。"
+
+msgid "No characters available to take."
+msgstr "没有可带走的角色。"
+
+msgid "No character matches the search."
+msgstr "没有匹配搜索的角色。"
+
+msgid "Pick your delegated squads, or your selected characters."
+msgstr "选择委派给你的小队，或你当前选中的角色。"
+
+msgid "Unpick every character."
+msgstr "取消选择所有角色。"
+
+msgid "{1} (delegated)"
+msgstr "{1}（委派）"
+
+msgid "You are the only player of your faction."
+msgstr "你是该派系中唯一的玩家。"
+
+msgid "Search squad or character..."
+msgstr "搜索小队或角色..."
+
+msgid "No animations"
+msgstr "无动画"
+
+msgid "Windows, menus and the HUD open and close without sliding or fading, hover glows and bars change at once, lists scroll without easing and alert pulses hold steady."
+msgstr "窗口、菜单和 HUD 打开和关闭时不再滑动或淡入淡出，悬停高亮和进度条即时变化，列表滚动不再平滑，警报不再闪烁。"
+
+msgid "Highlight idle portraits"
+msgstr "高亮空闲角色头像"
+
+msgid "Highlights a squad member's portrait when the character is idle with no active task."
+msgstr "当小队成员处于空闲且没有进行中的任务时，高亮显示其头像。"
+
+msgid "Trade offer"
+msgstr "交易提议"
+
+msgid "Negotiating"
+msgstr "协商中"
+
+msgid "Waiting for {1}"
+msgstr "等待{1}"
+
+msgid "{1} accepted"
+msgstr "{1}已接受"
+
+msgid "Opening trade..."
+msgstr "正在打开交易..."
+
+msgid "Hide"
+msgstr "隐藏"
+
+msgid "Dye all colourable player gear"
+msgstr "为玩家派系所有可染色装备上色"
+
+msgid "Player faction armour and backpacks whose material has a colour map take faction and character dyes even when their record has dont colorise set, such as Samurai Armour, Armoured Rags, Cargopants and standard backpacks. Off, items marked dont colorise stay undyed as in the game."
+msgstr "玩家派系中材质带有颜色贴图的护甲和背包即使在记录中设置了 dont colorise，也会应用派系和角色染色，例如武士甲、护甲破布、工装裤和标准背包。关闭时，标记为 dont colorise 的物品将与原版游戏一样保持未染色状态。"
+
+msgid "Removed {1} from the market."
+msgstr "已将{1}从市场下架。"
+
+msgid "Your faction cannot list that house for sale."
+msgstr "你的派系无法将这座房屋挂牌出售。"
+
+msgid "Listed {1} for sale at c.{2,num}."
+msgstr "已将{1}以 c.{2,num} 的价格挂牌出售。"
+
+msgid "That house is no longer for sale at that price."
+msgstr "这座房屋已不再以此价格出售。"
+
+msgid "The listing for {1} expired: the property changed."
+msgstr "{1}的出售信息已失效：房产状态发生了变化。"
+
+msgid "Bought {1} for c.{2,num}."
+msgstr "已花费 c.{2,num} 购买{1}。"
+
+msgid "{1} bought {2} for c.{3,num}."
+msgstr "{1}花费 c.{3,num} 购买了{2}。"
+
+msgid "Listed by {1}. Click to buy this house."
+msgstr "卖家：{1}。点击购买这座房屋。"
+
+msgid "Market listing:"
+msgstr "市场挂牌："
+
+msgid "Unlist"
+msgstr "下架"
+
+msgid "Listed for c.{1,num}. Click to remove from the market."
+msgstr "挂牌价 c.{1,num}。点击从市场下架。"
+
+msgid "Market:"
+msgstr "市场："
+
+msgid "List this house on the global market so any player faction can buy it."
+msgstr "将这座房屋挂牌到全局市场，供任何玩家派系购买。"
+
+msgid "Sell house"
+msgstr "出售房屋"
+
+msgid "Enter asking price in cats (1 to 1,000,000,000)."
+msgstr "输入要价，单位为开币（1 至 1,000,000,000）。"
+
+msgid "Price in cats"
+msgstr "价格（开币）"
+
+msgid "List"
+msgstr "挂牌"
+
+msgid "Enter a price between 1 and {1,num} cats."
+msgstr "请输入 1 至 {1,num} 开币之间的价格。"
+
+msgid "Buy {1} from {2} for c.{3,num}?"
+msgstr "确定要以 c.{3,num} 从{2}处购买{1}吗？"
+
+msgid "Houses"
+msgstr "房屋"
+
+msgid "{1} houses for sale"
+msgstr "{1} 座待售房屋"
+
+msgid "{1} orders, {2} houses"
+msgstr "{1} 笔订单，{2} 座房屋"
+
+msgid "House"
+msgstr "房屋"
+
+msgid "Center the Map on {1}."
+msgstr "将地图居中到{1}。"
+
+msgid "No houses are currently listed for sale."
+msgstr "目前没有待售的房屋。"
+
+msgid "Buy c.{1,num}"
+msgstr "购买 c.{1,num}"
+
+msgid "Nobody can reclaim that."
+msgstr "没有人能征收那个。"
+
+msgid "Only the leaders of the town's faction can reclaim its houses."
+msgstr "只有城镇所属势力的领袖才能征收其房屋。"
+
+msgid "The compensation for {1} changed to c.{2,num}."
+msgstr "{1}的补偿已变为c.{2,num}。"
+
+msgid "{1} will be reclaimed by eminent domain in {2,num} hours, paying you c.{3,num}. Empty it before then."
+msgstr "{1}将在{2,num}小时后被征收，你将获得c.{3,num}。请在此之前清空。"
+
+msgid "Reclaiming {1} in {2,num} hours for c.{3,num}."
+msgstr "{2,num}小时后以c.{3,num}征收{1}。"
+
+msgid "Reclaiming {1} for its town in {2,num} hours."
+msgstr "{2,num}小时后为其城镇征收{1}。"
+
+msgid "The reclaim of {1} was called off."
+msgstr "对{1}的征收已取消。"
+
+msgid "The reclaim of {1} is void: the house changed hands."
+msgstr "对{1}的征收无效：房屋已易主。"
+
+msgid "The reclaim of {1} failed: the compensation of c.{2,num} could not be paid."
+msgstr "对{1}的征收失败：无法支付c.{2,num}的补偿。"
+
+msgid "{1} was reclaimed by eminent domain for c.{2,num}."
+msgstr "{1}已以c.{2,num}被征收。"
+
+msgid "Your faction holds a building in this outpost, so it may open and close its gates."
+msgstr "你的势力在此前哨站拥有建筑，因此可以开关其大门。"
+
+msgid "Gate:"
+msgstr "大门："
+
+msgid "Reclaimed by eminent domain in {1,num} hours; your faction is paid c.{2,num}. Empty it before then."
+msgstr "{1,num}小时后被征收；你的势力将获得c.{2,num}。请在此之前清空。"
+
+msgid "Reclaimed in:"
+msgstr "征收倒计时："
+
+msgid "{1,num} h"
+msgstr "{1,num}小时"
+
+msgid "Reclaiming in {1,num} hours for c.{2,num}. Click to call it off."
+msgstr "{1,num}小时后以c.{2,num}征收。点击取消。"
+
+msgid "Eminent domain:"
+msgstr "征收："
+
+msgid "Call off"
+msgstr "取消征收"
+
+msgid "Take it back from {1} by eminent domain: c.{2,num} in compensation, after {3,num} hours' notice."
+msgstr "通过征收从{1}手中收回：补偿c.{2,num}，{3,num}小时通知期后。"
+
+msgid "Reclaim"
+msgstr "征收"
+
+msgid "The town pays it."
+msgstr "由城镇支付。"
+
+msgid "Your faction pays it when the notice runs out."
+msgstr "通知期结束时由你的势力支付。"
+
+msgid "Reclaim {1} from {2} by eminent domain? They get {3,num} hours' notice and c.{4,num} in compensation."
+msgstr "从{2}手中征收{1}？对方将获得{3,num}小时的通知期和c.{4,num}的补偿。"
+
+msgid "Reclaimed by eminent domain in {1,num} hours; the lease ends then and the unused rent is refunded. Empty it before then."
+msgstr "将在 {1,num} 小时后被征收；届时租约结束，未用的租金将退还。请在此之前清空。"
+
+msgid "For rent:"
+msgstr "招租："
+
+msgid "Listed by {1}. Click to rent this house: the first day is paid now, each later day when it falls due."
+msgstr "由 {1} 挂牌。点击租下这座房屋：首日租金现在支付，之后每天到期时支付。"
+
+msgid "c.{1,num} a day"
+msgstr "每天 c.{1,num}"
+
+msgid "Listed for rent at c.{1,num} a day. Click to remove from the market."
+msgstr "以每天 c.{1,num} 挂牌出租。点击从市场下架。"
+
+msgid "List this house for rent on the global market: the tenant pays a rent each game day and the house comes back to you when the lease ends, with what is in it."
+msgstr "在全球市场上挂牌出租这座房屋：租户每个游戏日支付租金，租约结束时房屋连同其中物品归还给你。"
+
+msgid "Rent out:"
+msgstr "出租："
+
+msgid "Rent out"
+msgstr "出租"
+
+msgid "Rent out house"
+msgstr "出租房屋"
+
+msgid "Enter the rent per game day in cats (1 to 1,000,000,000)."
+msgstr "输入每个游戏日的租金，单位为开币（1 至 1,000,000,000）。"
+
+msgid "Rent in cats"
+msgstr "租金（开币）"
+
+msgid "Rent {1} from {2} for c.{3,num} a day? The first day is paid now. If a rent can't be paid for a day after it falls due, or the lease ends, the house goes back with what is in it."
+msgstr "以每天 c.{3,num} 向 {2} 租用 {1}？首日租金现在支付。若租金到期一天后仍未支付，或租约结束，房屋将连同其中物品归还。"
+
+msgid "Rent"
+msgstr "租用"
+
+msgid "For rent"
+msgstr "出租"
+
+msgid "Rent c.{1,num} a day"
+msgstr "租用 每天 c.{1,num}"
+
+msgid "That house is rented out; it can't be changed while the lease lasts."
+msgstr "这座房屋已出租；租约期间无法更改。"
+
+msgid "Your faction cannot rent out that house."
+msgstr "你的派系无法出租这座房屋。"
+
+msgid "Listed {1} for rent at c.{2,num} a day."
+msgstr "已以每天 c.{2,num} 挂牌出租 {1}。"
+
+msgid "Rented {1} for c.{2,num} a day."
+msgstr "已以每天 c.{2,num} 租下 {1}。"
+
+msgid "{1} rented {2} for c.{3,num} a day."
+msgstr "{1} 以每天 c.{3,num} 租下了 {2}。"
+
+msgid "That house is no longer for rent at that price."
+msgstr "这座房屋已不再以该价格出租。"
+
+msgid "The lease of {1} was ended by its tenant."
+msgstr "{1} 的租约已由租户终止。"
+
+msgid "The lease of {1} ends in {2,num} hours on its landlord's notice. Empty it before then."
+msgstr "因房东通知，{1} 的租约将在 {2,num} 小时后结束。请在此之前清空。"
+
+msgid "The lease of {1} ended: its landlord is gone. It is yours now."
+msgstr "{1} 的租约已结束：房东已不复存在。它现在归你所有。"
+
+msgid "The lease of {1} ended: its tenant is gone."
+msgstr "{1} 的租约已结束：租户已不复存在。"
+
+msgid "The lease of {1} ended."
+msgstr "{1} 的租约已结束。"
+
+msgid "The lease of {1} ended: the rent was not paid."
+msgstr "{1} 的租约已结束：租金未支付。"
+
+msgid "The rent of c.{1,num} for {2} is overdue; the house goes back to its landlord in {3,num} hours unless it is paid."
+msgstr "{2} 的租金 c.{1,num} 已逾期；若不支付，房屋将在 {3,num} 小时后归还房东。"
+
+msgid "Next rent due in {1,num} hours."
+msgstr "下次租金将在 {1,num} 小时后到期。"
+
+msgid "The rent is overdue; the house goes back to its landlord a day after it fell due unless it is paid."
+msgstr "租金已逾期；若不支付，房屋将在到期一天后归还房东。"
+
+msgid "Rented from {1}:"
+msgstr "租自 {1}："
+
+msgid "Rented to {1}:"
+msgstr "租给 {1}："
+
+msgid "Lease ends in:"
+msgstr "租约结束倒计时："
+
+msgid "Hand the house back to its landlord now, with what is in it. Rent already paid is not refunded."
+msgstr "立即将房屋连同其中物品归还房东。已付租金不予退还。"
+
+msgid "Give the tenant notice: the house comes back after {1,num} hours and the unused part of the day's rent is refunded."
+msgstr "通知租户：房屋将在 {1,num} 小时后归还，当日租金未用部分将退还。"
+
+msgid "Lease:"
+msgstr "租约："
+
+msgid "End lease"
+msgstr "终止租约"
+
+msgid "End the lease of {1} and hand it back now, with what is in it? Rent already paid is not refunded."
+msgstr "终止 {1} 的租约并立即连同其中物品归还？已付租金不予退还。"
+
+msgid "Give the tenant of {1} notice to leave?"
+msgstr "通知 {1} 的租户搬离？"
+
+msgid "{1} will be reclaimed by eminent domain in {2,num} hours; the lease ends then and the unused rent is refunded. Empty it before then."
+msgstr "{1} 将在 {2,num} 小时后被征收；届时租约结束，未用的租金将退还。请在此之前清空。"
+
+msgid "New offer"
+msgstr "新提议"
+
+msgid "Click for war and peace with this faction."
+msgstr "点击查看与此派系的战争与和平。"
+
+msgid "Click to view players in this faction and war and peace with it"
+msgstr "点击查看此派系中的玩家以及与其的战争与和平"
+
+msgid "{1}'s outpost"
+msgstr "{1}的前哨"
+
+msgid "Reset name to original"
+msgstr "恢复原名"
+
+msgid "Equipped"
+msgstr "已装备"
+
+msgid "Outpost"
+msgstr "前哨站"
+
+msgid "Near {1}"
+msgstr "{1}附近"
+
+msgid "Location"
+msgstr "位置"
+
+
+msgid "Drop item here to add it to your offer."
+msgstr "将物品拖放到此处以添加到报价中。"
+
+msgid "Drag and drop items from your inventory here to offer them."
+msgstr "可从背包拖放物品到此处以进行交易。"
+
+msgid "No offerable characters, items, or property in this squad."
+msgstr "该小队中没有可供交易的角色、物品或建筑。"
+
+msgid "Info"
+msgstr "详情"
+
+msgid "Chat: @name pings a player, @location shares where your camera is, /help lists every command."
+msgstr "聊天：@名字 提醒一名玩家，@location 分享你的镜头位置，/help 列出所有命令。"
+
+msgid "Chat commands:"
+msgstr "聊天命令："
+
+msgid "@name pings that player (Tab completes the name)."
+msgstr "@名字 提醒该玩家（按 Tab 补全名字）。"
+
+msgid "@location puts your camera's map position in the message."
+msgstr "@location 会把你镜头在地图上的位置填入消息。"
+
+msgid "/players opens the list of players."
+msgstr "/players 打开玩家列表。"
+
+msgid "/unstuck frees your selected characters when they are stuck."
+msgstr "/unstuck 让卡住的选中角色脱困。"
+
+msgid "/ignore name hides a player's messages, /unignore name shows them again, /ignored lists whom you ignore."
+msgstr "/ignore 名字 隐藏该玩家的消息，/unignore 名字 重新显示，/ignored 列出你屏蔽的人。"
+
+msgid "/help shows this list."
+msgstr "/help 显示此列表。"
+
+msgid "/announce text or /say text announces to every player as the server."
+msgstr "/announce 文本 或 /say 文本 以服务器身份向所有玩家公告。"
+
+msgid "Faction invite"
+msgstr "派系邀请"
+
+msgid "Invited by {1}"
+msgstr "来自 {1} 的邀请"
+
+msgid "{1} brought {2,num} cats."
+msgstr "{1} 带来了 {2,num} 开币。"

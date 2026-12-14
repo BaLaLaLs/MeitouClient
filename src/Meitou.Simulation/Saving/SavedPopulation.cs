@@ -292,6 +292,16 @@ public sealed class SavedPopulation
     /// </summary>
     public Dictionary<(int C, int I), CharacterId> Spawned { get; } = [];
     /// <summary>
+    /// The clan-owned slaves the clans' sidecar names, by the slave's handle (container and slot): the owning clan's faction number and the owner
+    /// character's handle (<see cref="ClanSave"/>; the original's files cannot name a clan).
+    /// </summary>
+    public Dictionary<(int C, int I), (int Faction, Hand Slaver)> ClanSlaves { get; } = [];
+    /// <summary>
+    /// What squads remember of the clans, by platoon record id, from the clans' sidecar: the rows are merged into the memory read from the platoon.
+    /// </summary>
+    public Dictionary<string, List<Dialogue.SquadMemoryData.FactionItem>> ClanMemory { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// The character a handle of the save names, when it is in the world (null otherwise).
     /// </summary>
     public CharacterId? CharacterOf(Hand h) => !h.IsNull && Spawned.TryGetValue((h.C, h.I), out var id) ? id : null;
@@ -318,6 +328,35 @@ public sealed class SavedPopulation
         member.Gone = true;
         member.Cold = null;
         member.Live = CharacterId.None;
+    }
+
+    /// <summary>
+    /// What a platoon record's squad remembers: the record's keys (<see cref="MemorySave.Read"/>) and, from the sidecar, its memory of the clans.
+    /// </summary>
+    public Dialogue.SquadMemoryData? ReadMemory(FcsRecord platoon)
+    {
+        var data = MemorySave.Read(platoon, CharacterOf);
+        if (!ClanMemory.TryGetValue(platoon.StringId, out var others)) return data;
+
+        data ??= new();
+        data.Others.AddRange(others);
+        return data;
+    }
+
+    /// <summary>
+    /// Makes a slave whose owner is a clan one again: the owner faction and, once it is in the world, the owner character (the original's file
+    /// names neither). Nothing for a character the sidecar does not list.
+    /// </summary>
+    public void ApplyClanSlave(SaveCharacter sc, CharacterCold cold)
+    {
+        if (cold.SlaveState == 0 || !ClanSlaves.TryGetValue((sc.Handle.C, sc.Handle.I), out var owned)) return;
+
+        cold.SlaveOwner = owned.Faction;
+        if (cold.Save is not { } link) return;
+
+        // As SlaveSave.Read does for an owner it knows: the owner character when the row names one, else it is looked for among the squads.
+        link.SlaverLost = owned.Slaver.IsNull && cold.SlaveState == 1;
+        if (!owned.Slaver.IsNull) link.Slaver = owned.Slaver;
     }
 
     /// <summary>
@@ -456,6 +495,12 @@ internal static class SavedCharacters
     const string DeletedCharacterStandIn = "136-gamedata.quack";
 
     /// <summary>
+    /// The items a saved character's INVENTORY_STATE holds (empty without one).
+    /// </summary>
+    public static List<SaveItem> SavedItemsOf(SaveCharacter sc) =>
+        sc.Inventory is { } invState && sc.Platoon.File is { } platoonFile ? SaveInventory.Read(platoonFile, invState) : [];
+
+    /// <summary>
     /// Reads a character's race, stats, medical state, items and look. Null (with a note) when the game data lacks its record.
     /// </summary>
     public static SavedParts? Read(SaveCharacter sc, string platoonName, PopulationData data, IAppearanceSource? appearances,
@@ -478,7 +523,7 @@ internal static class SavedCharacters
         // it so again: a dog saved with nothing does not get its death items back), and its look is its saved appearance wearing them. So a Meitou
         // save written before items were (2026-10-08 to 10-14, empty states) loads its characters with nothing. One without the state keeps the old
         // rule for its clothes: rolled from the handle's serial, with the inventory a new character of the look would have.
-        var savedItems = sc.Inventory is { } invState && sc.Platoon.File is { } platoonFile ? SaveInventory.Read(platoonFile, invState) : [];
+        var savedItems = SavedItemsOf(sc);
         var handle = sc.Handle;
         string ownerId = sc.OwnerFactionId;
         CharacterAppearance? look = null;
@@ -565,6 +610,7 @@ internal static class SavedCharacters
         cold.LastingId = world.LastingIds.ForSaved(sc);
 
         ReadState(world, sc, cold, ref hot, data, context, bounties);
+        CorpseSave.Read(sc.GameState, cold, medical, context.Clock, world.TickSeconds);
 
         // The body: the saved stats and medical state go to the body systems, the rest of the assembly (inventory, fighter) is made as for a new
         // character.
@@ -633,7 +679,10 @@ internal static class SavedCharacters
         // left the world.
         cold.Bounties = bounties ?? BountySave.Read(sc.GameState, data.Relations, context.Clock, 0, world.TickSeconds);
         CrimeSave.Read(sc.GameState, cold);
+        FormerVendorSave.Read(sc.GameState, cold);
+        FormerUniqueSave.Read(sc.GameState, cold);
         SlaveSave.Read(sc.GameState, cold, data);
+        context.ApplyClanSlave(sc, cold);
 
         // Without a state record the shave is the CHARACTER's own, as a new character's (CharacterAssembly.Attach).
         if (sc.GameState is null && data.Db.Find(sc.RecordId) is { Type: FcsRecordType.Character } made)
@@ -741,13 +790,6 @@ internal static class SavedCharacters
     #region NPC platoons
 
     /// <summary>
-    /// The <see cref="Squad.NextHomeFillTick"/> of a squad a save gives back: its home was filled when the squad was made, before that save (the squad
-    /// factory, <c>FUN_140583a10</c>), so its next fill is a refill with no specials, due at once (<c>TradeSystem.FillHome</c> takes 0 for the first).
-    /// Carried through the squad's time out of the world like any other value of it.
-    /// </summary>
-    const long HomeFilled = 1;
-
-    /// <summary>
     /// The building of <paramref name="site"/> a saved platoon lives in: its <c>homebuilding</c> handle resolved to the zone's building state
     /// (<c>&lt;instance&gt;-S23</c>), matched by zone and instance id, or (a zone the save has no file of) to the building whose level-data state has
     /// that handle (docs/formats/save.md "NPC platoons"). Null when the platoon names none or it is not one of the town's buildings.
@@ -832,7 +874,7 @@ internal static class SavedCharacters
         foreach (var (m, p) in built)
         {
             // A member dead in the save lies where it fell, as the original makes the whole list of a platoon (FUN_1404ff410 writes the dead with
-            // it); its 12 hours start on its first update.
+            // it); its 12 hours go on from its saved death (CorpseSave), or start on its first update when the save holds none.
             bool corpse = p.Medical is { Dead: true };
             var at = m.Position ?? p.Source.Position;
 
@@ -868,7 +910,8 @@ internal static class SavedCharacters
             hot.TaskTime = 0.5f + Rng.Float(Rng.Hash(world.Seed, (ulong)squad.Id << 8 | (uint)(m.Slot & 0xFF), RngPurpose.Think)) * 3;
             m.Live = id;
             context.Spawned[(m.Source.Handle.C, m.Source.Handle.I)] = id;
-            if (UniqueCharacters.IsUnique(data.Db.Find(p.Source.RecordId))) world.Uniques.Bind(p.Source.RecordId, id);
+            bool formerUnique = world.Characters.Cold(id.Slot) is { FormerUnique: true };
+            if (!formerUnique && UniqueCharacters.IsUnique(data.Db.Find(p.Source.RecordId))) world.Uniques.Bind(p.Source.RecordId, id);
 
             squad.Members.Add(id);
             if (leads && squad.Leader.IsNone) squad.Leader = id;
@@ -910,7 +953,8 @@ internal static class SavedCharacters
             Pinned = sp.Pinned,
             Wild = sp.Wild is not null,
             Restored = true,
-            NextHomeFillTick = HomeFilled,
+            // Its home was filled when the squad was made, before that save (the squad factory, FUN_140583a10), and is not filled again.
+            HomeFilled = true,
             LeftPackage = platoon.Package,
             Position = new Vector3(platoon.Position.X, walk.GroundHeight(platoon.Position.X, platoon.Position.Y), platoon.Position.Y),
             HomeCentre = homeCentre,
@@ -936,7 +980,7 @@ internal static class SavedCharacters
         // What the squad remembered: the save's, else what it kept when it last left the world.
         if (context.Memory is { } memory)
         {
-            memory.Restore(squad.Id, sp.MemorySet ? sp.Memory : MemorySave.Read(sp.Source.Record, context.CharacterOf));
+            memory.Restore(squad.Id, sp.MemorySet ? sp.Memory : context.ReadMemory(sp.Source.Record));
             (sp.Memory, sp.MemorySet) = (null, false);
         }
 

@@ -32,7 +32,7 @@ public enum EditKind : byte
 /// <summary>
 /// The character editor's result for one character: its new look (a CHARACTER_APPEARANCE, normally a <see cref="CharacterDraft"/> of its current one)
 /// and name. Validated when applied (<see cref="CharacterEditing.Apply"/>): a player character (any with <see cref="AnyCharacter"/>); at creation
-/// only while the new game's editor is open (<see cref="PlayerState.InCreation"/>), in surgery only beside the <see cref="Surgeon"/> and with the
+/// only for the local start, a cooperative server's creating seat, or the seat's first clan character, in surgery only beside the <see cref="Surgeon"/> and with the
 /// race and gender unchanged. A null look renames only: an animal's page in the editor offers its name and nothing else (docs/characters.md
 /// "Character editor"). Allowed in every kind: a bought animal is named through the in-play (Recruit) editor; only a creation rename needs the
 /// creation to be open.
@@ -95,45 +95,73 @@ public static class CharacterEditing
     /// </summary>
     public static void Apply(World world, PopulationData data, EditCharacter edit)
     {
+        if (world.Players.SeatOf(edit) is not { } seat) return;
+
         var table = world.Characters;
         if (!table.TryResolveNext(edit.Character, out int slot)
             || table.Cold(slot) is not { Appearance: { } look } cold
             || !(cold.IsPlayer || edit.AnyCharacter))
         {
-            world.Post("That character cannot be edited.");
+            world.Post(seat.Faction, "That character cannot be edited.");
+            return;
+        }
+
+        if (edit.Kind == EditKind.Creation && !CanCreate(seat, cold, edit.Character))
+        {
+            world.Post(seat.Faction, "Characters can only be made at the start of a new game.");
             return;
         }
 
         // A name only: an animal's page (FUN_1405e9410 renames whichever character the editor shows, animals too).
         if (edit.Appearance is not { } appearance)
         {
-            if (edit.Kind == EditKind.Creation && !world.Player.InCreation)
-            {
-                world.Post("Characters can only be made at the start of a new game.");
-                return;
-            }
-
-            Rename(cold, edit.Name);
+            FinishEdit(world, data, seat, cold, slot, edit);
             return;
         }
 
         if (look.Animal is not null)
         {
-            world.Post("That character cannot be edited.");
+            world.Post(seat.Faction, "That character cannot be edited.");
             return;
         }
 
         var proposedRace = ProposedRace(data, appearance);
         if (proposedRace is not { Type: FcsRecordType.Race })
         {
-            world.Post("The edited look has no race.");
+            world.Post(seat.Faction, "The edited look has no race.");
             return;
         }
 
-        if (!Admit(world, data, edit, appearance, slot, look, proposedRace)) return;
+        if (!Admit(world, seat.Faction, data, edit, appearance, slot, look, proposedRace)) return;
 
         Remake(world, data, edit.Character, slot, cold, appearance, proposedRace);
+        FinishEdit(world, data, seat, cold, slot, edit);
+    }
+
+    /// <summary>
+    /// Local creation covers the whole start. A remote seat in cooperative creation covers the whole start while it holds <see cref="PlayerSeat.Starter"/>;
+    /// a remote clan seat may remake only its single starter while it still owns them.
+    /// </summary>
+    static bool CanCreate(PlayerSeat seat, CharacterCold cold, CharacterId id)
+    {
+        if (seat.Id == 0) return seat.Faction.InCreation;
+        if (cold.Faction != seat.Faction.Index || cold.Medical?.Dead == true) return false;
+        return seat.Faction.InCreation ? !seat.Starter.IsNone : seat.Starter == id;
+    }
+
+    /// <summary>
+    /// One accepted creation edit also confirms a single-character clan starter. Local and cooperative starts confirm their whole squad together
+    /// via <see cref="FinishCreation"/>.
+    /// </summary>
+    static void FinishEdit(World world, PopulationData data, PlayerSeat seat, CharacterCold cold, int slot, EditCharacter edit)
+    {
+        string before = cold.Name;
         Rename(cold, edit.Name);
+        if (edit.Kind != EditKind.Creation || seat.Id == 0 || seat.Faction.InCreation) return;
+
+        seat.Starter = CharacterId.None;
+        Clans.FollowRename(world, cold, before);
+        ValidateEquipment(world, new CharacterAssembly(data), slot);
     }
 
     /// <summary>
@@ -143,28 +171,22 @@ public static class CharacterEditing
         appearance.References.TryGetValue("race", out var refs) && refs.Count > 0 ? data.Db.Find(refs[0].TargetStringId) : null;
 
     /// <summary>
-    /// Whether the edit may be made: at creation only while the editor is open and to a playable race; a recruit and a surgeon keep race and gender;
-    /// a surgeon must stand by and be paid (taken here when the dialogue has not taken it).
+    /// Whether the edit of <paramref name="faction"/> may be made: at creation only while the editor is open and to a playable race; a recruit and a
+    /// surgeon keep race and gender; a surgeon must stand by and be paid by the faction (taken here when the dialogue has not taken it).
     /// </summary>
-    static bool Admit(
-        World world, PopulationData data, EditCharacter edit, FcsRecord appearance, int slot, CharacterAppearance look, GameRecord proposedRace)
+    static bool Admit(World world, PlayerFaction faction, PopulationData data, EditCharacter edit, FcsRecord appearance, int slot,
+        CharacterAppearance look, GameRecord proposedRace)
     {
         var table = world.Characters;
         bool sameRace = proposedRace.StringId == look.Race.StringId;
         bool sameSex = (appearance.Bools.TryGetValue("sex female", out var f) && f) == look.Female;
         if (edit.Kind == EditKind.Creation)
         {
-            if (!world.Player.InCreation)
-            {
-                world.Post("Characters can only be made at the start of a new game.");
-                return false;
-            }
-
-            bool playable = PlayableRaces.Of(data.Db, world.Player.CreationRaces)
+            bool playable = PlayableRaces.Of(data.Db, faction.CreationRaces)
                 .Any(g => g.Races.Any(r => r.StringId == proposedRace.StringId));
             if (!playable && !sameRace)
             {
-                world.Post($"{proposedRace.ShownName()} is not a playable race.");
+                world.Post(faction, $"{proposedRace.ShownName()} is not a playable race.");
                 return false;
             }
 
@@ -175,7 +197,7 @@ public static class CharacterEditing
         {
             if (!sameRace || !sameSex)
             {
-                world.Post("A recruit's race and gender cannot be changed.");
+                world.Post(faction, "A recruit's race and gender cannot be changed.");
                 return false;
             }
 
@@ -185,31 +207,31 @@ public static class CharacterEditing
         if (!table.TryResolveNext(edit.Surgeon, out int surgeon) || !table.IsAlive(edit.Surgeon)
             || System.Numerics.Vector3.Distance(table.Next[surgeon].Position, table.Next[slot].Position) > SurgeonReach)
         {
-            world.Post("The surgeon is not here any more.");
+            world.Post(faction, "The surgeon is not here any more.");
             return false;
         }
 
         int? known = edit.Paid ? 0 : SurgeryCost(world, data.Surgeons, edit.Surgeon, table.Cold(surgeon)!);
         if (known is not { } cost)
         {
-            world.Post("That is not a surgeon.");
+            world.Post(faction, "That is not a surgeon.");
             return false;
         }
 
         // The dialogue's gate is DC_PLAYERMONEY > cost (strict), then DA_TAKE_MONEY takes it.
-        if (cost > 0 && world.Player.Money <= cost)
+        if (cost > 0 && faction.Money <= cost)
         {
-            world.Post($"Surgery costs c.{cost}: not enough money.");
+            world.Post(faction, $"Surgery costs c.{cost}: not enough money.");
             return false;
         }
 
         if (!sameRace || !sameSex)
         {
-            world.Post("A surgeon cannot change race or gender.");
+            world.Post(faction, "A surgeon cannot change race or gender.");
             return false;
         }
 
-        world.Player.Money -= cost;
+        faction.Money -= cost;
         return true;
     }
 
@@ -250,7 +272,7 @@ public static class CharacterEditing
         }
         else
         {
-            world.Post("The edited look could not be made.");
+            world.PostAbout(cold, "The edited look could not be made.");
         }
     }
 
@@ -312,15 +334,19 @@ public static class CharacterEditing
     {
         foreach (var id in SquadManagement.PlayerSquads(world).SelectMany(s => s.Members))
         {
-            if (!world.Characters.TryResolveNext(id, out int slot)) continue;
-            if (world.Characters.Cold(slot) is not { Inventory: { } inventory } cold || SquadRegistry.IsAnimal(cold)) continue;
-
-            int before = inventory.Items.Count;
-            Items.InventoryCommands.ValidateSections(world, slot, cold);
-            if (inventory.Items.Count != before)
-            {
-                assembly?.RefreshEquipment(cold);
-            }
+            if (world.Characters.TryResolveNext(id, out int slot)) ValidateEquipment(world, assembly, slot);
         }
+    }
+
+    /// <summary>
+    /// Remove equipment the chosen race cannot wear and refresh the character's look.
+    /// </summary>
+    static void ValidateEquipment(World world, CharacterAssembly? assembly, int slot)
+    {
+        if (world.Characters.Cold(slot) is not { Inventory: { } inventory } cold || SquadRegistry.IsAnimal(cold)) return;
+
+        int before = inventory.Items.Count;
+        Items.InventoryCommands.ValidateSections(world, slot, cold);
+        if (inventory.Items.Count != before) assembly?.RefreshEquipment(cold);
     }
 }

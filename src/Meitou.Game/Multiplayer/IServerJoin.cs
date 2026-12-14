@@ -1,0 +1,41 @@
+using System.Diagnostics;
+
+namespace Meitou.Game.Multiplayer;
+
+/// <summary>
+/// What the Multiplayer window asks of the game to join a server without starting again (<see cref="ServerSessions"/>): one attempt at a time.
+/// </summary>
+interface IServerJoin
+{
+    /// <summary>
+    /// Whether an attempt is connecting.
+    /// </summary>
+    bool Connecting { get; }
+
+    /// <summary>
+    /// Starts connecting to the server <paramref name="request"/> names as <paramref name="playerId"/>; false when the game cannot start an attempt now.
+    /// </summary>
+    bool Start(JoinRequest request, string playerId);
+
+    /// <summary>
+    /// Starts connecting to the server this game started and hosts (<paramref name="server"/>, which listens), with its <paramref name="hostToken"/>;
+    /// the server is this game's from now on and ends with the hosted game, or at once when the attempt fails or is given up. False (the server ended)
+    /// when the game cannot start an attempt now.
+    /// </summary>
+    bool StartHosted(JoinRequest request, string playerId, Process server, string hostToken);
+
+    /// <summary>
+    /// Whether the game plays on, or connects to, a server it started for its host: leaving saves that server's game and ends it.
+    /// </summary>
+    bool HostsServer { get; }
+
+    /// <summary>
+    /// Gives up the attempt that is connecting; a connection it still makes is closed.
+    /// </summary>
+    void Cancel();
+
+    /// <summary>
+    /// Why the last attempt failed, once; null when it did not or was already taken.
+    /// </summary>
+    string? TakeFailure();
+}

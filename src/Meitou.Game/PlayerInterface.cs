@@ -28,14 +28,63 @@ namespace Meitou.Game;
 /// Positions are framebuffer pixels, top-left origin. The host sets <see cref="ViewProjection"/>, <see cref="Eye"/>, <see cref="Width"/>
 /// and <see cref="Height"/> each frame (events arrive on the same thread, between frames).
 /// </summary>
-sealed partial class PlayerInterface(WorldSession session, Func<float, float, float> ground, Func<CharacterSnapshot, Vector3> where)
+sealed partial class PlayerInterface(ClientSession session, Func<float, float, float> ground, Func<CharacterSnapshot, Vector3> where)
 {
     #region Features
 
     /// <summary>
-    /// The session whose snapshots the interface reads and whose world takes its commands.
+    /// The session whose snapshots the interface reads and whose world takes its commands; replaced when a server is joined or left in this process
+    /// (<see cref="UseSession"/>).
     /// </summary>
-    internal readonly WorldSession Session = session;
+    internal ClientSession Session { get; private set; } = session;
+
+    /// <summary>
+    /// Reads and commands <paramref name="next"/> from now on, giving it the formation settings the old session had.
+    /// </summary>
+    internal void UseSession(ClientSession next)
+    {
+        Session = next;
+        next.FormationDrag = FormationDrag;
+        next.SquadFormations = SquadFormations;
+    }
+
+    /// <summary>
+    /// The session as a world's, for the developer windows that act on the world itself; throws on a replica, which has no world and offers none of them.
+    /// </summary>
+    internal WorldSession LocalSession =>
+        Session as WorldSession ?? throw new InvalidOperationException("this session has no world: it is a replica's");
+
+    /// <summary>
+    /// The viewer's own identity and standing as the shown snapshot has it: its faction, money, whether a game has started, the debug switches.
+    /// </summary>
+    internal Simulation.Player.SeatView Viewer => Session.CurrentSnapshot.Viewer;
+
+    /// <summary>
+    /// Whether <paramref name="c"/> is one of the viewer's own characters, as <see cref="Simulation.Player.PlayerFaction.Includes"/> rules it: a player
+    /// character of the viewer's faction, or of a faction no player plays while the viewer plays the first (the host's). Another clan's characters are
+    /// player characters too, but not the viewer's.
+    /// </summary>
+    internal bool IsViewers(Simulation.CharacterSnapshot c)
+    {
+        if (!c.IsPlayer) return false;
+        if (c.Faction == Viewer.Faction) return true;
+
+        var players = Session.CurrentSnapshot.Players;
+        bool viewerFirst = !players.Any(p => p.Seat == 0 && p.Faction != Viewer.Faction);
+        return viewerFirst && players.All(p => p.Faction != c.Faction);
+    }
+
+    /// <summary>
+    /// Whether a right click teleports instead of walking: the faction's debug "Move instantly" is on and this session may cheat (in coop a seat that is
+    /// not an admin's shares the switch with one that is, and walks).
+    /// </summary>
+    internal bool InstantMove => Viewer.InstantMove && Session.MayCheat;
+    /// <summary>
+    /// How the viewer's faction stands to <paramref name="faction"/> (a place in the faction list) in the shown snapshot: the relation, ally,
+    /// hostile. Nothing (0, neither) for a faction its row lacks, as <c>FactionRelations.Get</c> answers one the table does not know.
+    /// </summary>
+    internal Simulation.Factions.FactionStanding StandingTo(int faction) =>
+        Session.CurrentSnapshot.Standings is { } row && (uint)faction < (uint)row.Count ? row[faction] : default;
     /// <summary>
     /// The ground height at a point.
     /// </summary>
@@ -219,9 +268,66 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
     /// </summary>
     internal DebugItemsWindow ItemsWindow => field ??= new(this);
     /// <summary>
+    /// The debug menu's Spawn window (docs/game/ui-input.md "Spawn window", Meitou only).
+    /// </summary>
+    internal DebugSpawnWindow SpawnWindow => field ??= new(this);
+    /// <summary>
+    /// The debug menu's Research window for unlocking or forgetting technologies per player faction.
+    /// </summary>
+    internal DebugResearchWindow ResearchWindow => field ??= new(this);
+    /// <summary>
+    /// The game database loaded by the client scene (available on both host and replica clients), for browsing tradeable items and records.
+    /// </summary>
+    internal Func<Data.GameDatabase?>? GameDb { get; set; }
+
+    /// <summary>
     /// Meitou's feedback button, always at the top right in both UI modes, and the form it opens.
     /// </summary>
     internal FeedbackPanel FeedbackPanel => field ??= new(this);
+
+    /// <summary>
+    /// The title's Multiplayer window (Host game, Join game).
+    /// </summary>
+    internal Multiplayer.MultiplayerDialog MultiplayerDialog => field ??= new(this);
+
+    /// <summary>
+    /// The host's menu in play, for the connection that proved the host token.
+    /// </summary>
+    internal Multiplayer.HostMenuWindow HostMenu => field ??= new(this);
+
+    /// <summary>
+    /// The other clans' characters on the host's and the admins' world map.
+    /// </summary>
+    internal Multiplayer.HostPlayerMap HostPlayerMap => field ??= new(this);
+
+    /// <summary>
+    /// The players window, for the host and the admins of a server.
+    /// </summary>
+    internal Multiplayer.PlayersWindow Players => field ??= new(this);
+
+    /// <summary>
+    /// The text chat on a server (docs/replication.md "Chat").
+    /// </summary>
+    internal Multiplayer.ChatBox Chat => field ??= new(this);
+
+    /// <summary>
+    /// The server's greeting, shown in a message box after joining.
+    /// </summary>
+    internal Multiplayer.MotdPrompt Motd => field ??= new(this);
+
+    /// <summary>
+    /// The offer of a new clan to a player whose faction has nobody left.
+    /// </summary>
+    internal Multiplayer.RestartPrompt RestartOffer => field ??= new(this);
+
+    /// <summary>
+    /// The chat's panel in the Faithful UI.
+    /// </summary>
+    internal Multiplayer.FaithfulChatPanel ChatPanel => field ??= new(this);
+    /// <summary>
+    /// The standalone multiplayer trade window and Faithful HUD trade deal notification widget (docs/simulation.md "Multiplayer trade").
+    /// </summary>
+    internal Ui.ExchangeWindow Exchange => field ??= new(this);
     /// <summary>
     /// The level editor (docs/game/level-editor.md).
     /// </summary>
@@ -399,6 +505,12 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
     public bool GreyUnavailableVerbs { get; set; } = true;
 
     /// <summary>
+    /// The "No animations" option (<see cref="UserConfig.NoAnimations"/>): the Meitou UI's transitions, eased values and pulses land at once
+    /// (<see cref="Ui.Kit.KitMotion.Instant"/>, the settings window's <see cref="Settings.MenuMotion"/>, the title menu's hovers).
+    /// </summary>
+    public bool NoAnimations { get; set; }
+
+    /// <summary>
     /// The lockpick pointer's chance label shows 0 below the minimum pick chance, as the Pick Lock row does (<see cref="UserConfig.FixLockpickLabel"/>);
     /// off, it shows the bare chance as in the original.
     /// </summary>
@@ -420,7 +532,7 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
         set
         {
             field = value;
-            Session.World.FormationDrag = value;
+            Session.FormationDrag = value;
             if (!value) Formations.Cancel();
         }
     }
@@ -435,7 +547,7 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
         set
         {
             field = value;
-            Session.World.SquadFormations = value;
+            Session.SquadFormations = value;
         }
     }
 
@@ -477,6 +589,12 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
     /// The original's <c>Show names</c> option (<c>FUN_1406e2fd0</c>): off, the name tag keeps only its icons.
     /// </summary>
     public bool ShowNames { get; set; } = true;
+
+    /// <summary>
+    /// How far horizontally from the viewer's living characters another clan's overhead name tags show in multiplayer
+    /// (<see cref="UserConfig.PlayerTagRange"/>; 0 hides them).
+    /// </summary>
+    public float PlayerTagRange { get; set; } = UserConfig.DefaultPlayerTagRange;
 
     /// <summary>
     /// The <c>font size2</c> option: points added to every GUI font's default height (applied to the painter once it exists).
@@ -536,19 +654,43 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
     public void Notice(string text, bool error = false, string? logText = null) => MessageRoller.QueueNotice(text, error, logText);
 
     /// <summary>
-    /// A message box with only an Ok button; <paramref name="ok"/> runs after it closes.
+    /// A message box with only an Ok button; <paramref name="ok"/> runs after it closes. <paramref name="large"/>: a warning drawn bigger
+    /// (<see cref="FrontendScreens.Confirmation.Large"/>).
     /// </summary>
-    internal void MessageBox(string title, string text, Action? ok = null)
+    internal void MessageBox(string title, string text, Action? ok = null, bool large = false, string button = "Ok") =>
+        PlainMessageBox(title, Loc.Tr(text), ok, large, button);
+
+    /// <summary>
+    /// <see cref="MessageBox"/> with <paramref name="text"/> shown as given, untranslated (a server's greeting).
+    /// </summary>
+    internal void PlainMessageBox(string title, string text, Action? ok = null, bool large = false, string button = "Ok")
     {
-        Frontend.PendingConfirmation = new(TitleMenu.UpperTr(title), Loc.Tr(text), ok ?? (() => { }),
-            TitleMenu.UpperTr("Ok")) { OkOnly = true };
+        Frontend.PendingConfirmation = new(TitleMenu.UpperTr(title), text, ok ?? (() => { }),
+            TitleMenu.UpperTr(button)) { OkOnly = true, Large = large };
         FaithfulScreens.Open("message");
+    }
+
+    /// <summary>
+    /// Closes the message box when it is still <paramref name="box"/>: one the game put up and no longer needs (another box stays).
+    /// </summary>
+    internal void CloseMessageBox(Title.FrontendScreens.Confirmation? box)
+    {
+        if (box is null || !ReferenceEquals(Frontend.PendingConfirmation, box)) return;
+
+        Frontend.PendingConfirmation = null;
+        FaithfulScreens.Close("message");
+        UpdateMenuPause();
     }
 
     /// <summary>
     /// The Faithful title screen is open.
     /// </summary>
     public bool TitleOpen => FaithfulScreens.IsOpen("title");
+
+    /// <summary>
+    /// Whether leaving the game in play ends a server this game started for its host, its game saved first (the Exit and Main menu confirmations).
+    /// </summary>
+    internal bool HostsServer => MultiplayerDialog.Joins?.HostsServer == true;
 
     /// <summary>
     /// A confirmation box: <paramref name="action"/> on <paramref name="yes"/>, an optional middle button, and <paramref name="cancel"/>.
@@ -559,6 +701,21 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
         Frontend.PendingConfirmation = new(TitleMenu.UpperTr(title), Loc.Tr(text), action, TitleMenu.UpperTr(yes),
             middle is { } m ? (TitleMenu.UpperTr(m.Caption), m.Act) : null, TitleMenu.UpperTr(cancel));
         FaithfulScreens.Open("message");
+    }
+
+    /// <summary>
+    /// A message box with a text input (<see cref="Title.MessageTextInput"/>): <paramref name="confirm"/> runs with the typed text on
+    /// <paramref name="ok"/>; an optional <paramref name="middle"/> button runs its own action; <paramref name="cancel"/> or Esc closes it without
+    /// calling <paramref name="confirm"/>.
+    /// </summary>
+    internal void PromptText(string title, string hint, string placeholder, string initial, int maxLength, Action<string> confirm,
+        string ok, string cancel, (string Caption, Action Act)? middle = null)
+    {
+        var input = new Title.MessageTextInput(hint, placeholder, initial, maxLength);
+        Frontend.PendingConfirmation = new(title, "", () => confirm(input.Text), ok, middle, cancel) { TextInput = input };
+        FaithfulScreens.Open("message");
+        FaithfulScreens.SetText("message", Title.MessageTextInput.Box, initial);
+        UpdateMenuPause();
     }
 
     #endregion
@@ -624,13 +781,14 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
             o.Line(from.X, Mouse.Y, from.X, from.Y, 1, edge);
         }
 
+        if (LevelEditorPanel.LevelEditor) LevelEditorPanel.Transform.Draw(o, Mouse);
         DrawGameUi(o, width, height, pass);
         o.Flush(width, height, null, pass);
     }
 
     /// <summary>
     /// The interface's frame before anything is drawn: its size, then what it follows each frame (sounds, the stat hover, the biome banner, the
-    /// notices, prospecting, the tutorials and the stealth arrows). A <c>--no-gpu</c> run calls it alone, then arranges the controls.
+    /// notices, the chat, prospecting, the tutorials and the stealth arrows). A <c>--no-gpu</c> run calls it alone, then arranges the controls.
     /// </summary>
     public void PollFrame(int width, int height)
     {
@@ -640,9 +798,14 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
         Height = height;
         BiomeBanner.PollBiome();
         MessageRoller.PollNotice();
+        Chat.Poll();
+        Motd.Poll();
+        RestartOffer.Poll();
+        CharacterEditor.PollStarter();
         Prospecting.PollProspect();
         TutorialWindow.PollTutorials();
         StealthView.UpdateStealthArrows();
+        Host.Replica.ModParityPrompt.Poll(this);
     }
 
     /// <summary>
@@ -732,6 +895,10 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
         /// The Crushed layer at full width: a stump or a crushed limb (the row setter <c>FUN_140721a70</c>'s limb states 1 and 3).
         /// </summary>
         public bool Crushed { get; init; }
+        /// <summary>
+        /// The Hunger row: its yellow layer is the hunger below the penalty line, not a bandage (the Meitou inspector's Colour bars draw it amber).
+        /// </summary>
+        public bool Hunger { get; init; }
         /// <summary>
         /// A key / value tooltip in place of <see cref="Tooltip"/> (the Hunger row's).
         /// </summary>
@@ -901,13 +1068,14 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
     }
 
     /// <summary>
-    /// One text column of a line (nothing for an empty text); a line with a tooltip is a mouse target (the HUD's own tooltip, anchored on its
-    /// panel).
+    /// One text column of a line (nothing for empty or whitespace-only text, so a placeholder label like <see cref="Ui.ClanSection.BoxLabel"/>
+    /// never puts a pickable tooltip box over an underlying edit box); a line with a tooltip is a mouse target (the HUD's own tooltip, anchored on
+    /// its panel).
     /// </summary>
     void AddLineText(List<UiControl> controls, string name, UiRect box, string text, string? colour, string align, Dictionary<string, string> face,
         Dictionary<string, string>? tipProperties, UiRect? clip)
     {
-        if (text.Length == 0) return;
+        if (string.IsNullOrWhiteSpace(text)) return;
 
         var ink = colour ?? MyGuiColours.TemplateInk(UiResources, "Kenshi_TextboxStandardText");
         var textProperties = LineProperties(face, align, ink, tipProperties);
@@ -1068,6 +1236,11 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
     public bool SlowModifier { get; set; }
 
     /// <summary>
+    /// Physical Ctrl/Shift/Alt modifiers held on the host keyboard, updated synchronously on key-down/up for chord matching.
+    /// </summary>
+    public Host.Input.KeyModifiers HeldModifiers { get; set; }
+
+    /// <summary>
     /// The character the strategy camera follows (a double tap of its number key, F, or a double click on its squad button); panning the camera lets
     /// go.
     /// </summary>
@@ -1088,7 +1261,7 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
     internal void Say(SimCommand command)
     {
         InterfaceSounds.SoundForCommand(command);
-        Session.World.Commands.Enqueue(command);
+        Session.Enqueue(command);
     }
 
     /// <summary>
@@ -1099,7 +1272,7 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
     public void Select(IReadOnlyList<CharacterId> ids, bool additive, bool toggle = false)
     {
         if (ids.Count > 0) BuildingSelection.SetBuilding(null);   // selecting a character ends the building's selection
-        Say(new SelectCommand(ids, additive, toggle && additive) { Tick = Session.World.Tick });
+        Say(new SelectCommand(ids, additive, toggle && additive) { Tick = Session.CommandTick });
     }
 
     /// <summary>
@@ -1108,14 +1281,13 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
     /// </summary>
     public void Move(Vector3 target, bool queued)
     {
-        var world = Session.World;
-        if (world.Player.InstantMove)
+        if (InstantMove)
         {
-            Say(new DebugTeleport([], target) { Tick = world.Tick });
+            Say(new DebugTeleport([], target) { Tick = Session.CommandTick });
             return;
         }
 
-        Say(new MoveOrder([], target) { Tick = world.Tick, Queued = queued });
+        Say(new MoveOrder([], target) { Tick = Session.CommandTick, Queued = queued });
     }
 
     /// <summary>
@@ -1146,7 +1318,6 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
         Mouse = p;
         UiInput++;
         (InventoryWindows.PressShift, InventoryWindows.PressCtrl, InventoryWindows.PressAlt) = (shift, ctrl, alt);
-        TooltipRuntime.HideTooltip();   // a press captures the mouse, which hides a tooltip (MyGUI)
         if (button == MouseButton.Left) _hudPress = null;
         if (button == MouseButton.Left && Formations.CancelPress()) return true;   // a formation drag's cancel: the selection stays
         if (button == MouseButton.Left && FeedbackPanel.FeedbackButtonDown(p)) return true;
@@ -1210,6 +1381,7 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
             GroundItemPicks.LabelPress = label;
             return true;
         }
+        if (LevelEditorPanel.LevelEditor && LevelEditorPanel.Transform.Press(p)) return true;
         if (Build.BuildClick()) return true;
         _dragFrom = p;
         Dragging = false;
@@ -1222,9 +1394,14 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
     /// </summary>
     bool PortraitRightDown(Vector2 p, CharacterId member, bool shift)
     {
-        if (Session.CurrentSnapshot.Characters.FirstOrDefault(c => c.Id == member) is { } shown
-            && ContextMenuWindow.ContextPressOn(p, at => ContextMenuWindow.CharacterMenu(shown, at),
-                () => FocusMember(member, shift), ContextMenuWindow.PortraitHoldSeconds)) return true;
+        ContextMenuWindow.ContextMenu? PortraitMenu(Vector2 at) =>
+            Session.CurrentSnapshot.Characters.FirstOrDefault(c => c.Id == member) is { } shown
+                ? ContextMenuWindow.CharacterMenu(shown, at)
+                : null;
+
+        if (ContextMenuWindow.ContextPressOn(p, PortraitMenu, () => FocusMember(member, shift), ContextMenuWindow.PortraitHoldSeconds))
+            return true;
+
         _memberPress = member;
         return true;
     }
@@ -1240,11 +1417,11 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
         // the item's, never the body lying beside it.
         var downed = (alt || ctrl) && GroundItemPicks.LabelAt(p) is null ? Picking.PickDowned(p) : null;
         if (alt && downed is { } loot && SelectedIds() is { Count: > 0 })
-            Say(new Simulation.Carrying.LootOrder([], loot) { Tick = Session.World.Tick });
+            Say(new Simulation.Carrying.LootOrder([], loot) { Tick = Session.CommandTick });
         else if (ctrl && downed is { } body && Selected().Where(c => c.Carrying == body).Select(c => c.Id).ToArray() is { Length: > 0 } carriers)
-            Say(new Simulation.Carrying.PutDownOrder(carriers) { Tick = Session.World.Tick });
+            Say(new Simulation.Carrying.PutDownOrder(carriers) { Tick = Session.CommandTick });
         else if (ctrl && downed is { } lift && SelectedIds() is { Count: > 0 })
-            Say(new Simulation.Carrying.PickUpOrder([], lift) { Tick = Session.World.Tick });
+            Say(new Simulation.Carrying.PickUpOrder([], lift) { Tick = Session.CommandTick });
         else
             PickedRightDown(p, shift, alt);
         return true;
@@ -1285,7 +1462,7 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
             {
                 Move(hit, shift);
                 MoveMarker.PlaceMarker(hit);
-                (Steering, _steerTarget, _steerTick) = (!shift, hit, Session.World.Tick);
+                (Steering, _steerTarget, _steerTick) = (!shift, hit, Session.CommandTick);
             }
 
             if (!GroundMenuPress(p, hit, MoveThere)) MoveThere();
@@ -1329,7 +1506,7 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
         if (Session.CurrentSnapshot.Characters.FirstOrDefault(c => c.Id == hit.Id) is not { IsPlayer: true, Prison: not null }) return null;
 
         var occupant = hit.Id;
-        return () => Say(new Simulation.Locks.CageClickOrder([], occupant, alt) { Tick = Session.World.Tick, Clicked = true });
+        return () => Say(new Simulation.Locks.CageClickOrder([], occupant, alt) { Tick = Session.CommandTick, Clicked = true });
     }
 
     /// <summary>
@@ -1345,7 +1522,7 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
     /// The talk pointer:<c>s_talk</c> while the character holds a line for the player (Dialogue <c>playerInterruptionDialog</c> +0xc8,
     /// <c>FUN_1407fb410</c>), else <c>talk</c>.
     /// </summary>
-    string TalkPointer(CharacterSnapshot c) => Session.World.WantsToTalk(c.Id) ? "s_talk" : "talk";
+    string TalkPointer(CharacterSnapshot c) => c.WantsToTalk ? "s_talk" : "talk";
 
     /// <summary>
     /// The quick right click on <paramref name="c"/> (<c>FUN_1407fb410</c>, docs/game/ui-input.md "Quick right click"). The lead is the selected
@@ -1362,19 +1539,18 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
     internal (string Pointer, CharacterId Target, Action? Do)? QuickOrderFor(CharacterSnapshot c, IReadOnlyList<CharacterId> selection)
     {
         var characters = Session.CurrentSnapshot.Characters;
-        if (NearestTo(c, characters, o => selection.Count > 0 ? selection.Contains(o.Id) : o.IsPlayer) is not { } lead) return null;
+        if (NearestTo(c, characters, o => selection.Count > 0 ? selection.Contains(o.Id) : IsViewers(o)) is not { } lead) return null;
 
         // One character's order goes to the nearest selected that stands and is no animal (FUN_1407fae70). With only animals selected (the original's
         // +0x268: no human among the selection) the click gives only the attack on a standing hostile.
         var doer = NearestTo(c, characters, o => selection.Contains(o.Id) && !o.Down && !o.Animal)?.Id ?? default;
-        var world = Session.World;
-        long tick = world.Tick;
+        long tick = Session.CommandTick;
         bool give = selection.Count > 0 && characters.Any(o => selection.Contains(o.Id) && !o.Animal);
         bool animalsOnly = selection.Count > 0 && !give;
         Action? Do(Action a) => give ? a : null;
         Action? One(Action a) => doer.IsNone ? null : Do(a);
         bool carried = !c.CarriedBy.IsNone;
-        if (carried && characters.FirstOrDefault(o => o.Id == c.CarriedBy) is not { IsPlayer: true }) return null;
+        if (carried && !characters.Any(o => o.Id == c.CarriedBy && IsViewers(o))) return null;
         bool dead = c.Body is { Dead: true }, down = c.Down;
         var id = c.Id;
 
@@ -1382,9 +1558,9 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
         // the Foraging animals job on a character.
         var loot = Do(() => SquadWindows.OrderOrJob(Data.Gameplay.Ai.TaskType.LootTarget, id,
             () => Say(new Simulation.Carrying.OpenLootOrder([], id) { Tick = tick })));
-        if (!c.IsPlayer && PointerPanel.Hostile(c)) return HostileQuickOrder(c, selection, lead, doer, loot, animalsOnly);
+        if (!IsViewers(c) && PointerPanel.Hostile(c)) return HostileQuickOrder(c, selection, lead, doer, loot, animalsOnly);
         if (animalsOnly) return null;
-        if (c.IsPlayer)
+        if (IsViewers(c))
         {
             if (dead) return ("search", id, loot);
             if (c.Body is { NeedsAid: true })
@@ -1416,10 +1592,10 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
 
         // Order 12 (Task_PlayerTalkto) walks over and starts the conversation, a trader's included: its trade window is a reply of that conversation
         // (DA_TRADE).
-        if (world.CanTalk(id, lead.Id)) return (TalkPointer(c), id, One(() => Say(new Simulation.Dialogue.TalkOrder(doer, id) { Tick = tick })));
+        if (c.CanTalk) return (TalkPointer(c), id, One(() => Say(new Simulation.Dialogue.TalkOrder(doer, id) { Tick = tick })));
         // engine: a shop whose keeper has no line to say
         if (c.IsTrader) return ("talk", id, One(() => Say(new Simulation.Trading.OpenTrade(doer, id) { Tick = tick })));
-        return world.RegardsFriendly(id, lead.Id) ? ("green", id, null) : null;   // slot 126: the target regards the lead as friendly
+        return c.RegardsLeadFriendly ? ("green", id, null) : null;   // slot 126: the target regards the lead as friendly
     }
 
     /// <summary>
@@ -1431,14 +1607,13 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
         CharacterSnapshot lead, CharacterId doer, Action? loot, bool animalsOnly)
     {
         var id = c.Id;
-        var world = Session.World;
-        long tick = world.Tick;
+        long tick = Session.CommandTick;
         Action? One(Action a) => doer.IsNone ? null : a;
 
         if (c.Down) return animalsOnly ? null : ("search", id, loot);
         if (c.CanStealthKo) return SneakOrder(c, loot, One(() => Say(new Simulation.Carrying.StealthKoOrder([doer], id) { Tick = tick })));
         if (c.Prison is not null) return animalsOnly ? null : ("search", id, loot);
-        if (animalsOnly || c.InCombat || !(c.IsDiplomat || c.Slave is { State: 1 }) || !world.CanTalk(id, lead.Id))
+        if (animalsOnly || c.InCombat || !(c.IsDiplomat || c.Slave is { State: 1 }) || !c.CanTalk)
             return ("attk", id, selection.Count == 0 ? null : AttackClick(c, selection, lead, tick));
 
         return (TalkPointer(c), id, One(() => Say(new Simulation.Dialogue.TalkOrder(doer, id) { Tick = tick })));
@@ -1476,6 +1651,7 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
     {
         Mouse = p;
         if (NativeMeitouHud) HudComposer!.MouseMove(p);
+        if (LevelEditorPanel.Transform.Drag(p)) return;
         Production.QueuePointerMove(p);
         if (CharacterEditor.EditorPointerMove(p)) return;
         if (ScrollBars.ScrollThumbMove(p)) return;
@@ -1508,6 +1684,7 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
             if (GroundItemPicks.LabelAt(p) == labelled) GroundItemPicks.LabelPickUp(labelled);
             return;
         }
+        if (button == MouseButton.Left && LevelEditorPanel.Transform.Release()) return;
         if (button == MouseButton.Left && Build.BuildRelease()) return;
         if (button == MouseButton.Left)
         {
@@ -1589,7 +1766,9 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
             }
             if (hit is null && other is null && BuildingSelection.DeselectBuildings)
                 BuildingSelection.SetBuilding(null);
-            Select(hit is { } id ? new[] { id } : [], shift, toggle: true);
+            if (other is null || Viewer.Mode != Simulation.Player.PlayerMode.FreeClans)
+                Select(hit is { } id ? new[] { id } : [], shift, toggle: true);
+
             if (other is { } stranger) Inspect(stranger);
             else if (!shift || hit is not null) Inspect(CharacterId.None);
         }
@@ -1605,7 +1784,8 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
     /// <summary>
     /// Whether the character is one of the player's that the player leads (a member of an independent squad is clicked as another faction's).
     /// </summary>
-    bool Own(CharacterId id) => !Independent(id) && Session.CurrentSnapshot.Characters.FirstOrDefault(c => c.Id == id) is { IsPlayer: true };
+    bool Own(CharacterId id) =>
+        !Independent(id) && Session.CurrentSnapshot.Characters.Any(c => c.Id == id && IsViewers(c));
 
     /// <summary>
     /// Whether the character is in one of the player's squads the player does not lead (<see cref="WorldSnapshot.IndependentSquads"/>).
@@ -1619,7 +1799,7 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
     internal void Inspect(CharacterId target)
     {
         if (!target.IsNone) BuildingSelection.SetBuilding(null);
-        Say(new InspectCommand(target) { Tick = Session.World.Tick });
+        Say(new InspectCommand(target) { Tick = Session.CommandTick });
     }
 
     /// <summary>
@@ -1639,13 +1819,13 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
         WorldMap.UpdateMap();
         if (!final) Build.UpdateBuild();
         if (!final) Formations.Update();
-        if (!Steering || Session.World.Player.InstantMove || OverHud(Mouse)) return;   // a teleport happens on the press, not every frame
+        if (!Steering || InstantMove || OverHud(Mouse)) return;   // a teleport happens on the press, not every frame
         if (Ray(Mouse) is not { } ray || Picking.MoveHit(ray.Origin, ray.Direction) is not { } hit) return;
         MoveMarker.PlaceMarker(hit);   // the marker follows the cursor every frame; the order only once a tick
-        if (!final && Session.World.Tick == _steerTick) return;
-        if (final && Session.World.Tick == _steerTick && hit == _steerTarget) return;
+        if (!final && Session.CommandTick == _steerTick) return;
+        if (final && Session.CommandTick == _steerTick && hit == _steerTarget) return;
         Move(hit, queued: false);
-        (_steerTarget, _steerTick) = (hit, Session.World.Tick);
+        (_steerTarget, _steerTick) = (hit, Session.CommandTick);
     }
 
     /// <summary>
@@ -1728,6 +1908,7 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
         Formations.Cancel();
         WorldMap.MapDrag = null;
         (InventoryWindows.Held, InventoryWindows.LiftPress, InventoryWindows.Lifting, InventoryWindows.HeldSerial) = (null, null, null, 0);
+        InventoryWindows.Placed = null;
         _selectedFor = null;
         _selected = [];
         BuildingSelection.Selected = null;
@@ -1812,6 +1993,27 @@ sealed partial class PlayerInterface(WorldSession session, Func<float, float, fl
     /// Resolves a faction (a position in the world's faction list) to its name; the host sets it.
     /// </summary>
     public Func<int, string?>? FactionName { get; set; }
+
+    /// <summary>
+    /// The host's answer for <see cref="ModExtensions"/>, when it gave one.
+    /// </summary>
+    Func<Simulation.SimulationExtensions?>? _modExtensions;
+
+    /// <summary>
+    /// The code mods' simulation registrations (job offers and job types); null without code mods. The game's mod host holds them and gives them on
+    /// a replica; without it a session with a world reads them from its player system.
+    /// </summary>
+    public Func<Simulation.SimulationExtensions?> ModExtensions
+    {
+        get => _modExtensions ?? WorldExtensions;
+        set => _modExtensions = value;
+    }
+
+    /// <summary>
+    /// The registrations the session's own world has.
+    /// </summary>
+    Simulation.SimulationExtensions? WorldExtensions() =>
+        (Session as WorldSession)?.World.Systems.OfType<Simulation.Player.PlayerSystem>().FirstOrDefault()?.Extensions;
 
     /// <summary>
     /// The owner a building's name bar shows for an owner faction and the building's town (Building slot 113, docs/game/ui-screens.md "Selected

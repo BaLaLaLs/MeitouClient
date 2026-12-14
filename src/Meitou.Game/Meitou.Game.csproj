@@ -21,9 +21,12 @@
 
   <ItemGroup>
     <Using Include="Meitou.Localisation" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <EmbeddedResource Include="Administration/index.html" LogicalName="AdminPage" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
     <PackageReference Include="Silk.NET.Input" Version="2.23.0" />
     <PackageReference Include="Silk.NET.Windowing" Version="2.23.0" />
     <PackageReference Include="Silk.NET.OpenAL" Version="2.23.0" />
@@ -113,5 +116,8 @@
       </AssemblyAttribute>
     </ItemGroup>
   </Target>
+
+  <!-- Patches the Windows apphost's RT_VERSION resource so NVIDIA ShadowPlay saves clips under "MeitouClient". -->
+  <Import Project="ShadowPlayVersionInfo.targets" />
 
 </Project>

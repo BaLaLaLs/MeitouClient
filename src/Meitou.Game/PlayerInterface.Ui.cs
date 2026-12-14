@@ -247,6 +247,8 @@ sealed partial class PlayerInterface
                     MyGuiReader.ReadLayout(resolve("Kenshi_AdvancedOptionsWindow.layout")
                     ?? throw new FileNotFoundException("Kenshi_AdvancedOptionsWindow.layout")));
             if (id == "load") layout = FrontendScreens.WithSaveFilter(layout);
+            if (id == "title") layout = Multiplayer.MultiplayerLayouts.WithTitleButton(layout);
+            if (id == "menu") layout = Multiplayer.MultiplayerLayouts.WithMenuButton(layout);
             if (id == "editor") (CharacterEditor.EditorLayout, CharacterEditor.EditorRowsShape) = (layout, "");
             if (id == "inventory") TradeWindows.CharacterInventoryLayout = layout;
             if (id == "bag") InventoryWindows.BagLayout = layout;
@@ -262,6 +264,10 @@ sealed partial class PlayerInterface
         FaithfulScreens.PassThrough = id => id is "new-game" or "load" or "import" && FaithfulScreens.IsOpen("title");
         FaithfulScreens.RegisterPanel(TownPanel.TownScreen, TownPanel.TownPanelLayout(mainPanel));
         FaithfulScreens.Register(FeedbackPanel.FeedbackScreen, FeedbackPanel.FeedbackLayout(), modal: true);
+        FaithfulScreens.Register(Multiplayer.MultiplayerLayouts.DialogScreen, Multiplayer.MultiplayerLayouts.Dialog(), modal: true);
+        FaithfulScreens.Register(Multiplayer.MultiplayerLayouts.HostScreen, Multiplayer.MultiplayerLayouts.HostMenu(), modal: true);
+        FaithfulScreens.Register(Multiplayer.MultiplayerLayouts.PlayersScreen, Multiplayer.MultiplayerLayouts.Players(), modal: true);
+        FaithfulScreens.Register(ExchangeWindow.ScreenId, ExchangeWindow.Layout(), modal: false);
         FeedbackPanel.ButtonLayout = MyGuiTemplates.Expand(FeedbackPanel.FeedbackButtonLayout(), UiResources);
         FaithfulScreens.Follow("bag", "inventory");   // the bag window is married to the inventory, opened and closed by OPEN BAG only
         FaithfulScreens.Follow("loot-bag", "loot");
@@ -426,7 +432,7 @@ sealed partial class PlayerInterface
     {
         if (!_uiHost.HasSquadAiOptions) return [];
 
-        return _uiHost.SquadAiOptions(new UiSquadAiContext(snapshot, () => Session.World.Tick, Say));
+        return _uiHost.SquadAiOptions(new UiSquadAiContext(snapshot, () => Session.CommandTick, Say));
     }
 
     /// <summary>
@@ -439,7 +445,7 @@ sealed partial class PlayerInterface
     /// the panel is laid out from.
     /// </summary>
     internal IReadOnlyList<UiBuildingAction> ModBuildingActions(UiSelectedBuilding building, WorldSnapshot snapshot) =>
-        _uiHost.BuildingActions(new UiBuildingContext(building, snapshot, () => Session.World.Tick, Say));
+        _uiHost.BuildingActions(new UiBuildingContext(building, snapshot, () => Session.CommandTick, Say));
 
     /// <summary>
     /// The name shown for an item of <paramref name="record"/> named <paramref name="name"/> (<see cref="UiHost.ItemName"/>): the extensions'
@@ -495,7 +501,7 @@ sealed partial class PlayerInterface
         var name = FactionName?.Invoke(faction);
         if (name is null || !ShownText.Any) return name;
 
-        return PopulationOf?.Invoke() is { } d && faction >= 0 && faction < d.Factions.Count
+        return PopulationOf?.Invoke() is { } d && d.Relations.Knows(faction)
             ? d.ShownFactionName(faction, name)
             : ShownName("faction", "", name);
     }
@@ -531,7 +537,7 @@ sealed partial class PlayerInterface
     /// snapshot the panel is laid out from.
     /// </summary>
     internal IReadOnlyList<UiBuildingRow> ModBuildingRows(UiSelectedBuilding building, WorldSnapshot snapshot) =>
-        _uiHost.BuildingRows(new UiBuildingContext(building, snapshot, () => Session.World.Tick, Say));
+        _uiHost.BuildingRows(new UiBuildingContext(building, snapshot, () => Session.CommandTick, Say));
 
     /// <summary>
     /// The lines the interface extensions add to an item's tooltip (<see cref="UiHost.ItemTooltipLines"/>); none without an extension that adds any.
@@ -546,7 +552,7 @@ sealed partial class PlayerInterface
             Owner = t.Owner,
             Index = t.Owner is null ? -1 : t.Index,
             First = first,
-            World = (() => Session.World.Tick, Say),
+            World = (() => Session.CommandTick, Say),
         };
         return _uiHost.ItemTooltipLines(item);
     }
@@ -561,7 +567,7 @@ sealed partial class PlayerInterface
     /// player's faction owns it and the snapshot the panel is laid out from.
     /// </summary>
     internal IReadOnlyList<UiTownLine> ModTownLines(Simulation.Production.OutpostSnapshot town, bool owned, WorldSnapshot snapshot) =>
-        _uiHost.TownLines(new UiTownContext(town, owned, snapshot, () => Session.World.Tick, Say));
+        _uiHost.TownLines(new UiTownContext(town, owned, snapshot, () => Session.CommandTick, Say));
 
     /// <summary>
     /// Whether any UI extension adds lines to the character panel.
@@ -619,7 +625,7 @@ sealed partial class PlayerInterface
     /// What a character panel's mod source gets for <paramref name="character"/>: the snapshot on screen, the tick and the command queue.
     /// </summary>
     UiCharacterContext CharacterContext(CharacterSnapshot character) =>
-        new(character, Session.CurrentSnapshot, () => Session.World.Tick, Say);
+        new(character, Session.CurrentSnapshot, () => Session.CommandTick, Say);
 
     /// <summary>
     /// Adds the UI extensions' controls for <paramref name="screen"/> (a faithful screen's id or <see cref="UiScreens.Hud"/>) to its arranged
@@ -648,7 +654,7 @@ sealed partial class PlayerInterface
         var character = ScreenCharacter(screen, kind, snapshot);
         string? building = ProductionWindows.IsMachineScreen(screen) ? Production.SiteOf(screen) : null;
         Func<UiControl, UiScreenItem?>? itemOf = IsItemWindow(kind) && character is { ItemGrid: not null } ? c => CellItem(character, c) : null;
-        return new(screen, kind, character, building, itemOf, snapshot, () => Session.World.Tick, Say)
+        return new(screen, kind, character, building, itemOf, snapshot, () => Session.CommandTick, Say)
         {
             PortraitOf = kind == UiScreens.Hud ? PortraitBar.MemberOfCell : null,
             Map = kind == "overview" ? WorldMap.ModView : null,
@@ -698,7 +704,7 @@ sealed partial class PlayerInterface
     /// The replies the UI extensions add to <paramref name="talk"/> (<see cref="UiHost.DialogueReplies"/>).
     /// </summary>
     internal IReadOnlyList<UiDialogueReply> ModDialogueReplies(Simulation.Dialogue.ConversationView talk) =>
-        _uiHost.DialogueReplies(new UiDialogueContext(talk, Session.CurrentSnapshot, () => Session.World.Tick, Say));
+        _uiHost.DialogueReplies(new UiDialogueContext(talk, Session.CurrentSnapshot, () => Session.CommandTick, Say));
 
     /// <summary>
     /// Future code-mod loader entry point; disposal removes the extension's owned registrations.
@@ -754,7 +760,7 @@ sealed partial class PlayerInterface
         ContextMenuWindow.RowsTarget = target;
         if (!_uiHost.HasTargetMenuVerbs || SelectedIds() is not { Count: > 0 } selected) return [];
 
-        var context = new UiMenuTargetContext(target, selected, Mouse, () => SlowModifier, () => Session.World.Tick, Say);
+        var context = new UiMenuTargetContext(target, selected, Mouse, () => SlowModifier, () => Session.CommandTick, Say);
         return [.. _uiHost.MenuVerbs(context).Select(ModRow)];
     }
 
@@ -794,7 +800,7 @@ sealed partial class PlayerInterface
         if (!_uiHost.HasKeyInput || FaithfulScreens.HasKeyboardFocus || TitleOpen) return false;
 
         bool alt = Session.Input.IsHeld(Key.LeftAlt) || Session.Input.IsHeld(Key.RightAlt);
-        var input = new UiKeyInput(UiKeyInputKind.Down, key, [.. FaithfulScreens.OpenIds], Session.CurrentSnapshot, () => Session.World.Tick, Say)
+        var input = new UiKeyInput(UiKeyInputKind.Down, key, [.. FaithfulScreens.OpenIds], Session.CurrentSnapshot, () => Session.CommandTick, Say)
         {
             Ctrl = ctrl,
             Shift = shift,
@@ -833,6 +839,7 @@ sealed partial class PlayerInterface
         var lead = Lead();
         BindStatusTexts(b, lead);
         BindShortcutButtons(b);
+        BindSpeedVoteTips(b);
         // The orders, jobs and squad tab stay the player's while another faction's character is inspected.
         var own = Selected().FirstOrDefault() ?? lead;
         OrdersPanel.BindOrders(b, own);
@@ -860,7 +867,7 @@ sealed partial class PlayerInterface
         b.Text["TimeText"] = Session.Clock.TimeText;
 
         // The exe's money format string is c.{1,num} (docs/game/ui-screens.md section 1): no space after the point.
-        b.Text["MoneyAmountText"] = "c." + Session.World.Player.Money.ToString("N0", CultureInfo.InvariantCulture);
+        b.Text["MoneyAmountText"] = "c." + Viewer.Money.ToString("N0", CultureInfo.InvariantCulture);
 
         // The name bar draws its own lines over the widget (HudPanels).
         b.Text["NameText"] = lead is null ? "No character selected" : ShownName(lead, ShownPlace.Panel);
@@ -958,17 +965,24 @@ sealed partial class PlayerInterface
 
     /// <summary>
     /// The HUD's <c>LoadingPanel</c>: shown, with the catalog's "Loading..." over the layout's caption as the exe sets it, while the loading pause is
-    /// on and the camera's load is under way (<see cref="WorldSession.ZonesLoading"/>, docs/game/game-loop.md "Loading pause"); hidden otherwise.
+    /// on and the camera's load is under way (<see cref="WorldSession.ZonesLoading"/>, docs/game/game-loop.md "Loading pause"); else, in a shared
+    /// game paused by its players, naming them under <c>PausedPanel</c> (<see cref="Ui.Hud.ClockVotes.PausedBy"/>); hidden otherwise.
     /// </summary>
     void BindLoadingPanel(UiBindings b)
     {
-        if (!Session.ZonesLoading)
+        if (Session.ZonesLoading)
         {
-            b.Hidden.Add("LoadingPanel");
+            b.Text["LoadingPanel"] = Loc.Tr("Loading...");
             return;
         }
 
-        b.Text["LoadingPanel"] = Loc.Tr("Loading...");
+        if (Session.Simulation.Speed == 0 && Ui.Hud.ClockVotes.PausedBy(Session.CurrentSnapshot.Clock) is { } pausedBy)
+        {
+            b.Text["LoadingPanel"] = pausedBy;
+            return;
+        }
+
+        b.Hidden.Add("LoadingPanel");
     }
 
     /// <summary>
@@ -1154,12 +1168,12 @@ sealed partial class PlayerInterface
 
     /// <summary>
     /// True while a native Meitou frontend modal dialog (<c>menu</c>, <c>new-game</c>, <c>load</c>, <c>import</c>, <c>save</c>, <c>dialogue</c>,
-    /// or <c>message</c>) is open.
+    /// <c>message</c>, the Multiplayer window or the host menu) is open.
     /// </summary>
     internal bool NativeFrontendDialogActive => NativeMeitouHud
         && (FaithfulScreens.IsOpen("menu") || FaithfulScreens.IsOpen("new-game") || FaithfulScreens.IsOpen("load")
             || FaithfulScreens.IsOpen("import") || FaithfulScreens.IsOpen("save") || FaithfulScreens.IsOpen("dialogue")
-            || FaithfulScreens.IsOpen("message"));
+            || FaithfulScreens.IsOpen("message") || MultiplayerDialog.IsOpen || HostMenu.IsOpen || Players.IsOpen);
 
     /// <summary>
     /// What a base was arranged from: when it changes, the base is arranged again.
@@ -1190,7 +1204,7 @@ sealed partial class PlayerInterface
         PointerPanel.PointerOverMyGui = FaithfulScreens.Contains(Mouse) || top is not null;
         PointerPanel.PointerOverButton = top is { Enabled: true } && (top.Type == "Button" || top.Action.Length > 0);
         _uiHost.Hover(top, Mouse);
-        if (!NativeMeitouHud || !HudComposer!.ContainsOverlay(Mouse)) TooltipRuntime.AddHoverLabel(controls);
+        TooltipRuntime.AddHoverLabel(controls);
         Inspector.AddInspectorPanel(controls);
         return controls;
     }
@@ -1211,9 +1225,12 @@ sealed partial class PlayerInterface
         InventoryWindows.SyncLimbsScreen();
         DialogueWindow.SyncDialogueScreen();
         TradeWindows.SyncCharacterTradeScreen();
+        Exchange.Sync();
         InventoryWindows.ValidateInventoryDrag();
         CharactersWindow.Sync();
         ItemsWindow.Sync();
+        SpawnWindow.Sync();
+        ResearchWindow.Sync();
         FaithfulScreens.FocusRing = UiMode == UiMode.Meitou;
     }
 
@@ -1227,7 +1244,10 @@ sealed partial class PlayerInterface
         var b = faithfulHud ? BindUi() : new UiBindings();
         var controls = faithfulHud ? ArrangeHud(b) : [];
         ILookup<UiOverlayLayer, UiControl>? layers = null;
-        if (hud && _uiHost.HasOverlayNodes)
+
+        // Arranged on every HUD frame, mods or not: the arrangement makes the frame the HUD's actions run with (UiHost.Run does nothing
+        // before one), the built-in ones such as a squad bar portrait's click included.
+        if (hud)
         {
             UiRect FaithfulSlot(string name) => FindControl(controls, name)?.Bounds ?? default;
             var slots = new Dictionary<string, UiRect>
@@ -1247,6 +1267,7 @@ sealed partial class PlayerInterface
             PortraitBar.AddSquadPortraits(controls, squadPanel.Bounds);
         if (faithfulHud) SquadTabAlerts.AddTabImages(controls);
         if (faithfulHud) HudPanels.AddHudText(controls);
+        if (faithfulHud) AddSpeedVoteCounts(controls);
         if (faithfulHud) OrdersPanel.AddJobScrollBar(controls);
         if (faithfulHud) OrdersPanel.AddJobRowParts(controls);
         if (faithfulHud) OrdersPanel.ModButtons.AddContent(controls);
@@ -1271,8 +1292,9 @@ sealed partial class PlayerInterface
     {
         FaithfulScreens.WindowScale = InterfaceScale;
         FaithfulScreens.SkipScreen = NativeMeitouHud
-            ? static id => id is "stats" or "build" or "overview" or "prospect" or "menu" or "new-game" or "load" or "import" or "save"
-                or "dialogue" or "message" or "editor" or "file"
+            ? static id => id is "stats" or "build" or "overview" or "prospect" or ExchangeWindow.ScreenId or "menu" or "new-game" or "load" or "import" or "save"
+                or "dialogue" or "message" or "editor" or "file" or Multiplayer.MultiplayerLayouts.DialogScreen
+                or Multiplayer.MultiplayerLayouts.HostScreen or Multiplayer.MultiplayerLayouts.PlayersScreen
             : null;
         _modalControlsStart = -1;
         _messageControlsStart = -1;
@@ -1322,6 +1344,8 @@ sealed partial class PlayerInterface
     {
         if (hud) TutorialWindow.AddTutorialHighlight(controls);
         if (!NativeMeitouHud) MessageRoller.AddNotice(controls);
+        if (!NativeMeitouHud) ChatPanel.Add(controls);
+        if (!NativeMeitouHud && hud) Exchange.AddBanner(controls);
         InventoryWindows.AddInventoryDrag(controls);
         ItemsWindow.AddDrag(controls);
         OrdersPanel.AddJobDrag(controls);
@@ -1331,6 +1355,7 @@ sealed partial class PlayerInterface
 
         Build.AddBuildReadout(controls);
         PointerPanel.AddPointerChance(controls);
+        PointerPanel.AddPointerRefill(controls);
         ContextMenuWindow.AddContextMenu(controls);
         FeedbackPanel.AddFeedbackButton(controls);
         MemoryWarning.AddMemoryWarning(controls);
@@ -1404,8 +1429,8 @@ sealed partial class PlayerInterface
     /// The base shows something that moves on real time or with the camera: it is arranged every frame.
     /// </summary>
     bool UiAnimating => TitleOpen || CharacterEditor.EditorOpen || Frontend.ShowCredits || BiomeBanner.BiomeShown || WorldMap.MapShown
-        || CharactersWindow.Shown || ItemsWindow.Shown || PortraitBar.PortraitFlashes.Count > 0 || TutorialWindow.TutorialFlashes.Count > 0
-        || SquadTabAlerts.Animating || FaithfulScreens.CapturesPointer || _uiHost.Animating;
+        || CharactersWindow.Shown || ItemsWindow.Shown || SpawnWindow.Shown || PortraitBar.PortraitFlashes.Count > 0
+        || TutorialWindow.TutorialFlashes.Count > 0 || SquadTabAlerts.Animating || FaithfulScreens.CapturesPointer || _uiHost.Animating;
 
     #endregion
 
@@ -1486,6 +1511,8 @@ sealed partial class PlayerInterface
         if (c.Name != pressed.Name || c.Action != pressed.Action || c.Argument != pressed.Argument) return;
 
         if (SquadWindows.SquadTabClick(c)) return;
+        if (!NativeMeitouHud && ChatPanel.TryClick(c)) return;
+        if (!NativeMeitouHud && Exchange.TryClickBanner(c)) return;
         if (c.Action.StartsWith("faithful:", StringComparison.Ordinal))
         {
             ToggleOverviewTab(c);
@@ -1641,9 +1668,9 @@ sealed partial class PlayerInterface
             (_lastMemberClick, _lastMemberClickAt) = (doubleClick ? -1 : index, now);
             SelectMember(index, InventoryWindows.PressShift, doubleClick);
         }
-        else if (action == "stop") Say(new StopCommand(SelectedIds()) { Tick = Session.World.Tick });
-        else if (action == "medic") Say(new Simulation.FirstAid.MedicJobCommand(SelectedIds(), SlowModifier) { Tick = Session.World.Tick });
-        else if (action == "rescue") Say(new Simulation.Carrying.RescueJobCommand(SelectedIds(), SlowModifier) { Tick = Session.World.Tick });
+        else if (action == "stop") Say(new StopCommand(SelectedIds()) { Tick = Session.CommandTick });
+        else if (action == "medic") Say(new Simulation.FirstAid.MedicJobCommand(SelectedIds(), SlowModifier) { Tick = Session.CommandTick });
+        else if (action == "rescue") Say(new Simulation.Carrying.RescueJobCommand(SelectedIds(), SlowModifier) { Tick = Session.CommandTick });
         else if (action == "prospect") Prospecting.ProspectAction();
         else if (action == BuildingModButtons.Action) BuildingSelection.ModButtons.Press(argument);
         else if (action == BuildingModButtons.BarAction) BuildingSelection.ModButtons.PressBar(argument);
@@ -1654,11 +1681,11 @@ sealed partial class PlayerInterface
         else if (action == "tutorial") TutorialWindow.TutorialAction(argument);
         else if (action == "job-remove") OrdersPanel.RemoveJob(argument);
         else if (action.StartsWith("order.", StringComparison.Ordinal) && Enum.TryParse(action[6..], out CharacterOrders order))
-            Say(new OrdersCommand(SelectedIds(), order) { Tick = Session.World.Tick });
+            Say(new OrdersCommand(SelectedIds(), order) { Tick = Session.CommandTick });
         else if (action.StartsWith("runspeed.", StringComparison.Ordinal))
         {
             int step = int.Parse(action[9..], CultureInfo.InvariantCulture);
-            Say(new RunSpeedCommand(SelectedIds(), step) { Tick = Session.World.Tick });
+            Say(new RunSpeedCommand(SelectedIds(), step) { Tick = Session.CommandTick });
         }
     }
 
@@ -1813,7 +1840,8 @@ sealed partial class PlayerInterface
 
         if (_filteredSlice.Count > 0)
         {
-            HudComposer!.DrawControlSlice(this, null, width, height, _filteredSlice, Mouse, SpeedButtonAction, minimumTextPixels,
+            HudComposer!.CoverWith(_filteredSlice);
+            HudComposer.DrawControlSlice(this, null, width, height, _filteredSlice, Mouse, SpeedButtonAction, minimumTextPixels,
                 beginFrame: false, resetEditBoxes: false, flush: false);
         }
     }
@@ -1989,15 +2017,17 @@ sealed partial class PlayerInterface
     /// <summary>
     /// Pauses the world while the settings panel or a modal screen is open.
     /// </summary>
-    internal void UpdateMenuPause() => Session.Simulation.RequestedPause = SettingsOpen || FaithfulScreens.HasModal;
+    internal void UpdateMenuPause() => Session.MenuPauseRequested = SettingsOpen || FaithfulScreens.HasModal;
 
     /// <summary>
-    /// A key to the interface: the camera grid, Esc, an edit box, the open screens, then the window hotkeys; false when it did not take it.
+    /// A key to the interface: the chat while typing (every key), the camera grid, Esc, an edit box, the open screens, the chat's open key, then the
+    /// window hotkeys; false when it did not take it.
     /// </summary>
     public bool UiKey(Key key, bool ctrl = false, bool shift = false)
     {
         UiInput++;
         if (!UiVisible) return false;
+        if (Chat.KeyDown(key, ctrl, shift)) return true;
         if (NativeMeitouHud && (!ModalOpen || NativeFrontendDialogActive || (CharacterEditor.EditorOpen && HudComposer!.CapturesKeyboard))
             && HudComposer!.KeyDown(key, ctrl, shift))
             return true;
@@ -2019,8 +2049,30 @@ sealed partial class PlayerInterface
         if (!FaithfulScreens.HasKeyboardFocus) LuaKeyDown?.Invoke(key);
         if (WorldMap.ModMapKey(key, ctrl, shift)) return true;
         if (GameHotkeys.Bound(InputAction.RotateItem, key) && InventoryWindows.RotateAt(Mouse)) return true;
+        if (PlayersKey(key)) return true;
         if (ScreenKey(key, shift) is { } screenTook) return screenTook;
+        if (Chat.Open(key)) return true;
         return WindowHotkey(key);
+    }
+
+    /// <summary>
+    /// The players key (<see cref="InputAction.TogglePlayers"/>) on a server: closes the players window when it is the top one, else opens it; false
+    /// when not taken (no server, a text box has the keys, the title or another modal window is open).
+    /// </summary>
+    bool PlayersKey(Key key)
+    {
+        if (!GameHotkeys.Bound(InputAction.TogglePlayers, key) || UiEditing || HostMenu.Connection is null) return false;
+
+        if (FaithfulScreens.OpenScreens is [.., Multiplayer.MultiplayerLayouts.PlayersScreen])
+        {
+            Players.Close();
+            return true;
+        }
+
+        if (TitleOpen || FaithfulScreens.HasModal) return false;
+
+        Players.Open();
+        return true;
     }
 
     /// <summary>
@@ -2081,7 +2133,8 @@ sealed partial class PlayerInterface
     /// </summary>
     bool EscapeClosesAll()
     {
-        bool shown = InventoryWindows.AnyInventoryWindowOpen() || new[] { "prospect", "overview", "stats" }.Any(FaithfulScreens.IsOpen);
+        bool shown = InventoryWindows.AnyInventoryWindowOpen()
+            || new[] { "prospect", "overview", "stats", ExchangeWindow.ScreenId }.Any(FaithfulScreens.IsOpen);
         bool held = FaithfulScreens.OpenScreens.Any(id => FaithfulScreens.IsModal(id) && id is not ("menu" or "new-game"));
         return shown && !held;
     }
@@ -2096,6 +2149,7 @@ sealed partial class PlayerInterface
     {
         FaithfulScreens.Close("trader");
         InventoryWindows.CloseInventoryWindows();
+        if (Exchange.IsOpen) Exchange.CloseWindow();
         foreach (string screen in new[] { "prospect", "overview", "stats" }) FaithfulScreens.Close(screen);
 
         if (!FaithfulScreens.IsOpen("title"))
@@ -2160,7 +2214,7 @@ sealed partial class PlayerInterface
         // change_squad (Tab by default): the squad bar shows the next squad with members (docs/game/ui-input.md section 6).
         if (GameHotkeys.Bound(InputAction.ChangeSquad, key) && !TitleOpen && !CharacterEditor.EditorOpen)
         {
-            Say(new ActiveSquadCommand(-1) { Tick = Session.World.Tick });
+            Say(new ActiveSquadCommand(-1) { Tick = Session.CommandTick });
             return true;
         }
         if (ReservedKeys.Contains(key)) return false;
@@ -2199,12 +2253,13 @@ sealed partial class PlayerInterface
     }
 
     /// <summary>
-    /// A typed character to the screens' edit box.
+    /// A typed character to the chat's message while typing, else the screens' edit box.
     /// </summary>
     public void UiText(char value)
     {
         UiInput++;
         if (!UiVisible) return;
+        if (Chat.Text(value)) return;
         if (NativeMeitouHud && (!ModalOpen || NativeFrontendDialogActive || (CharacterEditor.EditorOpen && HudComposer!.CapturesKeyboard))
             && HudComposer!.TextInput(value))
             return;
@@ -2217,6 +2272,7 @@ sealed partial class PlayerInterface
     public bool UiScroll(Vector2 p, float steps)
     {
         if (!UiVisible) return false;
+        if (Chat.Wheel(steps)) return true;
         var controls = ArrangeUi();
         UiInput++;
         bool overPopup = PopupOverlayAt(controls, p) is not null;
@@ -2253,9 +2309,9 @@ sealed partial class PlayerInterface
     public Action<string>? ClipboardWrite { get; set; }
 
     /// <summary>
-    /// An edit box has the keyboard: Ctrl+C and Ctrl+V are its, not the free camera's.
+    /// An edit box or the chat has the keyboard: the game's shortcuts wait, and Ctrl+C and Ctrl+V are its, not the free camera's.
     /// </summary>
-    public bool UiEditing => UiVisible && (FaithfulScreens.HasKeyboardFocus || (NativeMeitouHud && HudComposer!.CapturesKeyboard));
+    public bool UiEditing => UiVisible && (FaithfulScreens.HasKeyboardFocus || Chat.Typing || (NativeMeitouHud && HudComposer!.CapturesKeyboard));
 
     /// <summary>
     /// The edit command of a key (MyGUI's key table for Windows and Linux; Meitou uses Ctrl on every system): Ctrl+C / X / V / A / Z / Y, Ctrl+Insert
@@ -2316,17 +2372,105 @@ sealed partial class PlayerInterface
     internal const int SpeedButtons = 4;
 
     /// <summary>
+    /// The ink of a speed button's vote count: the layout's own caption colour of <c>lbPaused</c>, light on the count's dark chip.
+    /// </summary>
+    const string SpeedVoteInk = "0.871345 0.845139 0.810198";
+
+    /// <summary>
+    /// The dark chip under a speed button's vote count.
+    /// </summary>
+    static readonly Vector4 SpeedVoteChip = new(0.08f, 0.06f, 0.05f, 0.9f);
+
+    /// <summary>
+    /// The chip of the speed button an admin forces (<see cref="Ui.Hud.ClockVotes.ForcedButton"/>): a dark red.
+    /// </summary>
+    static readonly Vector4 SpeedForcedChip = new(0.45f, 0.08f, 0.06f, 0.95f);
+
+    /// <summary>
+    /// In a shared game, the speed buttons' tooltips name the admin who forces the clock, the players who ask for each, and tell an admin how to
+    /// force it (<see cref="Ui.Hud.ClockVotes.Tip"/>).
+    /// </summary>
+    void BindSpeedVoteTips(UiBindings b)
+    {
+        var clock = Session.CurrentSnapshot.Clock;
+        for (int i = 0; i < SpeedButtons; i++)
+        {
+            string? tip = Ui.Hud.ClockVotes.Tip(clock, Ui.Hud.ClockVotes.NamesAt(clock, i), MayForceSpeed);
+            if (tip is not null) b.Properties[$"TimeSpeedButton{i + 1}"] = UiTooltips.TextProperties(tip, "fixed");
+        }
+    }
+
+    /// <summary>
+    /// In a shared game, how many players ask for each speed button (<see cref="Ui.Hud.ClockVotes"/>), on a small chip in the button's top right
+    /// corner, as the Meitou HUD's speed plate counts them; the chip of the button an admin forces is red.
+    /// </summary>
+    void AddSpeedVoteCounts(List<UiControl> controls)
+    {
+        var clock = Session.CurrentSnapshot.Clock;
+        if (clock.Votes.Count == 0) return;
+
+        int forced = Ui.Hud.ClockVotes.ForcedButton(clock);
+        for (int i = 0; i < SpeedButtons; i++)
+        {
+            int count = Ui.Hud.ClockVotes.NamesAt(clock, i).Count;
+            if (count > 0 && FindControl(controls, $"TimeSpeedButton{i + 1}") is { } button) AddSpeedVoteCount(controls, button, count, i == forced);
+        }
+    }
+
+    /// <summary>
+    /// The chip with <paramref name="count"/> over <paramref name="button"/>'s top right corner, red when an admin <paramref name="forced"/> the
+    /// button; it takes no clicks.
+    /// </summary>
+    static void AddSpeedVoteCount(List<UiControl> controls, UiControl button, int count, bool forced)
+    {
+        var at = button.Bounds;
+        float size = MathF.Round(at.Height * 0.45f);
+        var chip = new UiRect(at.X + at.Width - size, at.Y, size, size);
+        string pixels = Math.Max(8, (int)MathF.Round(size * 0.8f)).ToString(CultureInfo.InvariantCulture);
+        var text = new Dictionary<string, string> { ["FontPixels"] = pixels, ["TextAlign"] = "Center", ["TextColour"] = SpeedVoteInk };
+
+        controls.Add(new(button.Name + "-votes-chip", "Widget", chip, "", "", "", true, new Dictionary<string, string>(),
+            forced ? SpeedForcedChip : SpeedVoteChip, Pickable: false, Clip: button.Clip));
+        controls.Add(new(button.Name + "-votes", "TextBox", chip, count.ToString(CultureInfo.InvariantCulture), "", "", true, text, Vector4.Zero,
+            Pickable: false, Clip: button.Clip));
+    }
+
+    /// <summary>
     /// A speed button: the clock's speed at that step (the pause button sets 0).
     /// </summary>
     void PressButton(int index)
     {
-        Session.Simulation.SetSpeed(ButtonSpeed(index));   // the pause button (0) never resumes; only the pause key does
+        if (ForceSpeedButton(index, InventoryWindows.PressShift)) return;
+
+        Session.RequestSpeed(ButtonSpeed(index));   // the pause button (0) never resumes; only the pause key does
     }
 
     /// <summary>
     /// The speed of speed button <paramref name="index"/>: 0 for the pause, else the clock's speed at that step.
     /// </summary>
-    double ButtonSpeed(int index) => index == 0 ? 0 : Session.Simulation.Speeds[index - 1];
+    internal double ButtonSpeed(int index) => index == 0 ? 0 : Session.Simulation.Speeds[index - 1];
+
+    /// <summary>
+    /// Whether this player is an admin (or host) on a multiplayer server.
+    /// </summary>
+    internal bool IsServerAdmin => Session is Host.Replica.ReplicaSession { MayCheat: true };
+
+    /// <summary>
+    /// Whether this player is an admin of a shared game, who forces the clock with Shift+click on a speed button.
+    /// </summary>
+    internal bool MayForceSpeed => IsServerAdmin;
+
+    /// <summary>
+    /// A <paramref name="shift"/> click on speed button <paramref name="index"/> by an admin of a shared game forces the clock to it, or takes the
+    /// force back when it is the forced one (<see cref="Host.Replica.ReplicaSession.RequestForcedSpeed"/>); true when it did.
+    /// </summary>
+    internal bool ForceSpeedButton(int index, bool shift)
+    {
+        if (!shift || Session is not Host.Replica.ReplicaSession { MayCheat: true } replica) return false;
+
+        replica.RequestForcedSpeed(ButtonSpeed(index));
+        return true;
+    }
 
     /// <summary>
     /// The lit speed button's action: the button whose speed is the clock's (none for a console speed off the steps); the pause button while the

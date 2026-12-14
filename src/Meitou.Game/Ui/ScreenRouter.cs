@@ -37,8 +37,13 @@ sealed class ScreenRouter(PlayerInterface player)
         if (e.Screen == "editor") player.CharacterEditor.EditorAction(e);
         else if (e.Screen == "file") player.CharacterEditor.Files.FileDialogAction(e);
         else if (e.Screen == FeedbackPanel.FeedbackScreen) player.FeedbackPanel.FeedbackFormAction(e);
+        else if (e.Screen == Multiplayer.MultiplayerLayouts.DialogScreen) player.MultiplayerDialog.Action(e);
+        else if (e.Screen == Multiplayer.MultiplayerLayouts.HostScreen) player.HostMenu.Action(e);
+        else if (e.Screen == Multiplayer.MultiplayerLayouts.PlayersScreen) player.Players.Action(e);
         else if (e.Screen == DebugCharactersLayout.Screen) player.CharactersWindow.Action(e);
         else if (e.Screen == DebugItemsLayout.Screen) player.ItemsWindow.Action(e);
+        else if (e.Screen == DebugSpawnLayout.Screen) player.SpawnWindow.Action(e);
+        else if (e.Screen == DebugResearchLayout.Screen) player.ResearchWindow.Action(e);
         else if (player.ModWindows.Action(e)) { }
         else if (e.Screen == Modding.LuaHudOverlay.ScreenId) player.LuaHudEvent?.Invoke(e);
         else if (player.Frontend.HandleFrontendAction(e)) player.UpdateMenuPause();
@@ -46,8 +51,10 @@ sealed class ScreenRouter(PlayerInterface player)
         else if (e.Screen == "stats" && e.Action.StartsWith("stat:", StringComparison.Ordinal)) player.StatsWindow.SelectedStat = e.Action[5..];
         else if (e.Screen == "build") player.Build.BuildAction(e);
         else if (e.Screen == "leveleditor") player.LevelEditorPanel.LevelEditorAction(e);
+        else if (e.Screen == Editor.LevelTransformWindow.Screen) player.LevelEditorPanel.Transform.Action(e);
         else if (e.Screen == "dialogue") player.DialogueWindow.DialogueAction(e);
         else if (e.Screen == TradeWindows.CharacterTradeScreen) player.TradeWindows.CharacterTradeAction(e);
+        else if (e.Screen == ExchangeWindow.ScreenId) player.Exchange.ScreenAction(e);
         else if (e.Screen == "prospect") player.Prospecting.ProspectScreenAction(e);
         else if (e.Screen == "tutorials") player.TutorialWindow.TutorialsWindowAction(e);
         else if (e.Screen == TownPanel.TownScreen) player.TownPanel.TownAction(e);
@@ -64,7 +71,7 @@ sealed class ScreenRouter(PlayerInterface player)
         else if (e.Screen == "loot" && e.Widget == "OpenBagButton") player.TradeWindows.LootBagOpen = !player.TradeWindows.LootBagOpen;
         else if (e.Screen == "loot" && e.Widget == "LimbsButton") player.InventoryWindows.ToggleLimbs(player.TradeWindows.LootBody());
         else if (e.Screen == "trader" && e.Widget == "ArrangeButton")
-            player.Say(new Simulation.Trading.ArrangeStock { Tick = player.Session.World.Tick });
+            player.Say(new Simulation.Trading.ArrangeStock { Tick = player.Session.CommandTick });
         else if (InventoryWindows.ScreenKind(e.Screen) is "inventory" or "bag")
         {
             if (e.Widget == "OpenBagButton") player.InventoryWindows.ToggleBag(player.InventoryWindows.WindowCharacter(e.Screen));
@@ -72,7 +79,7 @@ sealed class ScreenRouter(PlayerInterface player)
             else if (e.Widget == "ArrangeButton" && player.InventoryWindows.WindowCharacter(e.Screen) is { } lead)
             {
                 bool bag = InventoryWindows.ScreenKind(e.Screen) == "bag";
-                player.Say(new Simulation.Items.ArrangeInventory(lead.Id, bag) { Tick = player.Session.World.Tick });
+                player.Say(new Simulation.Items.ArrangeInventory(lead.Id, bag) { Tick = player.Session.CommandTick });
             }
         }
     }
@@ -107,6 +114,24 @@ sealed class ScreenRouter(PlayerInterface player)
             return b;
         }
 
+        if (id == Multiplayer.MultiplayerLayouts.DialogScreen)
+        {
+            player.MultiplayerDialog.Bind(b);
+            return b;
+        }
+
+        if (id == Multiplayer.MultiplayerLayouts.HostScreen)
+        {
+            player.HostMenu.Bind(b);
+            return b;
+        }
+
+        if (id == Multiplayer.MultiplayerLayouts.PlayersScreen)
+        {
+            player.Players.Bind(b);
+            return b;
+        }
+
         if (id == DebugCharactersLayout.Screen)
         {
             player.CharactersWindow.Bind(b);
@@ -116,6 +141,18 @@ sealed class ScreenRouter(PlayerInterface player)
         if (id == DebugItemsLayout.Screen)
         {
             player.ItemsWindow.Bind(b);
+            return b;
+        }
+
+        if (id == DebugSpawnLayout.Screen)
+        {
+            player.SpawnWindow.Bind(b);
+            return b;
+        }
+
+        if (id == DebugResearchLayout.Screen)
+        {
+            player.ResearchWindow.Bind(b);
             return b;
         }
 
@@ -155,11 +192,13 @@ sealed class ScreenRouter(PlayerInterface player)
         if (id == "trader") player.TradeWindows.BindTraderScreen(b);
         else if (id == "dialogue") player.DialogueWindow.BindDialogueScreen(b);
         else if (id == TradeWindows.CharacterTradeScreen) player.TradeWindows.BindCharacterTradeScreen(b);
+        else if (id == ExchangeWindow.ScreenId) player.Exchange.BindScreen(b);
         else if (id == "prospect") player.Prospecting.BindProspectScreen(b);
         else if (id == "tutorials") player.TutorialWindow.BindTutorialsWindow(b);
         else if (id == TownPanel.TownScreen) player.TownPanel.BindTownScreen(b);
         else if (id == "build") player.Build.BindBuildScreen(b);
         else if (id == "leveleditor") player.LevelEditorPanel.BindLevelEditorScreen(b);
+        else if (id == Editor.LevelTransformWindow.Screen) player.LevelEditorPanel.Transform.Bind(b);
         else if (ProductionWindows.IsMachineScreen(screen)) player.Production.BindMachineScreen(screen, b);
         else if (TradeWindows.IsLootScreen(id)) player.TradeWindows.BindLootScreen(id, b);
         else if (id is "inventory" or "stats" or "bag" or "limbs") BindCharacterWindow(id, b, layout, lead, pinned);
@@ -244,6 +283,8 @@ sealed class ScreenRouter(PlayerInterface player)
         foreach (var tab in layout.Widgets.Where(w => w.Type == "TabItem"))
             b.Properties[tab.Name] = new Dictionary<string, string> { ["Visible"] = "true" };
         player.FactionWindow.BindFactionTab(b);
+        player.FactionWindow.ClanTab.Bind(b);
+        player.FactionWindow.MarketTab.Bind(b);
         if (shown >= 0 && shown < tabs.Length && tabs[shown].Name == "MessagesTab") player.DialogueLog.Bind(b);
         player.SquadWindows.BindSquadsTab(b);
         player.Production.BindResearchTab(b);
@@ -293,6 +334,12 @@ sealed class ScreenRouter(PlayerInterface player)
             return;
         }
 
+        if (id == DebugSpawnLayout.Screen)
+        {
+            player.SpawnWindow.AddContent(controls);
+            return;
+        }
+
         player.ModWindowSlots.AddContent(id, controls);
         if (AddFrontendContent(id, controls) || AddFeatureContent(id, controls)) return;
 
@@ -306,6 +353,8 @@ sealed class ScreenRouter(PlayerInterface player)
             player.SquadWindows.Ai.AddAiContent(controls);
             player.SquadWindows.AddSquadsContent(controls);
             player.FactionWindow.AddFactionContent(controls);
+            player.FactionWindow.ClanTab.AddContent(controls);
+            player.FactionWindow.MarketTab.AddContent(controls);
         }
 
         if (id == "trader")
@@ -395,6 +444,12 @@ sealed class ScreenRouter(PlayerInterface player)
             return true;
         }
 
+        if (id == ExchangeWindow.ScreenId)
+        {
+            player.Exchange.AddScreenContent(controls);
+            return true;
+        }
+
         if (id == "prospect")
         {
             player.Prospecting.AddProspectContent(controls);
@@ -460,11 +515,11 @@ sealed class ScreenRouter(PlayerInterface player)
 
             // The name carries the character: the loot window's cells would otherwise take over the same names' tooltips in the player's window.
             string name = $"inventory-item-{lead.Id}-{item.Index}";
-            var tip = TooltipRuntime.ItemTip.Of(item, player.TradeWindows.SellTip(lead.Id, item.Index), player.WorldMap.MapItemCaption(item.Record))
+            var tip = TooltipRuntime.ItemTip.Of(item, player.TradeWindows.SellTip(lead.Id, item.Index))
                 with { Owner = Simulation.Items.ItemOwner.Of(lead.Id), Index = item.Index };
             var clip = slot.Bounds.Intersect(slot.Clip ?? slot.Bounds);
             player.ItemCells.AddItemCell(controls, name, area, item.Record, item.Material, item.Name, item.Quantity, tip, "InventoryItem",
-                item.Index, clip, charge: item.Charge, colour: item.Colour, rotated: item.Rotated);
+                item.Index, clip, charge: item.Charge, colour: item.Colour, rotated: item.Rotated, playerFaction: lead.IsPlayer);
         }
     }
 

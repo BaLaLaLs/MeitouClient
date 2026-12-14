@@ -1,8 +1,8 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Numerics;
 using Meitou.Data;
 using Meitou.Data.Ui;
+using Meitou.Game.Host;
 using Meitou.Game.Ui;
 using Meitou.Simulation;
 using Meitou.Simulation.Items;
@@ -43,11 +43,6 @@ sealed class DebugItemsWindow(PlayerInterface player)
     /// How many units a press with Shift held makes.
     /// </summary>
     const int ShiftQuantity = 5;
-
-    /// <summary>
-    /// The room the window leaves between itself and the squad bar, and above itself, in layout pixels.
-    /// </summary>
-    const float Gap = 12, TopMargin = 24;
 
     /// <summary>
     /// The least height the window keeps in layout pixels when the squad bar leaves less room.
@@ -151,14 +146,9 @@ sealed class DebugItemsWindow(PlayerInterface player)
     QualityTier _tier = QualityTier.Any;
 
     /// <summary>
-    /// The search box's text as last typed, and the text the stock was last made for.
+    /// The search box's text; the stock is made for its settled text.
     /// </summary>
-    string _typed = "", _query = "";
-
-    /// <summary>
-    /// When the search box was last typed in (a <see cref="Stopwatch"/> timestamp).
-    /// </summary>
-    long _typedAt;
+    readonly DebouncedText _search = new(SearchDelay);
 
     /// <summary>
     /// The stock: the cells shown, by their number.
@@ -208,7 +198,7 @@ sealed class DebugItemsWindow(PlayerInterface player)
     /// <summary>
     /// The search is on: its text is long enough, so the lists give way to its results.
     /// </summary>
-    bool Searching => _query.Length >= SearchMinLength;
+    bool Searching => _search.Settled.Length >= SearchMinLength;
 
     /// <summary>
     /// The game data's population (items and records); null before a world is loaded.
@@ -232,7 +222,8 @@ sealed class DebugItemsWindow(PlayerInterface player)
         var screens = player.FaithfulScreens;
         if (!screens.IsRegistered(DebugItemsLayout.Screen)) screens.Register(DebugItemsLayout.Screen, DebugItemsLayout.Build());
 
-        (_group, _sub, _item, _typed, _query, _dragCell, _tier) = (null, null, null, "", "", -1, QualityTier.Any);
+        (_group, _sub, _item, _dragCell, _tier) = (null, null, null, -1, QualityTier.Any);
+        _search.Clear();
         _listed = [];
         screens.SetText(DebugItemsLayout.Screen, DebugItemsLayout.SearchBox, "");
         screens.ClearSelection(DebugItemsLayout.Screen, DebugItemsLayout.CategoriesList);
@@ -248,18 +239,8 @@ sealed class DebugItemsWindow(PlayerInterface player)
     /// The window's size and corner: as wide as the layout says (less on a small screen), as tall as it says or as the room above the squad bar
     /// leaves, centred across the screen with its bottom edge a gap above the bar.
     /// </summary>
-    void Place()
-    {
-        float scale = player.UiScale;
-        var squads = player.ArrangeUi().FirstOrDefault(c => c.Name == "SquadPanel");
-        float floor = squads is null ? player.Height : squads.Bounds.Y;
-        float width = Math.Min(DebugItemsLayout.WindowWidth * scale, player.Width - 24);
-        float room = floor - (Gap + TopMargin) * scale;
-        float height = Math.Max(MinHeight * scale, Math.Min(DebugItemsLayout.WindowHeight * scale, room));
-
-        _size = new(width, height);
-        _origin = new((player.Width - width) / 2, Math.Max(TopMargin * scale, floor - Gap * scale - height));
-    }
+    void Place() =>
+        (_origin, _size) = DebugWindowParts.AboveSquadBar(player, DebugItemsLayout.WindowWidth, DebugItemsLayout.WindowHeight, MinHeight);
 
     /// <summary>
     /// Every frame before the interface is arranged: drops a drag of a closed window, and runs the search once its box has been quiet for
@@ -273,11 +254,7 @@ sealed class DebugItemsWindow(PlayerInterface player)
             return;
         }
 
-        if (_typed != _query && Stopwatch.GetElapsedTime(_typedAt).TotalSeconds >= SearchDelay)
-        {
-            _query = _typed.Trim();
-            Rebuild();
-        }
+        if (_search.Settle()) Rebuild();
     }
 
     #endregion
@@ -295,7 +272,7 @@ sealed class DebugItemsWindow(PlayerInterface player)
 
         if (Searching)
         {
-            AddEntries(data, _catalog.Matching(data.Db, _query), SearchLimit);
+            AddEntries(data, _catalog.Matching(data.Db, _search.Settled), SearchLimit);
             return;
         }
 
@@ -647,7 +624,7 @@ sealed class DebugItemsWindow(PlayerInterface player)
         switch (e.Widget, e.Action)
         {
             case (DebugItemsLayout.SearchBox, "text"):
-                (_typed, _typedAt) = (e.Text, Stopwatch.GetTimestamp());
+                _search.Type(e.Text);
                 break;
             case (DebugItemsLayout.ClearButton, DebugItemsLayout.ClearAction):
                 ClearSearch();
@@ -670,7 +647,7 @@ sealed class DebugItemsWindow(PlayerInterface player)
     void ClearSearch()
     {
         player.FaithfulScreens.SetText(DebugItemsLayout.Screen, DebugItemsLayout.SearchBox, "");
-        (_typed, _query) = ("", "");
+        _search.Clear();
         Rebuild();
     }
 
@@ -766,7 +743,7 @@ sealed class DebugItemsWindow(PlayerInterface player)
         var actor = player.InventoryWindows.InventoryOwner()?.Id ?? CharacterId.None;
         var hold = new DebugHoldItem(actor, cell.Entry.Id, quantity, cell.Quality?.Quality ?? 0)
         {
-            Tick = player.Session.World.Tick,
+            Tick = player.Session.CommandTick,
             Exact = cell.Quality?.Exact,
         };
         var view = HeldItemView.Of(new HeldItem { Item = item, From = ItemOwner.Nowhere, Section = "" }) with { Quantity = quantity };
@@ -813,9 +790,10 @@ sealed class DebugItemsWindow(PlayerInterface player)
 
         if (player.OverHud(p)) return;
 
+        // The world in hand gives the ground's exact height; a server's client has none and takes the camera's target, which rests on the ground.
         var target = player.Session.Camera.Current.Target;
-        var world = player.Session.World;
-        PlaceOnGround(cell, new Vector3(target.X, world.Walkability.GroundHeight(target.X, target.Z, target.Y), target.Z), quantity);
+        float ground = player.Session is WorldSession local ? local.World.Walkability.GroundHeight(target.X, target.Z, target.Y) : target.Y;
+        PlaceOnGround(cell, new Vector3(target.X, ground, target.Z), quantity);
     }
 
     /// <summary>
@@ -823,14 +801,13 @@ sealed class DebugItemsWindow(PlayerInterface player)
     /// </summary>
     void Give(StockCell cell, CharacterId to, int quantity)
     {
-        var world = player.Session.World;
         for (int i = 0; i < quantity; i++)
         {
-            var give = new DebugGiveItem(to, cell.Entry.Id, 1, cell.Quality?.Quality ?? 0) { Tick = world.Tick, Exact = cell.Quality?.Exact };
-            world.Commands.Enqueue(give);
+            var give = new DebugGiveItem(to, cell.Entry.Id, 1, cell.Quality?.Quality ?? 0) { Tick = player.Session.CommandTick, Exact = cell.Quality?.Exact };
+            player.Session.Enqueue(give);
         }
 
-        ApplyWhilePaused();
+        DebugWindowParts.ApplyWhilePaused(player.Session);
     }
 
     /// <summary>
@@ -838,28 +815,19 @@ sealed class DebugItemsWindow(PlayerInterface player)
     /// </summary>
     void PlaceOnGround(StockCell cell, Vector3 at, int quantity)
     {
-        var world = player.Session.World;
         for (int i = 0; i < quantity; i++)
         {
             float turn = i * MathF.Tau / quantity;
             var spot = i == 0 ? at : at + new Vector3(MathF.Cos(turn), 0, MathF.Sin(turn)) * 0.6f;
-            world.Commands.Enqueue(new DebugPlaceItem(cell.Entry.Id, 1, spot, 0)
+            player.Session.Enqueue(new DebugPlaceItem(cell.Entry.Id, 1, spot, 0)
             {
-                Tick = world.Tick,
+                Tick = player.Session.CommandTick,
                 Quality = cell.Quality?.Quality,
                 Exact = cell.Quality?.Exact,
             });
         }
 
-        ApplyWhilePaused();
-    }
-
-    /// <summary>
-    /// Runs one simulation tick while the game is paused, so the command just queued takes effect at once.
-    /// </summary>
-    void ApplyWhilePaused()
-    {
-        if (player.Session.Simulation.IsPaused) player.Session.Step(1);
+        DebugWindowParts.ApplyWhilePaused(player.Session);
     }
 
     #endregion

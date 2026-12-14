@@ -31,7 +31,7 @@ relations: [factions](factions-squads-towns.md). Simulation senses/leash remain 
   town (`+0x138`) and the target's has one; else the ray decides when the target is the player's, the looker is with the player
   (`FUN_140856bc0`), or the target is in a state (`FUN_1405c8aa0` != 0), sneaking (`FUN_1406643d0`), on screen (`+0x1a9`) or has `+0x320`, its
   `+0x1a0` object's `+0x100` > 0 or `+0xe8` set; otherwise seen without it. It has no floor test: floors and walls block only through the ray.
-  Meitou (`SightRay.Applies`) casts it for the player's side, a sneaker and a target on screen (`MedicalClock.OnScreen`), not for the other
+  Meitou (`SightRay.Applies`) casts it for the player's side, a sneaker and a target in view (`MedicalClock.InView`), not for the other
   states: without the on-screen case a guard on a roof (on top) saw an escaped prisoner shut in a house on screen and came for it (#1262's
   save, headless probe with the report's camera: the ray from the roof meets building collision).
   A looker whose turret hand (Character `+0x258`, type `+0x260` not 0xb) names a turret casts it from in front of itself (**Verified**, disassembly
@@ -153,10 +153,9 @@ State on the character's status object (Character `+0x1a0`): level `+0x100`, uni
   faction replacing the hat's; uniform legs (6) of that faction +0.2. The faction (`+0x108`) is the last uniform piece's. No body armour, no legs, a body of another uniform than the
   hat (or none) or legs of another uniform: the level x 0.1. So a full set is 1.0, hat and body 0.8.
 - **Works** (`FUN_1407c0520`, **Verified**): level > 0.6 and cooldown <= 0; then the sense tags take the uniform faction for the character's ([sense tags](#sense-tags-who-is-an-enemy)).
-- **Seeing through** (`SensoryData::disguiseMods` `FUN_140856f00`, **Observed**; literals **Verified**): per looker and frame, nothing when the looker is asleep, the target is
-  farther than 400, or two flags (looker slot `0x248`, target `+0x3d4`) or target `+0x2f8` = 2 are set. A working disguise starts the check with m = level and
-  b = 5 (two other branches: an escaped / ex-slave with m = 1 - looks-like-slave and b = 1, and an undisguised character the looker's faction has crimes on with m = 1, b = 5;
-  [economy](economy.md) 11.8); a partial or blown disguise matches none and gets nothing (**Verified**). Then x 0.5 when the looker's squad has a grudge on it (long tag & 0x2b0, mark 2), x 0.6 when the uniform is the looker's faction's (mark 0), x 0.5
+- **Seeing through** (`SensoryData::disguiseMods` `FUN_140856f00`, **Verified** by 1.0.68 disassembly): per looker and frame, nothing when the looker is an animal or in combat mode (`Character::isInCombatMode(1, 1)`), the target is carried (`+0x3d4`), imprisoned (`+0x2f8` = 2), or farther than 400. A working disguise starts the check with m = level and
+  b = 5; two further branches overwrite (m, b) when they hold: an escaped or ex-slave (**Verified** `0x14085710d..0x1408571b5`: looker's faction non-player and not `anti slavery`, `StateBroadcastData::isHiddenIdentitySlave` `0x140851a60` with non-null owner `+0xe0`, `slavestate > 1`, `looks-like-slave > 0`, and either state 3 with `Dialogue::hasDialogueEvent(40)` while the looker stands in a friendly non-player real town, or state 2 with `Dialogue::hasDialogueEvent(36)`) with m = 1 - looks-like-slave and b = 1, and an undisguised character (`+0x100 <= 0`) the looker's faction has crimes on with m = 1, b = 5
+  ([economy](economy.md) 11.8); a partial or blown disguise matches none of the three and gets nothing (**Verified**). Then x 0.5 when the looker's squad has a grudge on it (long tag & 0x2b0, mark 2), x 0.6 when the uniform is the looker's faction's (mark 0), x 0.5
   when the looker's faction owns it as a slave (mark 1), x 0.75 inside the walls of a town that is not public, x 2 unless the looker stands in a town (no nest) of a real faction other
   than the player's that it is not hostile to; k = lerp(stealth, 1, 2) x m x those (stealth = the raw stat / 100). a = 40 k + b feeds the spot meter of [spotting a sneaker](#spotting-a-sneaker)
   (`FUN_140856cb0` with a and 4a: T = lerp(v, 5a, a) x lerp(f, 4, 1)), the same per-looker map. Once it is full (or the cooldown already runs), and the looker is awake, not
@@ -168,8 +167,8 @@ State on the character's status object (Character `+0x1a0`): level `+0x100`, uni
 - Not traced: `sellingUniformDetectionCheck` (selling a uniform, `CRIME_UNIFORM_THEFT`), the dialogue gates of "regards as enemy".
 
 Meitou (`ArrestSystem.Disguise.cs`, every spot sweep): the level and faction from the worn head, armour and legs; lookers are awake NPCs not of the player's faction within 400 that see
-the character (`SightMap.Sees`), with their own meter per pair (not shared with the sneak meters, engine choice), the looker's alertness as above; the town tests read the town the point stands in
-(engine reading of the status object's hysteresis), inside the walls by the gate regions. The slave and bounty branches stay the arrest system's (any uniform piece hides the bounty
+the character (`CrimeSystem.SuspectView`), with their own meter per pair (not shared with the sneak meters, engine choice), the looker's alertness as above; runs both the working-disguise branch and the escaped/ex-slave branch (`HiddenSlaveLevel`, `SpotsHiddenSlave`, overwriting m and b over a working disguise as in `FUN_140856f00`); the town tests read the town the point stands in
+(engine reading of the status object's hysteresis), inside the walls by the gate regions. The bounty branch stays in `ArrestSystem.Spot` (any uniform piece hides the bounty
 from its spotting); `AggroSystem` and the arrest spotting take `ArrestSystem.SeenFaction`.
 
 ## Hearing
@@ -187,7 +186,7 @@ the forced sense `FUN_140858f40` with its alarm flag: the perceive-and-tag `FUN_
 a melee victim `FUN_140999f00` and a bolt's victim `FUN_140999d50` (also `FUN_14034cd80`, `FUN_14034ffa0`, `FUN_1403552d0` and the case 0x21 of `FUN_140680560`; the dialogue attack effects 6 / 0x37 / 0x39 pass flag 0, **Verified**); counted down in `FUN_1408593d0`, **Verified**). In combat mode in the same place and on
 the same floor any chance > 0 is a sure hearing; else a roll. A heard listener with `+0xb4` 1 drops it on a coin flip and, for a sneaking player target, says event 47
 ALMOST_WOKE_UP. Sneaking or crawling targets get stealth XP ([character-stats](character-stats.md)). Meitou (`AggroSystem.Hears`, one test for the
-attack-on-sight look and the chaser's look): the player pair (player faction only: `FUN_140856bc0`'s owner path for slaves and pets is not modelled), the moving or combat-mode
+attack-on-sight look and the chaser's look): the with-player pair (`PlayerRoster.WithWhom`, `FUN_140856bc0`: a human faction or a squad running an AI contract whose mission employer is of it), the moving or combat-mode
 gate (a fighter standing still makes noise 350 f), the interior, floor, door and sure-hearing rules, the awake halving and the sleeper's coin flip with event 47 (asleep =
 `CarrySystem.Asleep`, in a bed or resting with the sleep behaviour; 1 and 2 are not told apart), the cooldown (2 s of simulated time, game speed not applied; per-listener
 list `AggroSystem.Slot.Heard`) and the alarm doubling (set through `AggroSystem.Alarm` by DA_MASSIVE_ALARM, a landed melee blow or bolt (the victim's forced sense), the stealth KO and the kidnap; the AI perceive-and-tag tasks `FUN_14034ffa0` / `FUN_1403552d0` and a dropped carried body `FUN_1405ce1e0` are not wired); the sneaking base is 0.05 for an awake listener, 0.1 for a sleeper (`Orders.SneakHearChance`).

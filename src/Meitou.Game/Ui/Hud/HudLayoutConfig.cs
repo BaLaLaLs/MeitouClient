@@ -193,6 +193,11 @@ public sealed class HudLayoutConfig
     public const string BuildActionsId = "build-actions";
 
     /// <summary>
+    /// Multiplayer chat panel dock ID.
+    /// </summary>
+    public const string ChatId = "chat";
+
+    /// <summary>
     /// Share code prefix (<c>MH1:</c> + deflated JSON base64).
     /// </summary>
     public const string SharePrefix = "MH1:";
@@ -250,6 +255,40 @@ public sealed class HudLayoutConfig
     }
 
     /// <summary>
+    /// Ensures the preset name is non-empty, the dock map is non-null and case-insensitive, and every placement is clamped to valid ranges.
+    /// </summary>
+    public void Normalize()
+    {
+        if (string.IsNullOrWhiteSpace(Preset)) Preset = "Default";
+
+        if (Docks is null)
+        {
+            Docks = new(StringComparer.OrdinalIgnoreCase);
+            return;
+        }
+
+        if (!ReferenceEquals(Docks.Comparer, StringComparer.OrdinalIgnoreCase))
+        {
+            var normalized = new Dictionary<string, HudDockPlacement>(Docks.Count, StringComparer.OrdinalIgnoreCase);
+            foreach (var (id, placement) in Docks)
+            {
+                if (string.IsNullOrWhiteSpace(id) || placement is null) continue;
+                placement.Normalize();
+                normalized[id] = placement;
+            }
+
+            Docks = normalized;
+            return;
+        }
+
+        foreach (var (id, placement) in Docks.ToList())
+        {
+            if (string.IsNullOrWhiteSpace(id) || placement is null) Docks.Remove(id);
+            else placement.Normalize();
+        }
+    }
+
+    /// <summary>
     /// Creates a deep copy of this layout configuration.
     /// </summary>
     public HudLayoutConfig Clone()
@@ -278,6 +317,7 @@ public sealed class HudLayoutConfig
             Docks[BuildSelectorId] = new() { Anchor = HudAnchor.BottomLeft, OffsetX = 12f, OffsetY = -12f, Scale = 0.90f };
             Docks[BuildDetailsId] = new() { Anchor = HudAnchor.BottomLeft, OffsetX = 498f, OffsetY = -12f, Scale = 0.90f };
             Docks[BuildActionsId] = new() { Anchor = HudAnchor.BottomRight, OffsetX = -12f, OffsetY = -12f, Scale = 0.90f };
+            Docks[ChatId] = new() { Anchor = HudAnchor.TopLeft, OffsetX = 12f, OffsetY = 12f, Scale = 0.88f };
             return;
         }
 
@@ -292,6 +332,7 @@ public sealed class HudLayoutConfig
             Docks[BuildSelectorId] = new() { Anchor = HudAnchor.BottomLeft, OffsetX = 240f, OffsetY = -14f, Scale = 1f };
             Docks[BuildDetailsId] = new() { Anchor = HudAnchor.BottomLeft, OffsetX = 780f, OffsetY = -14f, Scale = 1f };
             Docks[BuildActionsId] = new() { Anchor = HudAnchor.BottomRight, OffsetX = -240f, OffsetY = -14f, Scale = 1f };
+            Docks[ChatId] = new() { Anchor = HudAnchor.TopLeft, OffsetX = 240f, OffsetY = 16f, Scale = 1f };
             return;
         }
 
@@ -305,6 +346,7 @@ public sealed class HudLayoutConfig
         Docks[BuildSelectorId] = DefaultPlacementFor(BuildSelectorId);
         Docks[BuildDetailsId] = DefaultPlacementFor(BuildDetailsId);
         Docks[BuildActionsId] = DefaultPlacementFor(BuildActionsId);
+        Docks[ChatId] = DefaultPlacementFor(ChatId);
     }
 
     /// <summary>
@@ -321,6 +363,7 @@ public sealed class HudLayoutConfig
         BuildSelectorId => new() { Anchor = HudAnchor.BottomLeft, OffsetX = 14f, OffsetY = -14f, Scale = 1f },
         BuildDetailsId => new() { Anchor = HudAnchor.BottomLeft, OffsetX = 554f, OffsetY = -14f, Scale = 1f },
         BuildActionsId => new() { Anchor = HudAnchor.BottomRight, OffsetX = -14f, OffsetY = -14f, Scale = 1f },
+        ChatId => new() { Anchor = HudAnchor.TopLeft, OffsetX = 16f, OffsetY = 16f, Scale = 1f },
         _ => new() { Anchor = HudAnchor.TopRight, OffsetX = -16f, OffsetY = 64f, Scale = 1f },
     };
 
@@ -363,7 +406,7 @@ public sealed class HudLayoutConfig
 
             var parsed = JsonSerializer.Deserialize<HudLayoutConfig>(dst.ToArray(), CompactJson);
             if (parsed is null) return null;
-            foreach (var d in parsed.Docks.Values) d.Normalize();
+            parsed.Normalize();
             return parsed;
         }
         catch (Exception)
@@ -399,7 +442,7 @@ public sealed class HudLayoutConfig
             {
                 var parsed = JsonSerializer.Deserialize<HudLayoutConfig>(File.ReadAllText(path), FileJson);
                 if (parsed is null) continue;
-                foreach (var d in parsed.Docks.Values) d.Normalize();
+                parsed.Normalize();
                 string name = string.IsNullOrWhiteSpace(parsed.Preset) ? Path.GetFileNameWithoutExtension(path) : parsed.Preset;
                 list.Add((name, parsed));
             }

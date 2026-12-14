@@ -131,9 +131,10 @@ public sealed class SightMap
     /// </summary>
     readonly record struct Lamp(WorldLight Light, int Room, int Floor, bool AllDay, bool Clocked, string? Site = null);
     /// <summary>
-    /// A player building's room (-1: it has none), the record it was made for (an upgrade makes it anew) and whether it is in the cells now.
+    /// A player building's room (-1: it has none), the record and transform it was made for (an upgrade or move makes it anew) and whether it is
+    /// in the cells now.
     /// </summary>
-    readonly record struct SiteRoom(int Room, string Record, bool Live);
+    readonly record struct SiteRoom(int Room, string Record, Vector3 Position, Quaternion Rotation, bool Live);
 
     /// <summary>
     /// The keys of the buildings added.
@@ -277,16 +278,25 @@ public sealed class SightMap
     }
 
     /// <summary>
+    /// Permanently removes a registered building's room and lamps (for example a level-editor clear or move) so a later placement of the same key
+    /// registers anew.
+    /// </summary>
+    public void Forget(string building)
+    {
+        Remove(building);
+        _added.Remove(building);
+        _hidden.Remove(building);
+        _entries.Remove(building);
+    }
+
+    /// <summary>
     /// A registered building laid out afresh (a town override's residents, <see cref="PopulationData.Relay"/>): its old room and lamps go and its new
     /// ones come, unless it is a ruin.
     /// </summary>
     public void Relay(ISightSource source, TownBuilding building)
     {
         if (!_added.Contains(building.Key)) return;
-        Remove(building.Key);
-        _added.Remove(building.Key);
-        _hidden.Remove(building.Key);
-        _entries.Remove(building.Key);
+        Forget(building.Key);
         Add(source, building);
     }
 
@@ -442,13 +452,11 @@ public sealed class SightMap
         var at = prev[s].Position;
         if (c?.InWhat is { } held && world.Fixtures.Find(held) is { } fixture)
         {
+            // In a bed or cage: in its building, on its floor (docs/formats/collision.md "Floor number").
             _place[s] = _roomOf.GetValueOrDefault(fixture.Building, -1);
             _onTop[s] = false;
-            if (_place[s] != was)
-            {
-                _floorOf[s] = UnsetFloor;
-                _probed[s] = default;
-            }
+            _floorOf[s] = FloorOfFixture(fixture);
+            if (_place[s] != was) _probed[s] = default;
         }
         else if (RoomAt(at) is var r and >= 0)
         {
@@ -747,7 +755,7 @@ public sealed class SightMap
     void ShowSiteRoom(Construction.BuildSite site)
     {
         bool known = _siteRooms.TryGetValue(site.Id, out var had);
-        if (known && had.Record == site.Record)
+        if (known && had.Record == site.Record && had.Position == site.Position && had.Rotation == site.Rotation)
         {
             if (!had.Live && had.Room >= 0) SiteRoomCells(site.Id, had, live: true);
             return;
@@ -757,11 +765,20 @@ public sealed class SightMap
         int room = -1;
         if (_source!.SiteRoom(site) is { } volume)
         {
-            room = _rooms.Count;
-            _rooms.Add(new Room(site.Id, volume, _source.EnforcesCeiling(site.Record)));
+            var next = new Room(site.Id, volume, _source.EnforcesCeiling(site.Record));
+            if (known && had.Room >= 0)
+            {
+                room = had.Room;
+                _rooms[room] = next;
+            }
+            else
+            {
+                room = _rooms.Count;
+                _rooms.Add(next);
+            }
         }
 
-        _siteRooms[site.Id] = new SiteRoom(room, site.Record, false);
+        _siteRooms[site.Id] = new SiteRoom(room, site.Record, site.Position, site.Rotation, false);
         if (room >= 0) SiteRoomCells(site.Id, _siteRooms[site.Id], live: true);
     }
 
@@ -855,6 +872,14 @@ public sealed class SightMap
     /// with no slot): its floor there, on top of the building too; 0 outdoors.
     /// </summary>
     public int FloorAt(Vector3 at) => RoomAt(at) is var room and >= 0 ? _rooms[room].Volume.FloorAt(at) : 0;
+
+    /// <summary>
+    /// The floor of a bed's, cage's or other fixture's object in its building (its <c>getFloor</c>): the floor it stores there
+    /// (<see cref="Locks.Fixture.Floor"/>), else the one at its position (<see cref="FloorAt(string, Vector3)"/>). The one way to ask a fixture's
+    /// floor; never work it out from its position by hand.
+    /// </summary>
+    public int FloorOfFixture(Locks.Fixture fixture) =>
+        fixture.Floor is { } stored && stored.Building == fixture.Building ? stored.Floor : FloorAt(fixture.Building, fixture.Position);
 
     /// <summary>
     /// The floor of <paramref name="building"/> at <paramref name="at"/> (an object's <c>getFloor</c>); 0 for a building the map does not hold.

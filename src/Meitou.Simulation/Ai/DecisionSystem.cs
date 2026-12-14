@@ -56,6 +56,17 @@ public readonly record struct DecisionCheck(bool Can, bool Running = false, stri
     /// It cannot run, for <paramref name="why"/> (null: nothing to show).
     /// </summary>
     public static DecisionCheck No(string? why) => new(false, false, why);
+
+    /// <summary>
+    /// A job that cannot run although the character would take it up: the cause the job queue shows (<see cref="Production.JobStuck"/>; none for
+    /// every other answer). Set by the engine's job contributors only.
+    /// </summary>
+    internal Production.JobStuck Stuck { get; init; }
+
+    /// <summary>
+    /// A job that cannot run for <paramref name="why"/> (the trace's text), stuck on <paramref name="stuck"/>.
+    /// </summary>
+    internal static DecisionCheck Blocked(string why, Production.JobStuck stuck) => new(false, false, why) { Stuck = stuck };
 }
 
 /// <summary>
@@ -126,7 +137,8 @@ public interface IJobSource
     /// <summary>
     /// Whether job <paramref name="k"/> of the character's list can run now (a read of the world: the original's desire x finder above 0);
     /// <see cref="DecisionCheck.Runs"/> when the character's task is that job's already. Called serially, in slot order, at most once per character
-    /// per tick before that tick's choice, and again right before <see cref="Start"/>.
+    /// per tick before that tick's choice, and again right before <see cref="Start"/>; also from a code mod's serial step through
+    /// <see cref="DecisionSystem.JobCheck"/>, so it must stay a read.
     /// </summary>
     DecisionCheck CanRun(World world, int slot, int k);
 
@@ -200,13 +212,18 @@ public sealed class DecisionSystem
     SourceSteps _steps;
 
     /// <summary>
+    /// The full job pass (step 5), which <see cref="JobCheck"/> asks.
+    /// </summary>
+    readonly JobSource _jobPass;
+
+    /// <summary>
     /// Makes the host with its own sources: the order queue, the urgent jobs, the jobs and the default task 14 Idleness.
     /// </summary>
     public DecisionSystem()
     {
         Register(new OrderSource());
         Register(new JobSource(this, urgent: true));
-        Register(new JobSource(this, urgent: false));
+        Register(_jobPass = new JobSource(this, urgent: false));
         Register(new Idleness());
     }
 
@@ -227,6 +244,20 @@ public sealed class DecisionSystem
     /// Whether the chooser is off for the character (<see cref="Ai.OrderStep.Down"/>). A pure read.
     /// </summary>
     internal static bool Down(CharacterCold cold) => Ai.OrderStep.Down(cold);
+
+    /// <summary>
+    /// Whether job <paramref name="k"/> of the character's list would run now (engine API for code mods: a medic with a patient to treat, a rescuer with
+    /// a body to carry), as the full job pass asks it: the jobs switch, the repertoire, the list tests, the type's contributors in order and the
+    /// desire filters. <see cref="DecisionCheck.Runs"/> when the character's task is that job's already. It asks the contributors'
+    /// <see cref="IJobSource.CanRun"/>, so serial phases only; it starts nothing and records no stuck cause or trace.
+    /// </summary>
+    public DecisionCheck JobCheck(World world, int slot, int k)
+    {
+        if (world.Characters.Cold(slot) is not { } cold || (uint)k >= (uint)cold.Jobs.Count) return DecisionCheck.No("no such job");
+
+        bool on = (cold.Orders & CharacterOrders.Jobs) != 0;
+        return _jobPass.Check(world, slot, cold, k, on, primaryUrgent: false, out _);
+    }
 
     /// <summary>
     /// Whether an NPC's order holds it now (<see cref="Ai.OrderStep.Ordered"/>). Any phase: it reads only the character's own state.
@@ -982,6 +1013,11 @@ public sealed class DecisionSystem
         IJobSource? _pickedSource;
 
         /// <summary>
+        /// The full pass's walk under way: each job's stuck cause, down to the one it picks (<see cref="CharacterCold.StuckJobs"/>). Serial look only.
+        /// </summary>
+        readonly List<Production.JobStuck> _walked = [];
+
+        /// <summary>
         /// The trace name ("Urgent jobs" or "Jobs").
         /// </summary>
         public string Name => urgent ? "Urgent jobs" : "Jobs";
@@ -1006,11 +1042,13 @@ public sealed class DecisionSystem
             if (!urgent && !owner._asked && OnTrip(world, slot, cold) is { } trip) return trip;
 
             bool on = (cold.Orders & CharacterOrders.Jobs) != 0;
+            _walked.Clear();
             for (int k = 0; k < cold.Jobs.Count; k++)
             {
                 var type = cold.Jobs[k].Type;
                 var primary = owner._jobs.GetValueOrDefault(type);
                 var extras = owner._extraJobs.GetValueOrDefault(type);
+                if (!urgent) _walked.Add(default);
                 if (primary is null && extras is null) continue;
 
                 bool primaryUrgent = false;
@@ -1020,31 +1058,60 @@ public sealed class DecisionSystem
                     if (!primaryUrgent && !AnyUrgent(extras, world, slot, k)) continue;
                 }
 
-                DecisionCheck check;
-                IJobSource? winner = null;
-                if (!on && !Production.PermaJobs.IgnoresSwitch(world, type)) check = DecisionCheck.No("jobs switch off");
-                else if (!TaskStart.Eligible(world, cold, type)) check = DecisionCheck.No("not in its repertoire");
-                else if (ListTests.JobSkipped(world, slot, cold.Jobs[k], out var why)) check = DecisionCheck.No(why);
-                else check = AskContributors(primary, extras, world, slot, k, primaryUrgent, out winner);
-                if (check.Can && Vetoed(world, slot, type, k))
-                {
-                    check = DecisionCheck.No("a code mod's desire filter passed over it");
-                    winner = null;
-                }
-
+                var check = Check(world, slot, cold, k, on, primaryUrgent, out var winner);
                 if (owner.Tracing)
                 {
                     string verdict = check.Can ? check.Running ? "runs" : "starts" : check.Why ?? "cannot run";
                     owner._lines.Add($"{(int)Step} {Name} [{k}] {(int)type}: {verdict}");
                 }
 
-                if (!check.Can) continue;
+                if (!check.Can)
+                {
+                    if (!urgent) _walked[k] = check.Stuck;
+                    continue;
+                }
+
                 _picked = k;
                 _pickedSource = winner;
+                KeepStuck(cold);
                 return check;
             }
 
+            KeepStuck(cold);
             return DecisionCheck.No(urgent ? "no urgent job" : "no job can run");
+        }
+
+        /// <summary>
+        /// Whether job <paramref name="k"/> of the character's list can run (or runs already), and the contributor that answered: the jobs switch
+        /// (<paramref name="on"/>), the repertoire, the list tests, the contributors (<see cref="AskContributors"/>) and the code mods' desire filters.
+        /// </summary>
+        internal DecisionCheck Check(World world, int slot, CharacterCold cold, int k, bool on, bool primaryUrgent, out IJobSource? winner)
+        {
+            winner = null;
+            var type = cold.Jobs[k].Type;
+            var primary = owner._jobs.GetValueOrDefault(type);
+            var extras = owner._extraJobs.GetValueOrDefault(type);
+            if (primary is null && extras is null) return DecisionCheck.No("no contributor");
+            if (!on && !Production.PermaJobs.IgnoresSwitch(world, type)) return DecisionCheck.No("jobs switch off");
+            if (!TaskStart.Eligible(world, cold, type)) return DecisionCheck.No("not in its repertoire");
+            if (ListTests.JobSkipped(world, slot, cold.Jobs[k], out var why)) return DecisionCheck.No(why);
+
+            var check = AskContributors(primary, extras, world, slot, k, primaryUrgent, out winner);
+            if (!check.Can || !Vetoed(world, slot, type, k)) return check;
+
+            winner = null;
+            return DecisionCheck.No("a code mod's desire filter passed over it");
+        }
+
+        /// <summary>
+        /// The full pass keeps its walk's stuck causes on the character for the job queue (<see cref="Production.JobStuckMarks"/>); the urgent pass,
+        /// which passes over most jobs, keeps nothing.
+        /// </summary>
+        void KeepStuck(CharacterCold cold)
+        {
+            if (urgent) return;
+
+            cold.StuckJobs = Production.JobStuckMarks.After(cold.Jobs, _walked, cold.StuckJobs);
         }
 
         /// <summary>

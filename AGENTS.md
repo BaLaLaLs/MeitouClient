@@ -34,7 +34,8 @@ drop-in replacement that runs original content and mods unchanged.
 - `analyzers`: Roslyn analyzers the build runs on src and the launcher (wired in `Directory.Build.targets`): the localisation rules MEI0001
   (`$"..."` text), MEI0002 (missing translation) and MEI0003 (catalog entry entered twice).
 - Folders are feature slices and the namespace follows the folder (`Simulation/Population` is `Meitou.Simulation.Population`); a
-  project's kernel types sit at its root. `Game/Mods` keeps `Meitou.Modding` until the mod contract moves to Simulation.
+  project's kernel types sit at its root. `Game/Mods` and `Simulation/Mods` keep `Meitou.Modding`: the contract's UI-free part is in
+  Simulation, forwarded from the game ([modding](docs/modding.md#assemblies)).
 - Never name a folder like a type: the namespace captures the name (`World`, `Orders`, `Inventory` are types).
 - Don't add partial files to a class: a feature with state of its own is its own class. `partial` is for platform splits
   (`GameHost.Metal.cs`); the existing partial hosts are being broken up.
@@ -112,6 +113,12 @@ drop-in replacement that runs original content and mods unchanged.
 
 - Never draw vertical white or bright accent bars along the left edge of active/selected list rows or navigation items; indicate selection
   with the row's background fill, border rim, and text brightness instead.
+
+## Server options
+
+- Every dedicated-server option is both a launch flag and a key of `meitou.server.json` (the flag's name in camelCase), listed once in
+  `ServerConfigFile.Options`; a flag on the command line overrides the file's key. Add, rename or remove both together, with
+  [launch options](docs/launch-options.md) and [server config](docs/dedicated-server.md#server-config).
 
 ## Code mods
 

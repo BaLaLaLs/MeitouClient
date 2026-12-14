@@ -13,6 +13,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Meitou.Content;
+using Meitou.Join;
 using Meitou.Localisation;
 using Meitou.Steam;
 
@@ -174,6 +175,7 @@ public sealed partial class MainWindow : Window
         ShowModDetails();
         AnimateModDetails();
         ShowModsSummary();
+        ShowReleaseTabs();
         ConfigureOptions(config);
         ShowBuiltTexts();
         InstallPathBox.Text = LauncherConfig.InstallDirectory;
@@ -210,6 +212,7 @@ public sealed partial class MainWindow : Window
         ModListBox.AddHandler(PointerReleasedEvent, _modDrag.Released, RoutingStrategies.Bubble, handledEventsToo: true);
         var captureRoutes = RoutingStrategies.Direct | RoutingStrategies.Bubble;
         ModListBox.AddHandler(PointerCaptureLostEvent, (_, _) => _modDrag.End(), captureRoutes, handledEventsToo: true);
+        ModListBox.AddHandler(ContextRequestedEvent, ModListBox_ContextRequested);
     }
 
     /// <summary>
@@ -223,6 +226,8 @@ public sealed partial class MainWindow : Window
         SteamBox.IsChecked = config.LaunchAsSteamKenshi;
         AppMenuRow.IsVisible = AppMenuEntry.IsAvailable;
         ShowAppMenu();
+        JoinLinksRow.IsVisible = JoinLinkHandler.IsAvailable;
+        ShowJoinLinks();
         RendererRow.IsVisible = OperatingSystem.IsMacOS();
         RendererMetalItem.IsVisible = MacSupport.MetalAvailable;
         if (!MacSupport.MetalAvailable && config.Renderer == "metal") config.Renderer = "auto";
@@ -259,6 +264,7 @@ public sealed partial class MainWindow : Window
             // Apply after Avalonia has attached control templates; the constructor pass runs before some text presenters exist.
             LauncherText.TranslateTree(this, _originalUiText);
             if (_config.FoldersConfirmed) await OfferDataMoveAsync();
+            if (_config.FoldersConfirmed && ReadJoinLink() is { } join) await StartGame(continueSave: false, join);
             await Task.WhenAll(LoadNewsAsync(), RefreshReleasesAsync(updateLauncher: true));
         };
     }
@@ -358,9 +364,10 @@ public sealed partial class MainWindow : Window
         if (change.Property != WindowStateProperty || Plate is null) return;
         bool max = WindowState == WindowState.Maximized;
         Plate.Margin = new Thickness(max ? 0 : 8);
-        Plate.CornerRadius = new CornerRadius(max ? 0 : 10);
+        Plate.CornerRadius = new CornerRadius(max ? 0 : 8);
+        PlateTintBorder.CornerRadius = new CornerRadius(max ? 0 : 7);
         SetupHost.Margin = max ? new Thickness(0, 46, 0, 0) : new Thickness(8, 54, 8, 8);
-        SetupHost.CornerRadius = new CornerRadius(0, 0, max ? 0 : 10, max ? 0 : 10);
+        SetupHost.CornerRadius = new CornerRadius(0, 0, max ? 0 : 8, max ? 0 : 8);
         Grips.IsVisible = !max;
         MaximizeIcon.Data = Avalonia.Media.Geometry.Parse(max ? "M2,0 H10 V8 M0,2 H8 V10 H0 Z" : "M0,0 H10 V10 H0 Z");
     }
@@ -615,28 +622,33 @@ public sealed partial class MainWindow : Window
     /// </summary>
     Control PostCard(NewsPost post)
     {
-        var card = new StackPanel { Spacing = 8 };
+        var card = new StackPanel { Spacing = 10 };
         if (post.Image is { } cover)
         {
             (string Url, Action<string> Open)? play = post.Video is { } video ? (NewsFeed.Resolve(post, video), OpenLink) : null;
             card.Children.Add(MarkdownView.Image(NewsFeed.Resolve(post, cover), _newsMedia, play));
         }
-        // The title, with "19 October 2026 · author" (either part when only it is given) on its right.
+        // The title in bleached paper ink, with "19 October 2026 | author" seated in a subtle dark-iron chip on its right.
         var heading = new DockPanel();
         string? date = post.Date?.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
-        var byline = string.Join(" · ", new[] { date, post.Author }.Where(s => !string.IsNullOrEmpty(s)));
+        var byline = string.Join(" | ", new[] { date, post.Author }.Where(s => !string.IsNullOrEmpty(s)));
         if (byline.Length > 0)
         {
-            var aside = new TextBlock
+            var aside = new Border
             {
-                Classes = { "desc" }, Text = byline, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-                Margin = new Thickness(16, 0, 0, 0),
+                Classes = { "chip" }, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0),
+                Child = new TextBlock { Classes = { "desc" }, Text = byline },
             };
             DockPanel.SetDock(aside, Dock.Right);
             heading.Children.Add(aside);
         }
-        heading.Children.Add(new TextBlock { Text = post.Title, FontSize = 22, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+        heading.Children.Add(new TextBlock
+        {
+            Text = post.Title, FontSize = 21, Foreground = MarkdownView.Brush("PaperLight"),
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+        });
         card.Children.Add(heading);
+        card.Children.Add(new Border { Classes = { "rule-soft" } });
         card.Children.Add(MarkdownView.Render(post, _newsMedia, OpenLink));
         return new Border { Classes = { "post" }, Child = card };
     }
@@ -666,6 +678,7 @@ public sealed partial class MainWindow : Window
     void UseKenshi(GameInstall? found)
     {
         _install = found;
+        MeitouSkin.Apply(found);
         KenshiPathBox.Text = found?.Root ?? _config.KenshiPath ?? "";
         _ = RefreshContinueAsync();
         KenshiStatus.Text = found is null ? "Not found: browse to the folder with data/gamedata.base."
@@ -806,6 +819,68 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Makes this launcher the handler of <c>meitou://</c> links, or takes that away when it is.
+    /// </summary>
+    void JoinLinks_Click(object? sender, RoutedEventArgs e)
+    {
+        bool registering = !JoinLinkHandler.IsRegistered;
+        try
+        {
+            if (registering) JoinLinkHandler.Register();
+            else JoinLinkHandler.Unregister();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            Status(Tr("Could not change the join link handler: {1}", ex.Message));
+            return;
+        }
+
+        Status(Tr(registering ? "Join links now open in Meitou." : "Join links no longer open in Meitou."));
+        ShowJoinLinks();
+    }
+
+    /// <summary>
+    /// The join links row's text and button for whether the launcher is their handler.
+    /// </summary>
+    void ShowJoinLinks()
+    {
+        bool registered = JoinLinkHandler.IsRegistered;
+        SetText(JoinLinksStatus, registered ? "meitou://join/ links open in Meitou, which starts the game and joins."
+            : "Open meitou://join/ links (from a friend, Discord or a web page) in Meitou: it starts the game and joins.");
+        JoinLinksButton.Content = Tr(registered ? "Unregister" : "Register");
+    }
+
+    /// <summary>
+    /// Copies the invite link of the game that is hosting now.
+    /// </summary>
+    async void CopyInvite_Click(object? sender, RoutedEventArgs e)
+    {
+        if (InviteFile.Read() is not { } invite)
+        {
+            Status("No game is hosting right now.");
+            return;
+        }
+
+        if (GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetValueAsync(DataFormat.Text, invite.Link);
+        Status(Tr("Copied the invite link {1}.", invite.Link));
+    }
+
+    /// <summary>
+    /// The join the launcher was started on (<c>meitou://join/...</c> as its argument, from the OS's link handler); null when it was started plainly.
+    /// A link that is not exactly one of the forms is refused and says so. The game is started on the join as the launcher writes it, never on the
+    /// link's text.
+    /// </summary>
+    JoinTarget? ReadJoinLink()
+    {
+        string[] arguments = Environment.GetCommandLineArgs().Skip(1).Where(a => a.StartsWith("meitou:", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (arguments.Length == 0) return null;
+
+        var target = JoinParser.FromCommandLine(arguments, out _, out string? problem);
+        if (target is null) Status("That join link is not valid, so no game was started.");
+        return target;
+    }
+
+    /// <summary>
     /// Saves the typed launch arguments.
     /// </summary>
     void Arguments_LostFocus(object? sender, RoutedEventArgs e)
@@ -943,7 +1018,7 @@ public sealed partial class MainWindow : Window
     async void OpenDataFolder_Click(object? sender, RoutedEventArgs e)
     {
         Directory.CreateDirectory(LauncherConfig.DataDirectory);
-        await this.Launcher.LaunchUriAsync(new Uri(LauncherConfig.DataDirectory + Path.DirectorySeparatorChar));
+        await FileManager.OpenFolderAsync(this, LauncherConfig.DataDirectory);
     }
 
     /// <summary>
@@ -1070,7 +1145,7 @@ public sealed partial class MainWindow : Window
     async void OpenInstallFolder_Click(object? sender, RoutedEventArgs e)
     {
         Directory.CreateDirectory(LauncherConfig.InstallDirectory);
-        await this.Launcher.LaunchUriAsync(new Uri(LauncherConfig.InstallDirectory + Path.DirectorySeparatorChar));
+        await FileManager.OpenFolderAsync(this, LauncherConfig.InstallDirectory);
     }
 
     /// <summary>
@@ -1124,12 +1199,13 @@ public sealed partial class MainWindow : Window
     bool _blankingQueued;
 
     /// <summary>
-    /// The Steam Workshop sync of the mods page (macOS): at most one at a time.
+    /// The Steam Workshop sync of the mods page: at most one at a time.
     /// </summary>
     readonly WorkshopSyncRunner _workshopSync = new();
 
     /// <summary>
-    /// True while Steam is asked to subscribe to endorsed ports (<see cref="SubscribeToPorts"/>): one request at a time.
+    /// True while Steam is asked to subscribe to endorsed ports (<see cref="SubscribeToPorts"/>) or mods are removed
+    /// (<see cref="RemoveModsAsync"/>, which may ask Steam to unsubscribe): one request at a time.
     /// </summary>
     bool _subscribing;
 
@@ -1147,17 +1223,17 @@ public sealed partial class MainWindow : Window
         _mods.Clear();
         ShowModSort();
         ModsEmpty.IsVisible = false;
-        SyncWorkshopButton.IsVisible = MacSteam.CanSync;
+        ShowMisnamedFolders([]);
+        SyncWorkshopButton.IsVisible = WorkshopSync.CanSync(_install);
         var gameInstall = _install;
+        if (gameInstall is not null && ModRemoval.ForgetDeleted(_config.WorkshopUnsubscribed, gameInstall)) _config.Save();
         var unsubscribed = _config.WorkshopUnsubscribed.ToHashSet();
         List<ModRow> rows;
+        List<MisnamedModFolder> misnamed;
 
         try
         {
-            rows = gameInstall is null ? [] : await Task.Run(() =>
-                ModList.LauncherOrder(gameInstall, ModList.Discover(gameInstall, unsubscribed))
-                    .Select(ReadModRow)
-                    .ToList());
+            (rows, misnamed) = gameInstall is null ? ([], []) : await Task.Run(() => ReadModRows(gameInstall, unsubscribed));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -1170,6 +1246,7 @@ public sealed partial class MainWindow : Window
         if (load != _modsLoad) return;
 
         foreach (var row in rows) _mods.Add(row);
+        ShowMisnamedFolders(misnamed);
 
         // Only a toggle changes the checks; the checks' own Notes changes must not start them again.
         foreach (var row in _mods)
@@ -1190,6 +1267,36 @@ public sealed partial class MainWindow : Window
         ShowModSort();
         OfferPorts();
     }
+
+    /// <summary>
+    /// The rows of the mods of <paramref name="install"/> in the launcher's order, and the folders of its <c>mods</c> directory whose
+    /// <c>.mod</c> file is named unlike them. File work: off the UI thread.
+    /// </summary>
+    static (List<ModRow> Rows, List<MisnamedModFolder> Misnamed) ReadModRows(GameInstall install, IReadOnlySet<ulong> unsubscribed)
+    {
+        var rows = ModList.LauncherOrder(install, ModList.Discover(install, unsubscribed))
+            .Select(ReadModRow)
+            .ToList();
+
+        return (rows, ModList.FindMisnamedFolders(install));
+    }
+
+    /// <summary>
+    /// Warns above the list of each folder of the <c>mods</c> directory that no mod is taken from because its <c>.mod</c> file is named
+    /// unlike it (docs/launcher.md "Mod list"); hidden when there is none.
+    /// </summary>
+    void ShowMisnamedFolders(IReadOnlyList<MisnamedModFolder> misnamed)
+    {
+        ModsMisnamed.Text = string.Join("\n", misnamed.Select(MisnamedFolderLine));
+        ModsMisnamed.IsVisible = misnamed.Count > 0;
+    }
+
+    /// <summary>
+    /// The warning line of the misnamed mod folder <paramref name="folder"/>, naming the <c>.mod</c> files it holds.
+    /// </summary>
+    static string MisnamedFolderLine(MisnamedModFolder folder) =>
+        Tr("Mod folder '{1}' is skipped: Kenshi loads mods/<name>/<name>.mod, and it holds {2}. Rename the folder to the .mod file's name.",
+            folder.Name, string.Join(", ", folder.ModFiles));
 
     /// <summary>
     /// Reads the header, RE_Kenshi metadata and code manifest for the row, and snapshots the file dates for sorting.
@@ -1239,7 +1346,7 @@ public sealed partial class MainWindow : Window
     void ShowModSort()
     {
         int sort = ModSortBox.SelectedIndex;
-        bool loadOrder = sort <= 0;
+        bool loadOrder = ShowsLoadOrder;
 
         foreach (var row in _mods) row.CanReorder = loadOrder;
 
@@ -1256,7 +1363,14 @@ public sealed partial class MainWindow : Window
                 .ToList(),
             _ => _mods,
         };
+
+        ShowModMoves();
     }
+
+    /// <summary>
+    /// Whether the list shows the load order, the one view where mods can be moved.
+    /// </summary>
+    bool ShowsLoadOrder => ModSortBox.SelectedIndex <= 0;
 
     /// <summary>
     /// Updates visibility when the search text changes.
@@ -1395,14 +1509,14 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Has Steam subscribe the account to <paramref name="ports"/> (<see cref="WorkshopSubscribeRunner"/>), says how it went and lists the
+    /// Has Steam subscribe the account to <paramref name="ports"/> (<see cref="WorkshopSubscribeProcess"/>), says how it went and lists the
     /// mods again; for the ports Steam did not subscribe to, with the reasons, it offers their workshop pages instead.
     /// </summary>
     async Task SubscribeToPorts(string library, IReadOnlyList<EndorsedPort> ports)
     {
         _subscribing = true;
         Status(Tr("Asking Steam to subscribe..."));
-        var result = await WorkshopSubscribeRunner.RunAsync(library, [.. ports.Select(p => p.PortWorkshopId)]);
+        var result = await WorkshopSubscribeProcess.RunAsync(library, [.. ports.Select(p => p.PortWorkshopId)]);
         _subscribing = false;
         KeepSubscribed(result);
 
@@ -1686,7 +1800,8 @@ public sealed partial class MainWindow : Window
 
         SetText(SyncWorkshopText, "Stop syncing");
         Status(Tr("Asking Steam for your workshop mods..."));
-        var result = await _workshopSync.RunAsync((installed, total) => Dispatcher.UIThread.Post(() => ShowSyncProgress(installed, total)));
+        var result = await _workshopSync.RunAsync(_install?.Root,
+            (installed, total) => Dispatcher.UIThread.Post(() => ShowSyncProgress(installed, total)));
 
         SetText(SyncWorkshopText, "Sync workshop");
         Status(SyncSummary(result));
@@ -1765,22 +1880,42 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Alt+Up / Alt+Down move the selected mods one place, as dragging does.
+    /// Alt+Up / Alt+Down move the selected mods one shown row, as the move buttons do; Delete removes them (<see cref="RemoveModsAsked"/>).
     /// </summary>
-    void ModListBox_KeyDown(object? sender, KeyEventArgs e)
+    async void ModListBox_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (ModSortBox.SelectedIndex > 0 || e.KeyModifiers != KeyModifiers.Alt || e.Key is not (Key.Up or Key.Down)) return;
+        if (e.Key == Key.Delete && e.KeyModifiers == KeyModifiers.None)
+        {
+            e.Handled = true;
+            await RemoveModsAsked(SelectedModRows());
+            return;
+        }
 
-        _modDrag.MoveSelection(e.Key == Key.Up ? -1 : 1);
+        if (!ShowsLoadOrder || e.KeyModifiers != KeyModifiers.Alt || e.Key is not (Key.Up or Key.Down)) return;
+
+        _modDrag.MoveSelectionByShown(e.Key == Key.Up ? -1 : 1);
         e.Handled = true;
     }
+
+    /// <summary>
+    /// A move button moves the selected mods by the shown rows its tag holds (negative is up).
+    /// </summary>
+    void MoveMods_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { Tag: string tag } && int.TryParse(tag, out int steps)) _modDrag.MoveSelectionByShown(steps);
+    }
+
+    /// <summary>
+    /// The move buttons work while the list shows the load order and a mod is selected, as the drag handles do.
+    /// </summary>
+    void ShowModMoves() => ModMoveButtons.IsEnabled = ShowsLoadOrder && ModListBox.SelectedItems?.Count > 0;
 
     /// <summary>
     /// A press on a row's drag handle starts dragging the row (<see cref="ModListDrag"/>).
     /// </summary>
     void DragHandle_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (ModSortBox.SelectedIndex <= 0) _modDrag.Press(sender, e);
+        if (ShowsLoadOrder) _modDrag.Press(sender, e);
     }
 
     /// <summary>
@@ -1811,9 +1946,13 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// A mod selected: its details in the side pane.
+    /// A mod selected: its details in the side pane, and the move buttons work.
     /// </summary>
-    void ModListBox_SelectionChanged(object? sender, SelectionChangedEventArgs e) => ShowModDetails();
+    void ModListBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        ShowModDetails();
+        ShowModMoves();
+    }
 
     /// <summary>
     /// The Details button shows or hides the side pane; the choice is kept in <c>launcher.json</c>.
@@ -1877,6 +2016,195 @@ public sealed partial class MainWindow : Window
             if (m.Enabled && m.Name == name) return true;
         }
         return false;
+    }
+
+    #endregion
+
+    #region Removing mods
+
+    /// <summary>
+    /// A right click on a mod row opens its menu (Remove mod) at the pointer, for the selected rows when it is one of them, else for it alone,
+    /// which it then selects. Built anew each time, so it reads in the current language.
+    /// </summary>
+    void ModListBox_ContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (SetupHost.IsVisible || e.Source is not StyledElement { DataContext: ModRow row }) return;
+
+        if (ModListBox.SelectedItems?.Contains(row) != true)
+        {
+            ModListBox.SelectedItems?.Clear();
+            ModListBox.SelectedItem = row;
+        }
+
+        var menu = new MenuFlyout();
+        menu.Items.Add(RemoveModItem(SelectedModRows()));
+        menu.ShowAt(ModListBox, showAtPointer: e.TryGetPosition(ModListBox, out _));
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// The selected mod rows, in list order.
+    /// </summary>
+    List<ModRow> SelectedModRows()
+    {
+        var selected = ModListBox.SelectedItems;
+        return _mods
+            .Where(r => selected?.Contains(r) == true)
+            .ToList();
+    }
+
+    /// <summary>
+    /// The menu's Remove mod item with its key, Del, on the right; disabled, saying why, while <paramref name="rows"/> cannot be removed.
+    /// </summary>
+    MenuItem RemoveModItem(IReadOnlyList<ModRow> rows)
+    {
+        var key = new TextBlock { Text = Tr("Del"), Foreground = MarkdownView.Brush("Quiet"), Margin = new(24, 0, 0, 0) };
+        DockPanel.SetDock(key, Dock.Right);
+        var header = new DockPanel { Children = { key, new TextBlock { Text = Tr("Remove mod") } } };
+        string? blocked = ModRemovalBlocked(rows);
+        var item = new MenuItem { Header = header, IsEnabled = blocked is null };
+        ToolTip.SetTip(item, blocked);
+        ToolTip.SetShowOnDisabled(item, true);
+        item.Click += async (_, _) => await RemoveModsAsked(rows);
+
+        return item;
+    }
+
+    /// <summary>
+    /// Why <paramref name="rows"/> cannot be removed now: the game running (it has their files open), a removal or subscription not finished,
+    /// the list still loading, or a workshop mod where Steam cannot be asked to unsubscribe (<see cref="ModRemoval.CanRemove"/>); null when they
+    /// can.
+    /// </summary>
+    string? ModRemovalBlocked(IReadOnlyList<ModRow> rows)
+    {
+        if (_running is { HasExited: false }) return Tr("Close the game first.");
+        if (_subscribing) return Tr("Wait for Steam to answer first.");
+        if (!_modsReady || _install is not { } install) return Tr("The mod list is still loading; try again in a moment.");
+
+        string? library = SteamLibrary.Locate(install);
+        var stuck = rows.FirstOrDefault(r => !ModRemoval.CanRemove(r.Mod, install, library));
+        if (stuck is null) return null;
+
+        return stuck.Mod.Source == ModSource.Workshop
+            ? Tr("Meitou cannot ask Steam to unsubscribe here: unsubscribe on the mod's workshop page.")
+            : Tr("This mod is not in Kenshi's mods folder.");
+    }
+
+    /// <summary>
+    /// Asks whether to remove <paramref name="rows"/> (Del or the menu) and removes them if so; says in the status why they cannot be.
+    /// </summary>
+    async Task RemoveModsAsked(IReadOnlyList<ModRow> rows)
+    {
+        if (SetupHost.IsVisible || rows.Count == 0) return;
+
+        if (ModRemovalBlocked(rows) is { } blocked)
+        {
+            Status(blocked);
+            return;
+        }
+
+        string title = rows.Count == 1 ? Tr("Remove this mod?") : Tr("Remove {1} mods?", rows.Count);
+        if (!await AskAsync(title, RemovalQuestion(rows), Tr("Remove"), Tr("Cancel"))) return;
+
+        // The game may have started, or the list reloaded, while the question was open.
+        if (ModRemovalBlocked(rows) is { } now)
+        {
+            Status(now);
+            return;
+        }
+
+        await RemoveModsAsync(rows);
+    }
+
+    /// <summary>
+    /// The removal question's text: the mods' names (the first ten), then what happens to workshop and to local mods, for those among them.
+    /// </summary>
+    static string RemovalQuestion(IReadOnlyList<ModRow> rows)
+    {
+        const int shown = 10;
+        var lines = rows
+            .Take(shown)
+            .Select(r => r.Name)
+            .ToList();
+        if (rows.Count > shown) lines.Add(Tr("and {1} more", rows.Count - shown));
+        lines.Add("");
+
+        if (rows.Any(r => r.Mod.Source == ModSource.Workshop))
+            lines.Add(Tr("Meitou asks Steam to unsubscribe from workshop mods; Steam then deletes their files."));
+        if (rows.Any(r => r.Mod.Source != ModSource.Workshop)) lines.Add(Tr("Local mods are deleted from Kenshi's mods folder."));
+
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>
+    /// Removes <paramref name="rows"/> (<see cref="ModRemoval"/>), keeps the unsubscribed items out of the list until Steam deletes them, drops
+    /// the removed mods from the load order and lists the mods again; says what was removed, and why any was not.
+    /// </summary>
+    async Task RemoveModsAsync(IReadOnlyList<ModRow> rows)
+    {
+        _subscribing = true;
+        if (rows.Any(r => r.Mod.Source == ModSource.Workshop)) Status(Tr("Asking Steam to unsubscribe..."));
+        var mods = rows
+            .Select(r => r.Mod)
+            .ToList();
+        var result = await ModRemoval.RemoveAsync(mods, SteamLibrary.Locate(_install));
+        _subscribing = false;
+
+        HideUnsubscribed(result.Removed);
+        DropModRows(result.Removed);
+        Status(result.Removed.Count switch
+        {
+            0 => Tr("Could not remove"),
+            1 => Tr("Removed {1}.", result.Removed[0].Name),
+            _ => Tr("Removed {1} mods.", result.Removed.Count),
+        });
+
+        if (result.Problems.Count > 0)
+            await ChooseAsync(Tr("Could not remove"), [Wrapped(string.Join("\n", result.Problems))], [(Tr("OK"), true)], cancel: false);
+    }
+
+    /// <summary>
+    /// Keeps the removed workshop items out of the list (<see cref="LauncherConfig.WorkshopUnsubscribed"/>) until Steam has deleted their folders.
+    /// </summary>
+    void HideUnsubscribed(IReadOnlyList<ModInfo> removed)
+    {
+        var ids = removed
+            .Select(CoveredMods.WorkshopId)
+            .OfType<ulong>()
+            .Except(_config.WorkshopUnsubscribed)
+            .ToList();
+        if (ids.Count == 0) return;
+
+        _config.WorkshopUnsubscribed.AddRange(ids);
+        _config.Save();
+    }
+
+    /// <summary>
+    /// Takes the removed mods out of the list and mods.cfg, then lists the mods again: a workshop mod a removed local one replaced shows again.
+    /// Matched by file, since the list may have been read again meanwhile.
+    /// </summary>
+    void DropModRows(IReadOnlyList<ModInfo> removed)
+    {
+        if (removed.Count == 0) return;
+
+        var files = removed
+            .Select(m => m.Path)
+            .ToHashSet();
+        var rows = _mods
+            .Where(r => files.Contains(r.Mod.Path))
+            .ToList();
+        _checksSuspended = true;
+        try
+        {
+            foreach (var row in rows) _mods.Remove(row);
+        }
+        finally
+        {
+            _checksSuspended = false;
+        }
+
+        SaveMods();
+        LoadMods();
     }
 
     #endregion
@@ -2097,11 +2425,13 @@ public sealed partial class MainWindow : Window
         bool pending = UpdatePending, menu = ContinueButton.IsVisible && !pending;
         string played = picked is null ? Tr(Latest) : Releases.Display(picked);
         PlayButton.Classes.Set("pending", pending);
+        PlayButton.Classes.Set("paper", !menu);
+        PlayButton.Classes.Set("play-secondary", menu);
         PlayVersionButton.Classes.Set("pending", pending);
         PlayIcon.IsVisible = !pending;
         PlayIcon.Data = ContinueButton.IsVisible ? MenuIcon : StartIcon;
         UpdateIcon.IsVisible = pending;
-        PlayText.FontSize = ContinueButton.IsVisible ? 17 : 21;
+        PlayText.FontSize = ContinueButton.IsVisible ? 15 : 19;
 
         // Two lines in the button's one-line height.
         PlayText.LineHeight = menu ? 20 : double.NaN;
@@ -2300,30 +2630,108 @@ public sealed partial class MainWindow : Window
     void CheckingReleaseMirror(GitHubProxy.Mirror mirror) => Status(Tr("Checking {1} for releases...", LauncherRepository.SourceName(mirror)));
 
     /// <summary>
-    /// Shows the game releases (nightlies when offered or installed), keeping the selection.
+    /// Shows the game releases of the chosen tab (nightlies when offered or installed), keeping the selection while it is listed.
     /// </summary>
     void ShowReleases()
     {
         var installed = Releases.Installed();
         var selected = (ReleaseListBox.SelectedItem as ReleaseRow)?.Release.Tag;
-        var rows = _allReleases
-            .Where(r => r.Kind == ReleaseKind.Game && (_config.IncludePrereleases || !r.Prerelease || installed.Contains(r.Version)))
-            .Select(r => new ReleaseRow(r, installed.Contains(r.Version), r.Version == PlayVersion))
-            .ToList();
+        var rows = ReleaseRows(installed);
 
-        // A build made from source and copied into versions/ is not on GitHub: it is listed first, so it can be selected.
-        var local = Releases.LocalReleases(_allReleases).Select(r => new ReleaseRow(r, true, r.Version == PlayVersion)).ToList();
-        rows.InsertRange(0, local);
         ReleaseListBox.ItemsSource = rows;
         ReleaseListBox.SelectedItem = rows.FirstOrDefault(r => r.Release.Tag == selected);
         NotesEmpty.IsVisible = ReleaseListBox.SelectedItem is null;
         ReleasesEmpty.IsVisible = rows.Count == 0;
-        ReleasesEmpty.Text = Tr(_allReleases.Any(r => r.Kind == ReleaseKind.Game)
-            ? "Only nightly builds so far: tick Nightly builds beside Play to list them."
-            : "No releases listed yet. Check for releases below.");
-        VersionCount.Text = Tr("{1} releases · {2} installed", rows.Count - local.Count, installed.Count);
+        ReleasesEmpty.Text = ReleasesEmptyText();
+        VersionCount.Text = Tr("{1} releases · {2} installed", rows.Count(r => !r.Release.IsLocal), installed.Count);
         ShowVersionButtons();
         ShowFooter();
+    }
+
+    /// <summary>
+    /// The Versions list's rows for the chosen tab, from the game releases listed (nightlies when offered or installed). On All a local build
+    /// comes first, and the newest nightly and the newest full release are tagged.
+    /// </summary>
+    List<ReleaseRow> ReleaseRows(List<string> installed)
+    {
+        var tab = _config.VersionsTab;
+        HashSet<Release> latest = tab == ReleaseTab.All ? LatestTagged() : [];
+        var rows = _allReleases
+            .Where(r => r.Kind == ReleaseKind.Game && (_config.IncludePrereleases || !r.Prerelease || installed.Contains(r.Version)))
+            .Where(r => InTab(r, tab))
+            .Select(r => new ReleaseRow(r, installed.Contains(r.Version), r.Version == PlayVersion, latest.Contains(r)))
+            .ToList();
+
+        // A build made from source and copied into versions/ is not on GitHub, nor a nightly or a full release: it is listed first on All,
+        // so it can be selected.
+        if (tab == ReleaseTab.All)
+            rows.InsertRange(0, Releases.LocalReleases(_allReleases).Select(r => new ReleaseRow(r, true, r.Version == PlayVersion, false)));
+
+        return rows;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="tab"/> lists <paramref name="release"/>: Nightly the pre-releases, Stable the full releases, All both.
+    /// </summary>
+    static bool InTab(Release release, ReleaseTab tab) => tab switch
+    {
+        ReleaseTab.Nightly => release.Prerelease,
+        ReleaseTab.Stable => !release.Prerelease,
+        _ => true,
+    };
+
+    /// <summary>
+    /// The newest game nightly and the newest full game release with a build for this platform (the list is newest first), whether listed
+    /// or not: an older installed nightly listed while nightlies are not offered is not the latest.
+    /// </summary>
+    HashSet<Release> LatestTagged()
+    {
+        var builds = _allReleases.Where(r => r.Kind == ReleaseKind.Game && r.Asset is not null).ToList();
+        HashSet<Release> latest = [];
+        if (builds.FirstOrDefault(r => r.Prerelease) is { } nightly) latest.Add(nightly);
+        if (builds.FirstOrDefault(r => !r.Prerelease) is { } stable) latest.Add(stable);
+
+        return latest;
+    }
+
+    /// <summary>
+    /// What the empty Versions list says: no releases yet, none of the tab's kind yet, or that nightlies are listed once offered.
+    /// </summary>
+    string ReleasesEmptyText()
+    {
+        if (!_allReleases.Any(r => r.Kind == ReleaseKind.Game)) return Tr("No releases listed yet. Check for releases below.");
+
+        return _config.VersionsTab switch
+        {
+            ReleaseTab.Stable => Tr("No stable release yet."),
+            ReleaseTab.Nightly when _config.IncludePrereleases => Tr("No nightly build yet."),
+            ReleaseTab.Nightly => Tr("Tick Nightly builds beside Play to list the nightly builds."),
+            _ => Tr("Only nightly builds so far: tick Nightly builds beside Play to list them."),
+        };
+    }
+
+    /// <summary>
+    /// A Versions tab chosen: the list shows its releases; the choice is kept in <c>launcher.json</c>.
+    /// </summary>
+    void ReleaseTab_Click(object? sender, RoutedEventArgs e)
+    {
+        _config.VersionsTab = sender == ReleaseTabNightly ? ReleaseTab.Nightly
+            : sender == ReleaseTabStable ? ReleaseTab.Stable
+            : ReleaseTab.All;
+        _config.Save();
+        ShowReleaseTabs();
+        ShowReleases();
+    }
+
+    /// <summary>
+    /// Checks the Versions tab the list shows, and only it (clicking the checked one would uncheck it).
+    /// </summary>
+    void ShowReleaseTabs()
+    {
+        var tab = _config.VersionsTab;
+        ReleaseTabNightly.IsChecked = tab == ReleaseTab.Nightly;
+        ReleaseTabStable.IsChecked = tab == ReleaseTab.Stable;
+        ReleaseTabAll.IsChecked = tab == ReleaseTab.All;
     }
 
     /// <summary>
@@ -2553,7 +2961,7 @@ public sealed partial class MainWindow : Window
             Status(Tr("{1} is not installed.", release.Title));
             return;
         }
-        await this.Launcher.LaunchUriAsync(new Uri(dir + Path.DirectorySeparatorChar));
+        await FileManager.OpenFolderAsync(this, dir);
     }
 
     /// <summary>
@@ -2694,9 +3102,10 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Starts the played version; with continueSave, in the newest save (ContinueSave.cs), not at all when its mods are other ones.
+    /// Starts the played version; with continueSave, in the newest save (ContinueSave.cs), not at all when its mods are other ones; with a join, on
+    /// that game (<c>+connect</c>).
     /// </summary>
-    async Task StartGame(bool continueSave)
+    async Task StartGame(bool continueSave, JoinTarget? join = null)
     {
         if (_install is null)
         {
@@ -2728,11 +3137,12 @@ public sealed partial class MainWindow : Window
         var start = GameStartInfo(exe, _install);
         var steamAppIdFiles = SteamAppIdFiles.SetUp(start, exe, _install, _config.LaunchAsSteamKenshi);
         if (!SetUpRenderer(start, steamAppIdFiles, out string? renderer, out bool metalFallback)) return;
-        AddArguments(start, renderer, save);
+        AddArguments(start, renderer, save, join);
 
         string started = renderer is null ? Tr("Meitou {1} started.", version)
             : Tr("Meitou {1} started with {2}{3}.", version, RendererLabel(renderer), metalFallback ? " (Vulkan loader missing)" : "");
         if (save is not null) started += Tr(" Continuing '{1}'.", save.Name);
+        if (join is { } target) started += Tr(" Joining {1}.", target.ConnectValue);
         Launch(start, exe, version, started, steamAppIdFiles);
     }
 
@@ -2827,9 +3237,9 @@ public sealed partial class MainWindow : Window
             : "The Vulkan loader is not installed: run 'brew install molten-vk vulkan-loader' in a terminal, then Play again.";
 
     /// <summary>
-    /// The launch arguments, then the renderer and the save to load.
+    /// The launch arguments, then the renderer, the save to load and the join.
     /// </summary>
-    void AddArguments(ProcessStartInfo start, string? renderer, SaveModSlot? save)
+    void AddArguments(ProcessStartInfo start, string? renderer, SaveModSlot? save, JoinTarget? join)
     {
         foreach (var arg in SplitArguments(_config.LaunchArguments)) start.ArgumentList.Add(arg);
         if (renderer is not null)
@@ -2842,6 +3252,11 @@ public sealed partial class MainWindow : Window
         {
             start.ArgumentList.Add("--load");
             start.ArgumentList.Add(save.Folder);
+        }
+        if (join is { } target)
+        {
+            start.ArgumentList.Add(JoinParser.ConnectSwitch);
+            start.ArgumentList.Add(target.ConnectValue);
         }
     }
 

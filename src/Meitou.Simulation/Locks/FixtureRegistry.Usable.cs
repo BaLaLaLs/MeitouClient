@@ -2,6 +2,7 @@ using System.Numerics;
 using Meitou.Data.Gameplay;
 using Meitou.Simulation.Ai;
 using Meitou.Simulation.Population;
+using Meitou.Simulation.Towns;
 
 namespace Meitou.Simulation.Locks;
 
@@ -158,7 +159,7 @@ public sealed partial class FixtureRegistry
         float bestD = BedSearchRange * BedSearchRange;
         foreach (var site in data.Sites)
         {
-            if (site.Town.Type == TownType.NestMarker || site.Index >= data.SiteFactions.Count || data.SiteFactions[site.Index] != faction)
+            if (site.Town.Type == TownType.NestMarker || faction < 0 || data.FactionOfSite(site.Index) != faction)
                 continue;
 
             float d = Vector2.DistanceSquared(here, new Vector2(site.Position.X, site.Position.Z));
@@ -235,11 +236,11 @@ public sealed partial class FixtureRegistry
             return true;
 
         var relations = data.Relations;
-        bool known = owner >= 0 && relations.Contains(owner) && relations.Contains(faction);
+        bool known = owner >= 0 && relations.Knows(owner) && relations.Knows(faction);
         if (known && relations.IsHostile(owner, faction) || building?.HasInventory == true) return false;
         if (building is { Inside: false } own && squad is { Town: >= 0 } && own.Site == squad.Town) return true;
-        if (building is { Inside: true } nested && IsPublic(nested.Building) && faction < data.Factions.Count && !data.Factions[faction].NotReal
-                && owner != world.Player.Faction)
+        if (building is { Inside: true } nested && IsPublic(nested.Building) && faction < data.Factions.Count && !data.FactionRecord(faction).NotReal
+                && !world.Players.IsPlayed(owner))
             return true;
 
         return known && relations.IsAlly(owner, faction);

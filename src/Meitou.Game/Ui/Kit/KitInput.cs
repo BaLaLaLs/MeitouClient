@@ -64,6 +64,11 @@ internal sealed class KitInput
     float _deltaTime = 1f / 60f;
 
     /// <summary>
+    /// Whether scroll views jump to their targets instead of easing (the No animations setting, <see cref="KitMotion.Instant"/>).
+    /// </summary>
+    bool _instant;
+
+    /// <summary>
     /// Focusable widget IDs collected in draw order for Tab / Shift+Tab navigation.
     /// </summary>
     readonly List<ulong> _focusOrder = new(64);
@@ -308,13 +313,14 @@ internal sealed class KitInput
     #region Frame Lifecycle
 
     /// <summary>
-    /// Begins a new frame of hit-testing and focus collection.
+    /// Begins a new frame of hit-testing and focus collection; with <paramref name="instant"/> scroll views jump to their targets.
     /// </summary>
-    public void BeginFrame(Vector2 pointer, float time, bool blockedByWindow)
+    public void BeginFrame(Vector2 pointer, float time, bool blockedByWindow, bool instant = false)
     {
         Pointer = pointer;
         _deltaTime = _time < 0f ? 1f / 60f : Math.Clamp(time - _time, 0f, 0.1f);
         _time = time;
+        _instant = instant;
         BlockedByWindow = blockedByWindow;
         _hitRects.Clear();
         _overlayHitRects.Clear();
@@ -324,6 +330,7 @@ internal sealed class KitInput
         HoveredRect = default;
         PointerOverKit = false;
         _scrollHoverId = 0;
+        _topSurface = PointerSurface.None;
     }
 
     /// <summary>
@@ -331,6 +338,10 @@ internal sealed class KitInput
     /// </summary>
     public void EndFrame()
     {
+        // A release ends the press even when its widget was not drawn this frame (a dragged Squads-tab portrait is skipped while it follows
+        // the pointer, a moved member's tile changes id): left held, its id kept CapturesPointer on and the camera stopped turning.
+        if (_leftJustReleased && !LeftDown) ActiveId = 0;
+
         _leftJustPressed = false;
         _leftJustReleased = false;
         _rightJustPressed = false;
@@ -341,17 +352,13 @@ internal sealed class KitInput
         RightClickedId = 0;
         CommittedEditId = 0;
         PendingWheel = 0f;
+        KeepFrameOwner();
     }
 
     /// <summary>
     /// Registers an interactive dock or panel bounding box so <see cref="Contains"/> detects pointer hits.
     /// </summary>
-    public void RegisterHitArea(UiRect rect)
-    {
-        if (rect.Width <= 0 || rect.Height <= 0) return;
-        _hitRects.Add(rect);
-        if (!BlockedByWindow && rect.Contains(Pointer.X, Pointer.Y)) PointerOverKit = true;
-    }
+    public void RegisterHitArea(UiRect rect) => AddHitArea(rect, PointerSurface.Dock);
 
     /// <summary>
     /// Registers an interactive floating panel bounding box drawn above <c>FaithfulScreens</c> and popup overlays.
@@ -360,7 +367,18 @@ internal sealed class KitInput
     {
         if (rect.Width <= 0 || rect.Height <= 0) return;
         _overlayHitRects.Add(rect);
-        RegisterHitArea(rect);
+        AddHitArea(rect, PointerSurface.Window);
+    }
+
+    /// <summary>
+    /// Adds a hit area of <paramref name="surface"/>'s kind; registered before its contents are drawn, it covers what was painted before it.
+    /// </summary>
+    void AddHitArea(UiRect rect, PointerSurface surface)
+    {
+        if (rect.Width <= 0 || rect.Height <= 0) return;
+        _hitRects.Add(rect);
+        if (!BlockedByWindow && rect.Contains(Pointer.X, Pointer.Y)) PointerOverKit = true;
+        Cover(rect, surface);
     }
 
     /// <summary>
@@ -382,6 +400,85 @@ internal sealed class KitInput
             if (rects[i].Contains(p.X, p.Y)) return true;
 
         return false;
+    }
+
+    #endregion
+
+    #region Pointer Owner
+
+    /// <summary>
+    /// The surface painted last under the pointer so far this frame.
+    /// </summary>
+    PointerSurface _topSurface;
+
+    /// <summary>
+    /// The surface painted last under the pointer in the last finished frame. It covers everything painted before it there, so only its own
+    /// tooltip shows (<see cref="TooltipRuntime"/>).
+    /// </summary>
+    public PointerSurface TopSurface { get; private set; }
+
+    /// <summary>
+    /// <see cref="HoveredTooltip"/> as the last finished frame ended: null when nothing set one, or a surface painted later covered its widget.
+    /// </summary>
+    public string? FrameTooltip { get; private set; }
+
+    /// <summary>
+    /// <see cref="HoveredRect"/> as the last finished frame ended: the widget <see cref="FrameTooltip"/> belongs to.
+    /// </summary>
+    public UiRect FrameTooltipRect { get; private set; }
+
+    /// <summary>
+    /// The one way to record a surface painted at <paramref name="rect"/> in paint order: over the pointer it becomes the top surface, and the
+    /// hover tooltip of whatever was painted before it there no longer shows. Hit areas call it when registered; faithful controls painted in
+    /// between call <see cref="CoverWith(UiControl)"/>.
+    /// </summary>
+    public void Cover(UiRect rect, PointerSurface surface)
+    {
+        if (!rect.Contains(Pointer.X, Pointer.Y)) return;
+
+        _topSurface = surface;
+        HoveredTooltip = null;
+        HoveredRect = default;
+    }
+
+    /// <summary>
+    /// Records faithful control <paramref name="c"/> painted now: it covers what was painted before it when it is under the pointer and takes it,
+    /// or shows a tooltip there (<see cref="FaithfulCovers"/>).
+    /// </summary>
+    public void CoverWith(UiControl c)
+    {
+        if (FaithfulCovers(c)) Cover(c.Bounds, PointerSurface.Faithful);
+    }
+
+    /// <summary>
+    /// Records faithful <paramref name="controls"/> painted now (<see cref="CoverWith(UiControl)"/>); one control that covers is enough.
+    /// </summary>
+    public void CoverWith(IReadOnlyList<UiControl> controls)
+    {
+        for (int i = 0; i < controls.Count; i++)
+        {
+            if (!FaithfulCovers(controls[i])) continue;
+
+            Cover(controls[i].Bounds, PointerSurface.Faithful);
+            return;
+        }
+    }
+
+    /// <summary>
+    /// Whether faithful control <paramref name="c"/> owns the pointer once painted: it takes it (<see cref="MyGuiPresentation.Hits"/>), or it is a
+    /// tooltip carrier under it, which <see cref="TooltipRuntime"/> shows though the hit test skips it.
+    /// </summary>
+    bool FaithfulCovers(UiControl c) =>
+        MyGuiPresentation.Hits(c, Pointer.X, Pointer.Y) || TooltipRuntime.CarriesTooltip(c) && MyGuiPresentation.Under(c, Pointer.X, Pointer.Y);
+
+    /// <summary>
+    /// Keeps the finished frame's top surface and tooltip for the next frame's arrangement, which places the tooltip before anything is drawn.
+    /// </summary>
+    void KeepFrameOwner()
+    {
+        TopSurface = _topSurface;
+        FrameTooltip = HoveredTooltip;
+        FrameTooltipRect = HoveredRect;
     }
 
     #endregion
@@ -677,16 +774,21 @@ internal sealed class KitInput
             if (ActiveId == id) ActiveId = 0;
         }
 
-        if (_scrollDragId != id)
-        {
-            current += (target - current) * (1f - MathF.Exp(-_deltaTime * 20f));
-            if (MathF.Abs(target - current) < 0.15f) current = target;
-            current = Math.Clamp(current, 0f, maxScroll);
-        }
+        if (_scrollDragId != id) current = Math.Clamp(EaseScroll(current, target, _deltaTime, _instant), 0f, maxScroll);
 
         _scrollTargets[id] = target;
         _scrollOffsets[id] = current;
         return current;
+    }
+
+    /// <summary>
+    /// A shown scroll offset eased <paramref name="dt"/> seconds toward <paramref name="target"/>, landing on it within 0.15 px, or at once when
+    /// <paramref name="instant"/>.
+    /// </summary>
+    internal static float EaseScroll(float current, float target, float dt, bool instant)
+    {
+        current += (target - current) * KitMotion.Smoothing(dt, 0.05f, instant);
+        return MathF.Abs(target - current) < 0.15f ? target : current;
     }
 
     /// <summary>

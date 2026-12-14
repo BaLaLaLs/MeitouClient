@@ -34,6 +34,16 @@ sealed class FrontendScreens(PlayerInterface player)
     internal int StartIndex { get => _startIndex; set => _startIndex = value; }
 
     /// <summary>
+    /// The custom start the Meitou new-game dialog last began (<see cref="CustomStart.Id"/>), which the new game's request names; null for none.
+    /// </summary>
+    internal NewGameStart? PendingCustomStart;
+
+    /// <summary>
+    /// Whether this player can start a new clan without replacing the world.
+    /// </summary>
+    internal bool CanRestart => player.Viewer is { SeatId: > 0, Mode: Simulation.Player.PlayerMode.FreeClans };
+
+    /// <summary>
     /// Lists the save folders (<see cref="ConfigureFrontend"/>).
     /// </summary>
     Func<IReadOnlyList<SaveSlot>> _saveSlots = () => [];
@@ -78,6 +88,11 @@ sealed class FrontendScreens(PlayerInterface player)
     /// The selected save's info was read.
     /// </summary>
     bool _slotReadable;
+
+    /// <summary>
+    /// Whether the current session allows local saves and loads.
+    /// </summary>
+    internal Func<bool> CanUseLocalSaves { get; set; } = static () => true;
 
     /// <summary>
     /// The Faithful load window's Load button is live only with a readable save selected (Fixes settings); off, it is always live, as in the game.
@@ -138,14 +153,19 @@ sealed class FrontendScreens(PlayerInterface player)
         public bool OkOnly { get; init; }
 
         /// <summary>
+        /// A warning drawn bigger: the Meitou UI's box wider with larger text, the Faithful box twice the layout's size (<see cref="MessageBoxFit"/>).
+        /// </summary>
+        public bool Large { get; init; }
+
+        /// <summary>
         /// The split stack dialog's slider in place of the text (<see cref="StackSplitDialog"/>).
         /// </summary>
         public bool SplitAmount { get; init; }
 
         /// <summary>
-        /// The rename dialog's text box in place of the text (<see cref="Building.RenameBuildingDialog"/>).
+        /// A text-entry prompt in place of the text (<see cref="MessageTextInput"/>).
         /// </summary>
-        public bool NameEntry { get; init; }
+        public MessageTextInput? TextInput { get; init; }
     }
 
     /// <summary>
@@ -198,6 +218,23 @@ sealed class FrontendScreens(PlayerInterface player)
         RefreshSlots();
         player.UpdateMenuPause();
         ShowLoadErrors();
+        ShowStartNotice();
+    }
+
+    /// <summary>
+    /// The text the game was started with to show on the title (<c>--title-notice</c>, a connection that failed), shown once in a message box.
+    /// </summary>
+    internal string? StartNotice { get; set; }
+
+    /// <summary>
+    /// Shows <see cref="StartNotice"/> once.
+    /// </summary>
+    void ShowStartNotice()
+    {
+        if (StartNotice is not { } notice) return;
+
+        StartNotice = null;
+        player.MessageBox("MULTIPLAYER", notice);
     }
 
     /// <summary>
@@ -236,7 +273,7 @@ sealed class FrontendScreens(PlayerInterface player)
     internal string CancelButton => PendingConfirmation?.Middle is null ? "ButtonB" : "ButtonC";
 
     /// <summary>
-    /// Lists the saves again, selects the first and reads its info; an unreadable save folder leaves the list empty with the error as the info.
+    /// Lists the saves again, selects the first and reads its info; an unreadable save root leaves the list empty with the error as the info.
     /// </summary>
     void RefreshSlots()
     {
@@ -244,15 +281,19 @@ sealed class FrontendScreens(PlayerInterface player)
         {
             Slots = _saveSlots();
             SelectedSlot = Slots.FirstOrDefault();
-            ReadSlotDetails();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Slots = [];
             SelectedSlot = null;
+            _slotReadable = false;
+            _slotInfo = null;
             _slotDetails = e.Message;
+            ContinueSlot = FindContinueSlot();
+            return;
         }
 
+        ReadSlotDetails();
         ContinueSlot = FindContinueSlot();
     }
 
@@ -298,7 +339,7 @@ sealed class FrontendScreens(PlayerInterface player)
             _slotDetails = $"File version: {info.Version}\nFaction name: {info.Faction}\n"
                 + $"Funds: c.{info.Funds.ToString("N0", CultureInfo.InvariantCulture)}\nMembers size: {info.Members}\nLocation: {info.Area}";
         }
-        catch (Exception e) when (e is IOException or FormatException or ArgumentException)
+        catch (Exception e) when (SaveCatalog.IsReadError(e))
         {
             _slotDetails = "Unable to read save:\n" + e.Message;
         }
@@ -317,7 +358,7 @@ sealed class FrontendScreens(PlayerInterface player)
             player.AdvancedOptions.NewGameOptions = NewGameSettings.Read(new SaveGame(SaveFile.Read(File.ReadAllBytes(Path.Combine(slot.Folder,
                 SaveFolder.QuickSaveName)))).Camera);
         }
-        catch (Exception e) when (e is IOException or FormatException or ArgumentException or Data.Fcs.FcsFormatException)
+        catch (Exception e) when (SaveCatalog.IsReadError(e))
         {
             /* an unreadable save keeps the sliders as they are */
         }
@@ -409,10 +450,52 @@ sealed class FrontendScreens(PlayerInterface player)
     {
         void Start() => player.RaiseScreenAction(new("new-game", "BeginButton", "new-game", start.Id));
 
-        if (player.Session.World.Player.Exists)
+        if (player.Viewer.Exists)
             player.Confirm("NEW GAME", "Start a new game? Unsaved progress will be lost.", Start);
         else
             Start();
+    }
+
+    /// <summary>
+    /// Asks before restarting in a new clan from the server's start (the one its game was begun with), confirming against the faction shown now so
+    /// a later seat change cannot kill the new faction.
+    /// </summary>
+    void ConfirmRestart() =>
+        AskRestart("Start a new clan? All your characters will die and leave corpses. The main faction and shared clans are spared.");
+
+    /// <summary>
+    /// Requests multiplayer character unstuck for the seat's currently selected character(s) and closes the Esc menu if open.
+    /// </summary>
+    internal void RequestUnstuck()
+    {
+        if (!player.HostMenu.Offered) return;
+
+        player.Say(new Simulation.Player.UnstuckCommand([]) { Tick = player.Session.CommandTick });
+        player.FaithfulScreens.Close("menu");
+        player.UpdateMenuPause();
+    }
+
+    /// <summary>
+    /// Offers a player whose faction has nobody left (<see cref="Simulation.Player.SeatView.NobodyLeft"/>) a new clan, as the Restart button does.
+    /// </summary>
+    internal void OfferRestart() => AskRestart("Nobody is left in your faction. Start a new one?");
+
+    /// <summary>
+    /// The Restart message box with the question <paramref name="text"/>; Restart sends the command for the faction shown now.
+    /// </summary>
+    void AskRestart(string text)
+    {
+        if (!CanRestart) return;
+
+        int faction = player.Viewer.Faction;
+        player.Confirm("Restart", text, Restart, "Restart");
+
+        void Restart()
+        {
+            player.Say(new Simulation.RestartClanCommand(faction, "") { Tick = player.Session.CommandTick });
+            player.FaithfulScreens.Close("menu");
+            player.UpdateMenuPause();
+        }
     }
 
     /// <summary>
@@ -464,6 +547,8 @@ sealed class FrontendScreens(PlayerInterface player)
     /// </summary>
     internal void OpenSlots(string id)
     {
+        if (id is "save" or "load" && !CanUseLocalSaves()) return;
+
         RefreshSlots();
 
         if (id == "save" || id == "load" && player.UiMode == UiMode.Meitou)
@@ -540,7 +625,9 @@ sealed class FrontendScreens(PlayerInterface player)
         switch (e.Widget)
         {
             case "ResumeButton": player.FaithfulScreens.Close("menu"); break;
-            case "NewGameButton":
+            case "RestartButton" when !title: ConfirmRestart(); break;
+            case Multiplayer.MultiplayerLayouts.UnstuckButton when !title: RequestUnstuck(); break;
+            case "NewGameButton" when title || CanUseLocalSaves():
                 if (!wasOpen)
                 {
                     player.AdvancedOptions.AdvancedOpen = false;
@@ -559,6 +646,11 @@ sealed class FrontendScreens(PlayerInterface player)
 
                 break;
             case "OptionsButton": player.RaiseScreenAction(e); break;
+            case Multiplayer.MultiplayerLayouts.TitleButton: player.MultiplayerDialog.Open(); break;
+            case Multiplayer.MultiplayerLayouts.MenuButton:
+                player.FaithfulScreens.Close("menu");
+                player.HostMenu.OpenForRole();
+                break;
             case "CreditsButton":
                 ShowCredits = true;
                 _creditsStart = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -571,7 +663,9 @@ sealed class FrontendScreens(PlayerInterface player)
                 break;
             // In play the Esc menu's Exit offers the main menu as well (engine choice: the original asks only "Are you sure you want to exit?").
             case "ExitGameButton":
-                player.Confirm("EXIT", player.Session.World.Player.Exists
+                player.Confirm("EXIT", player.HostsServer
+                        ? "Return to the main menu or quit the game? The server saves the game and stops, and the other players are disconnected."
+                        : player.Viewer.Exists
                         ? "Return to the main menu or quit the game? Unsaved progress will be lost."
                         : "Return to the main menu or quit the game?",
                     () => player.RaiseScreenAction(new("menu", "MainMenuButton", "main-menu")), "MAIN MENU",
@@ -587,11 +681,14 @@ sealed class FrontendScreens(PlayerInterface player)
     void MessageAction(MyGuiEvent e)
     {
         if (PendingConfirmation is { SplitAmount: true } && player.StackSplitDialog.AmountAction(e)) return;
-        if (PendingConfirmation is { NameEntry: true } && player.RenameBuildingDialog.NameAction(e)) return;
+        if (PendingConfirmation is { TextInput: { } input } && input.Action(e)) return;
 
         var confirm = PendingConfirmation;
         PendingConfirmation = null;
         player.FaithfulScreens.Close("message");
+
+        // A box that paused the world (a text prompt) lets it run again; a box its choice opens pauses it anew.
+        player.UpdateMenuPause();
         if (e.Widget == "ButtonA") confirm?.Confirm();
         else if (e.Widget == "ButtonB" && confirm?.Middle is { } middle) middle.Act();
     }
@@ -671,7 +768,7 @@ sealed class FrontendScreens(PlayerInterface player)
 
         if (!_slotReadable)
             player.Notice("This save file is invalid", true);   // the original's message box for a save whose row reads ERROR
-        else if (player.Session.World.Player.Exists)
+        else if (player.Viewer.Exists)
             player.Confirm("IMPORT GAME", "Import this save into a new game? Unsaved progress will be lost.", Import);
         else
             Import();
@@ -697,7 +794,7 @@ sealed class FrontendScreens(PlayerInterface player)
     {
         void Load() => player.RaiseScreenAction(new("load", "LoadButton", "load", loadSlot.Folder));
 
-        if (player.Session.World.Player.Exists)
+        if (player.Viewer.Exists)
             player.Confirm("LOAD GAME", "Load this save? Unsaved progress will be lost.", Load);
         else
             Load();
@@ -713,21 +810,22 @@ sealed class FrontendScreens(PlayerInterface player)
     }
 
     /// <summary>
-    /// Validates <paramref name="name"/> and saves into playthrough folder <paramref name="relativeGroup"/> (empty for root), asking confirmation
-    /// when a writable save of that name already exists in the target folder. Returns a validation error message, or null when accepted.
+    /// Validates <paramref name="name"/> and <paramref name="relativeGroup"/> and saves into that playthrough folder (empty for root), asking
+    /// confirmation when a writable save of that name already exists in the target folder. Returns a validation error message, or null when accepted.
     /// </summary>
     internal string? SaveToSlot(string name, string relativeGroup)
     {
+        string relative;
         try
         {
             SaveCatalog.ValidateName(name);
+            relative = string.IsNullOrEmpty(relativeGroup) ? name : relativeGroup + "/" + name;
+            SaveCatalog.SlotFolder(SaveRoot is { Length: > 0 } saveRoot ? saveRoot : ".", relative);
         }
         catch (ArgumentException ex)
         {
             return ex.Message;
         }
-
-        string relative = string.IsNullOrEmpty(relativeGroup) ? name : relativeGroup + "/" + name;
 
         void Save()
         {
@@ -756,6 +854,7 @@ sealed class FrontendScreens(PlayerInterface player)
     {
         foreach (string id in new[] { "new-game", "load", "import" }) player.FaithfulScreens.Close(id);
 
+        player.MultiplayerDialog.Dismiss();
         player.AdvancedOptions.AdvancedOpen = false;
         ShowCredits = false;
     }
@@ -818,19 +917,43 @@ sealed class FrontendScreens(PlayerInterface player)
     /// </summary>
     void BindTitle(string id, UiBindings b)
     {
-        Enable(b, "NewGameButton", "LoadGameButton", "OptionsButton");
+        Enable(b, "NewGameButton", "OptionsButton");
+        bool local = CanUseLocalSaves();
+        if (local) Enable(b, "LoadGameButton");
+        else b.Disabled.Add("LoadGameButton");
+
         if (_starts.Count == 0) b.Disabled.Add("NewGameButton");
 
         if (id == "menu")
         {
             Enable(b, "ExitGameButton", "ResumeButton");
-            if (player.Session.World.Player.Exists) Enable(b, "SaveGameButton");
+            if (local && player.Viewer.Exists) Enable(b, "SaveGameButton");
+            else b.Disabled.Add("SaveGameButton");
+
+            // A multiplayer game's world is the server's: no new game from it.
+            if (!local) b.Hidden.Add("NewGameButton");
+
             foreach (var (widget, caption) in TitleMenu.MenuCaptions) b.Text[widget] = UpperCaption(caption);
 
+            if (player.HostMenu.Offered)
+            {
+                Enable(b, Multiplayer.MultiplayerLayouts.UnstuckButton);
+                b.Text[Multiplayer.MultiplayerLayouts.UnstuckButton] = UpperCaption("Unstuck");
+            }
+            else b.Hidden.Add(Multiplayer.MultiplayerLayouts.UnstuckButton);
+
+            if (CanRestart)
+            {
+                Enable(b, "RestartButton");
+                b.Text["RestartButton"] = UpperCaption("Restart");
+            }
+            else b.Hidden.Add("RestartButton");
+
+            BindHostMenuButton(b);
             return;
         }
 
-        Enable(b, "ExitButton", "CreditsButton");
+        Enable(b, "ExitButton", "CreditsButton", Multiplayer.MultiplayerLayouts.TitleButton);
         if (player.MeitouMainMenu)
         {
             // Import game is merged into the reworked Meitou Load Game dialog.
@@ -858,6 +981,17 @@ sealed class FrontendScreens(PlayerInterface player)
     }
 
     /// <summary>
+    /// The game menu's Host menu button: shown and live only for the host of a multiplayer server, and as Players for an admin.
+    /// </summary>
+    void BindHostMenuButton(UiBindings b)
+    {
+        string button = Multiplayer.MultiplayerLayouts.MenuButton;
+        b.Text[button] = UpperCaption(player.HostMenu.MenuCaption);
+        if (player.HostMenu.Offered) Enable(b, button);
+        else b.Hidden.Add(button);
+    }
+
+    /// <summary>
     /// From 0.85 of the panel's height, 25 pixels up a second of wall-clock time (FUN_140914230, FUN_140913880); the text goes on out of view.
     /// </summary>
     void BindCredits(UiBindings b)
@@ -881,7 +1015,8 @@ sealed class FrontendScreens(PlayerInterface player)
     void BindNewGame(UiBindings b)
     {
         player.AdvancedOptions.BindNewGamePanels(b);
-        Enable(b, "CancelButton", "AdvancedButton");
+        Enable(b, "CancelButton");
+        Enable(b, "AdvancedButton");
         b.Text["lbChooseBeginning"] = UpperCaption("Choose your beginning");
         b.Text["AdvancedButton"] = UpperCaption("Advanced options");
         b.Text["BeginButton"] = UpperCaption("Begin");
@@ -1148,7 +1283,7 @@ sealed class FrontendScreens(PlayerInterface player)
         _messageFit.Measure(controls, PendingConfirmation);
 
         if (PendingConfirmation is { SplitAmount: true }) player.StackSplitDialog.AddAmountRow(controls);
-        if (PendingConfirmation is { NameEntry: true }) player.RenameBuildingDialog.AddNameRow(controls);
+        if (PendingConfirmation is { TextInput: { } input }) input.AddRow(player, controls);
 
         string[] buttons = [.. new[] { "ButtonA", "ButtonB", "ButtonC" }.Where(n => controls.Any(c => c.Name == n))];
 

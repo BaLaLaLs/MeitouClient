@@ -24,7 +24,7 @@ public sealed partial class AiSystem
         float bestD = float.MaxValue;
         foreach (var site in data.Sites)
         {
-            if (site.Index >= data.SiteFactions.Count || data.SiteFactions[site.Index] != faction
+            if (faction < 0 || data.FactionOfSite(site.Index) != faction
                 || site.Town.Type is TownType.NestMarker or TownType.Null)
                 continue;
 
@@ -60,7 +60,7 @@ public sealed partial class AiSystem
         var lead = world.SystemOf<PopulationSystem>()?.EffectiveLeader(world, squad) ?? squad.Leader;
         if (squad.Faction < 0 || !table.TryResolveNext(lead, out int s) || table.Cold(s) is not { } leader) return false;
 
-        var town = StatusTownAt(data, world, table.Next[s].Position, leader.StatusTown);
+        var town = StatusTownNow(data, world, s, leader);
         return !town.IsNone && town.Owner(world, data) == squad.Faction;
     }
 
@@ -99,9 +99,9 @@ public sealed partial class AiSystem
         var leaderRace = table.Cold(ls)!.Race?.StringId;
         foreach (var f in world.Fixtures.All)
         {
-            if (f.Kind != FixtureKind.Cage || f.Site != site || f.Owner < 0 || f.Owner == world.Player.Faction) continue;
+            if (f.Kind != FixtureKind.Cage || f.Site != site || f.Owner < 0 || world.Players.IsPlayed(f.Owner)) continue;
             if (f.Owner != squad.Faction
-                && !(data.Relations.Contains(f.Owner) && data.Relations.Contains(squad.Faction) && data.Relations.IsAlly(squad.Faction, f.Owner)))
+                && !(data.Relations.Knows(f.Owner) && data.Relations.Knows(squad.Faction) && data.Relations.IsAlly(squad.Faction, f.Owner)))
                 continue;
 
             if (FixtureRegistry.IsFree(table, f) || !table.TryResolveNext(f.Occupant, out int s)
@@ -192,7 +192,7 @@ public sealed partial class AiSystem
         float bestD = float.MaxValue;
         foreach (var site in data.Sites)
         {
-            if (site.Index >= data.SiteFactions.Count || data.SiteFactions[site.Index] != faction
+            if (faction < 0 || data.FactionOfSite(site.Index) != faction
                 || site.Town.Type is TownType.NestMarker or TownType.Null)
                 continue;
 

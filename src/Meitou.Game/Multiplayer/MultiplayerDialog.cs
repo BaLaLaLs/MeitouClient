@@ -1,0 +1,644 @@
+using System.Globalization;
+using Meitou.Data.Save;
+using Meitou.Data.Ui;
+using Meitou.Game.Title;
+using Meitou.Game.Ui;
+using Meitou.Simulation.Replication.Protocol;
+
+namespace Meitou.Game.Multiplayer;
+
+/// <summary>
+/// The Multiplayer window of the title (docs/replication.md "Host and join"): a Host page (a save or a new game, the port, how the players share the
+/// world, the transport) and a Join page (an address, an invite or a recent server), and the player's name on both. Host starts a server of this game's
+/// own executable (<see cref="HostLauncher"/>) and, once it listens, joins it in this game as its host; Join connects in this game
+/// (<see cref="Joins"/>), a Steam lobby too.
+/// The Faithful UI shows it in the original's own widgets (<see cref="MultiplayerLayouts.Dialog"/>); the Meitou UI draws the same state and actions
+/// itself (<see cref="MeitouMultiplayerWindow"/>), its boxes' texts kept in the same screen.
+/// </summary>
+sealed class MultiplayerDialog(PlayerInterface player)
+{
+    #region State
+
+    /// <summary>
+    /// The id of the Host page's first row, which is a new game.
+    /// </summary>
+    internal const string NewGameRow = ":new-game";
+
+    /// <summary>
+    /// The edit boxes' widget names: the port, the admin password, the player's name, the address to join and the player limit.
+    /// </summary>
+    internal const string PortBox = "PortEdit", AdminPasswordBox = "AdminPasswordEdit", NameBox = "NameEdit", AddressBox = "AddressEdit",
+        MaxPlayersBox = "MaxPlayersEdit";
+
+    /// <summary>
+    /// The widgets only the Host page shows, and only the Join page shows.
+    /// </summary>
+    static readonly string[] HostWidgets =
+    [
+        "lbSaves", "HostSaves", "lbStart", "StartPrev", "StartName", "StartNext", "lbPort", PortBox, "lbMode", "ModeCoop", "ModeClans",
+        "lbTransport", "TransportButton", "lbAdminPassword", AdminPasswordBox, "lbMaxPlayers", MaxPlayersBox,
+    ], JoinWidgets = ["lbAddress", AddressBox, "lbAddressHint", "lbRecent", "RecentList"];
+
+    /// <summary>
+    /// The widgets of the start choice, shown while the Host page has the new game row selected.
+    /// </summary>
+    static readonly string[] StartWidgets = ["lbStart", "StartPrev", "StartName", "StartNext"];
+
+    /// <summary>
+    /// The page shown: true for Host.
+    /// </summary>
+    bool _hostPage = true;
+
+    /// <summary>
+    /// The Host page's selected row: <see cref="NewGameRow"/> or a save's folder.
+    /// </summary>
+    string _selection = NewGameRow;
+
+    /// <summary>
+    /// The line under the pages, and whether it is an error.
+    /// </summary>
+    string _status = "";
+
+    /// <summary>
+    /// Whether <see cref="_status"/> is an error.
+    /// </summary>
+    bool _statusError;
+
+    /// <summary>
+    /// Starts the server of the Host page.
+    /// </summary>
+    readonly HostLauncher _launcher = new();
+
+    /// <summary>
+    /// What the window remembers; the host of the game hands in the saved ones.
+    /// </summary>
+    public MultiplayerSettings Settings { get; set; } = new();
+
+    /// <summary>
+    /// Writes <see cref="Settings"/> to the player's config (set by the host of the game).
+    /// </summary>
+    public Action? SaveSettings { get; set; }
+
+    /// <summary>
+    /// Joins a server in this game (set by the host of the game); null: a join starts the game again.
+    /// </summary>
+    internal IServerJoin? Joins { get; set; }
+
+    /// <summary>
+    /// Whether the window is open.
+    /// </summary>
+    public bool IsOpen => player.FaithfulScreens.IsOpen(MultiplayerLayouts.DialogScreen);
+
+    /// <summary>
+    /// Whether the Host page is shown (else the Join page).
+    /// </summary>
+    internal bool HostPage => _hostPage;
+
+    /// <summary>
+    /// The Host page's selected row: <see cref="NewGameRow"/> or a save's folder.
+    /// </summary>
+    internal string Selection => _selection;
+
+    /// <summary>
+    /// Whether a server is starting or a join connecting (the pages and the action wait for it).
+    /// </summary>
+    internal bool Starting => _launcher.State == HostLaunchState.Starting || Joins?.Connecting == true;
+
+    #endregion
+
+    #region Open and close
+
+    /// <summary>
+    /// Opens the window on the page the player used last, with its boxes filled from the settings; the first time, after the player has read and
+    /// accepted <see cref="ShowDisclaimer"/>.
+    /// </summary>
+    public void Open()
+    {
+        if (!Settings.DisclaimerAccepted)
+        {
+            ShowDisclaimer();
+            return;
+        }
+
+        player.Frontend.RefreshSaveSlots();
+        _selection = Settings.Save.Length > 0 && player.Frontend.Slots.Any(s => s.Folder == Settings.Save) ? Settings.Save : NewGameRow;
+        SetStatus("", false);
+        var screens = player.FaithfulScreens;
+        screens.Open(MultiplayerLayouts.DialogScreen);
+        SetText(PortBox, Settings.Port.ToString(CultureInfo.InvariantCulture));
+        SetText(MaxPlayersBox, Settings.MaxPlayers > 0 ? Settings.MaxPlayers.ToString(CultureInfo.InvariantCulture) : "");
+        SetText(NameBox, Settings.PlayerId);
+        SetText(AddressBox, Settings.Address);
+        player.UpdateMenuPause();
+        PromptUsernameIfDefault();
+    }
+
+    /// <summary>
+    /// The warning that multiplayer is still in development, in the large message box; its Ok remembers it and opens the window (Esc leaves it to
+    /// show again next time).
+    /// </summary>
+    void ShowDisclaimer()
+    {
+        const string text = "Multiplayer is currently in development and will contain many issues.\n\n"
+            + "Expect desyncs, crashes, missing features and lost progress. Back up every save before you host it.";
+        player.MessageBox("Multiplayer is experimental", text, AcceptDisclaimer, large: true);
+    }
+
+    /// <summary>
+    /// Ok on <see cref="ShowDisclaimer"/>: remembers it in the settings and opens the window.
+    /// </summary>
+    void AcceptDisclaimer()
+    {
+        Settings.DisclaimerAccepted = true;
+        SaveSettings?.Invoke();
+        Open();
+    }
+
+    /// <summary>
+    /// Prompts once to choose a username when opening the window while the name is still the automatic <c>player-</c> default.
+    /// </summary>
+    void PromptUsernameIfDefault()
+    {
+        if (Starting || Settings.NamePrompted || !Settings.UsesDefaultName) return;
+
+        Settings.NamePrompted = true;
+        SaveSettings?.Invoke();
+        player.PromptText(TitleMenu.UpperTr("Set username"), Loc.Tr("Choose a username for multiplayer."), Loc.Tr("Your name"), "",
+            HubProtocol.MaxPlayerIdBytes, ApplyUsername, TitleMenu.UpperTr("Save"), TitleMenu.UpperTr("CANCEL"));
+    }
+
+    /// <summary>
+    /// Applies the username typed into <see cref="PromptUsernameIfDefault"/>; empty keeps the default, an invalid name shows the name error.
+    /// </summary>
+    void ApplyUsername(string typed)
+    {
+        string name = typed.Trim();
+        if (name.Length == 0) return;
+
+        if (!HubProtocol.IsPlayerId(name))
+        {
+            SetStatus(Loc.Tr("The name has 1 to 64 characters and no control characters."), true);
+            return;
+        }
+
+        Settings.PlayerName = name;
+        SetText(NameBox, Settings.PlayerId);
+        SaveSettings?.Invoke();
+    }
+
+    /// <summary>
+    /// The player id a join uses (<see cref="MultiplayerSettings.PlayerId"/>).
+    /// </summary>
+    internal string PlayerId => Settings.PlayerId;
+
+    /// <summary>
+    /// A join started outside the window (a friend's invite): the window opens on the Join page with it connecting and its Cancel (the first time, the
+    /// warning opens instead).
+    /// </summary>
+    internal void ShowJoining(string display)
+    {
+        Open();
+        if (!IsOpen) return;
+
+        _hostPage = false;
+        SetStatus(Loc.Tr("Connecting to {1}...", display), false);
+    }
+
+    /// <summary>
+    /// Closes the window (a title button was pressed), ending a server that is starting.
+    /// </summary>
+    public void Dismiss()
+    {
+        if (!IsOpen) return;
+
+        Close();
+    }
+
+    /// <summary>
+    /// Closes the window, ending a server that is starting and giving up a join that is connecting.
+    /// </summary>
+    internal void Close()
+    {
+        _launcher.Cancel();
+        Joins?.Cancel();
+        player.FaithfulScreens.Close(MultiplayerLayouts.DialogScreen);
+        player.UpdateMenuPause();
+    }
+
+
+    #endregion
+
+    #region Bindings
+
+    /// <summary>
+    /// The window's captions, pages, lists and buttons for this frame; also the step of a server that is starting (the window is open while it does).
+    /// </summary>
+    public void Bind(UiBindings b)
+    {
+        Step();
+        BindCaptions(b);
+        BindPages(b);
+        if (_hostPage) BindHostPage(b);
+        else BindJoinPage(b);
+
+        BindStatus(b);
+        BindButtons(b);
+    }
+
+    /// <summary>
+    /// The captions that do not change.
+    /// </summary>
+    static void BindCaptions(UiBindings b)
+    {
+        b.Text["lbTitle"] = FrontendScreens.UpperCaption("Multiplayer");
+        b.Text["HostTabButton"] = FrontendScreens.UpperCaption("Host game");
+        b.Text["JoinTabButton"] = FrontendScreens.UpperCaption("Join game");
+        b.Text["lbName"] = Loc.Tr("Your name");
+        b.Text["CancelButton"] = FrontendScreens.UpperCaption("Cancel");
+    }
+
+    /// <summary>
+    /// The tab buttons (the page's is down) and the widgets of the page that is not shown, hidden.
+    /// </summary>
+    void BindPages(UiBindings b)
+    {
+        foreach (string tab in new[] { "HostTabButton", "JoinTabButton" })
+        {
+            b.Actions[tab] = tab;
+            b.Disabled.Remove(tab);
+        }
+
+        Selected(b, "HostTabButton", _hostPage);
+        Selected(b, "JoinTabButton", !_hostPage);
+        foreach (string name in _hostPage ? JoinWidgets : HostWidgets) b.Hidden.Add(name);
+    }
+
+    /// <summary>
+    /// Puts button <paramref name="name"/> down (its selected look) or up.
+    /// </summary>
+    static void Selected(UiBindings b, string name, bool on) =>
+        b.Properties[name] = new Dictionary<string, string> { ["StateSelected"] = on ? "true" : "false" };
+
+    /// <summary>
+    /// The Host page: the games to start from, the start of a new game, the port, the mode, the transport and the admin password.
+    /// </summary>
+    void BindHostPage(UiBindings b)
+    {
+        b.Text["lbSaves"] = Loc.Tr("Game to host");
+        b.Text["lbStart"] = Loc.Tr("Start");
+        b.Text["lbPort"] = Loc.Tr("Port");
+        b.Text["lbMode"] = Loc.Tr("Players");
+        b.Text["lbTransport"] = Loc.Tr("Connection");
+        b.Text["lbAdminPassword"] = Loc.Tr("Admin password");
+        b.Text["lbMaxPlayers"] = Loc.Tr("Max players");
+        b.Text["ModeCoop"] = FrontendScreens.UpperCaption("Co-op");
+        b.Text["ModeClans"] = FrontendScreens.UpperCaption("Clans");
+        BindGames(b);
+        BindStart(b);
+        BindMode(b);
+        BindTransport(b);
+    }
+
+    /// <summary>
+    /// The list of games: a new game first, then the saves.
+    /// </summary>
+    void BindGames(UiBindings b)
+    {
+        float scale = player.UiScale;
+        b.Columns["HostSaves"] = [new(Loc.Tr("Name"), 170 * scale, MyGuiResizingPolicy.Fill), new(Loc.Tr("Date"), 180 * scale)];
+        b.Sorts["HostSaves"] = (1, false);
+        var rows = new List<UiListItem> { new(NewGameRow, Loc.Tr("New game"), [Loc.Tr("New game"), ""], ["", "9999"]) };
+        foreach (var slot in player.Frontend.Slots)
+        {
+            string date = slot.ModifiedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            rows.Add(new(slot.Folder, slot.Name, [slot.Name, date], [slot.Name.ToLowerInvariant(), slot.ModifiedUtc.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture)]));
+        }
+
+        b.Lists["HostSaves"] = rows;
+        b.SelectedItems["HostSaves"] = rows.FindIndex(r => r.Id == _selection);
+    }
+
+    /// <summary>
+    /// The new game's start with its arrows, shown only while the new game row is selected.
+    /// </summary>
+    void BindStart(UiBindings b)
+    {
+        var starts = player.Frontend.Starts;
+        if (_selection != NewGameRow || starts.Count == 0)
+        {
+            foreach (string name in StartWidgets) b.Hidden.Add(name);
+            return;
+        }
+
+        var start = starts[Math.Clamp(player.Frontend.StartIndex, 0, starts.Count - 1)];
+        b.Text["StartName"] = ShownText.Record(start.Id, start.Name);
+        b.Text["StartPrev"] = "<";
+        b.Text["StartNext"] = ">";
+        Enable(b, "StartPrev", "StartNext");
+    }
+
+    /// <summary>
+    /// The two modes, the chosen one down.
+    /// </summary>
+    void BindMode(UiBindings b)
+    {
+        Enable(b, "ModeCoop", "ModeClans");
+        Selected(b, "ModeCoop", Settings.Mode != "clans");
+        Selected(b, "ModeClans", Settings.Mode == "clans");
+    }
+
+    /// <summary>
+    /// The transport button, only while the game offers more than one.
+    /// </summary>
+    void BindTransport(UiBindings b)
+    {
+        if (HostTransports.All.Count < 2)
+        {
+            b.Hidden.Add("lbTransport");
+            b.Hidden.Add("TransportButton");
+            return;
+        }
+
+        b.Text["TransportButton"] = ChosenTransport.Caption;
+        Enable(b, "TransportButton");
+    }
+
+    /// <summary>
+    /// The Join page: the address (with what it takes) and the recent servers.
+    /// </summary>
+    void BindJoinPage(UiBindings b)
+    {
+        b.Text["lbAddress"] = Loc.Tr("Server address");
+        b.Text["lbAddressHint"] = Loc.Tr("An address (host:port), an invite link or a +connect text.");
+        b.Text["lbRecent"] = Loc.Tr("Recent servers");
+        float scale = player.UiScale;
+        b.Columns["RecentList"] = [new(Loc.Tr("Address"), 170 * scale, MyGuiResizingPolicy.Fill), new(Loc.Tr("Joined"), 180 * scale)];
+        b.Sorts["RecentList"] = (1, false);
+        b.Lists["RecentList"] =
+        [
+            .. Settings.Recent.Select(r => new UiListItem(r.Address, r.Address,
+                [r.Address, r.UsedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)],
+                [r.Address.ToLowerInvariant(), r.UsedUtc.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture)])),
+        ];
+        b.SelectedItems["RecentList"] = -1;
+    }
+
+    /// <summary>
+    /// The status line (<see cref="Status"/>), an error in the bad colour.
+    /// </summary>
+    void BindStatus(UiBindings b)
+    {
+        var (text, error) = Status;
+        b.Text["StatusText"] = text;
+        if (error) b.Properties["StatusText"] = new Dictionary<string, string> { ["TextColour"] = PlayerInterface.BadColour };
+    }
+
+    /// <summary>
+    /// The status line: a server's start with its seconds, else the last message and whether it is an error.
+    /// </summary>
+    internal (string Text, bool Error) Status =>
+        Starting ? (Loc.Tr("Starting the server: loading the world ({1} s)...", _launcher.Seconds), false) : (_status, _statusError);
+
+    /// <summary>
+    /// The transport the Host page has chosen (<see cref="HostTransports"/>).
+    /// </summary>
+    internal HostTransport ChosenTransport => HostTransports.All.FirstOrDefault(t => t.Id == Settings.Transport) ?? HostTransports.All[0];
+
+    /// <summary>
+    /// The action button (Host or Join, off while a server starts) and Cancel.
+    /// </summary>
+    void BindButtons(UiBindings b)
+    {
+        b.Text["ActionButton"] = _hostPage ? FrontendScreens.UpperCaption("Host") : FrontendScreens.UpperCaption("Join");
+        Enable(b, "CancelButton");
+        if (_launcher.State == HostLaunchState.Starting) return;
+
+        Enable(b, "ActionButton");
+        b.Properties["ActionButton"] = new Dictionary<string, string> { ["DefaultAction"] = "true" };
+    }
+
+    /// <summary>
+    /// Makes the named buttons live.
+    /// </summary>
+    static void Enable(UiBindings b, params string[] names)
+    {
+        foreach (string name in names)
+        {
+            b.Disabled.Remove(name);
+            b.Actions[name] = name;
+        }
+    }
+
+    #endregion
+
+    #region Actions
+
+    /// <summary>
+    /// An event of the window: a tab, a row, a button, or a box's text.
+    /// </summary>
+    public void Action(MyGuiEvent e)
+    {
+        if (e.Action != "text") player.InterfaceSounds.Sound("General_Click");
+
+        switch (e.Widget)
+        {
+            case "CancelButton": Close(); break;
+            case "HostTabButton" or "JoinTabButton": ChoosePage(e.Widget == "HostTabButton"); break;
+            case "HostSaves" when e.Action == "select": Select(e.Text); break;
+            case "RecentList" when e.Action == "select": SetText(AddressBox, e.Text); break;
+            case "StartPrev" or "StartNext": StepStart(e.Widget == "StartNext" ? 1 : -1); break;
+            case "ModeCoop" or "ModeClans": Settings.Mode = e.Widget == "ModeClans" ? "clans" : "coop"; break;
+            case "TransportButton": NextTransport(); break;
+            case "ActionButton": Go(); break;
+        }
+    }
+
+    /// <summary>
+    /// Selects the Host page's row <paramref name="id"/> (<see cref="NewGameRow"/> or a save's folder); an empty id keeps the selection.
+    /// </summary>
+    internal void Select(string id)
+    {
+        if (id.Length > 0) _selection = id;
+    }
+
+    /// <summary>
+    /// Shows the Host or the Join page.
+    /// </summary>
+    internal void ChoosePage(bool host)
+    {
+        if (_launcher.State == HostLaunchState.Starting) return;
+
+        (_hostPage, _statusError) = (host, false);
+        SetStatus("", false);
+    }
+
+    /// <summary>
+    /// Moves the new game's start by <paramref name="step"/> (the new game window's arrows).
+    /// </summary>
+    internal void StepStart(int step)
+    {
+        int count = player.Frontend.Starts.Count;
+        if (count > 0) player.Frontend.StartIndex = (player.Frontend.StartIndex + step + count) % count;
+    }
+
+    /// <summary>
+    /// The next transport of <see cref="HostTransports"/>.
+    /// </summary>
+    internal void NextTransport()
+    {
+        int at = HostTransports.All.ToList().FindIndex(t => t.Id == Settings.Transport);
+        Settings.Transport = HostTransports.All[(at + 1) % HostTransports.All.Count].Id;
+    }
+
+    /// <summary>
+    /// The window's own default action (Enter): Host or Join.
+    /// </summary>
+    internal void Go()
+    {
+        if (Starting) return;
+
+        if (_hostPage) StartHosting();
+        else StartJoining();
+    }
+
+    #endregion
+
+    #region Host and join
+
+    /// <summary>
+    /// Host: checks the boxes, remembers them (not the admin password) and starts the server.
+    /// </summary>
+    void StartHosting()
+    {
+        if (!TakeName(out string name) || !TakeMaxPlayers()) return;
+
+        if (!int.TryParse(Text(PortBox).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int port) || port is < 1 or > 65535)
+        {
+            SetStatus(Loc.Tr("The port is a number from 1 to 65535."), true);
+            return;
+        }
+
+        Settings.Port = port;
+        Settings.Save = _selection == NewGameRow ? "" : _selection;
+        SaveSettings?.Invoke();
+        string? startId = _selection == NewGameRow && player.Frontend.Starts.Count > 0
+            ? player.Frontend.Starts[Math.Clamp(player.Frontend.StartIndex, 0, player.Frontend.Starts.Count - 1)].Id : null;
+        string? saveFolder = _selection == NewGameRow ? null : _selection;
+        string adminPassword = Text(AdminPasswordBox);
+        var request = new HostGameRequest(saveFolder, startId, port, Settings.Mode, Settings.Transport, name)
+        {
+            AdminPassword = adminPassword,
+            MaxPlayers = Settings.MaxPlayers,
+            FreezeOffline = Settings.FreezeOffline,
+            NoOfflineRaids = Settings.NoOfflineRaids,
+            FreeCamera = Settings.FreeCamera,
+            MutualWar = Settings.MutualWar,
+            LearnInPlace = Settings.LearnInPlace,
+            InteractionTime = Settings.InteractionTime,
+            Motd = Settings.Motd,
+        };
+        _launcher.Start(request);
+        SetStatus("", false);
+    }
+
+    /// <summary>
+    /// Join: checks the boxes, remembers the server and connects to it in this game (<see cref="Joins"/>).
+    /// </summary>
+    void StartJoining()
+    {
+        if (!TakeName(out string name)) return;
+
+        string typed = Text(AddressBox);
+        if (!JoinInput.TryParse(typed, out var request))
+        {
+            SetStatus(Loc.Tr("That is not an address. Use host:port, an invite link or a +connect text."), true);
+            return;
+        }
+
+        Settings.Address = typed.Trim();
+        Settings.Remember(request.Display);
+        SaveSettings?.Invoke();
+        if (Joins?.Start(request, name) == true) SetStatus(Loc.Tr("Connecting to {1}...", request.Display), false);
+    }
+
+    /// <summary>
+    /// The player limit box as <see cref="MultiplayerSettings.MaxPlayers"/> (empty: no limit); false, with the reason shown, for one out of range.
+    /// </summary>
+    bool TakeMaxPlayers()
+    {
+        string typed = Text(MaxPlayersBox).Trim();
+        int most = Simulation.Replication.Hub.HubSettings.MostPlayers;
+        if (typed.Length == 0)
+        {
+            Settings.MaxPlayers = 0;
+            return true;
+        }
+
+        if (!int.TryParse(typed, NumberStyles.None, CultureInfo.InvariantCulture, out int max) || max > most)
+        {
+            SetStatus(Loc.Tr("The player limit is a number from 0 (no limit) to {1}.", most), true);
+            return false;
+        }
+
+        Settings.MaxPlayers = max;
+        return true;
+    }
+
+    /// <summary>
+    /// The name box as a player id, remembered; false (with the reason shown) for one the server would refuse.
+    /// </summary>
+    bool TakeName(out string name)
+    {
+        name = Text(NameBox).Trim();
+        if (name.Length == 0) name = MultiplayerSettings.DefaultPlayerName;
+        if (!HubProtocol.IsPlayerId(name))
+        {
+            SetStatus(Loc.Tr("The name has 1 to 64 characters and no control characters."), true);
+            return false;
+        }
+
+        Settings.PlayerName = name;
+        return true;
+    }
+
+    /// <summary>
+    /// The step of a join or a server that is starting, once a frame while the window is open (whichever UI draws it): a join or server that failed is
+    /// shown; a server that listens is joined as its host.
+    /// </summary>
+    internal void Step()
+    {
+        if (Joins?.TakeFailure() is { } failure) SetStatus(failure, true);
+        if (_launcher.State == HostLaunchState.Failed) SetStatus(_launcher.Failure, true);
+        if (_launcher.State != HostLaunchState.Ready || Joins is not { } joins) return;
+
+        EnterHostedGame(joins);
+    }
+
+    /// <summary>
+    /// The server listens: this game joins it as its host, with the server's token; the server ends with the hosted game.
+    /// </summary>
+    void EnterHostedGame(IServerJoin joins)
+    {
+        var (server, token, request) = _launcher.HandOver();
+        string address = HostTransports.LocalAddress(request.Transport, request.Port);
+        if (joins.StartHosted(new(["--connect", address], address), request.PlayerId, server, token))
+            SetStatus(Loc.Tr("Starting the game..."), false);
+    }
+
+    /// <summary>
+    /// The text of box <paramref name="widget"/>.
+    /// </summary>
+    internal string Text(string widget) => player.FaithfulScreens.GetText(MultiplayerLayouts.DialogScreen, widget);
+
+    /// <summary>
+    /// Sets the text of box <paramref name="widget"/>.
+    /// </summary>
+    internal void SetText(string widget, string text) => player.FaithfulScreens.SetText(MultiplayerLayouts.DialogScreen, widget, text);
+
+    /// <summary>
+    /// Shows <paramref name="text"/> under the pages.
+    /// </summary>
+    void SetStatus(string text, bool error) => (_status, _statusError) = (text, error);
+
+    #endregion
+}

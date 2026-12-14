@@ -33,6 +33,7 @@ public sealed class SaveWriter(SaveGame game)
                 Directory.Move(folder, old);
             }
             beforeInstall?.Invoke();
+            File.Delete(Path.Combine(work, ClaimFile));
             Directory.Move(work, folder);
         }
         catch
@@ -46,22 +47,46 @@ public sealed class SaveWriter(SaveGame game)
     }
 
     /// <summary>
-    /// Makes the working folder <c>_current&lt;N&gt;</c> beside <paramref name="folder"/>: the first N whose folder does not exist.
+    /// The file that claims a working folder for one writer until its save is moved in (engine choice): it is made only if it does not exist yet,
+    /// so two saves written at once into folders with one parent never share a working folder.
+    /// </summary>
+    const string ClaimFile = ".meitou-claim";
+
+    /// <summary>
+    /// Makes the working folder <c>_current&lt;N&gt;</c> beside <paramref name="folder"/>: the first N whose folder does not exist and that this writer
+    /// claims (<see cref="ClaimFile"/>).
     /// </summary>
     static string CreateWorkFolder(string folder)
     {
         var parent = Path.GetDirectoryName(folder) ?? throw new ArgumentException("A save folder needs a parent folder.", nameof(folder));
         Directory.CreateDirectory(parent);
-        int n = 1;
-        string work;
-        while (Directory.Exists(work = Path.Combine(parent, "_current" + n))) n++;
+        for (int n = 1; ; n++)
+        {
+            string work = Path.Combine(parent, "_current" + n);
+            if (!Directory.Exists(work) && TryClaim(work)) return work;
+        }
+    }
+
+    /// <summary>
+    /// Makes <paramref name="work"/> and its <see cref="ClaimFile"/>; false when another writer made the claim first (or moved the folder away).
+    /// </summary>
+    static bool TryClaim(string work)
+    {
         Directory.CreateDirectory(work);
-        return work;
+        try
+        {
+            using var claim = new FileStream(Path.Combine(work, ClaimFile), FileMode.CreateNew, FileAccess.Write);
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
     /// Every file of the save into the working folder: the record files, the rejected files carried on as read, the portraits, the mod data, the
-    /// level edits, the weapon blood and the terrain patches.
+    /// level edits, the weapon blood, the terrain and map patches and the clans.
     /// </summary>
     void WriteFiles(string work)
     {
@@ -76,12 +101,46 @@ public sealed class SaveWriter(SaveGame game)
         WriteLevelEdits(work);
         if (_game.WeaponBlood is not null)
             File.WriteAllBytes(Path.Combine(work, SaveFolder.WeaponBloodName), _game.WeaponBlood);
+        if (_game.LootRecovery is not null)
+            File.WriteAllBytes(Path.Combine(work, SaveFolder.LootRecoveryName), _game.LootRecovery);
         if (_game.TerrainPatches is not null)
             File.WriteAllBytes(Path.Combine(work, SaveFolder.TerrainPatchesName), _game.TerrainPatches);
         if (_game.MapPatches is not null)
             File.WriteAllBytes(Path.Combine(work, SaveFolder.MapPatchesName), _game.MapPatches);
         if (_game.Screenshot is not null)
             File.WriteAllBytes(Path.Combine(work, SaveFolder.ScreenshotName), _game.Screenshot);
+        WriteClans(work);
+        WriteHouseListings(work);
+    }
+
+    /// <summary>
+    /// The house market's sidecar (<see cref="SaveGame.HouseMarketName"/>, <see cref="HouseMarketFile"/>): written when it holds anything, removed
+    /// otherwise.
+    /// </summary>
+    void WriteHouseListings(string work)
+    {
+        string path = Path.Combine(work, SaveGame.HouseMarketName);
+        if (HouseMarketFile.IsEmpty(_game))
+        {
+            if (File.Exists(path)) File.Delete(path);
+            return;
+        }
+
+        File.WriteAllBytes(path, HouseMarketFile.Write(_game));
+    }
+
+    /// <summary>
+    /// The clans' folder (<see cref="SaveFolder.ClansDirectory"/>): their JSON, their PLATOON records and the platoon files, when the save has clans.
+    /// </summary>
+    void WriteClans(string work)
+    {
+        if (_game.Clans is not { } clans) return;
+
+        Directory.CreateDirectory(Path.Combine(work, SaveFolder.ClansDirectory, SaveFolder.PlatoonDirectory));
+        File.WriteAllBytes(Path.Combine(work, SaveFolder.ClansName), clans.WriteJson());
+        clans.SquadsFile().WriteFile(Path.Combine(work, SaveFolder.ClansSquadsName));
+        foreach (var (name, file) in clans.PlatoonFiles())
+            file.WriteFile(Path.Combine(work, name.Replace('/', Path.DirectorySeparatorChar)));
     }
 
     /// <summary>

@@ -26,10 +26,16 @@ Any data mod may drop `ui-theme.json` in its root folder (or register a theme vi
 }
 ```
 
+Other `colors` keys: `plateTintTop`, `plateTintBottom`, `plateRimSoft`, `wellFill`, `wellBorder`, `title`, `bad`, `badBright`, `good`, `brass`,
+`brassLight`, and the inspector's Colour bars `barColourLife` (flesh, Blood), `barColourRobot` (robotic limbs, Oil) and `barColourHunger`
+(Hunger below the penalty line).
+
+Legacy theme keys `selectedFill`, `selectedRim` and `selectedInk` still load for mods. Built-in buttons use the pressed skin.
+
 ## HUD Seams & Anchors
 
 - `AddHudDock(id, MeitouDockOptions, draw)`: registers a floating HUD card (`<modId>:<id>`), automatically enrolled in HUD Edit Mode (movable with 4-corner/edge snap, scalable `75%..150%`, show/hide, optional `Resizable = true` with `MinWidth`/`MaxWidth`/`MinHeight`/`MaxHeight`, persisted in `meitou.user.json` and `MH1:` share codes).
-- `AddHudDockOption(dockId, MeitouDockOption)` (or `MeitouDockOptions.EditOptions`): attaches modular toggle or cycling controls with hover tooltips directly near the dock in HUD Edit Mode (`MeitouDockOption.Toggle(...)`, `MeitouDockOption.Cycle(...)`). Works on both mod-registered docks and built-in dock IDs (`left-inspector`, `squad`, `right-command`, `outpost`, `banners`, `paused-banner`).
+- `AddHudDockOption(dockId, MeitouDockOption)` (or `MeitouDockOptions.EditOptions`): attaches modular toggle or cycling controls with hover tooltips directly near the dock in HUD Edit Mode (`MeitouDockOption.Toggle(...)`, `MeitouDockOption.Cycle(...)`). Works on both mod-registered docks and built-in dock IDs (`left-inspector`, `squad`, `right-command`, `outpost`, `banners`, `paused-banner`, `chat`).
 - `AddInspectorDrawer(id, caption, draw)` / `AddInspectorSection(target, order, draw)`: adds drawers or inline sections to Character or Building inspector modes.
 - `AddUtilityPill(id, order, draw)`: adds compact pills above the Command Dock utility strip.
 - `AddNavButton(...)`, `AddStanceToggle(...)`, `AddFieldAction(...)`: extends Command Dock columns.

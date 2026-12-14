@@ -48,6 +48,11 @@ sealed class AgentChannel(GameHost host)
     long _nextControlPoll;
 
     /// <summary>
+    /// The last command file failure logged (null after a good read), so a file that keeps failing is logged once, not every poll.
+    /// </summary>
+    string? _controlReadError;
+
+    /// <summary>
     /// The settings window of the interactive loop (null in the one-shot modes), for the console commands.
     /// </summary>
     internal SettingsMenu? SettingsPanel;
@@ -139,7 +144,8 @@ sealed class AgentChannel(GameHost host)
     /// </summary>
     internal void InitControl()
     {
-        ControlDir = host.GameOptions.ControlDir ?? Environment.GetEnvironmentVariable("MEITOU_CONTROL_DIR");
+        bool dedicated = host.GameOptions.Server && !host.GameOptions.StopWithHost;
+        ControlDir = dedicated ? null : host.GameOptions.ControlDir ?? Environment.GetEnvironmentVariable("MEITOU_CONTROL_DIR");
         if (string.IsNullOrEmpty(ControlDir)) ControlDir = null;
         else Directory.CreateDirectory(ControlDir);
         ExecPending = host.GameOptions.Exec;
@@ -151,9 +157,9 @@ sealed class AgentChannel(GameHost host)
     /// </summary>
     void WantSelectionGrids()
     {
-        if (host.Session?.World is not { } world) return;
+        if (host.Session is not { } session) return;
 
-        world.Player.AllSelectedGrids = ControlDir is not null || host.GameOptions.Exec is not null || host.DevConsoleHost.ConsoleOpen;
+        session.AllSelectedGrids = ControlDir is not null || host.GameOptions.Exec is not null || host.DevConsoleHost.ConsoleOpen;
     }
 
     /// <summary>
@@ -170,6 +176,7 @@ sealed class AgentChannel(GameHost host)
                 _execQueue.Enqueue(part);
         }
         PumpExec();
+        host.AgentLatency.Frame();
         if (host.GameOptions.ShotAfter is { } shotDelay && !_autoShotTimer && !_autoShotAsked && ExecPending is null && _execQueue.Count == 0
             && _execWaitingFor is null && ControlExitCode == 0 && SetupSettled())
         {
@@ -178,6 +185,36 @@ sealed class AgentChannel(GameHost host)
         }
         // a failed setup ends a screenshot run at once
         if (ControlExitCode != 0 && host.GameOptions.ShotAfter is not null) host.DevConsoleHost.ControlQuit = true;
+        PumpAutoShot();
+        if (ControlDir is null) return;
+
+        for (int i = _controlSettles.Count - 1; i >= 0; i--)
+        {
+            var st = _controlSettles[i];
+            if (--st.Frames > 0) continue;
+            _controlSettles.RemoveAt(i);
+            ControlWrite(st.Id, true, st.Text, st.Data, ControlSnapshot() is var after
+                && (after.Screens != st.Before.Screens || after.Page != st.Before.Page));
+        }
+        if (Stopwatch.GetTimestamp() < _nextControlPoll) return;
+
+        _nextControlPoll = Stopwatch.GetTimestamp() + Stopwatch.Frequency / 4;
+        ControlTick();
+        var lines = TakeControlLines()
+            .Select(l => l.Trim())
+            .Where(l => l.Length > 0);
+        foreach (string line in lines)
+        {
+            int space = line.IndexOf(' ');
+            RunControlLine(space < 0 ? line : line[..space], space < 0 ? "" : line[(space + 1)..].Trim());
+        }
+    }
+
+    /// <summary>
+    /// --screenshot-after: once the timer is due, asks for the frame (or ends the run with exit 4 when its folder cannot be made).
+    /// </summary>
+    void PumpAutoShot()
+    {
         if (_autoShotTimer && Stopwatch.GetTimestamp() >= _shotDueAt)
         {
             _autoShotTimer = false;
@@ -202,37 +239,65 @@ sealed class AgentChannel(GameHost host)
                 host.ScreenshotRequested = true;
             }
         }
-        if (ControlDir is null) return;
-        for (int i = _controlSettles.Count - 1; i >= 0; i--)
-        {
-            var st = _controlSettles[i];
-            if (--st.Frames > 0) continue;
-            _controlSettles.RemoveAt(i);
-            ControlWrite(st.Id, true, st.Text, st.Data, ControlSnapshot() is var after
-                && (after.Screens != st.Before.Screens || after.Page != st.Before.Page));
-        }
-        if (Stopwatch.GetTimestamp() < _nextControlPoll) return;
-        _nextControlPoll = Stopwatch.GetTimestamp() + Stopwatch.Frequency / 4;
-        ControlTick();
-        string file = Path.Combine(ControlDir, "cmd");
-        string[] lines;
+    }
+
+    /// <summary>
+    /// Reads and deletes the command file: its lines, or none when there is no file or it cannot be read. A file the game may not read (another
+    /// user's with mode 0600, as root writes it into a server container's volume) is deleted unread: left in place it would fail every poll.
+    /// </summary>
+    string[] TakeControlLines()
+    {
+        string file = Path.Combine(ControlDir!, "cmd");
         try
         {
-            if (!File.Exists(file)) return;
-            lines = File.ReadAllLines(file);
+            if (!File.Exists(file)) return [];
+
+            string[] lines = File.ReadAllLines(file);
             File.Delete(file);
+            _controlReadError = null;
+            return lines;
+        }
+        catch (UnauthorizedAccessException e)
+        {
+            // each file dropped is logged; one that stays fails every poll, so that is logged once
+            if (DeleteUnreadable(file) is { } deleteError)
+                LogControlReadError($"control   cannot read {file} ({e.Message}); cannot delete it either: {deleteError}");
+            else
+                Console.WriteLine($"control   cannot read {file} ({e.Message}); deleted it unread");
+            return [];
         }
         catch (IOException e)
         {
-            Console.WriteLine($"control   cannot read {file}: {e.Message}");
-            return;
+            LogControlReadError($"control   cannot read {file}: {e.Message}");
+            return [];
         }
+    }
 
-        foreach (string line in lines.Select(l => l.Trim()).Where(l => l.Length > 0))
+    /// <summary>
+    /// Deletes a command file the game may not read: null when it is gone, else why it stays (the folder does not let the game delete it).
+    /// </summary>
+    static string? DeleteUnreadable(string file)
+    {
+        try
         {
-            int space = line.IndexOf(' ');
-            RunControlLine(space < 0 ? line : line[..space], space < 0 ? "" : line[(space + 1)..].Trim());
+            File.Delete(file);
+            return null;
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return e.Message;
+        }
+    }
+
+    /// <summary>
+    /// Logs a command file failure unless it is the one logged last.
+    /// </summary>
+    void LogControlReadError(string message)
+    {
+        if (message == _controlReadError) return;
+
+        _controlReadError = message;
+        Console.WriteLine(message);
     }
 
     /// <summary>
@@ -300,7 +365,7 @@ sealed class AgentChannel(GameHost host)
 
         if (_setupLoadedAt == 0) _setupLoadedAt = Stopwatch.GetTimestamp();
         if (!host.Session.Simulation.IsPaused && host.Session.ShownTick < 1) return false;
-        return host.Session.World.Player.Selection.Any() || Stopwatch.GetElapsedTime(_setupLoadedAt).TotalSeconds >= 3;
+        return host.Player.SelectedIds().Count > 0 || Stopwatch.GetElapsedTime(_setupLoadedAt).TotalSeconds >= 3;
     }
 
     /// <summary>
@@ -374,7 +439,7 @@ sealed class AgentChannel(GameHost host)
     {
         bool loaded = !host.Transitions.Covered && !host.Player.TitleOpen;
         return new ControlSnap(string.Join(',', ControlScreenSet()), ControlScreen(), SettingsPanel is { Visible: true } p ? p.PageName : "", loaded,
-            host.Player.UiMode.ToString(), loaded ? host.Session.World.Player.Selection.Count() : 0);
+            host.Player.UiMode.ToString(), loaded ? host.Player.SelectedIds().Count : 0);
     }
 
     /// <summary>
@@ -390,6 +455,7 @@ sealed class AgentChannel(GameHost host)
             host.Player.AgentOrders.Combat.ControlCombatSample();
             host.AgentPlay.ControlSpawnPoll();
             host.AgentPlay.ControlMoveWaitPoll();
+            host.AgentSeats.ControlSeatPoll();
         }
 
         if (_lastSnap is { } old && ControlEvents && old != now)
@@ -620,7 +686,8 @@ sealed class AgentChannel(GameHost host)
     }
 
     /// <summary>
-    /// The state JSON: the screens, UI mode, console, settings page, the world's state when loaded, pause, speed and the save read.
+    /// The state JSON: the screens, UI mode, console, settings page, the world's state when loaded, pause, speed, the players' clock votes and the
+    /// save read.
     /// </summary>
     string ControlState()
     {
@@ -639,6 +706,7 @@ sealed class AgentChannel(GameHost host)
             if (!host.Transitions.Covered && !host.Player.TitleOpen) WriteWorldState(w);
             w.WriteBoolean("paused", host.Session.Simulation.IsPaused);
             w.WriteNumber("speed", host.Session.Simulation.Speed);
+            WriteClockVotes(w);
             w.WriteString("save", string.IsNullOrEmpty(host.Saves.ReadingFolder) ? null : Path.GetFileName(host.Saves.ReadingFolder.TrimEnd('/',
                 '\\')));
             w.WriteEndObject();
@@ -647,12 +715,33 @@ sealed class AgentChannel(GameHost host)
     }
 
     /// <summary>
+    /// Writes <c>votes[]</c>, what each present player of a shared game asks of the clock (seat, player, paused, speed, forced by an admin;
+    /// <see cref="Meitou.Simulation.Session.ClockView.Votes"/>); empty in a game of one's own.
+    /// </summary>
+    void WriteClockVotes(Utf8JsonWriter w)
+    {
+        w.WriteStartArray("votes");
+        foreach (var vote in host.Session.CurrentSnapshot.Clock.Votes)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("seat", vote.Seat);
+            w.WriteString("player", vote.PlayerName);
+            w.WriteBoolean("paused", vote.Paused);
+            w.WriteNumber("speed", vote.Speed);
+            w.WriteBoolean("forced", vote.Forced);
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    /// <summary>
     /// Writes the world's state: the selection count, the shown tick, the first selected character's id and position, and the camera's target.
     /// </summary>
     void WriteWorldState(Utf8JsonWriter w)
     {
         var snapshot = host.Session.CurrentSnapshot;
-        var selected = host.Session.World.Player.Selection.ToArray();
+        var selected = host.Player.SelectedIds().ToArray();
         var first = selected.Length > 0 ? snapshot.Characters.FirstOrDefault(c => c.Id == selected[0]) : null;
         w.WriteNumber("selected", selected.Length);
         w.WriteNumber("tick", host.Session.ShownTick);   // wait-ready --world: the world has run

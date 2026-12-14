@@ -260,7 +260,7 @@ sealed class TurretManning
         float e = 1;
         if (gun.IsConsumer) e = world.Machines.Find(id) is { } m ? m.HasPower ? m.Power : 0 : 0;
 
-        float research = world.Research.Upgrade(site.Record).ProductionMult;
+        float research = world.Players.ResearchOf(site.Owner).Upgrade(site.Record).ProductionMult;
         return new Post(site.Id, site.Record, site.Position, TownBuildings.YawOf(site.Rotation), e, research, MountedOn: site.Container);
     }
 
@@ -417,8 +417,12 @@ sealed class TurretManning
             t.Loaded = SavedShots(world, post.Key, gun);
         }
 
-        // A carrier seat's turret moves with its carrier (its post is where the carrier has it now).
-        if (post.Moves) (t.Position, t.Yaw) = (post.Position, post.Yaw);
+        // A moving carrier turret or a relocated player turret follows its site's current transform (dropping cached mount geometry).
+        if (t.Position != post.Position || t.Yaw != post.Yaw)
+        {
+            (t.Position, t.Yaw) = (post.Position, post.Yaw);
+            t.MountTriangles = null;
+        }
 
         // One gunner a turret (max operators 1): the lowest slot.
         if (t.Manned) return;

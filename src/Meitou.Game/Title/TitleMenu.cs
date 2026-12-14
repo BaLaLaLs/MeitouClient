@@ -51,7 +51,7 @@ sealed class TitleMenu(PlayerInterface player)
     internal static readonly (string Widget, string Caption)[] TitleCaptions =
     [
         ("ContinueButton", "Continue"), ("NewGameButton", "New game"), ("LoadGameButton", "Load game"), ("ImportGameButton", "Import game"),
-        ("OptionsButton", "Options"), ("CreditsButton", "Credits"), ("ExitButton", "Exit"),
+        (Multiplayer.MultiplayerLayouts.TitleButton, "Multiplayer (experimental)"), ("OptionsButton", "Options"), ("CreditsButton", "Credits"), ("ExitButton", "Exit"),
     ];
 
     /// <summary>
@@ -69,6 +69,7 @@ sealed class TitleMenu(PlayerInterface player)
     static readonly (string Widget, string Caption, UiRect Icon)[] MenuButtons =
     [
         ("NewGameButton", "NEW GAME", new(108, 88, 33, 37)), ("LoadGameButton", "LOAD GAME", new(222, 90, 32, 23)),
+        (Multiplayer.MultiplayerLayouts.TitleButton, "MULTIPLAYER (EXPERIMENTAL)", new(165, 0, 31, 36)),
         ("OptionsButton", "OPTIONS", new(146, 88, 34, 37)), ("CreditsButton", "CREDITS", new(49, 0, 44, 36)),
         ("ExitButton", "EXIT", new(202, 126, 30, 36)),
     ];
@@ -148,7 +149,7 @@ sealed class TitleMenu(PlayerInterface player)
         long now = System.Diagnostics.Stopwatch.GetTimestamp();
         states.TryGetValue(name, out var previous);
         float dt = previous.At == 0 ? 0 : Math.Clamp((float)System.Diagnostics.Stopwatch.GetElapsedTime(previous.At, now).TotalSeconds, 0, 0.05f);
-        float progress = Math.Clamp(previous.Progress + dt / (hovered ? 0.16f : -0.16f), 0, 1);
+        float progress = Ui.Kit.KitMotion.Advance(previous.Progress, dt, hovered ? 0.16f : -0.16f, player.NoAnimations);
         states[name] = (progress, now);
         return progress * progress * (3 - 2 * progress);
     }
@@ -398,7 +399,7 @@ sealed class TitleMenu(PlayerInterface player)
             {
                 info = SaveCatalog.ReadInfo(slot);
             }
-            catch (Exception e) when (e is IOException or FormatException or ArgumentException)
+            catch (Exception e) when (SaveCatalog.IsReadError(e))
             {
             }
 

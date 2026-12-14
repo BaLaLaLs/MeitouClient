@@ -494,7 +494,7 @@ public sealed partial class LockSystem : IStateHashed, Player.IDutyRelease, IDut
     {
         if (r.Kind == RoundKind.Release && !StillCaged(world, r)) return true;
         if (r.Index >= r.Targets.Length || world.Fixtures.Find(r.Targets[r.Index]) is not { } f) return true;
-        if (r.Faction != world.Player.Faction && world.Fixtures.OwnsBuilding(f.Building, world.Player.Faction)) return true;
+        if (world.Fixtures.OwnedByHuman(world, f.Building, except: r.Faction)) return true;
 
         return r.Phase == RoundPhase.Walk ? Arrive(world, r, w, f) : Work(world, r, w, f);
     }
@@ -571,8 +571,7 @@ public sealed partial class LockSystem : IStateHashed, Player.IDutyRelease, IDut
                 break;
             case RoundKind.UnlockDoors:
                 world.Fixtures.SetLocked(f, false);
-                FixtureRegistry.OpenDoor(f);
-                NoteDoorOpened(world, f, worker.Faction);
+                OpenBy(world, f, worker.Faction);
                 break;
             case RoundKind.LockCages:
                 if (!FixtureRegistry.IsFree(world.Characters, f) && f.Lock is { Locked: false }) world.Fixtures.SetLocked(f, true);

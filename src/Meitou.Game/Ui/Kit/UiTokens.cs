@@ -124,6 +124,21 @@ public sealed class UiTokens
     public Vector4 FocusRing { get; set; } = Rgba(217, 206, 184, 0.55f);
 
     /// <summary>
+    /// Legacy selection colour retained for theme compatibility.
+    /// </summary>
+    public Vector4 SelectedFill { get; set; } = Hex(0x494542, 0.96f);
+
+    /// <summary>
+    /// Legacy selection colour retained for theme compatibility.
+    /// </summary>
+    public Vector4 SelectedRim { get; set; } = Hex(0x918b85, 1f);
+
+    /// <summary>
+    /// Legacy selection colour retained for theme compatibility.
+    /// </summary>
+    public Vector4 SelectedInk { get; set; } = Hex(0xf3f1ee, 1f);
+
+    /// <summary>
     /// Drop shadow colour (<c>rgba(0, 0, 0, 0.65)</c>).
     /// </summary>
     public Vector4 Shadow { get; set; } = Rgba(0, 0, 0, 0.65f);
@@ -197,6 +212,21 @@ public sealed class UiTokens
     /// Fallback robotic limb bar colour.
     /// </summary>
     public Vector4 BarRobot { get; set; } = Hex(0x726d68, 1f);
+
+    /// <summary>
+    /// The Colour bars' flat fill of flesh parts and Blood (<c>#6f9a45</c>, the inspector's <c>Bar colours: Colour</c> option).
+    /// </summary>
+    public Vector4 BarColourLife { get; set; } = Hex(0x6f9a45, 1f);
+
+    /// <summary>
+    /// The Colour bars' flat fill of robotic limbs and a robot's Oil (<c>#4a78a8</c>).
+    /// </summary>
+    public Vector4 BarColourRobot { get; set; } = Hex(0x4a78a8, 1f);
+
+    /// <summary>
+    /// The Colour bars' Hunger below the hunger penalty line (<c>#c8902e</c>): the row's middle layer, drawn under the green.
+    /// </summary>
+    public Vector4 BarColourHunger { get; set; } = Hex(0xc8902e, 1f);
 
     /// <summary>
     /// Creates a deep copy of this token set.

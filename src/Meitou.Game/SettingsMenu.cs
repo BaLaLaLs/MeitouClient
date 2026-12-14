@@ -900,7 +900,8 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         if (S("Water") || S("Far water") || label == WorldFrame.ReflectionRangeSlider || label == WorldFrame.ReflectionSamplesSlider)
             return "Water & reflections";
         if (S("Terrain") || S("Ground")) return "Terrain";
-        if (S("Foliage") || S("Large foliage") || S("Medium foliage") || S("Small foliage") || S("Grass") || S("Impostor") || S("Large impostor"))
+        if (S("Foliage") || S("Large foliage") || S("Medium foliage") || S("Small foliage") || S("Grass") || S("Impostor") || S("Large impostor")
+            || label == WorldFrame.NearTreeFadeDistanceSlider)
             return "Vegetation";
         if (S("Haze") || label == WorldFrame.HazeDistanceSlider || label == WorldFrame.CloudHeightSlider
             || WorldFrame.HighCloudSliders.Contains(label) || WorldFrame.ParticleSliders.Contains(label))
@@ -1081,6 +1082,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
                 or WorldFrame.SmallFoliageRangeSlider => SwitchOn("Foliage ranges"),
             WorldFrame.ImpostorDistanceSlider or WorldFrame.LargeImpostorDistanceSlider
                 or WorldFrame.ImpostorBudgetSlider => SwitchOn("Far impostors"),
+            WorldFrame.NearTreeFadeDistanceSlider => SwitchOn(WorldFrame.NearTreeFadeSwitch),
             WorldFrame.MaterialHairSwitch or WorldFrame.MaterialClothSwitch or WorldFrame.MaterialSkinSwitch or WorldFrame.MaterialEyesSwitch
                 or WorldFrame.MaterialMetalSwitch or WorldFrame.MaterialBeadsSwitch => SwitchOn("Advanced materials"),
             WorldFrame.MaterialPolishSwitch => SwitchOn("Advanced materials") && SwitchOn(WorldFrame.MaterialMetalSwitch),
@@ -1963,17 +1965,16 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     }
 
     /// <summary>
-    /// The modifiers held as the key being handled went down (<see cref="KeyDown(Key, bool, bool, bool)"/>), for a code mod's chord.
+    /// The modifiers held as the key being handled went down (<see cref="KeyDown(Key, bool, bool, bool)"/>), for chord rebinding.
     /// </summary>
     KeyModifiers _heldModifiers;
 
     /// <summary>
-    /// A key while <paramref name="action"/> waits for its binding: Esc cancels, Delete or Backspace unbinds, any other key binds. A code mod's
-    /// action takes the key with the modifiers held as a chord (docs/modding.md "Key actions") and waits on while only a modifier goes down.
+    /// A key while <paramref name="action"/> waits for its binding: Esc cancels, Delete or Backspace unbinds, any other key binds (with held
+    /// Ctrl/Shift/Alt modifiers as a chord, waiting while only a modifier goes down).
     /// </summary>
     void RebindKey(InputAction action, Key key)
     {
-        bool modAction = Bindings.ModAction(action) is not null;
         if (key == Key.Escape) Rebinding = null;
         else if (key == Key.Delete || key == Key.Backspace)
         {
@@ -1981,8 +1982,8 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
             Rebinding = null;
             Notice = "Binding cleared.";
         }
-        else if (modAction && IsModifier(key)) return;
-        else SetBinding(action, modAction && _heldModifiers != KeyModifiers.None ? Binding.Of(key).With(_heldModifiers) : key);
+        else if (IsModifier(key)) return;
+        else SetBinding(action, _heldModifiers != KeyModifiers.None ? Binding.Of(key).With(_heldModifiers) : key);
     }
 
     /// <summary>
@@ -2039,7 +2040,9 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         if (binding.IsMouse && InputBindings.IsBuildMap(action)) return "Build keys take a key, not a mouse button. Choose a key, or Esc to cancel.";
         if (binding.IsMouse) return null;
 
-        bool reserved = InputBindings.Reserved(binding) || (modAction && InputBindings.HostKey(binding));
+        bool reserved = InputBindings.Reserved(binding)
+            || (binding.IsChord && InputBindings.HostChord(binding))
+            || (modAction && InputBindings.HostKey(binding));
         return reserved ? "That key is reserved. Choose another key, or Esc to cancel." : null;
     }
 
@@ -2146,6 +2149,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         Config.MovementMarker = Config.RotationMarker = true;
         TutorialsChanged?.Invoke(true);
         Config.HoverOutline = true;
+        Config.HighlightReach = Simulation.Player.PlayerSeat.DefaultHighlightReach;
         Config.BuildingOutline = true;
         Player.BuildingSelection.DeselectBuildings = Config.DeselectBuildings = true;
         Config.LuckyrenMode = false;
@@ -2164,12 +2168,16 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         Player.Floaters = Config.Floaters = FloaterMode.Simple;
         Player.GreyUnavailableVerbs = Config.GreyUnavailableVerbs = true;
         Player.InterfaceScale = Config.InterfaceScale = 1;
+        Player.NoAnimations = Config.NoAnimations = false;
         Config.SettingsOpacity = 1;
         Config.GraphicsWindowDock = GraphicsDockMode.Normal;
         Window.ResetPosition();
         Player.ShowNames = Config.ShowNames = true;
+        Player.PlayerTagRange = Config.PlayerTagRange = UserConfig.DefaultPlayerTagRange;
+        Player.PortraitBar.HighlightIdlePortraits = Config.HighlightIdlePortraits = false;
         Player.FeedbackButtonInPlay = Config.FeedbackButton = true;
         Player.MemoryWarning.Enabled = Config.MemoryWarning = true;
+        Player.Chat.Pings.Enabled = Config.ChatPings = true;
         Config.TickAhead = TickAheadMode.Always;
         Bindings.ResetToDefaults();
         Config.LookPreset = null;
@@ -2340,29 +2348,78 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// </summary>
     void DrawGameMenuActions(bool interactive)
     {
-        const float rowH = 34, step = 38;
-        float baseY = FooterTop - step * 5 - 12;
+        bool host = Player.HostMenu.Offered;
+        bool local = Player.Frontend.CanUseLocalSaves();
+        bool restart = Player.Frontend.CanRestart;
+        int rows = (local ? 5 : 2) + (host ? 2 : 0) + (restart ? 1 : 0);
+        float step = Math.Min(38, (FooterTop - TitleTop - Pages.Length * 26 - 24) / rows);
+        float rowH = step - 4;
+        float baseY = FooterTop - step * rows - 12;
+        float Row(int index) => baseY + step * index;
         Canvas.Rect(Canvas.R(12, baseY - 10, SidebarWidth - 24, 1), SettingsCanvas.MainInk with { W = 0.16f });
 
-        Canvas.SidebarAction("Save game", Canvas.R(10, baseY, SidebarWidth - 20, rowH), () =>
+        int next = 0;
+        if (local)
         {
-            Visible = false;
-            Player.Frontend.HandleFrontendAction(new("menu", "SaveGameButton", "save-menu"));
-        }, interactive: interactive);
-        Canvas.SidebarAction("Load game", Canvas.R(10, baseY + step, SidebarWidth - 20, rowH), () =>
+            Canvas.SidebarAction("Save game", Canvas.R(10, Row(next++), SidebarWidth - 20, rowH), () =>
+            {
+                Visible = false;
+                Player.Frontend.HandleFrontendAction(new("menu", "SaveGameButton", "save-menu"));
+            }, interactive: interactive);
+            Canvas.SidebarAction("Load game", Canvas.R(10, Row(next++), SidebarWidth - 20, rowH), () =>
+            {
+                Visible = false;
+                Player.Frontend.HandleFrontendAction(new("menu", "LoadGameButton", "load-menu"));
+            }, interactive: interactive);
+        }
+
+        if (host)
         {
-            Visible = false;
-            Player.Frontend.HandleFrontendAction(new("menu", "LoadGameButton", "load-menu"));
-        }, interactive: interactive);
-        Canvas.SidebarAction("New game", Canvas.R(10, baseY + step * 2, SidebarWidth - 20, rowH), () =>
+            Canvas.SidebarAction(Player.HostMenu.MenuCaption, Canvas.R(10, Row(next++), SidebarWidth - 20, rowH), () =>
+            {
+                Visible = false;
+                Player.HostMenu.OpenForRole();
+            }, interactive: interactive);
+            Canvas.SidebarAction("Unstuck", Canvas.R(10, Row(next++), SidebarWidth - 20, rowH), () =>
+            {
+                Visible = false;
+                Player.Frontend.HandleFrontendAction(new("menu", Multiplayer.MultiplayerLayouts.UnstuckButton, "unstuck"));
+            }, interactive: interactive);
+        }
+
+        // A multiplayer game's world is the server's: no new game from it.
+        if (local)
         {
-            Visible = false;
-            Player.Frontend.HandleFrontendAction(new("menu", "NewGameButton", "new-game"));
-        }, interactive: interactive);
-        Canvas.SidebarAction("Main menu", Canvas.R(10, baseY + step * 3, SidebarWidth - 20, rowH), () =>
+            Canvas.SidebarAction("New game", Canvas.R(10, Row(next++), SidebarWidth - 20, rowH), () =>
+            {
+                Visible = false;
+                Player.Frontend.HandleFrontendAction(new("menu", "NewGameButton", "new-game"));
+            }, interactive: interactive);
+        }
+
+        if (restart)
+        {
+            Canvas.SidebarAction("Restart", Canvas.R(10, Row(next++), SidebarWidth - 20, rowH), () =>
+            {
+                Visible = false;
+                Player.Frontend.HandleFrontendAction(new("menu", "RestartButton", "restart"));
+            }, danger: true, interactive: interactive);
+        }
+
+        DrawExitActions(Row(next), step, rowH, interactive);
+    }
+
+    /// <summary>
+    /// The two ways to leave the current game, each with a confirmation.
+    /// </summary>
+    void DrawExitActions(float y, float step, float rowH, bool interactive)
+    {
+        Canvas.SidebarAction("Main menu", Canvas.R(10, y, SidebarWidth - 20, rowH), () =>
         {
             ConfirmTitle = "Return to main menu?";
-            Confirmation = Player.Session.World.Player.Exists ? "Unsaved progress will be lost." : "";
+            Confirmation = Player.HostsServer
+                ? "The server saves the game and stops, and the other players are disconnected."
+                : Player.Viewer.Exists ? "Unsaved progress will be lost." : "";
             PendingAction = () =>
             {
                 Visible = false;
@@ -2372,10 +2429,12 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
             ActiveChoice = null;
             Focus = -1;
         }, interactive: interactive);
-        Canvas.SidebarAction("Exit game", Canvas.R(10, baseY + step * 4, SidebarWidth - 20, rowH), () =>
+        Canvas.SidebarAction("Exit game", Canvas.R(10, y + step, SidebarWidth - 20, rowH), () =>
         {
             ConfirmTitle = "Exit game";
-            Confirmation = Player.Session.World.Player.Exists
+            Confirmation = Player.HostsServer
+                ? "Are you sure you want to exit? The server saves the game and stops, and the other players are disconnected."
+                : Player.Viewer.Exists
                 ? "Are you sure you want to exit? Unsaved progress will be lost."
                 : "Are you sure you want to exit?";
             PendingAction = () =>

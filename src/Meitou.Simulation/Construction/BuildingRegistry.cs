@@ -161,6 +161,15 @@ public sealed class BuildSite
     /// </summary>
     public bool InNoTown { get; set; }
     /// <summary>
+    /// Whether this site was placed as an admin town expansion building (owned by a static town's faction or bought from it, never part of a player
+    /// outpost).
+    /// </summary>
+    public bool TownBuilt { get; set; }
+    /// <summary>
+    /// The index in <see cref="Population.PopulationData.Sites"/> of the static town this <see cref="TownBuilt"/> site expands (-1: none).
+    /// </summary>
+    public int TownSiteIndex { get; set; } = -1;
+    /// <summary>
     /// The owning faction, a position in the world's faction list.
     /// </summary>
     public int Owner { get; set; }
@@ -282,6 +291,11 @@ public sealed class BuildSite
         if (Destroyed || Ruined) { h.Add(0x44657374); h.Add(Destroyed); h.Add(Ruined); }
         if (Town != 0) { h.Add(0x546F776E); h.Add(Town); }
         if (ForeignTown is not null) { h.Add(0x466F7265); h.Add(InNoTown); }
+        if (TownBuilt)
+        {
+            h.Add(0x54776E42);
+            h.Add(TownSiteIndex);
+        }
         if (!Public) h.Add(0x50726976);
         if (Upgrading) h.Add(0x55706772);
         if (CustomName is not null) { h.Add(0x4e616d65); h.Add(Rng.StableHash(CustomName)); }
@@ -345,15 +359,29 @@ public sealed class PlayerTown
     /// </summary>
     public bool Twin => PlacedRadius > 0;
     /// <summary>
-    /// The owning faction, a position in the world's faction list.
+    /// The owning faction, a position in the world's faction list; changed only by a property transfer (<see cref="GiveTo"/>).
     /// </summary>
-    public int Owner { get; init; }
+    public int Owner
+    {
+        get => _owner;
+        init => _owner = value;
+    }
+    /// <summary>
+    /// <see cref="Owner"/>'s value.
+    /// </summary>
+    int _owner;
     /// <summary>
     /// The town panel's Open to public tick (the original's Town +0x380, saved as the town state's <c>public</c>; <b>Verified</b>,
     /// <c>Town::vfunc_85</c> and the panel's <c>FUN_140721e50</c>): a wandering trader in a public outpost stays as in a placed town instead of
     /// leaving at once. False when made (<c>FUN_140934e10</c>).
     /// </summary>
     public bool Public { get; set; }
+
+    /// <summary>
+    /// Controls whether everyone or only allied factions can see this outpost's location and shop orders in the multiplayer Market tab; defaults
+    /// to <see cref="OutpostTradeVisibility.Everyone"/>.
+    /// </summary>
+    public OutpostTradeVisibility TradeVisibility { get; set; } = OutpostTradeVisibility.Everyone;
     /// <summary>
     /// The save's instance id of its town-list entry (null until a save has named it); bookkeeping for <c>Saving.BuildingSave</c>, not hashed.
     /// </summary>
@@ -376,6 +404,18 @@ public sealed class PlayerTown
     public SortedDictionary<string, string> ModTags { get; } = new(StringComparer.Ordinal);
 
     /// <summary>
+    /// Gives the outpost to <paramref name="owner"/> (<see cref="PropertyTransfers"/>): its number stays, and its save instance and handle are
+    /// dropped, since the player's are in <c>quick.save</c> and a clan's in the clans' sidecar, so the new owner's writer names it afresh and the
+    /// old side's entry is pruned at the next save.
+    /// </summary>
+    internal void GiveTo(int owner)
+    {
+        _owner = owner;
+        SaveInstance = null;
+        SaveHandle = null;
+    }
+
+    /// <summary>
     /// Adds the town's state to the world's state hash.
     /// </summary>
     internal void Hash(ref StateHasher h)
@@ -387,12 +427,29 @@ public sealed class PlayerTown
         if (Override != 0) h.Add(Override);
         if (PlacedRadius != 0) h.Add(PlacedRadius);
         if (Public) h.Add(1);
+        if (TradeVisibility != OutpostTradeVisibility.Everyone) h.Add((int)TradeVisibility);
         foreach (var (mod, tag) in ModTags)
         {
             h.Add(Rng.StableHash(mod));
             h.Add(Rng.StableHash(tag));
         }
     }
+}
+
+/// <summary>
+/// Who can see a player outpost's location and shop counter orders in multiplayer trading.
+/// </summary>
+public enum OutpostTradeVisibility : byte
+{
+    /// <summary>
+    /// Visible to every player in the multiplayer Market tab and settlement approach notices (default).
+    /// </summary>
+    Everyone = 0,
+
+    /// <summary>
+    /// Visible only to the owning faction and allied player factions.
+    /// </summary>
+    AlliesOnly = 1,
 }
 
 /// <summary>
@@ -660,7 +717,7 @@ public sealed partial class BuildingRegistry
             list.Add(new BuildingSnapshot(s.Id, s.Record, s.Position, s.Rotation, s.Floor, s.Parent, s.Owner, s.Progress, s.Target, materials,
                 s.Complete, s.Paused) { Dismantling = s.Dismantling, WallParent = s.WallParent, Public = s.Public, Outside = s.Outside,
                 TownName = TownNameOf(s), TownRecord = TownRoot(s).LevelTown?.Id, LevelPlacement = s.LevelPlacement,
-                Destroyed = s.Destroyed, Name = s.Name, CustomName = s.CustomName,
+                Destroyed = s.Destroyed, Name = s.Name, CustomName = s.CustomName, TownBuilt = s.TownBuilt,
                 Carrier = s.Carried?.Carrier, CarriedAt = s.Carried?.Local ?? default, CarriedTurn = s.Carried?.Turn ?? Quaternion.Identity,
                 Stowed = s.Stowed });
         }
@@ -683,7 +740,7 @@ public sealed partial class BuildingRegistry
     /// furniture stands in), else itself (<c>FUN_1400f6c20</c>, <b>Verified</b>: the town of the root object), so furniture loaded without a town of
     /// its own (a battery bank in a shack of the outpost) reads the shack's.
     /// </summary>
-    BuildSite TownRoot(BuildSite site)
+    internal BuildSite TownRoot(BuildSite site)
     {
         for (int guard = 0; guard < 64 && site.Parent is { } up && Find(up) is { } parent; guard++) site = parent;
         return site;

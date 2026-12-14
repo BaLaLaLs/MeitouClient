@@ -1,0 +1,297 @@
+using System.Globalization;
+using Meitou.Data.Ui;
+
+namespace Meitou.Game.Multiplayer;
+
+/// <summary>
+/// The layouts of the Multiplayer window, the Host menu, the players window and the chat panel, written in the original's own widgets (the skins of its windows, as the
+/// feedback form's is), so the control channel's <c>ui-tree</c> lists them: the Host menu and the players window are open in both UI modes (the Meitou
+/// UI draws them itself), the Multiplayer window shows in the Faithful one (the Meitou UI draws it as <see cref="MeitouMultiplayerWindow"/>); and the two
+/// buttons added to the title and the game menu.
+/// </summary>
+static class MultiplayerLayouts
+{
+    #region Widgets
+
+    /// <summary>
+    /// The multiplayer window's screen id.
+    /// </summary>
+    public const string DialogScreen = "multiplayer";
+
+    /// <summary>
+    /// The host menu's screen id.
+    /// </summary>
+    public const string HostScreen = "host";
+
+    /// <summary>
+    /// The players window's screen id.
+    /// </summary>
+    public const string PlayersScreen = "players";
+
+    /// <summary>
+    /// The widgets of the players window's players page, hidden on its bans page.
+    /// </summary>
+    public static readonly string[] PlayersPage =
+    [
+        "lbPlayers", "PlayersList", "KickButton", "MuteButton", "AllowButton", "lbReason", PlayersWindow.ReasonBox, "lbDuration", "DurationPrev",
+        "DurationName", "DurationNext", "BanButton", "lbGive", "GivePrev", "GiveName", "GiveNext", "GiveButton",
+    ];
+
+    /// <summary>
+    /// The widgets of the players window's bans page, hidden on its players page.
+    /// </summary>
+    public static readonly string[] BansPage = ["lbSearch", PlayersWindow.SearchBox, "BansList", "UnbanButton"];
+
+    /// <summary>
+    /// The title's button that opens the Multiplayer window.
+    /// </summary>
+    public const string TitleButton = "MultiplayerButton";
+
+    /// <summary>
+    /// The game menu's button that opens the host menu (the players window for an admin who is not the host).
+    /// </summary>
+    public const string MenuButton = "HostMenuButton";
+
+    /// <summary>
+    /// The game menu's button that triggers multiplayer character unstuck for the selected characters.
+    /// </summary>
+    public const string UnstuckButton = "UnstuckButton";
+
+    /// <summary>
+    /// A number as layout text.
+    /// </summary>
+    static string F(double value) => value.ToString("0.####", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// A widget element of <paramref name="type"/> and <paramref name="skin"/> at (<paramref name="x"/>, <paramref name="y"/>, <paramref name="w"/>,
+    /// <paramref name="h"/>) of its window, with <c>Property</c> children from <paramref name="properties"/> (key, value pairs).
+    /// </summary>
+    static string Widget(string type, string skin, string name, double x, double y, double w, double h, params string[] properties)
+    {
+        var props = new System.Text.StringBuilder();
+        for (int i = 0; i + 1 < properties.Length; i += 2) props.Append($"""<Property key="{properties[i]}" value="{properties[i + 1]}"/>""");
+
+        return $"""<Widget type="{type}" skin="{skin}" position_real="{F(x)} {F(y)} {F(w)} {F(h)}" name="{name}">{props}</Widget>""";
+    }
+
+    /// <summary>
+    /// A label: left aligned standard text.
+    /// </summary>
+    static string Label(string name, double x, double y, double w, double h, string align = "Left VCenter") =>
+        Widget("TextBox", "Kenshi_TextboxStandardText", name, x, y, w, h, "TextAlign", align, "WordWrap", "true");
+
+    /// <summary>
+    /// A button of the game's own skin.
+    /// </summary>
+    static string Button(string name, double x, double y, double w, double h) => Widget("Button", "Kenshi_Button1", name, x, y, w, h);
+
+    /// <summary>
+    /// A one-line edit box of the game's own skin, with more <c>Property</c> children from <paramref name="properties"/> (key, value pairs).
+    /// </summary>
+    static string Edit(string name, double x, double y, double w, double h, int maxLength, params string[] properties) =>
+        Widget("EditBox", "Kenshi_EditBox", name, x, y, w, h, ["MaxTextLength", maxLength.ToString(CultureInfo.InvariantCulture), .. properties]);
+
+    /// <summary>
+    /// A list of rows with columns (the save window's).
+    /// </summary>
+    static string List(string name, double x, double y, double w, double h) => Widget("MultiListBox", "Kenshi_MultiListBox", name, x, y, w, h);
+
+    /// <summary>
+    /// A window of the load window's panel skin, <paramref name="w"/> by <paramref name="h"/> of the screen and centred, with a painted title.
+    /// </summary>
+    static string Window(double w, double h, string children) => $"""
+        <MyGUI type="Layout">
+          <Widget type="Widget" skin="Kenshi_FloatingPanelSkin" position_real="{F((1 - w) / 2)} {F((1 - h) / 2)} {F(w)} {F(h)}" layer="Window" name="Root">
+            <Property key="Depth" value="1"/>
+            <Widget type="TextBox" skin="Kenshi_TextboxPaintedText" position_real="0.01 0.012 0.98 0.06" align="HStretch Top" name="lbTitle">
+              <Property key="TextAlign" value="Center"/>
+              <Property key="FontName" value="Kenshi_PaintedTextFont_Large"/>
+            </Widget>
+            {children}
+          </Widget>
+        </MyGUI>
+        """;
+
+    #endregion
+
+    #region Windows
+
+    /// <summary>
+    /// The Multiplayer window: two pages (Host and Join) of one panel, their widgets at the same places and hidden by the page.
+    /// </summary>
+    public static MyGuiLayout Dialog() => MyGuiReader.ParseLayout(Window(0.44, 0.72, string.Concat(
+        Button("HostTabButton", 0.04, 0.085, 0.44, 0.06), Button("JoinTabButton", 0.52, 0.085, 0.44, 0.06),
+        Label("lbSaves", 0.04, 0.165, 0.92, 0.04), List("HostSaves", 0.04, 0.205, 0.92, 0.27),
+        Label("lbStart", 0.04, 0.495, 0.2, 0.05), Button("StartPrev", 0.26, 0.495, 0.08, 0.05), Label("StartName", 0.35, 0.495, 0.3, 0.05, "Center"),
+        Button("StartNext", 0.66, 0.495, 0.08, 0.05),
+        Label("lbPort", 0.04, 0.56, 0.2, 0.05), Edit(MultiplayerDialog.PortBox, 0.26, 0.558, 0.16, 0.052, 5),
+        Label("lbMode", 0.46, 0.56, 0.2, 0.05, "Right VCenter"), Button("ModeCoop", 0.68, 0.557, 0.13, 0.055), Button("ModeClans", 0.83, 0.557, 0.13, 0.055),
+        Label("lbTransport", 0.04, 0.62, 0.2, 0.05), Button("TransportButton", 0.26, 0.617, 0.16, 0.055),
+        Label("lbAdminPassword", 0.44, 0.62, 0.22, 0.05, "Right VCenter"), Edit(MultiplayerDialog.AdminPasswordBox, 0.68, 0.618, 0.28, 0.052, 128, "Password", "true"),
+        Label("lbAddress", 0.04, 0.165, 0.92, 0.04), Edit(MultiplayerDialog.AddressBox, 0.04, 0.205, 0.92, 0.06, 512),
+        Label("lbAddressHint", 0.04, 0.27, 0.92, 0.05),
+        Label("lbRecent", 0.04, 0.33, 0.92, 0.04), List("RecentList", 0.04, 0.37, 0.92, 0.27),
+        Label("lbName", 0.04, 0.685, 0.2, 0.05), Edit(MultiplayerDialog.NameBox, 0.26, 0.683, 0.34, 0.052, 64),
+        Label("lbMaxPlayers", 0.6, 0.685, 0.22, 0.05, "Right VCenter"), Edit(MultiplayerDialog.MaxPlayersBox, 0.84, 0.683, 0.12, 0.052, 3),
+        Label("StatusText", 0.04, 0.745, 0.92, 0.1),
+        Button("ActionButton", 0.5, 0.875, 0.24, 0.09), Button("CancelButton", 0.76, 0.875, 0.2, 0.09))));
+
+    /// <summary>
+    /// The host menu: the mode, mutual war, the saves, Save, Quick save, Load, Players (the players window) and Close.
+    /// </summary>
+    public static MyGuiLayout HostMenu() => MyGuiReader.ParseLayout(Window(0.42, 0.74, string.Concat(
+        Label("lbMode", 0.04, 0.09, 0.22, 0.06), Button("ModeCoop", 0.27, 0.09, 0.22, 0.06), Button("ModeClans", 0.51, 0.09, 0.22, 0.06),
+        Button("MutualWarButton", 0.75, 0.09, 0.21, 0.06),
+        Label("lbSaves", 0.04, 0.17, 0.92, 0.04), List("SavesList", 0.04, 0.21, 0.92, 0.33),
+        Label("lbSaveName", 0.04, 0.56, 0.22, 0.06), Edit("SaveNameEdit", 0.27, 0.56, 0.69, 0.06, 80),
+        Button("SaveButton", 0.04, 0.64, 0.2, 0.065), Button("QuickSaveButton", 0.26, 0.64, 0.26, 0.065), Button("LoadButton", 0.54, 0.64, 0.2, 0.065),
+        Button("PlayersButton", 0.76, 0.64, 0.2, 0.065),
+        Label("StatusText", 0.04, 0.73, 0.7, 0.1), Button("CancelButton", 0.76, 0.735, 0.2, 0.065))));
+
+    /// <summary>
+    /// The players window: two pages of one panel, their widgets hidden by the page (<see cref="PlayersPage"/>, <see cref="BansPage"/>). The players
+    /// with Kick, Mute and Allow, a ban's reason and length with Ban, and the faction recovery; the bans searched, with Unban.
+    /// </summary>
+    public static MyGuiLayout Players() => MyGuiReader.ParseLayout(Window(0.46, 0.84, string.Concat(
+        Button("PlayersTab", 0.04, 0.085, 0.44, 0.06), Button("BansTab", 0.52, 0.085, 0.44, 0.06),
+        Label("lbPlayers", 0.04, 0.16, 0.92, 0.035), List("PlayersList", 0.04, 0.195, 0.92, 0.25),
+        List("PublicPlayers", 0.04, 0.1, 0.92, 0.75),
+        Button("KickButton", 0.04, 0.46, 0.3, 0.055), Button("MuteButton", 0.36, 0.46, 0.22, 0.055), Button("AllowButton", 0.6, 0.46, 0.2, 0.055),
+        Label("lbReason", 0.04, 0.53, 0.2, 0.055), Edit(PlayersWindow.ReasonBox, 0.26, 0.53, 0.7, 0.055, 200),
+        Label("lbDuration", 0.04, 0.6, 0.2, 0.055), Button("DurationPrev", 0.26, 0.6, 0.06, 0.055), Label("DurationName", 0.33, 0.6, 0.3, 0.055, "Center"),
+        Button("DurationNext", 0.64, 0.6, 0.06, 0.055), Button("BanButton", 0.76, 0.6, 0.2, 0.055),
+        Label("lbGive", 0.04, 0.67, 0.2, 0.055), Button("GivePrev", 0.26, 0.67, 0.06, 0.055), Label("GiveName", 0.33, 0.67, 0.3, 0.055, "Center"),
+        Button("GiveNext", 0.64, 0.67, 0.06, 0.055), Button("GiveButton", 0.76, 0.67, 0.2, 0.055),
+        Label("lbSearch", 0.04, 0.16, 0.2, 0.055), Edit(PlayersWindow.SearchBox, 0.26, 0.16, 0.7, 0.055, 64),
+        List("BansList", 0.04, 0.23, 0.92, 0.43), Button("UnbanButton", 0.04, 0.68, 0.22, 0.055),
+        Label("StatusText", 0.04, 0.75, 0.92, 0.1), Button("CancelButton", 0.76, 0.875, 0.2, 0.08))));
+
+    /// <summary>
+    /// The chat panel (<see cref="FaithfulChatPanel"/>): a floating panel in the top-left corner of the screen with channel filter buttons along the
+    /// top and the lines over the message being typed. Only the channel buttons take the mouse.
+    /// </summary>
+    public static MyGuiLayout Chat()
+    {
+        const string text = "Kenshi_TextboxStandardText";
+        string tabs = string.Concat(
+            Button(FaithfulChatPanel.TabAll, 0.03, 0.03, 0.22, 0.11),
+            Button(FaithfulChatPanel.TabGlobal, 0.27, 0.03, 0.22, 0.11),
+            Button(FaithfulChatPanel.TabLocal, 0.51, 0.03, 0.22, 0.11),
+            Button(FaithfulChatPanel.TabFaction, 0.75, 0.03, 0.22, 0.11));
+        string lines = Widget("TextBox", text, FaithfulChatPanel.LinesBox, 0.03, 0.16, 0.94, 0.64, "TextAlign", "Left Bottom", "WordWrap", "true");
+        string input = Widget("TextBox", text, FaithfulChatPanel.InputBox, 0.03, 0.82, 0.94, 0.14, "TextAlign", "Left VCenter");
+        return MyGuiReader.ParseLayout($"""
+            <MyGUI type="Layout">
+              <Widget type="Widget" skin="Kenshi_FloatingPanelSkin" position_real="0.006 0.01 0.30 0.28" layer="Middle" name="{FaithfulChatPanel.RootName}">
+                {tabs}
+                {lines}
+                {input}
+              </Widget>
+            </MyGUI>
+            """);
+    }
+
+    /// <summary>
+    /// The standalone Faithful trade window (<see cref="Ui.ExchangeWindow"/>): title, close button, and two side-by-side framed columns.
+    /// </summary>
+    public static MyGuiLayout Exchange() => MyGuiReader.ParseLayout("""
+        <MyGUI type="Layout">
+          <Widget type="Widget" skin="Kenshi_FloatingPanelSkin" position_real="0.18 0.14 0.64 0.70" layer="Window" name="Root">
+            <Property key="Depth" value="1"/>
+            <Widget type="TextBox" skin="Kenshi_TextboxPaintedText" position_real="0.02 0.014 0.86 0.065" align="HStretch Top" name="lbTitle">
+              <Property key="TextAlign" value="Left VCenter"/>
+              <Property key="FontName" value="Kenshi_PaintedTextFont_Large"/>
+            </Widget>
+            <Widget type="Button" skin="Kenshi_Button1" position_real="0.89 0.018 0.09 0.055" align="Right Top" name="CloseButton"/>
+            <Widget type="Widget" skin="Kenshi_GenericTextBoxSkin" position_real="0.02 0.095 0.47 0.88" align="Stretch" name="LeftFrame">
+              <Widget type="Widget" skin="PanelEmpty" position_real="0.02 0.015 0.96 0.97" align="Stretch" name="ExchangeLeftPanel"/>
+            </Widget>
+            <Widget type="Widget" skin="Kenshi_GenericTextBoxSkin" position_real="0.51 0.095 0.47 0.88" align="Stretch" name="RightFrame">
+              <Widget type="Widget" skin="PanelEmpty" position_real="0.02 0.015 0.96 0.97" align="Stretch" name="ExchangeRightPanel"/>
+            </Widget>
+          </Widget>
+        </MyGUI>
+        """);
+
+    /// <summary>
+    /// The Faithful HUD trade deal notification widget (<see cref="Ui.ExchangeWindow"/>) at top-center.
+    /// </summary>
+    public static MyGuiLayout TradeOfferBanner() => MyGuiReader.ParseLayout("""
+        <MyGUI type="Layout">
+          <Widget type="Widget" skin="Kenshi_FloatingPanelSkin" position_real="0.33 0.012 0.34 0.068" layer="Middle" name="TradeOfferBanner">
+            <Widget type="TextBox" skin="Kenshi_TextboxStandardText" position_real="0.03 0.08 0.68 0.42" name="TradeOfferTitle">
+              <Property key="TextAlign" value="Left VCenter"/>
+            </Widget>
+            <Widget type="TextBox" skin="Kenshi_TextboxStandardText" position_real="0.03 0.50 0.68 0.42" name="TradeOfferStatus">
+              <Property key="TextAlign" value="Left VCenter"/>
+            </Widget>
+            <Widget type="Button" skin="Kenshi_Button1" position_real="0.74 0.16 0.23 0.68" name="TradeOfferOpenButton"/>
+          </Widget>
+        </MyGUI>
+        """);
+
+    #endregion
+
+    #region Added buttons
+
+    /// <summary>
+    /// The title layout with <see cref="TitleButton"/> after Import game (a copy of it), the column of buttons spaced again for one more. The Meitou
+    /// title places its own buttons and does not show Import game.
+    /// </summary>
+    public static MyGuiLayout WithTitleButton(MyGuiLayout title)
+    {
+        var root = title.Roots[0];
+        var background = root.Children[0];
+        var import = background.Children.First(w => w.Name == "ImportGameButton");
+        var added = import with { Name = TitleButton, Properties = new Dictionary<string, string>(import.Properties) { ["Caption"] = "MULTIPLAYER (EXPERIMENTAL)" } };
+        var order = new[] { "ContinueButton", "NewGameButton", "LoadGameButton", "ImportGameButton", TitleButton, "OptionsButton", "CreditsButton", "ExitButton" };
+        var buttons = background.Children.Append(added).Where(w => order.Contains(w.Name)).ToDictionary(w => w.Name);
+        const double top = 0.1, bottom = 0.9;
+        double height = buttons["ExitButton"].Position.Height, pitch = (bottom - top - height) / (order.Length - 1);
+        var spaced = order.Select((name, i) => buttons[name] with { Position = buttons[name].Position with { Y = (float)(top + i * pitch) } }).ToList();
+        var others = background.Children.Where(w => !order.Contains(w.Name));
+        var widened = background with { Children = [.. spaced, .. others] };
+        return title with { Roots = [root with { Children = [widened, .. root.Children.Skip(1)] }, .. title.Roots.Skip(1)] };
+    }
+
+    /// <summary>
+    /// The game menu layout with <see cref="MenuButton"/>, <see cref="UnstuckButton"/> and room for Restart after Load game.
+    /// </summary>
+    public static MyGuiLayout WithMenuButton(MyGuiLayout menu)
+    {
+        var root = menu.Roots[0];
+        var panel = root.Children.First(w => w.Name == "MainMenuPopupPanel");
+        var load = panel.Children.First(w => w.Name == "LoadGameButton");
+        var host = load with { Name = MenuButton, Properties = new Dictionary<string, string>(load.Properties) { ["Caption"] = "HOST MENU" } };
+        var unstuck = load with { Name = UnstuckButton, Properties = new Dictionary<string, string>(load.Properties) { ["Caption"] = "UNSTUCK" } };
+        var restart = load with { Name = "RestartButton", Properties = new Dictionary<string, string>(load.Properties) { ["Caption"] = "RESTART" } };
+        var ordered = panel.Children
+            .TakeWhile(w => w.Name != "OptionsButton")
+            .Append(host)
+            .Append(unstuck)
+            .Append(restart)
+            .Concat(panel.Children.SkipWhile(w => w.Name != "OptionsButton"))
+            .ToList();
+
+        // Keep Resume set apart below the other buttons.
+        double growth = ordered.Count / 6.0;
+        const double gap = 0.02, apart = 0.05, margin = 0.04;
+        double unit = (1 - 2 * margin - apart - (ordered.Count - 1) * gap) / ordered.Count;
+        double y = margin;
+        var spaced = new List<MyGuiWidget>();
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            y += i == ordered.Count - 1 ? apart : 0;
+            var at = ordered[i].Position;
+            spaced.Add(ordered[i] with { Position = new(at.X, (float)y, at.Width, (float)unit) });
+            y += unit + gap;
+        }
+
+        var outer = panel.Position;
+        double height = outer.Height * growth;
+        var resized = panel with { Position = new(outer.X, (float)(outer.Y - (height - outer.Height) / 2), outer.Width, (float)height), Children = spaced };
+        return menu with { Roots = [root with { Children = [.. root.Children.Select(w => w.Name == panel.Name ? resized : w)] }, .. menu.Roots.Skip(1)] };
+    }
+
+    #endregion
+}

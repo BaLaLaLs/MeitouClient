@@ -6,8 +6,8 @@ using Avalonia.Input;
 namespace Meitou.Launcher;
 
 /// <summary>
-/// Moves the selected mod rows together: dragging a row's handle moves them live under the pointer, Alt+Up / Alt+Down one step. The
-/// list holds the pointer capture, so rows can be re-created underneath without ending the drag.
+/// Moves the selected mod rows together: dragging a row's handle moves them live under the pointer, the move buttons and Alt+Up / Alt+Down
+/// by shown rows. The list holds the pointer capture, so rows can be re-created underneath without ending the drag.
 /// </summary>
 sealed class ModListDrag(ListBox list, ObservableCollection<ModRow> mods)
 {
@@ -42,7 +42,10 @@ sealed class ModListDrag(ListBox list, ObservableCollection<ModRow> mods)
         if (_dragged is null) return;
 
         int from = mods.IndexOf(_dragged);
-        int to = RowAt(e.GetPosition(list).Y) ?? from;
+        double y = e.GetPosition(list).Y;
+        if (RowAt(y) is not { } target || target.Index == from) return;
+
+        int to = Destination(from, target, y);
         if (to == from) return;
 
         MarkDragged(false);
@@ -74,18 +77,34 @@ sealed class ModListDrag(ListBox list, ObservableCollection<ModRow> mods)
     }
 
     /// <summary>
-    /// The index of the row whose container spans height <paramref name="y"/> in the list, null over none.
+    /// The index and vertical span in the list of the row whose container spans <paramref name="y"/>, null over none.
     /// </summary>
-    int? RowAt(double y)
+    (int Index, double Top, double Bottom)? RowAt(double y)
     {
         for (int i = 0; i < mods.Count; i++)
         {
             if (list.ContainerFromIndex(i) is not Control item || item.TranslatePoint(new Point(0, 0), list) is not { } top)
                 continue;
 
-            if (y >= top.Y && y < top.Y + item.Bounds.Height) return i;
+            double bottom = top.Y + item.Bounds.Height;
+            if (y >= top.Y && y < bottom) return (i, top.Y, bottom);
         }
         return null;
+    }
+
+    /// <summary>
+    /// The index to move the held row to when the pointer at <paramref name="y"/> is over <paramref name="target"/>: stops one row short
+    /// if swapping with a taller row would leave the held row no longer under the pointer (which would flip it right back on the next move).
+    /// </summary>
+    int Destination(int from, (int Index, double Top, double Bottom) target, double y)
+    {
+        if (list.ContainerFromIndex(from) is not Control held) return target.Index;
+
+        double height = held.Bounds.Height;
+        if (target.Index < from && y >= target.Top + height) return target.Index + 1;
+        if (target.Index > from && y < target.Bottom - height) return target.Index - 1;
+
+        return target.Index;
     }
 
     /// <summary>
@@ -105,7 +124,8 @@ sealed class ModListDrag(ListBox list, ObservableCollection<ModRow> mods)
 
     /// <summary>
     /// Moves every selected row <paramref name="delta"/> places (negative is up), keeping the gaps between them; the move stops at the
-    /// list's ends. The rows stay selected. Returns whether anything moved.
+    /// list's ends. The rows stay selected; outside a drag, the list scrolls to keep the row leading the move in view. Returns whether
+    /// anything moved.
     /// </summary>
     public bool MoveSelection(int delta)
     {
@@ -118,7 +138,58 @@ sealed class ModListDrag(ListBox list, ObservableCollection<ModRow> mods)
         var primary = list.SelectedItem;
         Shift(rows, delta);
         Reselect(rows, primary);
+
+        if (_dragged is null)
+        {
+            // Layout before scrolling: ObservableCollection.Move leaves a hole in VirtualizingStackPanel until layout runs,
+            // and ScrollIntoView on an unrealized index estimates its Y and jumps the scroll offset.
+            list.UpdateLayout();
+            list.ScrollIntoView(Leading(rows, delta));
+        }
+
         return true;
+    }
+
+    /// <summary>
+    /// Moves the selected rows <paramref name="steps"/> shown rows (negative is up), as the move buttons and Alt+Up / Alt+Down do: rows the
+    /// filters hide are not counted, and the row leading the move lands just past the shown row it reaches, or the last one that way when
+    /// fewer are left. Returns whether anything moved.
+    /// </summary>
+    public bool MoveSelectionByShown(int steps)
+    {
+        var rows = SelectedInOrder();
+        if (rows.Count == 0 || steps == 0) return false;
+
+        int from = mods.IndexOf(Leading(rows, steps));
+        if (ShownRowAway(from, steps) is not { } to) return false;
+
+        return MoveSelection(to - from);
+    }
+
+    /// <summary>
+    /// The row of <paramref name="rows"/> (in list order) that leads a move in the direction of <paramref name="delta"/>: the first going up,
+    /// the last going down.
+    /// </summary>
+    static ModRow Leading(List<ModRow> rows, int delta) => delta < 0 ? rows[0] : rows[^1];
+
+    /// <summary>
+    /// The index of the shown row <paramref name="steps"/> shown rows from index <paramref name="from"/> (negative is up), or of the farthest
+    /// shown row that way when fewer are there; null when there is none.
+    /// </summary>
+    int? ShownRowAway(int from, int steps)
+    {
+        int direction = Math.Sign(steps);
+        int left = Math.Abs(steps);
+        int? reached = null;
+
+        for (int i = from + direction; i >= 0 && i < mods.Count && left > 0; i += direction)
+        {
+            if (!mods[i].IsShown) continue;
+
+            reached = i;
+            left--;
+        }
+        return reached;
     }
 
     /// <summary>

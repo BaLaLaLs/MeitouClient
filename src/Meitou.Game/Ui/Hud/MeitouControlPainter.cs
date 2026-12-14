@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using Meitou.Data.Ui;
 using Meitou.Game.Rendering.Gpu;
+using Meitou.Game.Rendering.Overlays;
 using Meitou.Game.Rendering.Ui;
 using Meitou.Game.Ui.Kit;
 
@@ -222,10 +223,10 @@ internal sealed class MeitouControlPainter
                 return;
             }
 
-            string widgetState = c.Properties.GetValueOrDefault("State") ?? DefaultWidgetState(c, b, mouse, active);
+            string widgetState = c.Properties.GetValueOrDefault("State") ?? UiPainter.DefaultWidgetState(c, b, mouse);
             PaintBackground(canvas, c, b, mouse, active);
             PaintImage(canvas, resources, textures, c, b);
-            PaintSkin(canvas, resources, textures, c, b, widgetState, uiScale);
+            PaintSkin(canvas, resources, textures, c, b, widgetState, UiPainter.IsSelected(c, active), uiScale);
 
             if (c.Type == "Button" && c.Enabled && c.Action == active && c.ActiveColour is { } accent)
             {
@@ -249,16 +250,6 @@ internal sealed class MeitouControlPainter
         && c.Type == "Widget"
         && (c.Skin is "Kenshi_TooltipSkin" or "Kenshi_GenericTextBoxSkin" or "" && c.Background.W <= 0.01f
             || c.Properties.GetValueOrDefault("MeitouPlate") == "true");
-
-    /// <summary>
-    /// Resolves a control's default visual state when no explicit <c>State</c> property is set.
-    /// </summary>
-    static string DefaultWidgetState(UiControl c, UiRect b, Vector2 mouse, string? active)
-    {
-        if (!c.Enabled) return "disabled";
-        if (active == c.Action && active is not null) return "pushed";
-        return b.Contains(mouse.X, mouse.Y) && c.Action.Length > 0 ? "highlighted" : "normal";
-    }
 
     #endregion
 
@@ -299,9 +290,10 @@ internal sealed class MeitouControlPainter
     }
 
     /// <summary>
-    /// Draws an <c>ImageBox</c> control (stretched, nine-sliced via <c>ImageBorder</c>, or rotated via <c>ImageAngle</c>).
+    /// Draws an <c>ImageBox</c> control (stretched, nine-sliced via <c>ImageBorder</c>, or rotated via <c>ImageAngle</c>): the part of its texture
+    /// <c>ImageRect</c> or <c>ImageUv</c> names, else the whole of it; a stretched one with its corners rounded by <paramref name="radius"/>.
     /// </summary>
-    static void PaintImage(KitCanvas canvas, MyGuiResources resources, UiTextureStore? textures, UiControl c, UiRect b)
+    internal static void PaintImage(KitCanvas canvas, MyGuiResources resources, UiTextureStore? textures, UiControl c, UiRect b, float radius = 0f)
     {
         if (c.Type != "ImageBox" || textures is null) return;
         if (MyGuiImages.Resolve(resources, c.Properties) is not { } image) return;
@@ -335,7 +327,7 @@ internal sealed class MeitouControlPainter
         }
         else
         {
-            canvas.Renderer.Texture(loaded.Sampled, b, uv, tint, radius: 0f, flipV: flip);
+            canvas.Renderer.Texture(loaded.Sampled, b, uv, tint, radius, flipV: flip);
         }
     }
 
@@ -376,15 +368,16 @@ internal sealed class MeitouControlPainter
     }
 
     /// <summary>
-    /// Draws a MyGUI skin's image parts (for unskinned mod controls, speech bubbles, overhead task bars, and Faithful-skin controls).
+    /// Draws a MyGUI skin's image parts (for unskinned mod controls, speech bubbles, overhead task bars, and Faithful-skin controls);
+    /// <paramref name="on"/>: selected (<see cref="UiPainter.IsSelected"/>).
     /// </summary>
-    static void PaintSkin(KitCanvas canvas, MyGuiResources resources, UiTextureStore? textures, UiControl c, UiRect b, string widgetState, float uiScale)
+    static void PaintSkin(KitCanvas canvas, MyGuiResources resources, UiTextureStore? textures, UiControl c, UiRect b, string widgetState, bool on,
+        float uiScale)
     {
         if (string.IsNullOrEmpty(c.Skin) || textures is null) return;
         if (!resources.Skins.TryGetValue(c.Skin, out var skin)) return;
         if (textures.TryGetTextureSampled(skin.Texture) is not { Width: > 0, Height: > 0 } atlas) return;
 
-        bool on = c.Properties.GetValueOrDefault("Checked") == "true";
         string state = on && skin.Parts.Any(p => p.States.ContainsKey(widgetState + "_checked"))
             ? widgetState + "_checked"
             : widgetState;
@@ -479,8 +472,7 @@ internal sealed class MeitouControlPainter
         float minimumTextPixels, Vector2 mouse, string? active)
     {
         bool focused = c.Properties.GetValueOrDefault("Focused") == "true";
-        bool isEdit = c.Type == "EditBox" && c.Properties.GetValueOrDefault("SkipCaption") != "true"
-            || c.Properties.GetValueOrDefault("EditCaption") == "true";
+        bool isEdit = UiPainter.IsEditCaption(c);
         if (string.IsNullOrEmpty(c.Caption) && !(isEdit && focused)) return;
 
         string fontName = c.Properties.GetValueOrDefault("FontName") ?? UiPainter.TemplateFont(resources, c.Skin) ?? "Kenshi_StandardFont_Medium";
@@ -516,9 +508,8 @@ internal sealed class MeitouControlPainter
         {
             string plain = StripTags(c.Caption);
             float editW = layout.Widths.Length > 0 ? layout.Widths[0] : 0f;
-            float editX = AlignLineX(editW, content, align);
-            _editBoxes.Add(new EditBoxRecord(content, editX, startY, px, plain, focused));
-            if (focused) DrawEditSelectionAndCaret(canvas.Renderer, c, plain, editX, startY, px, lineH, baseColour);
+            float editX = UiTextLayout.LineLeft(content, editW, align);
+            PaintEditCaret(canvas.Renderer, c, plain, content, new Vector2(editX, startY), px, lineH, baseColour);
         }
 
         Vector4 currentColour = baseColour;
@@ -527,9 +518,23 @@ internal sealed class MeitouControlPainter
             float y = startY + i * lineH;
             if (y + lineH < content.Y - 2f || y > content.Y + content.Height + 2f) continue;
 
-            float x = AlignLineX(layout.Widths[i], content, align);
+            float x = UiTextLayout.LineLeft(content, layout.Widths[i], align);
             currentColour = DrawColouredLine(canvas.Renderer, layout.Lines[i], x, y, px, currentColour, baseColour.W, shadow, tooltipRemap);
         }
+    }
+
+    /// <summary>
+    /// Records an edit box's single-line <paramref name="plain"/> text, drawn from <paramref name="origin"/> inside <paramref name="box"/>, for
+    /// <see cref="EditCaretAt"/>, and draws its selection and caret while it is focused. The native MyGUI screens (<see cref="MeitouMyGuiScreens"/>)
+    /// call it for the boxes they draw themselves.
+    /// </summary>
+    internal void PaintEditCaret(MeitouUiRenderer renderer, UiControl c, string plain, UiRect box, Vector2 origin, float px, float lineH,
+        Vector4 caretColour)
+    {
+        bool focused = c.Properties.GetValueOrDefault("Focused") == "true";
+        _lastRenderer = renderer;
+        _editBoxes.Add(new EditBoxRecord(box, origin.X, origin.Y, px, plain, focused));
+        if (focused) DrawEditSelectionAndCaret(renderer, c, plain, origin.X, origin.Y, px, lineH, caretColour);
     }
 
     /// <summary>
@@ -559,36 +564,27 @@ internal sealed class MeitouControlPainter
     }
 
     /// <summary>
-    /// Draws a single line of text with inline MyGUI <c>#RRGGBB</c> colour switches, returning the active colour at end of line.
+    /// Draws a single line of text with inline MyGUI <c>#RRGGBB</c> colour switches (<c>##</c> one <c>#</c>, as <see cref="MyGuiTextTags"/> reads
+    /// them), returning the active colour at end of line.
     /// </summary>
     static Vector4 DrawColouredLine(MeitouUiRenderer renderer, string line, float x, float y, float px, Vector4 colour,
         float alpha, bool shadow, bool tooltipRemap)
     {
+        var (plain, runs) = MyGuiTextTags.Parse(line);
         float cursorX = x;
         int pos = 0;
-
-        while (pos < line.Length)
+        foreach (var run in runs)
         {
-            int hash = line.IndexOf('#', pos);
-            if (hash < 0 || hash + 7 > line.Length || !TryParseHexRgb(line.AsSpan(hash + 1, 6), out var nextRgb))
-            {
-                string tail = line[pos..];
-                DrawSpan(renderer, tail, cursorX, y, px, colour, shadow);
-                break;
-            }
+            string segment = plain[pos..run.Start];
+            DrawSpan(renderer, segment, cursorX, y, px, colour, shadow);
+            cursorX += renderer.MeasureText(segment, px);
 
-            if (hash > pos)
-            {
-                string segment = line[pos..hash];
-                DrawSpan(renderer, segment, cursorX, y, px, colour, shadow);
-                cursorX += renderer.MeasureText(segment, px);
-            }
-
-            if (tooltipRemap) nextRgb = RemapTooltipPlateRgb(nextRgb);
-            colour = new Vector4(nextRgb.X, nextRgb.Y, nextRgb.Z, alpha);
-            pos = hash + 7;
+            var rgb = tooltipRemap ? RemapTooltipPlateRgb(run.Colour) : run.Colour;
+            colour = new Vector4(rgb, alpha);
+            pos = run.Start;
         }
 
+        DrawSpan(renderer, plain[pos..], cursorX, y, px, colour, shadow);
         return colour;
     }
 
@@ -604,40 +600,20 @@ internal sealed class MeitouControlPainter
 
     /// <summary>
     /// Splits <paramref name="caption"/> into visual lines (wrapping by measured width when <paramref name="wrapWidth"/> &gt; 0 while
-    /// preserving inline <c>#RRGGBB</c> tags).
+    /// preserving inline <c>#RRGGBB</c> tags). A paragraph that does not fit breaks as <see cref="DebugOverlay.WrapLines"/> does: at spaces and,
+    /// in scripts written without them (CJK), between characters.
     /// </summary>
     static List<string> BuildLines(MeitouUiRenderer renderer, string caption, float wrapWidth, float px)
     {
         var result = new List<string>();
         string normalized = caption.Replace("\\n", "\n", StringComparison.Ordinal).Replace("\r\n", "\n", StringComparison.Ordinal);
         string[] paragraphs = normalized.Split('\n');
+        float Measure(string line) => renderer.MeasureText(StripTags(line), px);
 
-        for (int p = 0; p < paragraphs.Length; p++)
+        foreach (string para in paragraphs)
         {
-            string para = paragraphs[p];
-            if (wrapWidth <= 1f || renderer.MeasureText(StripTags(para), px) <= wrapWidth)
-            {
-                result.Add(para);
-                continue;
-            }
-
-            string[] words = para.Split(' ');
-            string current = "";
-            for (int w = 0; w < words.Length; w++)
-            {
-                string candidate = current.Length == 0 ? words[w] : current + " " + words[w];
-                if (current.Length > 0 && renderer.MeasureText(StripTags(candidate), px) > wrapWidth)
-                {
-                    result.Add(current);
-                    current = words[w];
-                }
-                else
-                {
-                    current = candidate;
-                }
-            }
-
-            result.Add(current);
+            if (wrapWidth <= 1f || Measure(para) <= wrapWidth) result.Add(para);
+            else result.AddRange(DebugOverlay.WrapLines(para, wrapWidth, Measure, static (line, _) => line));
         }
 
         return result;
@@ -698,18 +674,6 @@ internal sealed class MeitouControlPainter
     }
 
     /// <summary>
-    /// Computes the horizontal starting coordinate for one line of width <paramref name="lineWidth"/> according to <paramref name="align"/>.
-    /// </summary>
-    static float AlignLineX(float lineWidth, UiRect content, string align)
-    {
-        if (align.Contains("Right", StringComparison.OrdinalIgnoreCase))
-            return content.X + content.Width - lineWidth;
-        if (align.Contains("HCenter", StringComparison.OrdinalIgnoreCase) || align.Equals("Center", StringComparison.OrdinalIgnoreCase))
-            return content.X + (content.Width - lineWidth) * 0.5f;
-        return content.X;
-    }
-
-    /// <summary>
     /// Computes the target font pixel size for a <see cref="UiControl"/>.
     /// </summary>
     float ComputePixelSize(MyGuiResources resources, UiControl c, string fontName, int viewportH, float uiScale, float minimumTextPixels)
@@ -748,8 +712,8 @@ internal sealed class MeitouControlPainter
     static Vector4 ResolveTextColour(KitCanvas canvas, MyGuiResources resources, UiControl c, UiRect b, Vector2 mouse, string? active)
     {
         float alpha = ReadAlpha(c.Properties);
-        string widgetState = c.Properties.GetValueOrDefault("State") ?? DefaultWidgetState(c, b, mouse, active);
-        string textState = c.Properties.GetValueOrDefault("Checked") == "true" ? widgetState + "_checked" : widgetState;
+        string widgetState = c.Properties.GetValueOrDefault("State") ?? UiPainter.DefaultWidgetState(c, b, mouse);
+        string textState = UiPainter.IsSelected(c, active) ? widgetState + "_checked" : widgetState;
         var fallback = c.Enabled ? canvas.Tokens.Main : canvas.Tokens.GreyedBright;
         var col = MyGuiColours.Text(resources, c, textState, fallback);
         return col with { W = col.W * alpha };
@@ -825,26 +789,9 @@ internal sealed class MeitouControlPainter
     }
 
     /// <summary>
-    /// Strips all inline <c>#RRGGBB</c> colour tags from <paramref name="text"/>.
+    /// <paramref name="text"/> without its inline <c>#RRGGBB</c> colour tags, each <c>##</c> one <c>#</c> (<see cref="MyGuiTextTags.Strip"/>).
     /// </summary>
-    internal static string StripTags(string text)
-    {
-        if (!text.Contains('#')) return text;
-
-        var sb = new System.Text.StringBuilder(text.Length);
-        for (int i = 0; i < text.Length; i++)
-        {
-            if (text[i] == '#' && i + 7 <= text.Length && TryParseHexRgb(text.AsSpan(i + 1, 6), out _))
-            {
-                i += 6;
-                continue;
-            }
-
-            sb.Append(text[i]);
-        }
-
-        return sb.ToString();
-    }
+    internal static string StripTags(string text) => MyGuiTextTags.Strip(text);
 
     /// <summary>
     /// Remaps very dark tooltip ink colours onto Meitou's readable plate ink when drawn over a dark rust tooltip plate.

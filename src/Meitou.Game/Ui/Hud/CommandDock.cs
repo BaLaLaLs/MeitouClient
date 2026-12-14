@@ -40,21 +40,23 @@ internal sealed class CommandDock
     const string WikiUrl = "https://kenshi.wiki";
 
     /// <summary>
-    /// Stance toggles displayed in Column 2 with their localized tooltip keys and rebindable hotkeys.
+    /// Stance toggles displayed in Column 2 with their localized tooltip keys, rebindable hotkeys and the original HUD widget whose tooltip text
+    /// says what the toggle does.
     /// </summary>
-    static readonly (string Label, string Tip, CharacterOrders Order, InputAction Action)[] Stances =
+    static readonly (string Label, string Tip, CharacterOrders Order, InputAction Action, string Widget)[] Stances =
     [
-        ("BLOCK", "Block", CharacterOrders.Block, InputAction.ToggleBlock),
-        ("HOLD", "Hold", CharacterOrders.Hold, InputAction.ToggleHold),
-        ("PASSIVE", "Passive", CharacterOrders.Passive, InputAction.TogglePassive),
-        ("JOBS", "Jobs", CharacterOrders.Jobs, InputAction.ToggleJobs),
-        ("RANGED", "Ranged", CharacterOrders.Ranged, InputAction.ToggleRanged),
-        ("TAUNT", "Taunt", CharacterOrders.Taunt, InputAction.ToggleTaunt),
-        ("SNEAK", "Sneak", CharacterOrders.Sneak, InputAction.ToggleSneak),
+        ("BLOCK", "Block", CharacterOrders.Block, InputAction.ToggleBlock, "OrdersBlockButton"),
+        ("HOLD", "Hold", CharacterOrders.Hold, InputAction.ToggleHold, "OrdersHoldButton"),
+        ("PASSIVE", "Passive", CharacterOrders.Passive, InputAction.TogglePassive, "OrdersPassiveButton"),
+        ("JOBS", "Jobs", CharacterOrders.Jobs, InputAction.ToggleJobs, "OrdersChaseButton"),
+        ("RANGED", "Ranged", CharacterOrders.Ranged, InputAction.ToggleRanged, "OrdersRangedButton"),
+        ("TAUNT", "Taunt", CharacterOrders.Taunt, InputAction.ToggleTaunt, "OrdersTauntButton"),
+        ("SNEAK", "Sneak", CharacterOrders.Sneak, InputAction.ToggleSneak, "OrdersSneakButton"),
     ];
 
     /// <summary>
-    /// Simulation speed buttons with their localized tooltip keys and rebindable hotkeys.
+    /// Simulation speed buttons with their localized tooltip keys and rebindable hotkeys; the fallback label is used for Pause only, the speed
+    /// buttons show their live speed.
     /// </summary>
     static readonly (string Fallback, string Tip, InputAction Action)[] SpeedButtons =
     [
@@ -65,9 +67,29 @@ internal sealed class CommandDock
     ];
 
     /// <summary>
-    /// Currently dragged job index (-1 when not dragging).
+    /// Logical width of the Floor stepper at the strip's left.
     /// </summary>
-    int _dragJobIndex = -1;
+    const float FloorPillWidth = 104f;
+
+    /// <summary>
+    /// Logical width of the Speed plate beside the Floor stepper.
+    /// </summary>
+    const float SpeedPlateWidth = 136f;
+
+    /// <summary>
+    /// Logical gap between the utility strip's plates.
+    /// </summary>
+    const float StripGap = 6f;
+
+    /// <summary>
+    /// The job queue's drag-to-reorder.
+    /// </summary>
+    readonly JobRowDrag _jobDrag = new();
+
+    /// <summary>
+    /// The tag naming a speed button's speed, drawn over the speed plate after the cached slice.
+    /// </summary>
+    readonly SpeedButtonTag _speedTag = new();
 
     /// <summary>
     /// Live screen-space bounding rectangle of the command dock.
@@ -102,30 +124,20 @@ internal sealed class CommandDock
         LastBounds = bounds;
         canvas.Input.RegisterHitArea(bounds);
 
+        // Every frame, the replayed ones too, so a speed changed by a key also raises the tag.
+        var sim = player.Session.Simulation;
+        _speedTag.Track(sim.Speed, sim.StepOf(sim.Speed) + 1, canvas.Motion.Time);
+
         var ptr = canvas.Input.Pointer;
-        bool canCache = cacheAllowed && _dragJobIndex < 0 && !player.HasModJobButtons && drawModPills is null && drawModNav is null
+        bool canCache = cacheAllowed && !_jobDrag.Busy && !player.HasModJobButtons && drawModPills is null && drawModNav is null
             && drawModStances is null && drawModActions is null && !bounds.Contains(ptr.X, ptr.Y);
         bool recording = false;
         if (canCache)
         {
-            var sim = player.Session.Simulation;
-            int openFlags = (player.FaithfulScreens.IsOpen("inventory") ? 1 : 0)
-                | (player.FaithfulScreens.IsOpen("stats") ? 2 : 0)
-                | (player.FaithfulScreens.IsOpen("overview") ? 4 : 0)
-                | (player.FaithfulScreens.IsOpen("prospect") ? 8 : 0)
-                | (player.Build.Active ? 16 : 0)
-                | (sim.IsPaused ? 32 : 0);
-            int h1 = HashCode.Combine(
-                System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(player.Session.CurrentSnapshot),
-                player.Lead()?.Id ?? CharacterId.None,
-                player.Selected().Count,
-                sim.Speed,
-                player.Floor?.Get() ?? 0,
-                openFlags,
-                runSpeedLabels);
-            ulong hash = (uint)HashCode.Combine(h1, bounds, s, themeHash, canvas.Input.ScrollOffset(KitMotion.Id(0x350u)));
+            ulong hash = DockStateHash(canvas, player, bounds, s, runSpeedLabels, themeHash);
             if (canvas.Renderer.TryReplayOrBeginDock(DockCacheId, hash))
             {
+                DrawSpeedTag(canvas, player, bounds, s);
                 canvas.Scale = prevScale;
                 return;
             }
@@ -133,16 +145,41 @@ internal sealed class CommandDock
             recording = true;
         }
 
-        float stripH = 38f * s;
-        float gap = 6f * s;
-        var stripR = new UiRect(bounds.X, bounds.Y, bounds.Width, stripH);
-        var bodyR = new UiRect(bounds.X, bounds.Y + stripH + gap, bounds.Width, 204f * s);
+        var stripR = StripRect(bounds, s);
+        var bodyR = new UiRect(bounds.X, stripR.Y + stripR.Height + StripGap * s, bounds.Width, 204f * s);
 
-        DrawUtilityStrip(canvas, player, stripR, s, drawModPills);
+        DrawUtilityStrip(canvas, player, _speedTag, stripR, s, drawModPills);
         DrawCommandBody(canvas, player, bodyR, s, runSpeedLabels, drawModNav, drawModStances, drawModActions);
 
         if (recording) canvas.Renderer.EndDock();
+
+        // After the cached slice, so the slice never holds the tag.
+        DrawSpeedTag(canvas, player, bounds, s);
         canvas.Scale = prevScale;
+    }
+
+    /// <summary>
+    /// The state the dock's cached slice is drawn from: while it matches the slice's, the slice is replayed instead of drawing the dock.
+    /// </summary>
+    static ulong DockStateHash(KitCanvas canvas, PlayerInterface player, UiRect bounds, float s, RunSpeedLabelMode runSpeedLabels,
+        ulong themeHash)
+    {
+        var sim = player.Session.Simulation;
+        int openFlags = (player.FaithfulScreens.IsOpen("inventory") ? 1 : 0)
+            | (player.FaithfulScreens.IsOpen("stats") ? 2 : 0)
+            | (player.FaithfulScreens.IsOpen("overview") ? 4 : 0)
+            | (player.FaithfulScreens.IsOpen("prospect") ? 8 : 0)
+            | (player.Build.Active ? 16 : 0)
+            | (sim.IsPaused ? 32 : 0);
+        int h1 = HashCode.Combine(
+            System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(player.Session.CurrentSnapshot),
+            player.Lead()?.Id ?? CharacterId.None,
+            player.Selected().Count,
+            sim.Speed,
+            player.Floor?.Get() ?? 0,
+            openFlags,
+            runSpeedLabels);
+        return (uint)HashCode.Combine(h1, bounds, s, themeHash, canvas.Input.ScrollOffset(KitMotion.Id(0x350u)));
     }
 
     #endregion
@@ -152,22 +189,19 @@ internal sealed class CommandDock
     /// <summary>
     /// Draws the 38px top utility strip: Floor stepper, 4-button Speed plate, Cats &amp; Clock parchment card, and Build button.
     /// </summary>
-    static void DrawUtilityStrip(KitCanvas canvas, PlayerInterface player, UiRect r, float s, Action<UiRect>? drawModPills)
+    static void DrawUtilityStrip(KitCanvas canvas, PlayerInterface player, SpeedButtonTag speedTag, UiRect r, float s,
+        Action<UiRect>? drawModPills)
     {
-        float gap = 6f * s;
-        float x = r.X;
+        float gap = StripGap * s;
 
         // 1. Floor stepper (104px)
-        float floorW = 104f * s;
-        var floorR = new UiRect(x, r.Y, floorW, r.Height);
+        var floorR = new UiRect(r.X, r.Y, FloorPillWidth * s, r.Height);
         DrawFloorPill(canvas, player, floorR, s);
-        x += floorW + gap;
 
         // 2. Speed plate (136px)
-        float speedW = 136f * s;
-        var speedR = new UiRect(x, r.Y, speedW, r.Height);
-        DrawSpeedPlate(canvas, player, speedR, s);
-        x += speedW + gap;
+        var speedR = SpeedPlateRect(r, s);
+        DrawSpeedPlate(canvas, player, speedTag, speedR, s);
+        float x = speedR.X + speedR.Width + gap;
 
         // 4. Build button (50px, right-aligned)
         float buildW = 50f * s;
@@ -256,46 +290,122 @@ internal sealed class CommandDock
     }
 
     /// <summary>
-    /// Draws the 4-button simulation speed plate (<c>Pause</c>, <c>1x</c>, <c>2x</c>, <c>5x</c>).
+    /// Draws the 4-button simulation speed plate (<c>Pause</c>, <c>1x</c>, <c>2x</c>, <c>5x</c>); a hovered play-speed button gets
+    /// <paramref name="speedTag"/>. In a shared game each button counts the players who ask for it (<see cref="ClockVotes"/>), the count red on the
+    /// button an admin forces.
     /// </summary>
-    static void DrawSpeedPlate(KitCanvas canvas, PlayerInterface player, UiRect r, float s)
+    static void DrawSpeedPlate(KitCanvas canvas, PlayerInterface player, SpeedButtonTag speedTag, UiRect r, float s)
     {
         canvas.Plate(r);
         var sim = player.Session.Simulation;
         int activeIdx = sim.IsPaused ? 0 : Math.Clamp(sim.StepOf(sim.Speed) + 1, 1, 3);
-        double[] speeds = [0.0, sim.Speeds.Count > 0 ? sim.Speeds[0] : 1.0, sim.Speeds.Count > 1 ? sim.Speeds[1] : 2.0, sim.Speeds.Count > 2 ? sim.Speeds[2] : 5.0];
-
-        float btnW = 30f * s, btnH = 32f * s;
-        float padX = 4f * s;
-        float gap = (r.Width - padX * 2f - btnW * 4f) / 3f;
-        float by = r.Y + (r.Height - btnH) * 0.5f;
-        var atlas = canvas.Renderer.Atlas;
+        var clock = player.Session.CurrentSnapshot.Clock;
+        int forced = ClockVotes.ForcedButton(clock);
 
         for (int i = 0; i < 4; i++)
         {
-            var btnR = new UiRect(r.X + padX + i * (btnW + gap), by, btnW, btnH);
-            bool active = i == activeIdx;
-            var (fallback, tipKey, action) = SpeedButtons[i];
-            string? tip = HudHotkeyTips.For(canvas, btnR, player, Loc.Tr(tipKey), action);
-            var (hov, _, click, _, _) = canvas.Input.Interact(KitMotion.Id(0x310u, i), btnR, tip, focusable: true);
-            int state = active ? 2 : hov ? 1 : 0;
-
-            if (atlas.HasAtlas && atlas.SpeedButtons[i, state].Valid)
-            {
-                canvas.Renderer.Sprite(atlas.SpeedButtons[i, state], btnR, Vector4.One, 4f * s);
-            }
-            else
-            {
-                canvas.ForgedButton(KitMotion.Id(0x315u, i), btnR, fallback, selected: active, fontSize: 10.5f, uppercase: false, tooltip: tip);
-            }
-
-            if (click)
-            {
-                if (i == 0) sim.TogglePause();
-                else sim.SetSpeed(speeds[i]);
-            }
+            var voters = ClockVotes.NamesAt(clock, i);
+            var votes = new SpeedVotes(voters, i == forced, ClockVotes.Tip(clock, voters, player.MayForceSpeed));
+            DrawSpeedButton(canvas, player, speedTag, SpeedButtonRect(r, i, s), i, i == activeIdx, votes, s);
         }
     }
+
+    /// <summary>
+    /// What a speed button shows of a shared game's clock votes: who asks for it (counted on the button), whether an admin forces it, and the
+    /// tooltip lines of both (<see cref="ClockVotes.Tip"/>).
+    /// </summary>
+    readonly record struct SpeedVotes(List<string> Voters, bool Forced, string? Tip);
+
+    /// <summary>
+    /// Draws speed button <paramref name="i"/> (0 pause, 1-3 the play speeds) and takes its click (an admin's Shift+click forces it,
+    /// <see cref="PlayerInterface.ForceSpeedButton"/>); <paramref name="votes"/> are counted on the button and named in its tooltip.
+    /// </summary>
+    static void DrawSpeedButton(KitCanvas canvas, PlayerInterface player, SpeedButtonTag speedTag, UiRect btnR, int i, bool active,
+        SpeedVotes votes, float s)
+    {
+        var atlas = canvas.Renderer.Atlas;
+        var (fallback, tipKey, action) = SpeedButtons[i];
+        string? tip = HudHotkeyTips.For(canvas, btnR, player, Loc.Tr(tipKey), action);
+        if (votes.Tip is { } voteTip) tip = (tip is null ? "" : tip + "\n") + voteTip;
+
+        var (hov, pressed, click, _, _) = canvas.Input.Interact(KitMotion.Id(0x310u, i), btnR, tip, focusable: true);
+        if (hov) speedTag.Hover(i);
+
+        // MeitouAtlas.SpeedButtonStates: pushed while held, else highlighted under the pointer; the current speed's button in the selected
+        // (lit) states, as the original's.
+        int state = (active ? 3 : 0) + (pressed ? 2 : hov ? 1 : 0);
+
+        if (atlas.HasAtlas && atlas.SpeedButtons[i, state].Valid)
+        {
+            canvas.Renderer.Sprite(atlas.SpeedButtons[i, state], btnR, Vector4.One, 4f * s);
+        }
+        else
+        {
+            string label = i == 0 ? fallback : SpeedText(player.ButtonSpeed(i));
+            canvas.ForgedButton(KitMotion.Id(0x315u, i), btnR, label, selected: active, fontSize: 10.5f, uppercase: false, tooltip: tip);
+        }
+
+        if (votes.Voters.Count > 0) DrawVoteCount(canvas, btnR, votes.Voters.Count, votes.Forced, s);
+
+        if (!click || player.ForceSpeedButton(i, canvas.Input.ShiftHeld)) return;
+
+        if (i == 0) player.Session.RequestTogglePause();
+        else player.Session.RequestSpeed(player.ButtonSpeed(i));
+    }
+
+    /// <summary>
+    /// The small chip in a speed button's top right corner with how many players ask for it: dark, or red when an admin <paramref name="forced"/>
+    /// the button.
+    /// </summary>
+    static void DrawVoteCount(KitCanvas canvas, UiRect btnR, int count, bool forced, float s)
+    {
+        float size = 13f * s;
+        var chipR = new UiRect(btnR.X + btnR.Width - size + 3f * s, btnR.Y - 3f * s, size, size);
+        var fill = forced ? UiTokens.Rgba(115, 20, 15, 0.95f) : UiTokens.Rgba(20, 16, 12, 0.92f);
+        canvas.Renderer.Rect(chipR, fill, size * 0.5f, canvas.Tokens.BrassLight with { W = 0.7f }, 1f);
+        canvas.DrawCenteredText(count.ToString(CultureInfo.InvariantCulture), chipR, 9.5f * s, canvas.Tokens.PaperLight);
+    }
+
+    /// <summary>
+    /// Draws <see cref="_speedTag"/> over the speed button it names, if it names one now.
+    /// </summary>
+    void DrawSpeedTag(KitCanvas canvas, PlayerInterface player, UiRect bounds, float s)
+    {
+        int button = _speedTag.Shown(canvas.Motion.Time, canvas.Motion.Instant, out float opacity);
+        if (button <= 0) return;
+
+        var buttonR = SpeedButtonRect(SpeedPlateRect(StripRect(bounds, s), s), button, s);
+        string text = SpeedText(player.ButtonSpeed(button));
+        SpeedButtonTag.Draw(canvas, buttonR, text, opacity, s);
+    }
+
+    /// <summary>
+    /// The 38px utility strip at the top of the dock in <paramref name="bounds"/>.
+    /// </summary>
+    static UiRect StripRect(UiRect bounds, float s) => new(bounds.X, bounds.Y, bounds.Width, 38f * s);
+
+    /// <summary>
+    /// The Speed plate in the utility strip <paramref name="stripR"/>, right of the Floor stepper.
+    /// </summary>
+    static UiRect SpeedPlateRect(UiRect stripR, float s) =>
+        new(stripR.X + (FloorPillWidth + StripGap) * s, stripR.Y, SpeedPlateWidth * s, stripR.Height);
+
+    /// <summary>
+    /// Speed button <paramref name="button"/> (0 pause, 1-3 the play speeds) in the Speed plate <paramref name="plateR"/>.
+    /// </summary>
+    static UiRect SpeedButtonRect(UiRect plateR, int button, float s)
+    {
+        float btnW = 30f * s, btnH = 32f * s;
+        float padX = 4f * s;
+        float gap = (plateR.Width - padX * 2f - btnW * 4f) / 3f;
+        float by = plateR.Y + (plateR.Height - btnH) * 0.5f;
+        return new UiRect(plateR.X + padX + button * (btnW + gap), by, btnW, btnH);
+    }
+
+    /// <summary>
+    /// A speed as the tag shows it, compact and culture-free: <c>1x</c>, <c>2.5x</c>.
+    /// </summary>
+    static string SpeedText(double speed) => Loc.Tr("{1}x", speed.ToString("0.##", CultureInfo.InvariantCulture));
 
     /// <summary>
     /// Draws the worn parchment <c>Cats &amp; Clock</c> card (<c>c.58,807</c> left, <c>DAY N</c> and <c>HH:MM</c> right).
@@ -322,7 +432,7 @@ internal sealed class CommandDock
 
         float catsPx = 15f * s;
         float catsMaxW = MathF.Max(0f, dayX - (r.X + padX) - clockGap);
-        string cats = canvas.Renderer.FitText("c." + player.Session.World.Player.Money.ToString("N0", CultureInfo.InvariantCulture),
+        string cats = canvas.Renderer.FitText("c." + player.Viewer.Money.ToString("N0", CultureInfo.InvariantCulture),
             catsMaxW, catsPx);
         float catsY = r.Y + (r.Height - canvas.Renderer.LineHeight(catsPx)) * 0.5f;
         canvas.Renderer.DrawText(cats, r.X + padX, catsY, catsPx, canvas.Tokens.Secondary);
@@ -336,7 +446,7 @@ internal sealed class CommandDock
         canvas.Plate(r);
         var btnR = new UiRect(r.X + 3f * s, r.Y + 3f * s, r.Width - 6f * s, r.Height - 6f * s);
         bool active = player.Build.Active;
-        string? tip = HudHotkeyTips.For(canvas, btnR, player, Loc.Tr("Build"), InputAction.ToggleBuild);
+        string? tip = HudHotkeyTips.For(canvas, btnR, player, Loc.Tr("Build"), InputAction.ToggleBuild, hudWidget: "BuildButton");
         var (hov, _, click, _, _) = canvas.Input.Interact(KitMotion.Id(0x320u), btnR, tip, focusable: true);
         var atlas = canvas.Renderer.Atlas;
 
@@ -462,12 +572,12 @@ internal sealed class CommandDock
 
         for (int i = 0; i < Stances.Length; i++)
         {
-            var (label, tipKey, order, action) = Stances[i];
+            var (label, tipKey, order, action, widget) = Stances[i];
             var stanceR = new UiRect(r.X + padX, y, w, rowH);
             bool isOn = (orders & order) != 0;
             if (canvas.StanceToggle(KitMotion.Id(0x340u, i), stanceR, Loc.Tr(label), isOn, disabled: !hasSelected,
-                tooltip: HudHotkeyTips.For(canvas, stanceR, player, Loc.Tr(tipKey), action)))
-                player.Say(new OrdersCommand(player.SelectedIds(), order) { Tick = player.Session.World.Tick });
+                tooltip: HudHotkeyTips.For(canvas, stanceR, player, Loc.Tr(tipKey), action, hudWidget: widget)))
+                player.Say(new OrdersCommand(player.SelectedIds(), order) { Tick = player.Session.CommandTick });
             y += rowH + gap;
         }
 
@@ -495,9 +605,9 @@ internal sealed class CommandDock
         var rightR = new UiRect(runR.X + runR.Width - 3f * s - arrowW, ay, arrowW, arrowW);
 
         if (canvas.ForgedButton(KitMotion.Id(0x348u, 0), leftR, "<", disabled: !hasSelected, fontSize: 10f, uppercase: false, tooltip: runTip))
-            player.Say(new RunSpeedCommand(player.SelectedIds(), -1) { Tick = player.Session.World.Tick });
+            player.Say(new RunSpeedCommand(player.SelectedIds(), -1) { Tick = player.Session.CommandTick });
         if (canvas.ForgedButton(KitMotion.Id(0x348u, 1), rightR, ">", disabled: !hasSelected, fontSize: 10f, uppercase: false, tooltip: runTip))
-            player.Say(new RunSpeedCommand(player.SelectedIds(), 1) { Tick = player.Session.World.Tick });
+            player.Say(new RunSpeedCommand(player.SelectedIds(), 1) { Tick = player.Session.CommandTick });
 
         var midR = new UiRect(leftR.X + leftR.Width + 2f * s, runR.Y, rightR.X - (leftR.X + leftR.Width) - 4f * s, runR.Height);
         if (hasSelected) CycleRunSpeedOnLabel(canvas, player, midR, runTip);
@@ -513,7 +623,7 @@ internal sealed class CommandDock
         if (!clicked && !rightClicked) return;
 
         player.InterfaceSounds.Sound("General_Click");
-        player.Say(new RunSpeedCommand(player.SelectedIds(), clicked ? 1 : -1) { Tick = player.Session.World.Tick });
+        player.Say(new RunSpeedCommand(player.SelectedIds(), clicked ? 1 : -1) { Tick = player.Session.CommandTick });
     }
 
     /// <summary>
@@ -568,6 +678,8 @@ internal sealed class CommandDock
         float contentH = (jobCount + (modButtons.Count > 0 ? 1 : 0)) * (rowH + rowGap);
         ulong jobsScrollId = KitMotion.Id(0x350u);
         float scroll = canvas.Input.Scroll(jobsScrollId, wellR, contentH, viewHeight: innerR.Height, barPadY: 4f * s, barHitW: 12f * s);
+        float top = innerR.Y - scroll;
+        if (own is not null) BeginJobDrag(player, own, top, rowH + rowGap, canvas);
 
         canvas.Renderer.PushClip(innerR);
         if (jobCount == 0 && modButtons.Count == 0)
@@ -576,70 +688,12 @@ internal sealed class CommandDock
         }
         else
         {
-            float cy = innerR.Y - scroll;
-            int dropTarget = -1;
-            for (int i = 0; i < jobCount; i++)
-            {
-                var job = jobs![i];
-                var rowR = new UiRect(innerR.X, cy, innerR.Width, rowH);
-                cy += rowH + rowGap;
-
-                bool muted = !jobsEnabled && !PermaJobs.IgnoresSwitch(player.Session.World, job.Type);
-                bool active = i == 0 && !muted;
-                var bg = active ? UiTokens.Rgba(42, 35, 30, 0.84f) : UiTokens.Rgba(26, 21, 19, muted ? 0.35f : 0.62f);
-                var border = active ? canvas.Tokens.PaperLight with { W = 0.20f } : (Vector4?)null;
-                canvas.Renderer.Rect(rowR, bg, 3f * s, border, active ? 1f : 0f);
-
-                // Drag-to-reorder detection
-                var (_, pressed, _, _, _) = canvas.Input.Interact(KitMotion.Id(0x360u, i),
-                    new UiRect(rowR.X, rowR.Y, rowR.Width - 40f * s, rowR.Height), silent: true);
-                if (pressed && _dragJobIndex < 0) _dragJobIndex = i;
-                if (_dragJobIndex >= 0 && rowR.Contains(canvas.Input.Pointer.X, canvas.Input.Pointer.Y)) dropTarget = i;
-
-                string label = string.Format(CultureInfo.InvariantCulture, "{0}: {1}", i + 1, player.OrdersPanel.JobRowText(job));
-                float textMaxW = rowR.Width - 46f * s;
-                string fitted = canvas.Renderer.FitText(label, textMaxW, 11.5f * s);
-                var textCol = muted ? canvas.Tokens.GreyedBright with { W = 0.55f } : active ? canvas.Tokens.PaperLight : canvas.Tokens.Main;
-                canvas.Renderer.DrawText(fitted, rowR.X + 7f * s, rowR.Y + (rowR.Height - canvas.Renderer.LineHeight(11.5f * s)) * 0.5f,
-                    11.5f * s, textCol);
-
-                // Quick raise-priority (^) and remove (x) buttons
-                float miniW = 17f * s, miniH = 18f * s;
-                float my = rowR.Y + (rowR.Height - miniH) * 0.5f;
-                if (i > 0)
-                {
-                    var upR = new UiRect(rowR.X + rowR.Width - miniW * 2f - 5f * s, my, miniW, miniH);
-                    if (canvas.ForgedButton(KitMotion.Id(0x370u, i), upR, "^", fontSize: 10f, uppercase: false, tooltip: Loc.Tr("Raise priority")))
-                        player.Say(new MoveJob(own!.Id, i, i - 1) { Tick = player.Session.World.Tick });
-                }
-
-                var delR = new UiRect(rowR.X + rowR.Width - miniW - 3f * s, my, miniW, miniH);
-                if (canvas.ForgedButton(KitMotion.Id(0x380u, i), delR, "x", danger: true, fontSize: 10f, uppercase: false, tooltip: Loc.Tr("Remove job")))
-                    player.Say(new RemoveJob(own!.Id, i) { Tick = player.Session.World.Tick });
-            }
-
-            if (_dragJobIndex >= 0 && !canvas.Input.LeftDown)
-            {
-                if (dropTarget >= 0 && dropTarget != _dragJobIndex && own is not null)
-                    player.Say(new MoveJob(own.Id, _dragJobIndex, dropTarget) { Tick = player.Session.World.Tick });
-                _dragJobIndex = -1;
-            }
-
-            // Mod-added job panel buttons (AddJobPanelButtons)
-            if (modButtons.Count > 0)
-            {
-                float bw = (innerR.Width - (modButtons.Count - 1) * 4f * s) / modButtons.Count;
-                for (int k = 0; k < modButtons.Count; k++)
-                {
-                    var mb = modButtons[k];
-                    var mbR = new UiRect(innerR.X + k * (bw + 4f * s), cy, bw, rowH - 2f * s);
-                    if (canvas.ForgedButton(KitMotion.Id(0x390u, k), mbR, mb.Caption, fontSize: 10.5f, tooltip: mb.Tooltip))
-                        mb.Press();
-                }
-            }
+            float cy = DrawJobRows(canvas, player, own!, innerR, top, rowH, rowGap, s, jobsEnabled);
+            DrawModJobButtons(canvas, modButtons, innerR, cy, rowH, s);
         }
 
         canvas.Renderer.PopClip();
+        if (own is not null) DrawLiftedJob(canvas, player, own, innerR, top, rowH, s, jobsEnabled);
         canvas.Scrollbar(jobsScrollId, wellR, contentH, innerR.Height, insetRight: 3f, padY: 4f);
 
         // Bottom 3 field action buttons: RESCUE, MEDIC, PROSPECT
@@ -651,28 +705,205 @@ internal sealed class CommandDock
         var rescueR = new UiRect(r.X + padX, actY, actW, actH);
         if (canvas.ForgedButton(KitMotion.Id(0x3A0u, 0), rescueR, Loc.Tr("RESCUE"),
             selected: own?.Body?.RescueJob == true, disabled: !hasSelected, fontSize: 11f,
-            tooltip: HudHotkeyTips.For(canvas, rescueR, player, Loc.Tr("Rescue"), InputAction.Rescue)))
+            tooltip: HudHotkeyTips.For(canvas, rescueR, player, Loc.Tr("Rescue"), InputAction.Rescue, hudWidget: "OrdersRescueButton")))
         {
-            player.Say(new RescueJobCommand(player.SelectedIds(), canvas.Input.ShiftHeld) { Tick = player.Session.World.Tick });
+            player.Say(new RescueJobCommand(player.SelectedIds(), canvas.Input.ShiftHeld) { Tick = player.Session.CommandTick });
         }
 
         var medicR = new UiRect(r.X + padX + actW + actGap, actY, actW, actH);
         if (canvas.ForgedButton(KitMotion.Id(0x3A0u, 1), medicR, Loc.Tr("MEDIC"),
             selected: own?.Body?.MedicJob == true, disabled: !hasSelected, fontSize: 11f,
-            tooltip: HudHotkeyTips.For(canvas, medicR, player, Loc.Tr("Medic"), InputAction.Medic)))
+            tooltip: HudHotkeyTips.For(canvas, medicR, player, Loc.Tr("Medic"), InputAction.Medic, hudWidget: "OrdersMedicButton")))
         {
-            player.Say(new MedicJobCommand(player.SelectedIds(), canvas.Input.ShiftHeld) { Tick = player.Session.World.Tick });
+            player.Say(new MedicJobCommand(player.SelectedIds(), canvas.Input.ShiftHeld) { Tick = player.Session.CommandTick });
         }
 
         var prospectR = new UiRect(r.X + padX + (actW + actGap) * 2f, actY, actW, actH);
         if (canvas.ForgedButton(KitMotion.Id(0x3A0u, 2), prospectR, Loc.Tr("PROSPECT"),
             selected: player.FaithfulScreens.IsOpen("prospect"), disabled: !hasSelected && !player.FaithfulScreens.IsOpen("prospect"), fontSize: 11f,
-            tooltip: HudHotkeyTips.For(canvas, prospectR, player, Loc.Tr("Prospect"), InputAction.Prospect)))
+            tooltip: HudHotkeyTips.For(canvas, prospectR, player, Loc.Tr("Prospect"), InputAction.Prospect, hudWidget: "OrdersProspectButton")))
         {
             player.Prospecting.ProspectAction();
         }
 
         drawModActions?.Invoke(new UiRect(r.X + padX, actY, w, actH));
+    }
+
+    /// <summary>
+    /// Starts the job queue's drag frame (<see cref="JobRowDrag.Begin"/>) and sends the move of a row let go somewhere new.
+    /// </summary>
+    void BeginJobDrag(PlayerInterface player, CharacterSnapshot own, float top, float pitch, KitCanvas canvas)
+    {
+        if (_jobDrag.Begin(canvas, own.Id, own.Jobs, top, pitch) is not { } move) return;
+
+        player.Say(new MoveJob(own.Id, move.From, move.To) { Tick = player.Session.CommandTick });
+    }
+
+    /// <summary>
+    /// Draws <paramref name="own"/>'s job rows from <paramref name="top"/>, each gliding to its slot, the lifted one left for
+    /// <see cref="DrawLiftedJob"/> and its landing slot marked; returns the height under the last row.
+    /// </summary>
+    float DrawJobRows(KitCanvas canvas, PlayerInterface player, CharacterSnapshot own, UiRect innerR, float top, float rowH, float rowGap, float s,
+        bool jobsEnabled)
+    {
+        var jobs = own.Jobs;
+        float pitch = rowH + rowGap;
+        if (_jobDrag.Target >= 0) DrawDropSlot(canvas, new UiRect(innerR.X, top + _jobDrag.Target * pitch, innerR.Width, rowH), s);
+
+        for (int i = 0; i < jobs.Count; i++)
+        {
+            if (i == _jobDrag.Lifted) continue;
+
+            var rowR = new UiRect(innerR.X, _jobDrag.RowY(canvas.Motion, i, jobs[i], top, pitch), innerR.Width, rowH);
+            DrawJobRow(canvas, player, own, i, rowR, s, jobsEnabled, lifted: false);
+        }
+
+        _jobDrag.End(jobs);
+        return top + jobs.Count * pitch;
+    }
+
+    /// <summary>
+    /// Draws the lifted job row under the pointer, over the well's clip: a little wider than the others and raised on a shadow.
+    /// </summary>
+    void DrawLiftedJob(KitCanvas canvas, PlayerInterface player, CharacterSnapshot own, UiRect innerR, float top, float rowH, float s,
+        bool jobsEnabled)
+    {
+        int i = _jobDrag.Lifted;
+        if (i < 0 || i >= own.Jobs.Count) return;
+
+        float y = _jobDrag.LiftedY(canvas.Input, own.Jobs[i], top, innerR.Y, innerR.Y + innerR.Height - rowH);
+        float grow = 3f * s;
+        var rowR = new UiRect(innerR.X - grow, y, innerR.Width + grow * 2f, rowH);
+        canvas.Renderer.Shadow(rowR, 3f * s, 10f * s, 4f * s, canvas.Tokens.Shadow);
+        DrawJobRow(canvas, player, own, i, rowR, s, jobsEnabled, lifted: true);
+    }
+
+    /// <summary>
+    /// Marks the slot the lifted job lands in: an empty recessed row with a faint brass rim.
+    /// </summary>
+    static void DrawDropSlot(KitCanvas canvas, UiRect r, float s) =>
+        canvas.Renderer.Rect(r, UiTokens.Rgba(10, 8, 7, 0.5f), 3f * s, canvas.Tokens.BrassLight with { W = 0.35f }, 1f * s);
+
+    /// <summary>
+    /// Draws the code mods' job panel buttons (<c>AddJobPanelButtons</c>) in one row at <paramref name="y"/>.
+    /// </summary>
+    static void DrawModJobButtons(KitCanvas canvas, IReadOnlyList<UiJobButton> modButtons, UiRect innerR, float y, float rowH, float s)
+    {
+        if (modButtons.Count == 0) return;
+
+        float bw = (innerR.Width - (modButtons.Count - 1) * 4f * s) / modButtons.Count;
+        for (int k = 0; k < modButtons.Count; k++)
+        {
+            var mb = modButtons[k];
+            var mbR = new UiRect(innerR.X + k * (bw + 4f * s), y, bw, rowH - 2f * s);
+            if (canvas.ForgedButton(KitMotion.Id(0x390u, k), mbR, mb.Caption, fontSize: 10.5f, tooltip: mb.Tooltip))
+                mb.Press();
+        }
+    }
+
+    /// <summary>
+    /// Draws job row <paramref name="i"/> of <paramref name="own"/>'s queue in <paramref name="rowR"/>: every row alike (no mark on the top one),
+    /// a job the switch turns off muted, a stuck one (<see cref="CharacterSnapshot.JobsStuck"/>) in a muted red with a "no" sign and its cause on
+    /// hover; its grip and drag handle and its raise-priority and remove buttons. A <paramref name="lifted"/> row is brighter with a brass rim.
+    /// </summary>
+    void DrawJobRow(KitCanvas canvas, PlayerInterface player, CharacterSnapshot own, int i, UiRect rowR, float s, bool jobsEnabled, bool lifted)
+    {
+        var job = own.Jobs[i];
+        bool muted = !jobsEnabled && !PermaJobs.IgnoresSwitch(job.Type, player.Session.CurrentSnapshot.Rules.AnimalStayCloseFix);
+        var stuck = !muted && i < own.JobsStuck.Count ? own.JobsStuck[i] : default;
+        DrawJobRowFill(canvas, rowR, s, muted, stuck.Shown, lifted);
+
+        // Drag-to-reorder; hovering a stuck job shows its cause.
+        var handleR = new UiRect(rowR.X, rowR.Y, rowR.Width - 40f * s, rowR.Height);
+        var (hovered, pressed, _, _, _) = canvas.Input.Interact(KitMotion.Id(0x360u, i), handleR, silent: true);
+        _jobDrag.Hold(i, pressed, canvas.Input.Pointer.Y, rowR.Y);
+        if (hovered && stuck.Shown && _jobDrag.Lifted < 0)
+            canvas.Input.SetTooltip(handleR, Loc.Tr("Unable to complete action: {1}", stuck.Text));
+
+        DrawGrip(canvas, rowR, s, hovered || lifted);
+        DrawJobLabel(canvas, player, job, _jobDrag.Slot(i), rowR, s, muted, stuck.Shown);
+        if (stuck.Shown) DrawNoSign(canvas, rowR, s);
+        DrawJobButtons(canvas, player, own.Id, i, _jobDrag.Slot(i) == 0, rowR, s);
+    }
+
+    /// <summary>
+    /// Fills a job row: muted red when stuck, faint when the switch turns it off, lighter with a brass rim when lifted.
+    /// </summary>
+    static void DrawJobRowFill(KitCanvas canvas, UiRect rowR, float s, bool muted, bool stuck, bool lifted)
+    {
+        var fill = stuck ? canvas.Tokens.Bad with { W = lifted ? 0.85f : 0.55f }
+            : lifted ? UiTokens.Rgba(52, 44, 37, 0.97f)
+            : UiTokens.Rgba(26, 21, 19, muted ? 0.35f : 0.62f);
+        Vector4? rim = lifted ? canvas.Tokens.BrassLight with { W = 0.55f } : null;
+        canvas.Renderer.Rect(rowR, fill, 3f * s, rim, 1f * s);
+    }
+
+    /// <summary>
+    /// Draws the grip at a job row's left, two columns of three dots that say the row can be dragged; brighter while hovered or lifted.
+    /// </summary>
+    static void DrawGrip(KitCanvas canvas, UiRect rowR, float s, bool lit)
+    {
+        float dot = 2f * s;
+        float step = 4f * s;
+        float x0 = rowR.X + 5f * s;
+        float y0 = rowR.Y + (rowR.Height - step * 2f - dot) * 0.5f;
+        var colour = canvas.Tokens.Main with { W = lit ? 0.75f : 0.3f };
+
+        for (int row = 0; row < 3; row++)
+        {
+            for (int col = 0; col < 2; col++)
+                canvas.Renderer.Rect(new UiRect(x0 + col * step, y0 + row * step, dot, dot), colour, dot * 0.5f);
+        }
+    }
+
+    /// <summary>
+    /// Draws a job row's label, numbered by the slot it is shown in (<paramref name="slot"/>), fitted before the "no" sign of a stuck job and the
+    /// row's buttons.
+    /// </summary>
+    static void DrawJobLabel(KitCanvas canvas, PlayerInterface player, PermaJob job, int slot, UiRect rowR, float s, bool muted, bool stuck)
+    {
+        string label = string.Format(CultureInfo.InvariantCulture, "{0}: {1}", slot + 1, player.OrdersPanel.JobRowText(job));
+        float textMaxW = rowR.Width - (stuck ? 72f : 54f) * s;
+        string fitted = canvas.Renderer.FitText(label, textMaxW, 11.5f * s);
+        var textCol = muted ? canvas.Tokens.GreyedBright with { W = 0.55f } : canvas.Tokens.Main;
+        float textY = rowR.Y + (rowR.Height - canvas.Renderer.LineHeight(11.5f * s)) * 0.5f;
+        canvas.Renderer.DrawText(fitted, rowR.X + 15f * s, textY, 11.5f * s, textCol);
+    }
+
+    /// <summary>
+    /// Draws the stuck sign, a ring crossed by a diagonal, at a fixed place before the raise-priority button (the top row, which has none, too).
+    /// </summary>
+    static void DrawNoSign(KitCanvas canvas, UiRect rowR, float s)
+    {
+        float size = 12f * s;
+        var signR = new UiRect(rowR.X + rowR.Width - 55f * s, rowR.Y + (rowR.Height - size) * 0.5f, size, size);
+        var colour = canvas.Tokens.BadBright;
+        canvas.Renderer.Rect(signR, Vector4.Zero, size * 0.5f, colour, 1.5f * s);
+
+        // The bar runs from the upper left to the lower right inside the ring.
+        float inset = size * 0.2f;
+        var from = new Vector2(signR.X + inset, signR.Y + inset);
+        var to = new Vector2(signR.X + size - inset, signR.Y + size - inset);
+        canvas.Renderer.Line(from, to, 1.5f * s, colour);
+    }
+
+    /// <summary>
+    /// Draws job row <paramref name="i"/>'s quick raise-priority (^, not on the row shown on top) and remove (x) buttons.
+    /// </summary>
+    static void DrawJobButtons(KitCanvas canvas, PlayerInterface player, CharacterId own, int i, bool shownOnTop, UiRect rowR, float s)
+    {
+        float miniW = 17f * s, miniH = 18f * s;
+        float my = rowR.Y + (rowR.Height - miniH) * 0.5f;
+        if (i > 0 && !shownOnTop)
+        {
+            var upR = new UiRect(rowR.X + rowR.Width - miniW * 2f - 5f * s, my, miniW, miniH);
+            if (canvas.ForgedButton(KitMotion.Id(0x370u, i), upR, "^", fontSize: 10f, uppercase: false, tooltip: Loc.Tr("Raise priority")))
+                player.Say(new MoveJob(own, i, i - 1) { Tick = player.Session.CommandTick });
+        }
+
+        var delR = new UiRect(rowR.X + rowR.Width - miniW - 3f * s, my, miniW, miniH);
+        if (canvas.ForgedButton(KitMotion.Id(0x380u, i), delR, "x", danger: true, fontSize: 10f, uppercase: false, tooltip: Loc.Tr("Remove job")))
+            player.Say(new RemoveJob(own, i) { Tick = player.Session.CommandTick });
     }
 
     #endregion

@@ -14,9 +14,10 @@ namespace Meitou.Game.Host;
 
 /// <summary>
 /// The game loop without a graphics device (<c>--no-gpu</c>, docs/launch-options.md "Without a GPU"): the world boots on the CPU
-/// (<see cref="GameBoot.BootWithoutGpu"/>) and each frame steps what the rendered loops step besides drawing: the world's ticks and what follows them,
-/// the camera rig, the interface's controls, the code and Lua mods' frames, the weather and hazards the simulation reads, the interior view and the
-/// control channel. No Vulkan, Metal, window or sound is loaded; frames run at the frame limit (30 unless <c>--fps-limit</c>, 0 uncapped).
+/// (<see cref="GameBoot.BootWithoutGpu"/>) and each frame steps what the rendered loops step besides drawing: the world's ticks and what follows
+/// them, the camera rig, the interface's controls, the code mods' frames (the Lua mods run in the world's tick), the weather and hazards the
+/// simulation reads, the interior view and the control channel. No Vulkan, Metal, window or sound is loaded; frames run at the frame limit (30
+/// unless <c>--fps-limit</c>, 0 uncapped).
 /// </summary>
 sealed class HeadlessGameLoop(GameHost host)
 {
@@ -63,6 +64,36 @@ sealed class HeadlessGameLoop(GameHost host)
     readonly List<Vector3> _objectPoints = [];
 
     /// <summary>
+    /// The replication hub of <c>--server --listen</c> (null without it).
+    /// </summary>
+    ServerHubHost? _hub;
+
+    /// <summary>
+    /// Source RCON TCP server for <c>--rcon-port</c> (null when disabled).
+    /// </summary>
+    Multiplayer.RconServer? _rcon;
+
+    /// <summary>
+    /// Dedicated HTTP listener and its frame-thread queue.
+    /// </summary>
+    Administration.AdminSite? _site;
+
+    /// <summary>
+    /// Operator commands executed over <see cref="_rcon"/> (null when disabled).
+    /// </summary>
+    Multiplayer.RconCommands? _rconCommands;
+
+    /// <summary>
+    /// The end of a server whose host has gone (<c>--stop-with-host</c>): its game saved, then the run ends; null until then.
+    /// </summary>
+    Multiplayer.HostedServerStop? _hostedStop;
+
+    /// <summary>
+    /// The server's clock as its players ask for it (null without a hub).
+    /// </summary>
+    ServerClockPolicy? _clockPolicy;
+
+    /// <summary>
     /// The run ends after this frame (the exit button, Esc, the script's end).
     /// </summary>
     bool _quit;
@@ -77,6 +108,17 @@ sealed class HeadlessGameLoop(GameHost host)
         ConnectInterface();
         host.AgentChannel.InitControl();
         ConnectPlayBench();
+        var commands = host.Modding.WorldExtensions?.Commands;
+        var hostActions = new Multiplayer.ServerHostActions(host);
+        _hub = ServerHubHost.Start(host.GameOptions, () => host.Modding.Mods?.Mods ?? [], commands, ServerParity, hostActions);
+        host.ServerHub = _hub;
+        if (_hub is not null)
+        {
+            _clockPolicy = new ServerClockPolicy(host.GameOptions.PauseWhenEmpty, host.GameOptions.ReleaseNormalSpeed ?? true);
+            _rcon = Multiplayer.RconServer.Start(host.GameOptions);
+            _site = Administration.AdminSite.Start(host, _hub.Hub);
+            if (_rcon is not null || _site is not null) _rconCommands = new Multiplayer.RconCommands(host, hostActions);
+        }
         _fpsLimit = host.GameOptions.FpsLimit ?? DefaultFpsLimit;
         Console.WriteLine($"no-gpu    world ready; frame limit {(_fpsLimit > 0 ? _fpsLimit + " fps" : "none")}, "
             + $"control tick {host.Session.Ticks.TickRate:0} Hz, world tick {SimulationClock.TickRate:0} per game second");
@@ -87,6 +129,11 @@ sealed class HeadlessGameLoop(GameHost host)
         ShutDown();
         return host.AgentChannel.ControlExitCode;
     }
+
+    /// <summary>
+    /// The server's mod manifest (docs/replication.md "Mod parity"), made from the game data the world was read with.
+    /// </summary>
+    Data.Parity.ModParityManifest ServerParity() => Replica.ModParityLocal.Of(host.Install, host.PopData?.Db ?? host.Scene.Database!);
 
     /// <summary>
     /// The scene, the weather, the ground and the boot; the exit code when the run ends here (the scene could not be read), else null.
@@ -107,9 +154,28 @@ sealed class HeadlessGameLoop(GameHost host)
         var objects = host.Scene.Objects is { } placed ? new HeadlessObjects(placed) : null;
         host.KeepCpuWorld(weather, host.Scene.GroundAt, effects, objects);
         (_effects, _objects) = (effects, objects);
-        host.BootHost.BootWithoutGpu();
+        if (Boot() is { } exit) return exit;
+
         host.Transitions.BeginWarm();
         return null;
+    }
+
+    /// <summary>
+    /// Makes the world; exit code 2 when the server's <c>--pvp-zone</c> names no biome group of it
+    /// (<see cref="Simulation.Factions.PvpZone.SpecException"/>), else null.
+    /// </summary>
+    int? Boot()
+    {
+        try
+        {
+            host.BootHost.BootWithoutGpu();
+            return null;
+        }
+        catch (Simulation.Factions.PvpZone.SpecException e)
+        {
+            Console.Error.WriteLine(e.Message);
+            return 2;
+        }
     }
 
     /// <summary>
@@ -172,6 +238,10 @@ sealed class HeadlessGameLoop(GameHost host)
 
         if (SpikeLog.Enabled) SpikeLog.PrintSummary();
         host.Player.DisposeUi();
+        _site?.Dispose();
+        _rcon?.Dispose();
+        host.ServerHub = null;
+        _hub?.Dispose();
         double seconds = Math.Max(_clock.Elapsed.TotalSeconds, 1e-3);
         Console.WriteLine($"no-gpu    {_frames} frames in {seconds:0.0} s: {_frames / seconds:0} fps on average, "
             + $"{host.Session.Simulation.TotalTicks} simulation ticks, game time {host.Session.Clock.TimeText}");
@@ -188,8 +258,9 @@ sealed class HeadlessGameLoop(GameHost host)
     bool Frame()
     {
         Rendering.Frame.FrameTick.Advance();
+        SteamSession.Current?.Frame();
         host.PlayBench.BenchLap(PlayBench.BenchTail);
-        if (host.DevConsoleHost.ControlQuit) return false;
+        if (host.RunStopping()) return false;
 
         double now = _clock.Elapsed.TotalSeconds, dt = now - _last;
         _last = now;
@@ -199,6 +270,13 @@ sealed class HeadlessGameLoop(GameHost host)
         AdvanceWorld(dt);
         MoveCamera();
         host.AgentChannel.PollControl();
+        if (_rconCommands is not null)
+        {
+            _site?.Poll(_rconCommands);
+            _rcon?.Poll(_rconCommands.Execute);
+            _rconCommands.Tick();
+            if (_rconCommands.StopRequested) _quit = true;
+        }
         StepPointer();
         UpdateWorldFeeds();
         UpdateInterface();
@@ -235,10 +313,15 @@ sealed class HeadlessGameLoop(GameHost host)
         long started = Stopwatch.GetTimestamp();
         host.Session.Camera.Strategy.EdgePointer = null;   // no window edge to scroll at
         host.CameraSync.UpdateCameraLeash(false);
-        host.Session.World.Profile.Enabled = host.GameOptions.PlayBench is not null || SpikeLog.Enabled;
+        if (host.LocalWorld is { } world) world.Profile.Enabled = host.GameOptions.PlayBench is not null || SpikeLog.Enabled;
         host.CameraSync.UpdateLoadingPause();
 
+        if (host.LocalWorld is { } clockWorld) _clockPolicy?.Apply(clockWorld, host.Session.Simulation, host.Transitions.Covered ? 0 : dt);
+
         if (!host.Transitions.Covered) host.Session.Advance(dt);   // a load preserves the loaded world's exact time
+
+        if (!host.Transitions.Covered && host.LocalWorld is { } hubWorld) _hub?.Frame(hubWorld, host.Session.TickMs);
+        if (_hub?.StopRequested == true && !_quit) _quit = (_hostedStop ??= new Multiplayer.HostedServerStop(host)).Step();   // saved first
 
         host.Duel.DuelHoldClock();
         double ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
@@ -278,8 +361,9 @@ sealed class HeadlessGameLoop(GameHost host)
 
     /// <summary>
     /// What the world reads from the host each frame besides its ticks, in the rendered frame's order: the buildings near the camera and the
-    /// player's characters, the interior view (the buildings it shows the simulation), the weather's clocks, the code and Lua mods' frames, the weather and hazards the simulation reads (<see cref="WeatherFeed"/>),
-    /// then the weather scheduler and the effect groups stepped, as the world's draw steps them.
+    /// player's characters, the interior view (the buildings it shows the simulation), the weather's clocks, the code mods' frames and the Lua mods'
+    /// view, the weather and hazards the simulation reads (<see cref="WeatherFeed"/>), then the weather scheduler and the effect groups stepped, as
+    /// the world's draw steps them.
     /// </summary>
     void UpdateWorldFeeds()
     {
@@ -305,7 +389,7 @@ sealed class HeadlessGameLoop(GameHost host)
         _objectPoints.Clear();
         _objectPoints.Add(host.Camera.Target);
         foreach (var c in host.Session.CurrentSnapshot.Characters)
-            if (c.IsPlayer) _objectPoints.Add(host.Characters.DrawnPosition(c));
+            if (host.Player.IsViewers(c)) _objectPoints.Add(host.Characters.DrawnPosition(c));
         _objects.Update(_objectPoints);
     }
 

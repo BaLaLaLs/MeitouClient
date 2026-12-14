@@ -1,0 +1,150 @@
+using System.Text;
+using Meitou.Data.Ui;
+using Meitou.Simulation.Replication.Protocol;
+
+namespace Meitou.Game.Multiplayer;
+
+/// <summary>
+/// The chat in the Faithful UI (docs/replication.md "Chat"): <see cref="MultiplayerLayouts.Chat"/> in the game's own panel and text skins, added to the
+/// frame's controls each frame while <see cref="ChatBox.Shown"/>. It shows channel filter buttons along the top (<c>All</c> by default, plus each
+/// channel) and the newest lines, which never fade; while typing it shows the scrollback over the message being typed with its channel. Only the
+/// channel buttons take the mouse; the text is plain (a <c>#</c> never starts a colour). A ping (<see cref="ChatPings"/>) tints the panel and each mention is
+/// drawn in its colour (<see cref="ChatInk.Of"/>; MyGUI text has no bold or underline).
+/// </summary>
+sealed class FaithfulChatPanel(PlayerInterface player)
+{
+    /// <summary>
+    /// The panel's, the lines', the typing line's and the channel tab buttons' widget names.
+    /// </summary>
+    internal const string RootName = "ChatPanel", LinesBox = "ChatLines", InputBox = "ChatInput",
+        TabAll = "ChatTabAll", TabGlobal = "ChatTabGlobal", TabLocal = "ChatTabLocal", TabFaction = "ChatTabFaction";
+
+    /// <summary>
+    /// The channel tab buttons in display order.
+    /// </summary>
+    static readonly (string Name, ChatChannel? Channel)[] Tabs =
+    [
+        (TabAll, null),
+        (TabGlobal, ChatChannel.Global),
+        (TabLocal, ChatChannel.Local),
+        (TabFaction, ChatChannel.Faction),
+    ];
+
+    /// <summary>
+    /// The layout with its templates expanded (made on the first frame that shows it).
+    /// </summary>
+    MyGuiLayout? _layout;
+
+    /// <summary>
+    /// Adds the panel's controls when there is something to show.
+    /// </summary>
+    public void Add(List<UiControl> controls)
+    {
+        var chat = player.Chat;
+        if (!chat.Shown) return;
+        if (chat.Log.Lines.Count == 0 && chat.ViewChannel is null && !chat.Typing) return;
+
+        var entries = chat.ShownEntries;
+        _layout ??= MyGuiTemplates.Expand(MultiplayerLayouts.Chat(), player.UiResources);
+        var arranged = MyGuiPresentation.Arrange(_layout, player.Width, player.Height, Bind(chat, entries), player.UiResources.Layers);
+        controls.AddRange(arranged.Select(c => c with { Pickable = IsTab(c.Name) }));
+    }
+
+    /// <summary>
+    /// Handles a click on one of the Faithful chat panel's channel filter buttons; returns true when consumed.
+    /// </summary>
+    public bool TryClick(UiControl c)
+    {
+        foreach (var (name, channel) in Tabs)
+        {
+            if (c.Name != name) continue;
+
+            player.Chat.SetViewChannel(channel);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="name"/> is one of the clickable channel tab buttons.
+    /// </summary>
+    static bool IsTab(string name) => name is TabAll or TabGlobal or TabLocal or TabFaction;
+
+    /// <summary>
+    /// The panel's texts, channel button states and the typing line (hidden while not typing).
+    /// </summary>
+    UiBindings Bind(ChatBox chat, IReadOnlyList<ChatEntry> entries)
+    {
+        var b = new UiBindings();
+        b.Text[LinesBox] = string.Join('\n', entries.Select(Caption));
+        if (chat.Typing) b.Text[InputBox] = TypingCaption(chat);
+        else b.Hidden.Add(InputBox);
+
+        foreach (var (name, channel) in Tabs)
+        {
+            b.Text[name] = ChatLog.ViewName(channel);
+            b.Properties[name] = new Dictionary<string, string> { ["StateSelected"] = chat.ViewChannel == channel ? "true" : "false" };
+        }
+
+        foreach (string name in new[] { LinesBox, InputBox })
+            b.Properties[name] = new Dictionary<string, string> { ["NeedMouse"] = "false" };
+
+        if (chat.Pings.Flash() is > 0f and float flash) b.Properties[RootName] = new Dictionary<string, string> { ["Colour"] = FlashTint(flash) };
+
+        return b;
+    }
+
+    /// <summary>
+    /// The panel's tint at a ping's <paramref name="flash"/>: from white toward a warm gold, as MyGUI "r g b".
+    /// </summary>
+    static string FlashTint(float flash) =>
+        FormattableString.Invariant($"1 {1f - 0.2f * flash:0.###} {1f - 0.55f * flash:0.###}");
+
+    /// <summary>
+    /// A line as a caption: its time, then a notice in its colour, else the channel's tag, an admin's tag, the sender's name and the text.
+    /// </summary>
+    static string Caption(ChatEntry entry)
+    {
+        string time = PlayerInterface.Tag(ChatInk.Time) + ChatInk.TimePrefix(entry);
+        string ink = PlayerInterface.Tag(entry.IsNotice ? ChatInk.Notice(entry) : ChatInk.Text);
+        string text = ink + MentionedText(entry, ink);
+        if (entry.Channel is not { } channel) return time + text;
+
+        string tag = PlayerInterface.Tag(ChatInk.Tag(channel)) + MyGuiColours.Literal(ChatInk.Prefix(channel));
+        string admin = entry.IsAdmin ? PlayerInterface.Tag(ChatInk.AdminTag) + MyGuiColours.Literal(ChatInk.AdminPrefix(entry)) : "";
+        return time + tag + admin + PlayerInterface.Tag(ChatInk.Name) + MyGuiColours.Literal(entry.Sender) + ": " + text;
+    }
+
+    /// <summary>
+    /// <paramref name="entry"/>'s text, literal, each mention in its colour (<see cref="ChatInk.Of"/>) and the rest in <paramref name="ink"/>.
+    /// </summary>
+    static string MentionedText(ChatEntry entry, string ink)
+    {
+        var text = new StringBuilder();
+        int from = 0;
+        foreach (var mention in entry.Mentions)
+        {
+            text.Append(MyGuiColours.Literal(entry.Text[from..mention.Start]));
+            text.Append(PlayerInterface.Tag(ChatInk.Of(mention)));
+            text.Append(MyGuiColours.Literal(entry.Text.Substring(mention.Start, mention.Length)));
+            text.Append(ink);
+            from = mention.Start + mention.Length;
+        }
+
+        return text.Append(MyGuiColours.Literal(entry.Text[from..])).ToString();
+    }
+
+    /// <summary>
+    /// The typing line: the channel's tag, then the draft with a bar at the caret, or the hint while it is empty.
+    /// </summary>
+    static string TypingCaption(ChatBox chat)
+    {
+        string tag = PlayerInterface.Tag(ChatInk.Tag(chat.Channel)) + MyGuiColours.Literal(ChatInk.Prefix(chat.Channel));
+        string draft = chat.Draft;
+        if (draft.Length == 0) return tag + PlayerInterface.Tag(ChatInk.Hint) + "|" + MyGuiColours.Literal(ChatBox.Hint);
+
+        string beforeCaret = MyGuiColours.Literal(draft[..chat.Caret]);
+        return tag + PlayerInterface.Tag(ChatInk.Name) + beforeCaret + "|" + MyGuiColours.Literal(draft[chat.Caret..]);
+    }
+}

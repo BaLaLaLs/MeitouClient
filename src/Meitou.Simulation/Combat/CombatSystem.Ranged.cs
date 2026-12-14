@@ -509,7 +509,8 @@ public sealed partial class CombatSystem : IProjectileSource
         if (want == s.Ranged) return;
 
         s.Ranged = want;
-        if (!want) cold.RangedCombatMode = false;
+        if (want) s.ReactTech = -1;
+        else cold.RangedCombatMode = false;
         s.RangedState = want ? (byte)RangedStates.Aiming : (byte)0;
         s.Steady = want ? RangedFormulas.SteadyAim : 0;
         s.ClearTime = 0;
@@ -825,12 +826,12 @@ public sealed partial class CombatSystem : IProjectileSource
     }
 
     /// <summary>
-    /// The target of a shot notices the shooter (<c>FUN_14043a730</c> → <c>FUN_140999d50</c>): one of the player's characters that senses meets the
-    /// shooter's faction at once (docs/game/factions-squads-towns.md "Factions met").
+    /// The target of a shot notices the shooter (<c>FUN_14043a730</c> → <c>FUN_140999d50</c>): one of a human faction's characters that senses
+    /// meets the shooter's faction at once (docs/game/factions-squads-towns.md "Factions met").
     /// </summary>
     static void ShotAt(World world, int target, int faction)
     {
-        if (world.Characters.Cold(target) is { } cold && PopulationSystem.MeetsFactions(cold)) world.Player.Meet(faction);
+        if (world.Characters.Cold(target) is { } cold && PopulationSystem.MeetsFactions(cold)) world.Players.OfCharacter(cold)?.Meet(faction);
     }
 
     #endregion
@@ -885,7 +886,7 @@ public sealed partial class CombatSystem : IProjectileSource
         bool observe = world.WantsCombatHits;
         bool wasAlive = observe && !dc.Medical.Dead, wasIncapacitated = observe && dc.Medical.Incapacitated;
         Bodies.HealthObservers.Before(world, v);
-        var (part, damage, absorbed, _) = world.Player.OnePunch && p.ShooterIsPlayer
+        var (part, damage, absorbed, _) = p.ShooterIsPlayer && world.Players.OfCharacter(p.ShooterFaction, true) is { OnePunch: true }
             ? HitResolver.LandLethal(dc.Medical, ctx, DebugCheats.OnePunchDamage, false, true, events)
             : HitResolver.LandDetailed(dc.Medical, ctx, packet, armour, cover, toughness, false, true, _combat, events);
         Bodies.HealthObservers.After(world, v, Bodies.HealthChangeKind.Hit);
@@ -983,10 +984,12 @@ public sealed partial class CombatSystem : IProjectileSource
 
         if (shooterAlive && !medical.Incapacitated)
         {
-            // the victim senses the shooter, with the alarm flag (FUN_140999d50)
-            world.SystemOf<AggroSystem>()?.Alarm(world, world.Characters.IdOf(v), world.Characters.IdOf(p.Shooter));
-            HitReplan(dc, world.Tick);
-            if (!dc.InCombat && !CharacterFacts.GettingUp(dc, world.Tick) && dc.Bashing is null
+            // the victim senses the shooter, with the alarm flag (FUN_140999d50 tests melee +0x130 alone, so a shooter replans too)
+            var victimId = world.Characters.IdOf(v);
+            bool fightOff = FightOff(world.Characters, victimId, dc, ranged: true);
+            world.SystemOf<AggroSystem>()?.Alarm(world, victimId, world.Characters.IdOf(p.Shooter));
+            HitReplan(dc, world.Tick, fightOff);
+            if (fightOff && !CharacterFacts.GettingUp(dc, world.Tick) && dc.Bashing is null
                     && dc.Ai?.Goal?.Task.Type != Meitou.Data.Gameplay.Ai.TaskType.AssaultFortificationsPreferGates)
                 RetaliationSystem.FightOffAttacked(world, v, p.Shooter);
         }

@@ -147,7 +147,7 @@ sealed partial class InteriorView(GameHost host)
     /// Every frame: each non-destroyed building that holds a player character (its indoor hull contains the character) is put in the interior view at
     /// the viewed floor; one left within the last 10 s of game time stays in it with every floor shown; every other building shows its outside. Game:
     /// the player interface's per-frame interior driver over the player's characters. Then the characters in those buildings above their shown floor
-    /// are marked to be left out of the draw list.
+    /// are marked to be left out of the draw list (<see cref="CharacterAboveViewed"/>).
     /// </summary>
     internal void UpdateInteriorView()
     {
@@ -162,7 +162,7 @@ sealed partial class InteriorView(GameHost host)
         HiddenIndoors.Clear();
         var characters = host.Session.CurrentSnapshot.Characters;
         foreach (var c in characters)
-            if (c.IsPlayer && objects.InteriorAt(host.Characters.DrawnPosition(c), InsideMargin) is { } building
+            if (IsOwnPlayer(c) && objects.InteriorAt(host.Characters.DrawnPosition(c), InsideMargin) is { } building
                     && InteriorFloors.TryAdd(building.PlacementId, 0))
                 _viewed.Add(building);
         OpenForFurniture(objects);
@@ -182,7 +182,7 @@ sealed partial class InteriorView(GameHost host)
         host.Session.Camera.BasementFloors ??= CameraBasementFloor;
         host.Session.Camera.Features ??= CameraFeature;
         foreach (var c in characters)
-            if (FloorAboveViewed(host.Characters.TrackedPosition(c), null)) HiddenIndoors.Add(c.Id);
+            if (CharacterAboveViewed(c)) HiddenIndoors.Add(c.Id);
         if (host.ActiveObjects is { } drawn) HideInArriving(drawn, characters);
         host.GroundItemSync.UpdateGroundVisibility();
     }
@@ -202,7 +202,14 @@ sealed partial class InteriorView(GameHost host)
     }
 
     /// <summary>
-    /// Leaves out the characters standing in a building still streaming in, the player's excepted: they appear with it, as its furniture does
+    /// Whether <paramref name="c"/> is one of the viewer's own characters (<see cref="PlayerInterface.IsViewers"/>; falls back to
+    /// <see cref="CharacterSnapshot.IsPlayer"/> before the interface exists). In multiplayer another player's clan's characters are player characters
+    /// too and do not open interiors for this client.
+    /// </summary>
+    bool IsOwnPlayer(CharacterSnapshot c) => host.Player?.IsViewers(c) ?? c.IsPlayer;
+
+    /// <summary>
+    /// Leaves out the characters standing in a building still streaming in, the viewer's own excepted: they appear with it, as its furniture does
     /// (docs/render-objects.md "Arriving buildings").
     /// </summary>
     void HideInArriving(Rendering.Objects.WorldObjectRenderer objects, IReadOnlyList<CharacterSnapshot> characters)
@@ -210,7 +217,7 @@ sealed partial class InteriorView(GameHost host)
         if (!objects.AnyArriving) return;
         foreach (var c in characters)
         {
-            if (c.IsPlayer || objects.InteriorAt(host.Characters.TrackedPosition(c), InsideMargin) is not { } building) continue;
+            if (IsOwnPlayer(c) || objects.InteriorAt(host.Characters.TrackedPosition(c), InsideMargin) is not { } building) continue;
             if (objects.BuildingArriving(building.PlacementId)) HiddenIndoors.Add(c.Id);
         }
     }
@@ -264,31 +271,41 @@ sealed partial class InteriorView(GameHost host)
     }
 
     /// <summary>
-    /// When viewing a floor below 0 over a basement building's footprint, returns that building's floor height so the strategy camera pivot can
-    /// descend into the basement; null otherwise.
+    /// When a viewed or furnished building covers (<paramref name="x"/>, <paramref name="z"/>) and either shows a basement floor (below 0) or its
+    /// shown floor sits below the terrain (such as a sunken Ash Dome), returns that floor height so the strategy and free cameras can descend into it;
+    /// null otherwise.
     /// </summary>
     float? CameraBasementFloor(float x, float z)
     {
-        if (ViewedFloorValue >= 0) return null;
+        if (_viewed.Count == 0 && _furnished.Count == 0) return null;
 
-        var viewed = BasementFloorIn(_viewed, x, z);
-        var furnished = BasementFloorIn(_furnished, x, z);
+        float terrain = host.Nav is { } nav ? MathF.Max(nav.Walkability.TerrainHeight(x, z), Data.World.WorldWater.Height) : float.NegativeInfinity;
+        var viewed = BasementFloorIn(_viewed, x, z, terrain);
+        var furnished = BasementFloorIn(_furnished, x, z, terrain);
         return viewed is null ? furnished : furnished is null ? viewed : MathF.Max(viewed.Value, furnished.Value);
     }
 
     /// <summary>
-    /// The highest floor height (stairs included; the hull's bottom without one) at (<paramref name="x"/>, <paramref name="z"/>) of the buildings in
-    /// <paramref name="rooms"/> that show a basement floor and stand over the point, or null.
+    /// The highest floor height (stairs included; the hull's bottom without one for a negative floor) at (<paramref name="x"/>, <paramref name="z"/>)
+    /// of the buildings in <paramref name="rooms"/> that stand over the point and either show a basement floor or have their shown floor below
+    /// <paramref name="terrain"/>, or null.
     /// </summary>
-    float? BasementFloorIn(List<InteriorVolume> rooms, float x, float z)
+    float? BasementFloorIn(List<InteriorVolume> rooms, float x, float z, float terrain)
     {
         float? best = null;
         foreach (var room in rooms)
         {
-            if (!InteriorFloors.TryGetValue(room.PlacementId, out int shown) || shown >= 0 || !room.ContainsGround(x, z)) continue;
+            if (!InteriorFloors.TryGetValue(room.PlacementId, out int shown) || !room.ContainsGround(x, z)) continue;
 
-            float h = room.HighestFloorUpTo(x, z, shown, includeStairs: true) ?? room.YMin;
-            if (best is null || h > best) best = h;
+            if (shown < 0)
+            {
+                float h = room.HighestFloorUpTo(x, z, shown, includeStairs: true) ?? room.YMin;
+                if (best is null || h > best) best = h;
+            }
+            else if (room.YMin < terrain && room.HighestFloorUpTo(x, z, shown, includeStairs: true) is { } floor && floor < terrain)
+            {
+                if (best is null || floor > best) best = floor;
+            }
         }
 
         return best;
@@ -347,7 +364,7 @@ sealed partial class InteriorView(GameHost host)
     /// </summary>
     void CollectOwnedIds(WorldSnapshot snapshot, Vector3 centre, float radius)
     {
-        int faction = host.Session.World.Player.Faction;
+        int faction = host.Session.CurrentSnapshot.Viewer.Faction;
         _furnishIds.Clear();
         foreach (var b in snapshot.Buildings)
         {
@@ -381,6 +398,31 @@ sealed partial class InteriorView(GameHost host)
     /// (<see cref="Carriers"/>), so what stands there is not drawn (as a character there).
     /// </summary>
     internal bool AboveViewedFloor(System.Numerics.Vector3 at) => FloorAboveViewed(at, null);
+
+    /// <summary>
+    /// Whether a character is above the shown floor of a building in the view: one held in a bed or cage that stores its floor is on that floor
+    /// and hidden with it (the original gives it that building's floor, docs/formats/collision.md "Floor number"; a sleeper's body can lie past
+    /// the edge of its bed's floor, over a lower one, #2305), any other by the floor under it (<see cref="AboveViewedFloor"/>).
+    /// </summary>
+    bool CharacterAboveViewed(CharacterSnapshot c)
+    {
+        var at = host.Characters.TrackedPosition(c);
+        if (c.HeldFloor is not { } held) return AboveViewedFloor(at);
+
+        return HeldAboveViewed(held) || Carriers.Hides(at);
+    }
+
+    /// <summary>
+    /// Whether a bed's or cage's stored floor is above the floor its building shows, as the renderer hides the object itself (a layout object by
+    /// its layout floor, a player's piece by its site's, <c>WorldObjectRenderer.AboveParentFloor</c>); false while that building is not in the view
+    /// or shows every floor.
+    /// </summary>
+    bool HeldAboveViewed(Simulation.Locks.FixtureFloor held)
+    {
+        foreach (var (key, shown) in InteriorFloors)
+            if (Rendering.Objects.InteriorIndex.IsKeyOf(key, held.Building)) return shown < FloorSurfaces.AllFloors && held.Floor > shown;
+        return false;
+    }
 
     /// <summary>
     /// <see cref="AboveViewedFloor"/> for an object on <paramref name="floor"/> when it is known (a player building placed in another stores it, as
@@ -467,8 +509,7 @@ sealed partial class InteriorView(GameHost host)
     {
         _held.Clear();
         _expired.Clear();
-        var world = host.Session.World;
-        double now = world.Tick * (double)world.TickSeconds;
+        double now = host.Session.CommandTick * host.Session.Simulation.TickSeconds;
         foreach (var b in _viewed) _keepOpen[b.PlacementId] = (b, now);
         foreach (var (id, open) in _keepOpen)
         {
@@ -501,7 +542,7 @@ sealed partial class InteriorView(GameHost host)
     /// <summary>
     /// While the camera follows a character: a new follow sets the viewed floor to the character's floor, and so does a change of that floor later; a
     /// PageUp / PageDown in between stays until then (game: FUN_1407f5400 and the per-frame FUN_140801630). Outside a building a character is on
-    /// floor 0.
+    /// floor 0; in a bed or cage that stores its floor, on that one (as <see cref="CharacterAboveViewed"/>).
     /// </summary>
     void FollowFloor(Rendering.Objects.IObjectSpace objects)
     {
@@ -512,7 +553,9 @@ sealed partial class InteriorView(GameHost host)
             return;
         }
         var at = host.Characters.DrawnPosition(c);
-        int floor = objects.InteriorAt(at, InsideMargin) is { } building ? building.FloorAt(at) : 0;
+        int floor = c.HeldFloor is { } held
+            ? held.Floor
+            : objects.InteriorAt(at, InsideMargin) is { } building ? building.FloorAt(at) : 0;
         if (_floorFollow != id || floor != _followedFloor) ViewedFloor = floor;
         (_floorFollow, _followedFloor) = (id, floor);
     }

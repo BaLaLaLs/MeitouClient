@@ -90,8 +90,10 @@ Blunt
 Blunt damage
 Blunt weapon class
 Blunt weapon damage:
+Body
 Bodyguard
 Bombardment
+Boots
 Bounty:
 Brightness
 Broken
@@ -317,6 +319,7 @@ Ground Fertility:
 Growing
 Growth Rate
 Gunner is tracking a target, about to take a shot.
+Head
 HOLD POSITION means that the selected character won't run off to fight enemies, even to protect his allies.  He will hold his position and only attack any enemy that comes into close range.  He will still use a crossbow normally, but won't move around obstacles to get a shot.  Use this setting to tactically position fighters, or just to keep non-combatants away from the fighting.
 Hacker class
 Hackers
@@ -409,6 +412,7 @@ Leader
 Left-Click
 Leg injury penalty:
 Leg injury:
+Legs
 Level {1,num}
 Lightweight
 Limb trauma
@@ -570,6 +574,7 @@ Precision shooting
 Press
 Pressing this button will order your selected characters to automatically heal everyone else in the squad, including themselves. They will need a medkit in their inventory.
 Private
+Production queue empty
 Production speed
 Prospect
 Prospecting
@@ -625,6 +630,7 @@ Roll
 Rotate:
 Run Speed Penalty:
 Run speed:
+Shirt
 SKIP
 STORAGE
 Sabre class
@@ -974,13 +980,20 @@ GitHub
 ACES
 Alert
 Ancient
+Arach
+Ashlands
 Background
 Bad
+Bast
 Bip01 Spine2
+Bonefields
+Border Zone
 Bottom
 Brass
+Burning Forest
 Button
 Camp
+Cannibal Plains
 Cannibalism
 Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace
 Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace
@@ -992,6 +1005,7 @@ Crushed
 DLAA
 DLSS
 Datapanel
+Deadlands
 Debug
 Disarm
 Disguises
@@ -1006,6 +1020,9 @@ Eaten
 Elemental Enchantment
 Enter
 Field
+Flats Lagoon
+Floodlands
+Fog Islands
 Frame
 GTAO
 Generator
@@ -1028,6 +1045,7 @@ Left
 Left Bottom
 Left Top
 Left VCenter
+Leviathan Coast
 Limit Talent
 Main
 Map-markers
@@ -1040,6 +1058,7 @@ Mg
 Movement
 Nest
 Notifications
+Obedience
 OpenAL Soft on 
 Outpost
 Paladin
@@ -1048,33 +1067,52 @@ Password
 Player XP Only x10 RE
 Portrait
 Prison
+Purple Sands
 Quiet
+Rebirth
 Red
 Right
 Right Top
 Right VCenter
 Robot
+Royal Valley
 Ruin
 Run
 SMAA
 SSAO
 Search bar
 Secondary
+Shem
+Skimsands
+Skinner's Roam
 Slider
 Small Backpack
 Sparring
 Speed Menu
+Spine Canyon
+Stenn Desert
+Stobe's Gamble
+Stobe's Garden
 Stretch
 Swamp Turtle FIX
 Tab
 Tab / H
+The Crags
+The Crater
+The Eye
+The Great Desert
 The Holy Nation
+The Outlands
+The Shrieking Forest
+The Swamp
 Title
 Title dust
 Tooltip
 Top
 Town
 Track
+Vain
+Venge
 Village
 Visible
 Vulkan
@@ -1086,6 +1124,9 @@ Work for Cats - Get Hired at NPC Workbenches
 Workcamp
 Yellow
 [Desktop Entry]\nType=Application\nName=Meitou Launcher\nCategories=Game;\n
+[Desktop Entry]\nType=Application\nName=Meitou join link\nNoDisplay=true\n
+URL Protocol
+URL:Meitou join link
 [Meitou Client] Action RPG Port
 [Meitou Client] Advanced Medic AI Port
 [Meitou Client] Arcane Magic Port

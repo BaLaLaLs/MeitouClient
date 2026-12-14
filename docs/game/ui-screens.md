@@ -108,7 +108,8 @@ against French 1440-line screenshots. Every caption the code sets is the catalog
 - **Esc menu buttons** (**Verified**, `FUN_1409180e0`; source references `titlescreen.cpp:636..661` in `main.pot`): "New game", "Save game",
   "Load game", "Options", "Exit", "Resume", set over the layout's captions (its "EXIT GAME" never shows). **Observed** (issue #1684 screenshots,
   French): its Exit asks "Are you sure you want to exit?" with Yes / No; Meitou's asks main menu, quit or cancel. Meitou widens the message box
-  when a button's caption is wider than its text region (`MessageBoxFit`, both UI modes); captions that fit keep the layout's size.
+  when a button's caption is wider than its text region (`MessageBoxFit`, both UI modes); captions that fit keep the layout's size. A large
+  box (`Confirmation.Large`, Meitou's own warnings) is twice the layout's size in the Faithful UI and 720 wide with bigger text in the Meitou UI.
 - **Escape on the title** (**Verified**, key handler `FUN_14082b010`, key code 1, when no message box or edit box takes it): `FUN_140914a90` closes the start, load and import windows
   and the save-progress window; only when it closed none of them is the quit flag set (the same flag the Exit button sets, no confirmation). Hiding the credits panel
   (done last in that function) is not counted, so Escape with only the credits showing hides them and quits. Meitou: `PlayerInterface.EscapeKey`, with the title the only open screen; with a window
@@ -170,6 +171,15 @@ Empire Citizen and The Cannibal Hunters). The "Meitou" sentences are engine choi
   then a template of 3 gave one squad of 3 + 2; templates of 5 and 25 gave 5 and 25). The character editor lists every start character.
 - **Research**: the start's `research`, or `5359-gamedata.base` when it lists none.
 - **Clock**: day 1 (set by the reset), 10:00.
+- **Meitou custom start** (`CustomStart`, the Meitou UI's new-game dialog): the Wanderer start with its squad made of its CHARACTER (the Wanderer squad's
+  leader) once per squad member, the chosen cash, optional starting tech level (1 to 6 unlocks all non-blueprint RESEARCH records up to that level), and
+  the chosen TOWN as its town list (none: the fallback draw above). Each member can carry its own `StartKit` (`NewGameStart.MemberKits`, falling back
+  to the shared `Kit`): optional playable RACE override, individual stat levels (1-100, falling back to the shared level or roll), armour grade
+  quality (armour, crossbow and `PLAYER_WEAPONS` weapon model), primary weapon (hip if <= 7 x 1 and no sidearm, else back), hip sidearm, crossbow (with
+  bolts), armour slots (head, shirt, body, legs, boots) and backpack. Each chosen gear item goes into the character's rolled loadout before the look and
+  inventory are made, replacing the rolled item of the same section; an item the race may not wear there (its race lists, a slot the race closes) keeps
+  the rolled one. **Observed** (headless run, base game: 1 character, c.5,000, Ancient Samurai Helmet and Armour, Large Backpack, Desert Sabre: worn in
+  head, armour, backpack_attach and back, the rolled Rag Loincloth kept on legs).
 - **The Slaves**: **Observed** (1.0.68 factory/status decompilation): its template's `malnourished` flag gives
   [170 hunger](character-stats.md#hunger-blood-and-parts). CHARACTER `slave` initially sets state 1 and job 187; with no owner assigned, the
   [status update](carry-loot.md#a-slave-far-from-its-owner-escapes) turns it into state 2 and removes the job. Entering a cage gives it the cage's
@@ -233,7 +243,8 @@ Layer Middle, per-frame update FUN_140728d50 (**Observed**):
 **Verified** (`FUN_14072d3b0`, `FUN_140787d40`, `FUN_1406e9fa0`): `PausedPanel` (`lbPaused`, "PAUSED") shows while the paused byte is set, whether by the
 player, a menu or the [loading pause](game-loop.md#loading-pause). `LoadingPanel` (a TextBox; the exe sets the catalog's "Loading..." over the
 layout's "Loading ...") shows while a load started by the camera's block runs, held or not. Both are hidden at start. Meitou: `PausedPanel` at
-speed 0 and under the loading pause; `LoadingPanel` only with the loading pause switch on.
+speed 0 and under the loading pause; `LoadingPanel` only with the loading pause switch on, or in a shared game paused by its players, naming them
+([replication](../replication.md), "Clock").
 
 ### Squad bar
 
@@ -330,7 +341,9 @@ widget's alpha into its children (`InheritsAlpha`, default true), and the text i
 to Jobs; the saved `chase mode` flag is that switch (**Verified**, [perma-jobs](ai-tasks.md#perma-jobs)).
 
 - Shortcut buttons INV, STA, MAP, TEC (research; user-requested caption; installed layout says TCH, **Verified** by reading `Kenshi_MainPanel.layout`), SQD, HLP (its click runs the same toggle as F1, the Tutorials window: FUN_14072d3b0 delegate to FUN_1406e1f20, **Verified** by decompile); floor panel with text "Floor {1,num}"; four speed
-  buttons ([game-loop.md](game-loop.md#speed-and-pause): pause, 1x, 2x, 5x); money / day / time panel (money `c.{1,num}`; the clock text is described in [game-loop.md](game-loop.md#frame-clocks), money in [economy.md](economy.md#units-stacks-and-traders)); squad tab control; medical panel; orders panel;
+  buttons ([game-loop.md](game-loop.md#speed-and-pause): pause, 1x, 2x, 5x; the current speed's button is MyGUI-selected, **Observed**: the Kenshi
+  harness's widget listing of the original at 1x shows `TimeSpeedButton2` selected, so `Kenshi_TimeSpeedButton*Skin` draws it lit
+  (`normal_checked`), `highlighted_checked` under the pointer and pushed only while held; Meitou: both UIs, `UiPainter.IsSelected`); money / day / time panel (money `c.{1,num}`; the clock text is described in [game-loop.md](game-loop.md#frame-clocks), money in [economy.md](economy.md#units-stacks-and-traders)); squad tab control; medical panel; orders panel;
   information, tooltip, PAUSED, loading and build panels; town / outpost panel; biome name panel with fading text
   ([Biome banner](#biome-banner)).
 - Medical panel (the body parts it shows are in [character-stats.md](character-stats.md#hunger-blood-and-parts)): nine `LifeBar1`..`LifeBar9` widgets in the layout but the code looks up `LifeBar10`, giving the
@@ -561,7 +574,8 @@ to Jobs; the saved `chase mode` flag is that switch (**Verified**, [perma-jobs](
   `FUN_1407211b0`); it runs when the focus changes (slot 11 hides the panel, then calls it) and on bounty and crime changes. Meitou:
   `TooltipRuntime.ShowsBountyPanel`, `PlayerInterface.ShowsBountyPanel`.
 - Status rows (`FUN_1405d4260`, **Observed**; Meitou puts the slave rows ahead of the bounty rows): a character in slave state 1 / 2 / 3
-  gets a title and a text, with `{1}` the owner's name ("someone" without one; the owner faction object's name `+0x1a8`, else the owner character's):
+  gets a title and a text, with `{1}` the owner's name ("someone" without one; the owner faction object's name `+0x1a8`, which the
+  [faction rename](#faction-tab) writes, else the owner character's; Meitou: `World.ShownFactionName`):
   "Slave" - "A slave belonging to {1}. Not considered a person with rights, a slave works for his master until death and nothing more. {2}"; "Escaped slave" - "A slave of {1} that has been seen
   escaping. Needs to lay low for a day and avoid getting spotted. {2}"; "Ex-slave" - "Was once a slave of {1} but has now escaped. The heat has died down but he still needs to avoid getting found out. {2}".
   `{2}` is empty for a character with no squad (`+0x250`), else the hint: for state 1 "Your character will have a permanent job assigned called [Obedient slave]. While this is active he will
@@ -572,8 +586,8 @@ to Jobs; the saved `chase mode` flag is that switch (**Verified**, [perma-jobs](
   stamp, [lie low](carry-loot.md#escaped-slaves-lie-low); constants `DAT_1416adc00` 12.0 and `DAT_1416efde0` 96.0 **Verified** by reading the 1.0.68 `kenshi_x64.exe`, sha256 `a596ab4e407c…`);
   then the bounty rows and the text. Meitou: `TooltipRuntime.LieLowRows`, `FixtureRegistry.SlaveHoursLeft`. The free-person text ("You are a free person.", "You are no slave.",
   "The faction that owns you.") belongs to the player's disguise tooltip.
-- Status entry (section 0x10 of the same builder, **Observed** by decompile), first match: the leader of its campaign (`Character::isLeadingAWarCampaign` `FUN_1409c4b10`: its platoon's leader and the campaign's
-  leader) "War Leader" ("This is the Commander in charge of an entire army.") when `CampaignData::_isHostile` (+0x12, KenshiLib 1ce4a16), else "Leader" ("This is the leader of this group.");
+- Status entry (section 0x10 of the same builder, **Observed** by decompile), first match: the leader of its campaign (`Character::isLeadingAWarCampaign` `FUN_1409c4b10`, [game-loop](game-loop.md#the-character-update-budget):
+  its platoon's effective leader and the campaign's, so the stand-in for a downed leader; `MissionFormation.CampaignLedBy`) "War Leader" ("This is the Commander in charge of an entire army.") when `CampaignData::_isHostile` (+0x12, KenshiLib 1ce4a16), else "Leader" ("This is the leader of this group.");
   kidnapped (Character slot 0x350) "Kidnapped" ("This character has been kidnapped, law enforcers will try to help"); `isDiplomaticStatus` `FUN_140796240` "Diplomatic Status" ("This is a special
   person with diplomatic importance. Anyone who attacks this guy will be in serious trouble with his faction."; `isDiplomaticStatus(factorInBiome)`, **Verified** by disassembly: the
   character's NPC type (state broadcast `+0x1a0` -> `+0xdc`, KenshiLib `NPCType`) is 5 OT_DIPLOMAT (the CHARACTER `NPC class`), and with the flag also
@@ -654,7 +668,8 @@ to Jobs; the saved `chase mode` flag is that switch (**Verified**, [perma-jobs](
 - Meitou (`TownPanel`): the subtree is registered as a screen panel (drawn under the windows, not raised, skipped by Esc and Tab) so the box takes typing; the
   position is the camera pivot; the towns are the player's outposts (`WorldSnapshot.Outposts`) and, for the +0x3d0 flag a purchase sets, the level towns
   holding a building the player owns (`WorldSnapshot.OwnedTowns`, negative `Number`, name box and tick disabled); Enter or losing the focus renames
-  (`RenameTown`; an empty name is ignored, engine choice); the tick sends `SetTownPublic`; both only for the player's own outposts
+  (`RenameTown`; an empty name is ignored, engine choice; the handler drops control characters and cuts at 2048, what the box's MyGUI default lets
+  through: `OutpostNameEditBox` in `Kenshi_MainPanel.layout` sets no `MaxTextLength`, **Verified** against the layout); the tick sends `SetTownPublic`; both only for the player's own outposts
   (`PlayerTown.Public`, saved as `public`), and a placed town of the player's faction through its twin
   ([player-faction towns](factions-squads-towns.md#player-faction-towns)). A public outpost is a wandering trader's destination as a public placed town is, and keeps it for its stay.
   Code mods' lines (engine extension, [modding](../modding.md#registration-surface)) go below Battery charge, the panel growing upward by a row each (its lower edge stays; its own rows move up with its top).
@@ -709,7 +724,7 @@ The tab scrolls to the newest line when it shows an updated log. Manual scrollin
 ### Inline colour tags
 
 MyGUI 3.2's TextView (its source; **Observed**, no test): in any text widget `#rrggbb` colours the text after it and `##` prints one `#`. Meitou (`MyGuiTextTags`, drawn by
-`UiPainter`, measured without the tags): the same for every caption but a box being edited; a tag keeps the widget's alpha; a `#` before anything else stays as written (MyGUI
+`UiPainter` and in the Meitou UI by `MeitouControlPainter`, measured without the tags): the same for every caption but a box being edited; a tag keeps the widget's alpha; a `#` before anything else stays as written (MyGUI
 reads any six characters; engine choice).
 
 ### Prospecting
@@ -1048,7 +1063,9 @@ How a building gets selected: [ui-input](ui-input.md#building-picking-and-select
   `Workers: 1/1`, `Efficiency: 100%`, `Max efficiency: 100%`); it shows in the building's window.
 - **Window.** Selecting a complete building of the player's faction opens its window (Building slot 38 → `FUN_1406e6640`; one window per
   building, made on first use by slot 48). **Verified** (decompile): `FUN_1405504a0` and `FUN_140729c80` open it only when slot 0x228 (complete)
-  is set and the owner faction (slot 0x58) has `+0x250`, so another faction's machine or farm shows its window only through an order (Loot, #1155); a town building of the player's opens its own. Classes from RTTI vtable names, layouts **Verified** (each layout string is referenced only by
+  is set and the owner faction (slot 0x58) has `+0x250`, so another faction's machine or farm shows its window only through an order (Loot, #1155); a town building of the player's opens its own.
+  Meitou: in multiplayer the same for another clan's building site (`ProductionWindows.OpensOnSelection`), whose Loot mutual war may refuse (#2438);
+  its panel is another faction's building's (no buttons), and the world takes its power and battery switches from its owner alone. Classes from RTTI vtable names, layouts **Verified** (each layout string is referenced only by
   the base constructor listed):
 
 | Building classes | Window class | Layout |
@@ -1271,7 +1288,10 @@ decompile unless marked; Meitou's adapter is `WorldMap`. Zoomed out, the origina
   when its platoon does. Colour (`14048f320`): a platoon registered with signal 15 or 33 is Ally, then the ally / enemy tests against the
   player, then the faction's relation. **Verified** by reading the decompile. Meitou (`MapSquads`, `WorldSnapshot.MapSquads`): every platoon
   with a campaign, at its leader or its stand-in's place, in its faction's colour, and every squad under a contract whose mission target is a
-  player character, as Ally. Downed or dead get nothing special (**Observed**).
+  player character, as Ally. Downed or dead get nothing special (**Observed**). On a server the host's and the admins' maps also show the other clans' characters
+  (**Engine**, [replication](../replication.md#host-and-join) "Host's map"). **Engine** in multiplayer: another human faction's characters the snapshot
+  holds take the viewer's standing to that faction (Enemy at war); the viewer's faction's characters another seat selected, or in a squad delegated
+  to other players without the viewer, take Meitou's Member colour `#f2cc3d` (the legend's `Member`, multiplayer only).
 - **Movement marker:** only after a map right click: at the order point, bottom-centre anchored, colour Movement, for 3 s of real time; opening the map
   hides it.
 - **Towns** (`140491700`, `14048e230`): every placed TOWN except type 8 (NestMarker) and 10, only when its state is `discovered`. Group by type: Outpost
@@ -1646,7 +1666,7 @@ unless marked; Meitou: `SquadPanel`, commands in `SquadManagement`.
     view's canvas and is reparented into its client at 0,0. So the visible stock is square (as tall as wide) and the window scales with the column count. ARRANGE gets the caption "Arrange"
     and the inventory's arrange handler; `datapanel` holds the money. `Root` is `position_real`, a screen fraction (**Verified**, the layout file),
     while the cells scale with the interface: a stock narrower than the layout's grid (likely at a small interface scale) makes the growth negative. Meitou keeps the money box at
-    its layout size and clips `datapanel` to that box.
+    its layout size and clips `datapanel` to that box; in Meitou UI mode the window matches the character inventory's height, places ARRANGE in the top right beside the money box and extends the scroll view to the bottom margin.
   - The scroll view is the `Kenshi_ScrollView` template (**Verified**, `kenshi_templates.xml`): a `Kenshi_GenericTextBoxSkin` frame, client 10 px in from left and top, `Kenshi_ScrollBarV`
     20 px wide 5 px off the right (arrows 12 px, track between, thumb `Kenshi_SmallBarSkin` at least `MinTrackSize` 10); the horizontal bar is off (`VisibleHScroll` false).
     Meitou draws it with the host's generic ScrollView ([widget runtime](../formats/mygui.md#widget-runtime-2026-10-20)): the stock grid is the canvas, the bar shows only when the stock overflows.
@@ -1723,7 +1743,7 @@ unless marked; Meitou: `SquadPanel`, commands in `SquadManagement`.
       Martial arts bonus (`unarmed bonus`), Perception bonus (`perception bonus`); integer bonuses carry a leading `+` when positive (`FUN_14079f650`).
     - Then a blank row and the record's `description`; for an item with a `crafter` (save key, written only when set) a blank row, `[Crafted by X]` and "High quality
       armour crafted by the renowned smith X of <player faction>." from level 70, else "Crafted by the smith X of <player faction>.". The light, medium and cloth
-      tables were read from the exe but not compared in game. Meitou: armour crafted here gets no crafter name; combat
+      tables were read from the exe but not compared in game. Meitou: combat
       (`CharacterAssembly.MakeFighter`) and trade prices (`Market`) still read armour's `quality`, not its `level`. Weapons, food and tools have no stat lines yet.
   - **Crossbow** (`FUN_1407b0750`, the Crossbow item's first tooltip function; **Verified** rows, labels and number formats in the decompile; units read from the exe's constants: `s`, `m`, `m/s`, `x`):
     grade (shared code), `Buyback`, `Stolen`, then `Crossbow class` (Main) and rows with a hyphen label (Ink) and a Main value: `Damage:` `min-max` (ints, the gun's pierce ends after the
@@ -1874,7 +1894,8 @@ below 2; 17 a PC playing dead; 18 a player production building; 19 a PC slave; 2
 building is for sale; 23 a complete production building; 24 and 30 build mode is placing; 25 a complete crafting building; 26 the management
 screen on tab 3 unless a crafting building is complete (then it drops itself); 27 the same with tab 2 and a research bench; 28 a complete research
 bench; 29 a blueprint on a PC (quirk: any backpack wearer passes); 31 a player building at construction 0; 32 the prospecting window; 33 the
-selected character has a stump. Reset Tutorials: nothing active, all pending, the file deleted; pages are kept. ACTIVATE (Tutorials window) puts
+selected character has a stump. In Meitou multiplayer a PC is one of the viewer's own faction's characters, and the facts the world
+finds (town, items, prison) are counted per human faction. Reset Tutorials: nothing active, all pending, the file deleted; pages are kept. ACTIVATE (Tutorials window) puts
 an item back from page 0 (the recruit and prison items only clear their memory).
 
 **Pages** (**Verified**: the item and page constructors; texts matched to `main.pot`): each page is a `kenshi/TutorialsData.cpp` source line, a
@@ -1967,16 +1988,18 @@ Code: `UiTooltips` (data, layout), `TooltipRuntime` (hover runtime, item rows, H
 - **Item tooltips** are not user strings (**Observed**: the only ToolTipInventory constructor is in the inventory code): the Item classes' `vfunc_79` write rows into the Inventory tooltip (below).
   A machine's input and output sections are inventory sections holding real items, so their stacks get the full item tooltip (description included),
   not just the name (**Observed**, issue #1040). Meitou: `MachineSlotView.Held`, the stack made as the item a take hands out.
-- **Timing** (**Verified**, MyGUI 3.2 `ToolTipManager`): shown 0.5 s after the pointer rests on the same widget (moving before it shows restarts the wait); once shown it follows the pointer; it hides when the
-  widget under the pointer changes or the mouse is captured (a press). Meitou: the topmost control under the pointer decides, a press
-  hides, a drag hides; the wait applies in the Faithful UI only, the Meitou UI shows a tooltip at once.
+- **Timing** (**Observed**, the original 1.0.65 in the Kenshi harness, a squad leader in a desert town on day 8, HUD and stats window
+  open): no delay, not MyGUI's 0.5 s `ToolTipManager` wait. The Head bar's text, the ATTACK and TOUGHNESS rows' floating tooltips and
+  the stats window's skill descriptions were up in the first screenshot, 4-5 frames (~0.17 s at 27 fps) after the pointer moved onto
+  them. Once shown a tooltip follows the pointer; it hides when the widget under the pointer changes. Meitou: the topmost control under
+  the pointer decides, a drag hides it; both UIs show it at once.
 - **Layout** (**Observed**, `FUN_140922680`, `FUN_1409208d0`, `FUN_140920d10`, `vfunc_9`s). One row per line: a `PanelEmpty` holding a `Kenshi_WordWrapEmpty` EditBox (WordWrap, Static, MultiLine) with the key
   aligned Left Top and, when there is a value, a second one aligned Right Top. The row sits `0.025` (`0.04` for the Inventory one) x UI scale of the widget's width from the left; its width is the key text width +
   the value text width + 2 offsets; its height the taller text. The first row starts round(0.1 x widget height) from the top, the next ones round(0.01 x widget height) below the one before, and the panel ends round(0.1 x
   widget height) below the last row. `DAT_1421337f0` is the UI scale (it multiplies pixel sizes of 10, 16, 24, 200). Meitou takes the scale as height / 1080 and right-aligns every value to the panel's inner edge.
   The HUD's Fixed tooltip is built on the `TooltipPanel`'s first child, the parchment box (97.2 % of the panel height; **Verified**, the call in `FUN_14072d3b0` passes it to `FUN_140921440`), so its margins come from that box's size (7 px and 1 px at 1080 p) and the panel never gets lower than its own 72 px. Wrapping at the widget's width less the offsets is **Observed** from the row being the whole widget.
 - **Placement** (**Observed**): `ToolTip::vfunc_9` puts the bottom right corner at the pointer, an axis that would go negative taking the pointer coordinate instead; `ToolTipDynamic` the same with the width of its
-  widest row; `ToolTipInventory` sets the width to 0.17 x `DAT_141f1fb40` and puts the top left at the point it is given, which `ToolTipInventory::vfunc_6` (**Verified**, decompiled) takes from the inventory window holding the item: its top right corner, or the window's left edge less the tooltip's width when the tooltip would pass the screen's right edge (also seen in a base-game screenshot); `vfunc_6` shows it at once from the inventory's mouse-move hook, without MyGUI's tooltip delay; `ToolTipFixed` moves its anchor so that
+  widest row; `ToolTipInventory` sets the width to 0.17 x `DAT_141f1fb40` and puts the top left at the point it is given, which `ToolTipInventory::vfunc_6` (**Verified**, decompiled) takes from the inventory window holding the item: its top right corner, or the window's left edge less the tooltip's width when the tooltip would pass the screen's right edge (also seen in a base-game screenshot); `vfunc_6` shows it from the inventory's mouse-move hook; `ToolTipFixed` moves its anchor so that
   the anchor's bottom edge stays and the height is at least the anchor's. Meitou keeps every tooltip on the screen (engine choice), places the Inventory one beside its window as above, shown at once (at the pointer if no window holds the item), and the Fixed one at `TooltipPanel`'s left and
   bottom edge (`position_real` 0.3198, 0.7130, 0.2083 x 0.0667), and draws a Static one inside its own widget (`AIToolTip`).
 - **Skins:** Faithful: Floating `Kenshi_GenericTextBoxSkin`; Inventory and Fixed `Kenshi_FloatingPanelSkin` with `Kenshi_GenericTextBoxSkin` inside (inset 5, resp. 97.2 % of the height as the layout's `TooltipPanel`),
@@ -2058,10 +2081,10 @@ Code: `UiTooltips` (data, layout), `TooltipRuntime` (hover runtime, item rows, H
     else "Your {1} needs bandaging, but it's not urgent.". Then with 0 < h + d - s < 60 a line: "Your stats will be negatively affected." (`death`), "Your movement
     speed will be negatively affected." (leg), "Your combat and manual labour skills will be negatively affected." (arm); a leg when `FUN_140883fa0` is false "You
     won't be able to kick."; a lost limb's text becomes "This limb is gone forever.".
-  - Hunger: the Hunger Rate rows (`FUN_14088a2b0`, below) first, then the sentence as a row of its own (**Verified**, decompile; Meitou does both). With h the stomach store (+0x64): h > 2 "You are well fed and currently have no problem."; 1 < h ≤ 2 "You are suffering from malnutrition, Your stats and
-    strength will be affected, you need to get some food as soon as possible. Stat penalty is {1}" (`FUN_1406457e0`, `x` suffix, Bad), with food stored "You are
+  - Hunger: the Hunger Rate rows (`FUN_14088a2b0`, below) first, then the sentence as a row of its own (**Verified**, decompile; Meitou does both). With h the hunger (+0x60; "food stored": the stomach store +0x64 above 0): h > 2 "You are well fed and currently have no problem."; 1 < h ≤ 2 "You are suffering from malnutrition, Your stats and
+    strength will be affected, you need to get some food as soon as possible. Stat penalty is {1}" (`FUN_1406457e0(medical, 3, 1, 0)`: stat 3's hunger term only, `x` suffix, Bad), with food stored "You are
     suffering from malnutrition, but you have food so you are recovering. Stat penalty is {1}"; h ≤ 1 "You are starving to death. Get some food fast. When the red
-    bar goes below {1} you will pass out. When it reaches zero, you die.", passed out (`FUN_140644320`) "You have passed out from starvation. You're all alone and
+    bar goes below {1} you will pass out. When it reaches zero, you die." ({1} = (int)(`FUN_140657620(medical, 1.0)` x 100), the empty-stomach starvation point), passed out (`FUN_140644320`) "You have passed out from starvation. You're all alone and
     going to die. Nobody cares." (squad under 2) or "... One of your squad mates will have to feed you or you're going to die.", with food stored "You are slowly
     recovering from starvation." / "You have passed out from starvation. You have food though, so hopefully you will recover."; skeletons "Skeletons don't need to eat.".
   - Health word / tooltip: Dead "Gone forever. RIP."; BEING EATEN ALIVE!! "Something is eating you alive! AAAAAAHHHHHHHHHH!!"; Dying "If you don't get medical
@@ -2093,9 +2116,16 @@ Code: `UiTooltips` (data, layout), `TooltipRuntime` (hover runtime, item rows, H
     rate (its slot `0x3c0`) is above 1, "\nRecovery rate: {1}x" (plain number) follows any tooltip.
   - Meitou (`TooltipRuntime`, `HudPanels`): the Blood row; the part texts and arrows (the tests above, with the KO
     point of every shown character, `HudView.KoPoint`) with the wear lines and a stump's lost-limb text, without the kick line (d is the bandage's pending healing); the hunger texts
-    without the stomach store (malnourished takes the Hungry word's sentence, starving the Starving word's: the stat penalty and the pass-out threshold
-    are not modelled); the health word by the choice above (`HudPanels.HealthWord`; the fraction is `BodyStatus.WorstPart`, every part with stun and
+    without the stomach store (malnourished takes the Hungry word's sentence, starving the Starving word's, without the stat penalty and the pass-out
+    threshold); the health word by the choice above (`HudPanels.HealthWord`; the fraction is `BodyStatus.WorstPart`, every part with stun and
     rig in, **Observed** from `WorldPublish.cs`) and the bed's recovery rate (the bed's healing factor, `BodySystem.BedRecoveryRate`) and the disguise words ([disguise](perception.md#disguise)), without the `+0xf0` status. With Fixes "Dying only while bleeding" (`PlayerInterface.FixDyingLabel`, on in Meitou) the blood-loss Dying also needs bleeding > 0: blood
     without bleeding recovers on its own, so such a character shows the next match (its KO time, or Blood loss KO).
+  - Meitou UI only (engine feature; the Faithful UI keeps the texts above): each row's tooltip ends with the character's thresholds in grey
+    (`TooltipRuntime.BloodLimits`, `PartLimits`, `HungerLimits`; the numbers cast to whole numbers, rules in [character-stats](character-stats.md#blood-and-ko)).
+    Blood: "Unconscious below {1}, dead at {2}." (`HudView.BloodDownBelow`, -capacity). A vital part: "Vital part. Knocked out when hit below 0,
+    down for good below {1}, dead at {2}." (KO point, -M). An arm "If damaged or lost, may prevent certain actions.", a leg "If damaged, may slow
+    running or prevent standing.", "Robot limb." before either when robotic, then "Not fatal. Can be cut off below {1}." (-M) when a blow can cut it
+    off (`HealthPartView.Severable`), else "Not fatal."; none on a stump. Hunger (the text tooltip): "Stat penalty below {1}, passes out below {2},
+    starves at 0." (200, `HudView.StarvationKoPoint` x 100), without the middle clause when that point is at or below 0.
 - **Stats line tooltips:** the HUD stats and extended lines' row tooltips are described under [section 4](#4-hud-mainbargui) ("Stat tooltips").
 - **Other users:** the Overview's AI tab options (a Static tooltip in `AIToolTip`), map places (type 4), trade and inventory items.

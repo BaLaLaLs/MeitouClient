@@ -22,6 +22,24 @@ public sealed partial class MedicalState
     const string ExtraLimbKey = "meitou limb";
 
     /// <summary>
+    /// How many parts' key names <see cref="PartKeys"/> holds; a body with more makes the names of the rest as it writes them.
+    /// </summary>
+    const int CachedPartKeys = 48;
+
+    /// <summary>
+    /// The save key names of the fields of each part (<c>flesh</c> + k, ...), in the order <see cref="WriteSave"/> writes them: made once, because a
+    /// save writes them for every part of every character.
+    /// </summary>
+    static readonly (string Flesh, string Hit, string Bandage, string Rig, string Stun, string Wear, string HitMult, string Sid)[] PartKeys =
+        Enumerable.Range(0, CachedPartKeys).Select(PartKeysOf).ToArray();
+
+    /// <summary>
+    /// The key names of part <paramref name="k"/>'s fields.
+    /// </summary>
+    static (string Flesh, string Hit, string Bandage, string Rig, string Stun, string Wear, string HitMult, string Sid) PartKeysOf(int k) =>
+        ("flesh" + k, "hit" + k, "bandage" + k, "rig" + k, "stun" + k, "wear" + k, "hitmult" + k, "sid" + k);
+
+    /// <summary>
     /// Writes the MEDICAL_STATE fields (docs/formats/save.md): the bools <c>coma dead unconcious incapacitated</c>, the floats <c>blood bleeding hung
     /// fed KO</c> and per part <c>k</c> <c>flesh hit bandage rig stun wear hitmult</c> and the string <c>sid</c>. Wounds are not part of these keys;
     /// the limbs (<see cref="LimbBits"/>) are written by the save code with their items. An extra limb's state goes into <paramref name="ints"/>
@@ -45,14 +63,15 @@ public sealed partial class MedicalState
         for (int k = 0; k < Parts.Count; k++)
         {
             var p = Parts[k];
-            floats["flesh" + k] = p.Flesh;
-            floats["hit" + k] = p.HitWeight;
-            floats["bandage" + k] = p.Bandage;
-            floats["rig" + k] = p.Rig;
-            floats["stun" + k] = p.Stun;
-            floats["wear" + k] = p.Wear;
-            floats["hitmult" + k] = p.HitMult;
-            strings["sid" + k] = p.Template.StringId;
+            var keys = k < PartKeys.Length ? PartKeys[k] : PartKeysOf(k);
+            floats[keys.Flesh] = p.Flesh;
+            floats[keys.Hit] = p.HitWeight;
+            floats[keys.Bandage] = p.Bandage;
+            floats[keys.Rig] = p.Rig;
+            floats[keys.Stun] = p.Stun;
+            floats[keys.Wear] = p.Wear;
+            floats[keys.HitMult] = p.HitMult;
+            strings[keys.Sid] = p.Template.StringId;
         }
 
         if (ints is not null) WriteExtraLimbs(ints);
@@ -205,10 +224,10 @@ public sealed partial class MedicalState
 
     /// <summary>
     /// Reads what <see cref="WriteSave"/> wrote. <paramref name="resolve"/> finds a LOCATIONAL_DAMAGE template by string id; the base HP of each part
-    /// comes from the race's anatomy (100 when the race does not list the part). The parts come back in the original's part order
-    /// (<see cref="BodyPartTemplate.MedicalOrder"/>; a vanilla save already has it, an older Meitou save may not), ties in the saved order. An extra
-    /// limb's state comes from <paramref name="ints"/> (<see cref="ExtraLimbState"/>); the slots' limbs are applied after
-    /// (<see cref="ApplySavedLimbs"/>).
+    /// comes from the race's anatomy (100 when the race does not list the part). The parts come back in the part order
+    /// (<see cref="BodyPartTemplate.PartOrder"/>, which may differ from the saved one: an original save has the stomach before the chest for about
+    /// half its characters), ties in the saved order. An extra limb's state comes from <paramref name="ints"/> (<see cref="ExtraLimbState"/>); the
+    /// slots' limbs are applied after (<see cref="ApplySavedLimbs"/>).
     /// </summary>
     public static MedicalState ReadSave(RaceData race, IReadOnlyDictionary<string, float> floats, IReadOnlyDictionary<string, bool> bools,
         IReadOnlyDictionary<string, string> strings, Func<string, BodyPartTemplate?> resolve, IReadOnlyDictionary<string, int>? ints = null)
@@ -236,7 +255,7 @@ public sealed partial class MedicalState
                 Limb = ExtraLimbState(ints, k),
             });
         }
-        var state = new MedicalState(parts.OrderBy(p => p.Template.MedicalOrder))
+        var state = new MedicalState(parts)
         {
             Blood = floats.GetValueOrDefault("blood"),
             Hunger = floats.GetValueOrDefault("hung", MaxHunger),

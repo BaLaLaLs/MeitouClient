@@ -81,6 +81,7 @@ sealed class WorldFrameRunner(GameHost host)
     {
         FeedFrameClocks();
         UpdateFrameEffects(aspect);
+        host.FactionDyePreview.SyncFrame();
     }
 
     /// <summary>
@@ -111,7 +112,7 @@ sealed class WorldFrameRunner(GameHost host)
         if (host.Gpu is { } gpu) gpu.GameHours = host.Session.Clock.HoursSinceStart;
 
         // The sim's sight counts the interior lamps the renderer shows (the interiorlamps switch).
-        host.Session.World.Sight.InteriorLampsAllDay = host.ActiveLamps?.InteriorAllDay ?? host.WorldOptions.InteriorLamps;
+        host.Session.InteriorLampsAllDay = host.ActiveLamps?.InteriorAllDay ?? host.WorldOptions.InteriorLamps;
 
         // The weather's three time bases: the game day and time of day (the hour DrawFrame passes), the game speed (the last non-zero one while
         // paused) and the paused flag.
@@ -163,10 +164,20 @@ sealed class WorldFrameRunner(GameHost host)
         }
         finally
         {
-            host.Session.EndTickAhead();
+            JoinTickAhead();
         }
 
         if (TickAhead) host.News.NoteAheadTick();
+    }
+
+    /// <summary>
+    /// Waits for the ticks run ahead, counting the wait as the simulation's time: left to the next lap it would show as the interface's.
+    /// </summary>
+    internal void JoinTickAhead()
+    {
+        StageClock.Lap(StageClock.Ui, "world end", gpuTimestamp: false);
+        host.Session.EndTickAhead();
+        StageClock.Lap(StageClock.Sim, "tick wait", gpuTimestamp: false);
     }
 
     #endregion
@@ -180,10 +191,19 @@ sealed class WorldFrameRunner(GameHost host)
     internal void StepBetweenTicks(double frameDt)
     {
         host.News.Pump();
-        host.Saves.HandleSaves(frameDt);   // a quicksave or quickload asked for by a key, the autosave: between ticks, none in flight
-        host.NewGame.HandleNewGame();
+        host.FeedbackCapture.HandleFeedback();   // a replica sends feedback too, without a save
+
+        // Saves, loads and new games are the host's: a replica has no world of its own to save or swap; its main menu leaves the server.
+        if (host.Replica is null)
+        {
+            host.Saves.HandleSaves(frameDt);   // a quicksave or quickload asked for by a key, the autosave: between ticks, none in flight
+            host.NewGame.HandleNewGame();
+        }
+
         host.NewGame.HandleMainMenu();
-        host.Transitions.StepSceneLoad();
+        host.Servers.Step();
+        host.Transitions.StepSceneLoad();   // a server joined or left in this process swaps its session under a scene load
+
         host.AnimSeconds += frameDt;
         host.AnimClock = true;
         host.NavStreamer.UpdateNav();

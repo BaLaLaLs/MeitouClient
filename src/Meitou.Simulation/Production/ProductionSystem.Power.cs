@@ -3,7 +3,9 @@ using Meitou.Data.Gameplay;
 using Meitou.Data.Gameplay.Construction;
 using Meitou.Data.World;
 using Meitou.Simulation.Construction;
+using Meitou.Simulation.Player;
 using Meitou.Simulation.Population;
+using Meitou.Simulation.Towns;
 
 namespace Meitou.Simulation.Production;
 
@@ -54,7 +56,7 @@ public sealed partial class ProductionSystem
     /// <summary>
     /// The level towns with a player-owned building the town panel was last given (<see cref="OwnedTownsView"/>).
     /// </summary>
-    readonly OwnedTownViews _ownedTowns = new();
+    readonly List<OwnedTownViews> _ownedTowns = [];
     /// <summary>
     /// The machine the panel of the selected town building with no machine reads, by the building's key (<see cref="LevelMachine"/>); never in the
     /// world. Not saved.
@@ -106,7 +108,7 @@ public sealed partial class ProductionSystem
     /// <summary>
     /// The research upgrade of the machine's building: the player's only (<c>FUN_14082ec70</c>).
     /// </summary>
-    BuildingUpgrade UpgradeOf(World world, Machine m) => world.Research.Upgrade(world, m.Data.Id, Site(world, m.Site)?.Owner ?? -1);
+    BuildingUpgrade UpgradeOf(World world, Machine m) => world.Players.UpgradeOf(m.Data.Id, Site(world, m.Site)?.Owner ?? -1);
 
     /// <summary>
     /// A generator's rated output: the data's plus the research increase.
@@ -147,12 +149,19 @@ public sealed partial class ProductionSystem
     /// totals, for the town panel (docs/game/ui-screens.md "Town panel"); negative <see cref="OutpostSnapshot.Number"/> (<c>-(site.Index + 1)</c>,
     /// the grid key). Empty when the player owns no town houses; the same list while unchanged.
     /// </summary>
-    public IReadOnlyList<OutpostSnapshot> OwnedTownsView(World world)
+    public IReadOnlyList<OutpostSnapshot> OwnedTownsView(World world) => OwnedTownsView(world, world.Players.Factions[0]);
+
+    /// <summary>
+    /// <see cref="OwnedTownsView(World)"/> for the houses <paramref name="faction"/> owns.
+    /// </summary>
+    public IReadOnlyList<OutpostSnapshot> OwnedTownsView(World world, PlayerFaction faction)
     {
-        var owned = world.Fixtures.OwnedProperties(world.Player.Faction);
+        var owned = world.Fixtures.OwnedProperties(faction.Index);
         if (owned.Count == 0 || world.SystemOf<PopulationSystem>()?.Data is not { } data) return [];
 
-        return _ownedTowns.Of(world, data, owned, _townPower, site => UnframedPower(world, site));
+        while (_ownedTowns.Count <= faction.Ordinal) _ownedTowns.Add(new OwnedTownViews());
+
+        return _ownedTowns[faction.Ordinal].Of(world, data, owned, _townPower, site => UnframedPower(world, site));
     }
 
     /// <summary>
@@ -204,6 +213,7 @@ public sealed partial class ProductionSystem
     /// </summary>
     int PowerTown(World world, BuildSite site)
     {
+        if (site.Carried is not null) return NoPowerTown;   // Meitou: a carried building is on no town's frame (docs/modding.md "Carriers")
         if (site.Town != 0) return site.Town;
         if (site.InNoTown) return NoPowerTown;
         if (_powerTowns.TryGetValue(site.Id, out var known) && known.Layout == _townLayout) return known.Town;
@@ -247,9 +257,18 @@ public sealed partial class ProductionSystem
         _townLayout = layout;
         foreach (var m in world.Machines.All)
         {
+            if (world.Offline.FrozenSite(world, m.Site)) continue;
+
             // Slot 59 (isIndoors): interior furniture standing in a building; slot 164: a light building outdoors works only while it is not daytime.
             m.Indoors = IsIndoors(m.Data, Site(world, m.Site));
             m.Active = !m.Data.IsLight || m.Indoors || !world.Daytime;
+            if (m.Data.Function == global::Meitou.Data.World.TownBuildings.CageFunction && world.Fixtures.Find(m.Site) is { Rack: true } rack)
+            {
+                // TortureBuilding (FUN_14029af90) stores its busy flag in the "has operators" byte (+0x3a9) while its occupant is in users, so
+                // ProductionBuilding::getOutputBasedRotationSpeedMult turns ROTATION_OUTPUT parts (peeler blades) only while stripping or stretching.
+                m.Active = rack.RackBusy;
+                m.Operators = rack.RackBusy ? Math.Max(1, m.Data.PowerOperators) : 0;
+            }
             if (m.Data.IsWind) (m.Wind, m.WindRated) = (WindShare(world, m), Rated(world, m));
             if (m.Data.Function == MachineData.RainCollectorFunction)
                 m.Rain = !m.Indoors && world.Weather?.At(m.Position.X, m.Position.Z) is { Affect: not WeatherAffecting.Acid } here ? here.Wetness : 0;
@@ -283,6 +302,8 @@ public sealed partial class ProductionSystem
         ShareOneTown(world, dt);
         foreach (var m in world.Machines.All)
         {
+            if (world.Offline.FrozenSite(world, m.Site)) continue;
+
             if (m.Data.IsGenerator)
             {
                 m.Status = (byte)(m.Demand > 0 ? 2 : 0);
@@ -292,6 +313,8 @@ public sealed partial class ProductionSystem
 
         foreach (var m in world.Machines.All)
         {
+            if (world.Offline.FrozenSite(world, m.Site)) continue;
+
             var site = Site(world, m.Site);
             bool built = site is { Complete: true };
             m.Health = site is { Target: > 0 } s ? Math.Clamp(s.Progress / s.Target, 0, 1) : 1;
@@ -475,7 +498,7 @@ public sealed partial class ProductionSystem
     {
         var saved = world.Fixtures.Saved?.GetValueOrDefault(b.Key);
         bool player = saved?.Strings.GetValueOrDefault("owner faction ID") is { Length: > 0 } id
-            && world.SystemOf<PopulationSystem>()?.Data.FactionIndex(id) is >= 0 and var faction && faction == world.Player.Faction;
+            && world.SystemOf<PopulationSystem>()?.Data.FactionIndex(id) is >= 0 and var faction && world.Players.IsHuman(faction);
         if (!world.SavedZones.Contains(b.Zone) && !player) return true;
 
         return saved is not null ? saved.Bools.GetValueOrDefault("gets battery") : b.LevelState?.GetBool("gets battery") ?? true;
@@ -861,7 +884,7 @@ public sealed partial class ProductionSystem
         if (saved?.Strings.GetValueOrDefault("owner faction ID") is { Length: > 0 } id && data.FactionIndex(id) is >= 0 and var faction)
             owner = faction;
 
-        return owner >= 0 && owner == world.Player.Faction;
+        return world.Players.IsHuman(owner);
     }
 
     /// <summary>

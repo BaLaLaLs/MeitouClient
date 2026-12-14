@@ -1,10 +1,11 @@
 # Code mods (C#)
 
-**Status: implemented, code-mod API version 3 (1 and 2 still run; 2 adds [dependencies](modding-dependencies.md), 3 the chooser surface).** Meitou's own in-process loader,
+**Status: implemented, code-mod API version 9 (1 to 8 still run; [Versioning](#versioning)).** Meitou's own in-process loader,
 Lib.Harmony shipped by the game as the sanctioned patching library, and a registration surface kept to the cases where a patch would silently
 break an invariant. No BepInEx.
 RE_Kenshi plugin DLLs are never loaded: wishlist plugins get built in, or ported to this API as workshop mods of their own ([rekenshi](formats/rekenshi.md)). Code:
-`src/Meitou.Game/Mods` (contract and loader), `GameMods` (host wiring), `SimulationExtensions` (engine hooks).
+`src/Meitou.Game/Mods` (contract and loader), `src/Meitou.Simulation/Mods` (the contract's UI-free part, [Assemblies](#assemblies)), `GameMods`
+(host wiring), `SimulationExtensions` (engine hooks).
 
 ## Why this shape
 
@@ -100,6 +101,16 @@ A workshop DLL is arbitrary code running as the user, as with RE_Kenshi. No sand
 is the consent, as in RimWorld: the game loads every enabled code mod's code, with no allow list or question. An older game's
 `trustedCodeMods` in `meitou.user.json` is no longer read.
 
+## What servers check
+
+A `--server --listen` server and its clients must run the same mods: each side hashes its load order into a manifest, and a hello whose hash is not
+the server's is refused with the server's manifest, so the client can show what differs ([replication](replication.md#mod-parity)). What counts, per mod:
+its `.mod` file, the `leveldata` folder, `.xml` collision files, every `*.lua` script and, for a code mod, its `meitou.json` and root-level DLLs
+(`.so`, `.dylib`), each by SHA-256 of the bytes; plus the load order, the game's build, the settings the replica's own data depends on and the
+fingerprints of what the code mods' data phases changed. A code mod is therefore the same code on both sides, not merely the same name. The client
+only ever fetches Workshop items by id through Steam, and a mod's code runs only after its files were checked against the server's digests; a server
+never makes a client download or run a DLL. A mod that wants to differ between server and client must not change the simulation's data or code.
+
 ## Loading
 
 - One non-collectible `AssemblyLoadContext` per mod (`ModLoadContext`), loaded once at startup; no unload or hot reload.
@@ -124,6 +135,21 @@ is the consent, as in RimWorld: the game loads every enabled code mod's code, wi
   into one folder, before `Meitou.Modding.dll` was merged into the game): `0Harmony.dll` and `Meitou.Modding.dll` were there, the game's 228 files are byte-identical to a game-only publish, and the published `meitou-tools.exe mod-check` runs. Since the four-project layout
   (2026-11-08) the viewer and `meitou-tools` reference the game and bring copies of its runtimeconfig and deps, so the game publishes last;
   **Observed** (win-x64, tools then game into one folder): `MeitouClient.runtimeconfig.json` is the game's own.
+
+### Assemblies
+
+The namespace `Meitou.Modding` spans two assemblies. `Meitou.Simulation.dll` holds the types that name no interface, input or GPU type:
+`ModApi`, `IModDataPhase` and `ModDataContext`, `IModSaveData`, `IModDependents`, the settings (`SettingAttribute`, `SettingsTabAttribute`,
+`GraphicsTab`, `ModSetting`, `ModSettingKind`, `ModSettingsGroup`), `ModTerrain`, `ModMaps`, `ModNavigation`, `PlacementRule` and `PlacementAsk`.
+`MeitouClient.dll` holds `IMod`, `ModContext` and the rest, whose members name the interface, input and renderer types, and forwards each moved
+type to `Meitou.Simulation.dll` (`[TypeForwardedTo]`, `AssemblyInfo.cs`), so a mod built when they were in the game binds unchanged
+(**Verified** by `ModContractForwardTests`).
+Registration records into the mod's pending set only, so a mod's interface and GPU calls in `Initialize` succeed under `--no-gpu` as well
+([launch options](launch-options.md#without-a-gpu); observed below for `MeitouUi`, `AddPostPass` and `AddKeyAction`).
+**Observed** (2026-12-09, Linux, `--no-gpu --new-game`, scratch mods outside the repo): a mod built against the `Meitou.References` 0.26.2
+reference set (data phase, `AddSettings`, `Terrain`, `Navigation`, `Lighting`, `Graphics`, `AddPostPass`, `AddKeyAction`) loads, and its
+settings, terrain and navigation types resolve in `Meitou.Simulation`; a mod built against this build calling `MeitouUi.AddUtilityPill` and
+`RegisterCommand` loads, its duplicate registration is refused, and the command it queued reached its system at the tick it named.
 
 ## Lifecycle
 
@@ -554,7 +580,7 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   leaves it without a swing; a throwing filter is asked in one tick, the duel as without it, the fault hashed.
 - **Trade prices:** a registered system implementing `ITradePriceFilter` (`Meitou.Simulation.Trading`) is asked
   `Price(World, in TradeDeal, long price)` for every price the game asks: the trade window's stack and unit prices and the coins it takes,
-  and an NPC shopper's purchase from a building's stock. The deal names the tick, the item record, the units, whether the customer sells,
+  and an NPC shopper's purchase from a building's shop counter. The deal names the tick, the item record, the units, whether the customer sells,
   the customer (the player's character in the window, or the NPC shopper) and the shop's squad (-1 none); the filter returns the price to
   ask, so a mod gives a town's own faction a discount or marks prices up. Filters run in system order (mods in load order), each seeing the
   price the earlier ones left. A buy-back (undoing a trade of the open window) keeps its coins and is not asked. A filter must be a pure
@@ -562,7 +588,7 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   price and disabled for that world, and the fault enters the state hash. Without a filter nothing is built. Engine API, not in the original.
   `TradeDeal.Item` is the priced item itself (the window's stack, the shopper's unit; its `ModTag`, quality, level and maker), read only.
 - **Sales:** a registered system implementing `ITradeObserver` (`Meitou.Simulation.Trading`) receives `Traded(World, in TradeSale)` once for
-  every completed item deal, after the money and the goods moved: an NPC shopper's purchase of one unit from a building's stock or a shop counter
+  every completed item deal, after the money and the goods moved: an NPC shopper's purchase of one unit from a town building's shop counter or one
   the player built (`TradeSaleKind.Shopping`), and the trade window's buys and sells (`WindowBuy`, `WindowSell`), a click or an item dragged
   across. The sale names the tick, the kind, the item record, the units, the price paid, the buyer and the seller (`TradeParty`: the character,
   none for a container's stock; its squad, -1 none; its faction, -1 none; a shop counter's seller is the player's faction), the site sold from
@@ -792,7 +818,7 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   `MedicalSystem` tests ([character-stats](game/character-stats.md#medical-tests)): `ProbablyDying`, `CanGetUpWakeUp`, `ReallyHungry`,
   `CanKick`; `isCrippled` is `Crawling`, `isInBloodlossTrauma` is `BloodKo`. The original's extra blood loss has no counterpart. Engine API.
 - **Health changes:** a registered system implementing `IHealthChangeObserver` (`Meitou.Simulation.Bodies`) receives `HealthChanged(World, in
-  HealthChange)` for every change of a body part's flesh, stun, bandage or splint (`HealthValue`, the part's index in `MedicalState.Parts`) or
+  HealthChange)` for every change of a body part's flesh, stun, bandage or splint (`HealthValue`, the part's index in `MedicalState.Parts`, which are in `BodyPartTemplate.PartOrder`) or
   of the blood (part -1) of a character in the world, whatever made it, with before and after and a `HealthChangeKind`: `Hit` (melee, bolt,
   execution, a martial artist's punch on itself), `Body` (bleeding, blood regained, healing, stun recovering, a wound worsening), `FirstAid`
   (bandage, wound closing, splint), `Environment` (acid water and ground, acid rain, burning, gas, dust), `Eaten`, `Rack`, or `Other` (any
@@ -1004,24 +1030,46 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   interface's thread, every frame while the player drags an item over a character's inventory, never per tick; with no full rule every
   place takes the path it had before. Engine API, not in the original.
 - **Character editor rows:** `AddEditorRows(context => rows)` (`ModLooks`, `src/Meitou.Data/Characters`) adds rows to the character editor's
-  tabs, after the game's own, in registration order (mods in load order). The source is asked on the interface's thread for the character shown
-  (`LookRowContext`: its `Race`, `Female`, the `Look` record being edited, read only, and `Creation`, true in a new game's creation, false for a
-  surgeon's, recruit's or bought slave's edit), again whenever the look changes, so it answers per race, sex or head: none leaves that
-  character's editor as it was. A `LookRow` is `LookRow.Slider(tab, key, caption, min, max, default)`, `LookRow.Choice(tab, key, caption,
-  choices, default)` or `LookRow.Colour(tab, key, caption, hue, saturation, brightness)` (each 0..1), drawn as the game's `Kenshi_Slider`,
-  `Kenshi_ListSlider` and `Kenshi_MultiSlider` (three sliders, as the hair colour). A value lives on the look record (CHARACTER_APPEARANCE) under
-  `mod id:key` (`ModLooks.KeyOf`): a slider's value or a choice's index as an int, a colour as a vec3 of hue, saturation and brightness. No other
-  code reads those keys, and the editor's CONFIRM (`EditCharacter`), the save and EXPORT carry every key of the record, so the value is kept with
-  the character with no save data of the mod's own; a row the source stops returning (another race, an unknown head) keeps its value on the
-  record. RESET puts each shown row back at its default. Read a value with `ModLooks.Int(look, modId, key, fallback)`, `ModLooks.Hsb` or
-  `ModLooks.Rgb` (null when the look has none) from a look record, e.g. `cold.Appearance?.Loadout?.Appearance.Record`. A source that throws, or
-  answers a row without a caption, with a key that is empty, repeated or not letters, digits, spaces, `-`, `_` and `.`, a slider whose `min`
-  is above its `max`, a list without choices or a default outside its range, is logged once and asked no more for the session.
+  tabs, after the game's own, in registration order (mods in load order), in both interfaces. The source is asked on the interface's thread for
+  the character shown (`LookRowContext`: its `Race`, `Female`, the `Look` record being edited, read only, and `Creation`, true in a new game's
+  creation, false for a surgeon's, recruit's or bought slave's edit), again whenever the look changes, so it answers per race, sex, head or the
+  mod's own other rows: none leaves that character's editor as it was. A `LookRow` is one of:
+  - `LookRow.Slider(tab, key, caption, min, max, default)`: a whole number (an int).
+  - `LookRow.Choice(tab, key, caption, choices, default)`: a list of captions, its index kept (an int).
+  - `LookRow.Pick(tab, key, caption, choices, defaultId)`: a list of `LookChoice(Id, Caption) { Unavailable, Description }`, the choice's id kept
+    (a string), so a pick stays the same choice when the list changes (a list made from data packs). A choice with an `Unavailable` reason is
+    greyed, the arrows and the wheel step over it and a pick of it is refused; a look that already has it keeps it, shown greyed. The
+    `Description` and the reason are the row's tooltip and the choice's in the list of all choices. An id the list no longer has is kept until
+    the player picks again and is shown by its id.
+  - `LookRow.Toggle(tab, key, caption, default)`: a switch, 1 or 0 (an int).
+  - `LookRow.Colour(tab, key, caption, hue, saturation, brightness)` (each 0..1): three sliders as the hair colour (a vec3 of hue, saturation and
+    brightness).
+  - `LookRow.Header(tab, caption)` and `LookRow.Text(tab, text)`: a heading and a line of text; they keep no value and need no key.
+
+  In the classic interface a slider, a list or pick and a colour are the game's `Kenshi_Slider`, `Kenshi_ListSlider` and `Kenshi_MultiSlider`, a
+  switch a list's name box beside the editor's own `Kenshi_TickButton1` (the CLOTHES switch), a heading a `Kenshi_TextboxPaintedText` line in
+  capitals as the window's RACE caption, a line of text `Kenshi_TextboxStandardText`; the Meitou interface draws them with its own rows and
+  lists a pick's choices, with search, in its grid. A value lives on the look record (CHARACTER_APPEARANCE) under `mod id:key`
+  (`ModLooks.KeyOf`). No other code reads those keys, and the editor's CONFIRM (`EditCharacter`), the save and EXPORT carry every key of the
+  record, so the value is kept with the character with no save data of the mod's own; a row the source stops returning (another race, an
+  unknown head) keeps its value on the record. A row's `Scope` (`with { Scope = LookRowScope.Character }`) says whose the value is:
+  - `Look` (the default), as the game's own rows: each race and gender shown in the editor keeps its own (back to one shown before, the value is
+    the one it had there; one shown for the first time starts at the row's default), RESET puts the row back at its default (a pick whose default
+    cannot be picked at its first choice that can) and IMPORT takes the body file's.
+  - `Character`: a background, a voice, a trait. The value stays as it is through a change of race, subrace or gender, RESET and IMPORT, for
+    every row of that scope shown for the character since the editor opened; a colour of a row not shown since then also stays.
+
+  Read a value with `ModLooks.Int(look, modId, key, fallback)`, `ModLooks.Id` (a pick's id), `ModLooks.Hsb` or `ModLooks.Rgb` (null when the
+  look has none) from a look record, e.g. `cold.Appearance?.Loadout?.Appearance.Record`. Availability is a help in the editor only: a roll, a
+  body file, an older save or another player's edit can still bring a choice the mod's rules refuse, so a mod checks its rules where it reads the
+  value. A source that throws, or answers a row without a caption, with a key that is empty (but on a heading or text line), repeated or not
+  letters, digits, spaces, `-`, `_` and `.`, a slider whose `min` is above its `max`, a list or pick without choices, a pick choice without an
+  id or caption, an id twice or a default outside the row's range or choices, is logged once and asked no more for the session.
   `AddLookRoll(context => ...)` writes a mod's values on a look: every generated character's, after the game's rolls (`LookRollContext`:
   `Look`, `Race`, `Female`, the `Character` record, `Faction`, `FromBodyFile` for a unique character's own body file), and the editor's
-  RANDOMISE (`Tab`, the tab rolled, null for RANDOMISE ALL; `InEditor`). It writes only through `Set(key, value)` and `SetColour(key, hsb)`
-  (its own keys) and draws only from its `Random`, a sequence of its own made from the look's seed and the mod's id, so the game's rolls and
-  every other mod's stay as they are. Generation runs in the tick and on worker threads, so a roll must be quick, read no world state and write
+  RANDOMISE (`Tab`, the tab rolled, null for RANDOMISE ALL; `InEditor`). It writes only through `Set(key, value)`, `SetColour(key, hsb)` and
+  `SetId(key, id)` (its own keys; a null or empty id removes the choice) and draws only from its `Random`, a sequence of its own made from the look's seed and the mod's id, so the
+  game's rolls and every other mod's stay as they are. Generation runs in the tick and on worker threads, so a roll must be quick, read no world state and write
   the same values for the same arguments; a throw keeps what it wrote and is logged once. A character generated before the mod was added has
   no value: read it with a fallback. Without a source or roll the editor and the generator are as before. Engine API, not in the original.
 - **Look extras:** `AddLookExtras(context => extras)` (`ModLooks`, `src/Meitou.Data/Characters`) adds to how people are drawn. The source is
@@ -1196,7 +1244,8 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   as used. `ItemInstance.ModTag` is a free string a mod sets on an item (the character a note names), one shared by every mod;
   `item.SetTag(context.Id, value)` and `item.TagOf(context.Id)` keep a mark of the mod's own beside it, so two mods marking one item do not
   replace each other's (an empty value removes it). `ItemInstance.Tags` is all of them as stored, read-only to mods (`Meitou.Content.ItemTags`
-  reads it). A click token made without `Tags` checks the shared mark alone. The marks are copied with the item, keep items whose marks differ
+  reads it; the engine's own `#loot` entry is a tracked blueprint's copy id, [loot-recovery](game/loot-recovery.md)). A click token made
+  without `Tags` checks the shared mark alone. The marks are copied with the item, keep items whose marks differ
   out of one stack, are hashed when set, and are saved as `meitou mod tag` (the shared one) and `meitou mod tag <mod id>` (each mod's)
   ([save](formats/save.md#zone-files); a retagged ground item rewrites its zone). Where a mod is handed an item's mark (a text source's `Tag`, a
   tooltip context's `ModTag`) it is the shared one, and `TagOf(modId)` beside it reads a mod's own. A tooltip hint is the item's own
@@ -1398,9 +1447,9 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   once and dropped.
 - **Map marker filter:** `UiRegistration.AddMapMarkerFilter(filter)` filters the game's own world map markers: `filter` gets a
   `UiMapMarkerAsk` for each place (towns, villages, camps, nests, ruins, the player's outposts; their New Discovered mark and label go with
-  them), tracked squad, player character and the camera each frame the map is shown, on the host's thread, so it must not touch the world,
-  and returns the tint to draw the marker in or null to hide it. The ask gives the `UiMapMarkerKind`, the marker's control name
-  (`map-town-<n>`, `map-camp-<site>`, `map-outpost-<n>`, `map-squad-<key>`, `map-character-<id>`, `map-camera`), the world point (X, Z),
+  them), tracked squad, player character, another clan's character on a server host's or admin's map and the camera each frame the map is
+  shown, on the host's thread, so it must not touch the world, and returns the tint to draw the marker in or null to hide it. The ask gives the `UiMapMarkerKind`, the
+  marker's control name (`map-town-<n>`, `map-camp-<site>`, `map-outpost-<n>`, `map-squad-<key>`, `map-character-<id>`, `map-clan-<faction>-<n>`, `map-camera`), the world point (X, Z),
   its image group, the tint so far, and for a character its id and whether it is selected. Filters run in registration order, each asked
   with the tint the one before left; a hidden marker asks no later filter. So a mod hides the characters it runs in the background (a
   town's settlers in hidden squads), recolours squads by its own rule, or hides places for a fog of war. The mods' own markers
@@ -1434,15 +1483,15 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   mods' rows were asked for (null for menus without one: turret, town machine; for a cage, its building) and the selection;
   `UiMenuRowOverride` answers `Caption` (translated as the game's, chance kept; at most 200), `TextColour` or `Visible` false. Sources apply in
   registration order, each seeing the last caption; a throw or a bad answer drops the source (logged once). Not seen in a running game.
-- **World map input:** `registration.AddMapInput(input => taken)` gets `UiMapInput`s while the overview's Map tab shows: `Press` (a mouse
-  button down over the map image or its markers, not over a mod's own control, which its screen takes), `Key` (a key no text box took;
-  `Typing` says whether one has the keys) and `Closed` (the map stopped showing; every handler hears it). Each carries `Button` or `Key`,
-  `Point`, `Shift`, `Ctrl`, `Alt`, the `View` (`UiWorldMapView`: the map image and viewport on screen, the zoom level and UI scale;
-  `ScreenToMap`/`MapToScreen` for map points 0..1, `ScreenToWorld`/`WorldToScreen` and the static `MapToWorld`/`WorldToMap` for world
-  X, Z), `Snapshot`, `Tick` and `Enqueue`. Returning true takes the press or key from the game (no pan, no move order, no hotkey); the
-  first handler in registration order that takes it ends the round. It runs on the host thread and must not touch the world. A handler
-  that throws is logged once and dropped. Draw on the map with `AddScreenControls("overview", "MapImage", ...)`. Engine API, not in the
-  original.
+- **World map input:** `registration.AddMapInput(input => taken)` gets `UiMapInput`s while the overview's Map tab shows, in either UI style: `Press`
+  (a mouse button down over the map image or its markers, not over a mod's own control, which its screen takes), `Key` (a key no text box took;
+  `Typing` says whether one has the keys) and `Closed` (the map stopped showing; every handler hears it). Each carries `Button` or `Key`, `Point`,
+  `Shift`, `Ctrl`, `Alt`, the `View` (`UiWorldMapView`: the map image and viewport on screen, the zoom level and UI scale;
+  `ScreenToMap`/`MapToScreen` for map points 0..1, `ScreenToWorld`/`WorldToScreen` and the static `MapToWorld`/`WorldToMap` for world X, Z),
+  `Snapshot`, `Tick` and `Enqueue`. Returning true takes the press or key from the game (no pan, no move order, no hotkey); the first handler in
+  registration order that takes it ends the round. It runs on the host thread and must not touch the world. A handler that throws is logged once and
+  dropped. Draw on the map with `AddScreenControls("overview", "MapImage", ...)` (Faithful UI style only: the Meitou style's Map tab does not draw
+  screen controls). Engine API, not in the original.
 - **Interface keys:** `registration.AddKeyInput(input => taken)` gets each key going down to the game's interface (`UiKeyInput`: `Kind`
   `Down`, `Key`, `Ctrl`, `Shift`, `Alt`, `Modifiers`, `Cancel` (Esc), `OpenScreens`, `Snapshot`, `Tick`, `Enqueue`) before the interface uses
   it: before Esc cancels a drag, closes the top window or opens the game menu, before window hotkeys, map input and the game's bindings
@@ -1459,6 +1508,28 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   help. `run` gets `ConsoleCommandContext` (the words after the name, the selection, the camera target, the last snapshot, the tick,
   `Enqueue`) on the host thread while a tick may be in flight, so it must not touch the world; its return is printed, a throw shows as an
   error line. Engine API, not in the original.
+- <a id="networked-commands"></a>**Networked commands:** `RegisterCommand<T>(name, codec, allow)` (API 9) names a `SimCommand` type of the mod
+  for a command that crosses from one machine to another. `codec` (`Meitou.Simulation.Network.ICommandCodec<T>`) writes the command's fields
+  and reads them back for a given tick; `allow(world, command)` (optional) decides whether a world takes one received from another machine.
+  The type is known everywhere as `<mod id>:<name>` (name: 1 to 64 letters, digits, dots, dashes, underscores); a key or type registered twice
+  refuses the mod. `SimulationExtensions.Commands` (`ModCommands`) holds them: `Encode` gives the key, the tick (little-endian `Int64`) and
+  the payload (`BinaryWriter`, UTF-8 strings), `TryDecode(bytes, seat)` reads them back stamped with the seat of the connection they came over
+  (`SimCommand.Seat`, never taken from the payload; false for an unknown key or unreadable bytes, a codec's throw logged under its mod), `Allows`
+  refuses a seat not at the world and runs the check between ticks or in the inputs phase (a throw refuses). Queuing locally is `Enqueue` as for
+  any command; on a joined player's game `Enqueue` sends it to the server, whose hub reads it through the server's own registrations (both ends
+  need the mod). Engine API, not in the original. **Observed** with a `--server --listen` game and a joined headless client, both running a code
+  mod that registers commands: a command enqueued on the client was applied by the mod's system on the server.
+- <a id="networked-snapshot-extras"></a>**Networked snapshot extras:** `RegisterSnapshotExtra<T>(name, codec)` (API 9) names a type a mod's
+  `ISnapshotSource` publishes into `WorldSnapshot.Extras` for one that crosses from a server to a replica. `codec`
+  (`Meitou.Simulation.Network.ISnapshotExtraCodec<T>`, `T` a class) writes the extra and reads it back (`BinaryWriter`/`BinaryReader`, UTF-8
+  strings); the type is known everywhere as `<mod id>:<name>` (name as for commands), a key or type registered twice refuses the mod.
+  `SimulationExtensions.SnapshotExtras` (`ModSnapshotExtras`) holds them: `Encode(extras)` gives a `ModExtraBlob` (key, payload) for each extra
+  whose type has a codec (an extra without one stays on the machine that published it; a codec's throw leaves its extra out, logged under its mod),
+  `Decode(blobs)` makes the extras again on the replica: every frame it receives once its code mods have started fills `WorldSnapshot.Extras`
+  from `WorldSnapshot.ModExtras` through its own mods' codecs (`ReplicaModExtras`, on its network thread, decoding again only when the bytes
+  changed; a type the replica's mods did not register is left out). A server's world encodes them at every publish (`WorldSnapshot.ModExtras`);
+  a single player's world makes none. The extra is the same for every seat (the source publishes from the world, not for a seat). No manifest
+  change, so no new API version. Engine API, not in the original. **Observed** with the same server and client: every frame the client's session took carried the mod's decoded extra.
 - <a id="carriers"></a>**Carriers** (`Meitou.Simulation.Carriers`; engine API, not in the original): moving things a mod simulates that carry
   characters, bodies and buildings (a vehicle, a ship, a lift). A carrier's id is a `CarrierId`: the owning mod and the mod's own number,
   made by `context.Carrier(number)` or `CarrierId.Of(modId, number)`, so two mods' carriers never share one. Every hook is inert while no mod
@@ -1477,13 +1548,19 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
     `MovementSystem.FailWalk` and `FinishWalk` end a walk the mod gives as a failed or finished path.
   - `BuildSite.Carried = new CarriedSite(carrier, local, turn)` and `Stowed`: a carried building. `BuildingRegistry.Move` and
     `Machine.MoveTo` move it, and `CombatSystem.MoveTurret` moves its turret. A stowed one has no doors and is left out of the drawn world
-    (the mod draws it). Its machines wait, but its storage and its turret, manned from its floor's height, are still used.
-    `BuildingSnapshot.Carrier`, `CarriedAt`, `CarriedTurn` and `Stowed` publish it.
+    (the mod draws it). Its machines wait, but its storage, its turret and its seat, used from its floor's height, and its bed are still
+    used; one without doors keeps its fixtures (a bed), which the mod moves with it by `FixtureRegistry.RelocateBuilding(site)`, and whoever
+    lies in the bed is the mod's to carry.
+    `BuildingSnapshot.Carrier`, `CarriedAt`, `CarriedTurn` and `Stowed` publish it. A building placed on a carrier's open floor founds and
+    joins no town, and a carried one is adopted by none and is on no town's power frame: its machines get no power but what the mod
+    gives them after the production step. `ConstructionSystem.LeaveTown(world, site)` takes one that was in an outpost before it
+    was carried out of it.
   - `World.CarrierSpaces` (`CarrierSpaces`): a mod publishes plain data after its step, in place of its last, and the engine reads it the
     next tick. `SetFloors(owner, floors)` gives its carriers' floors where they are: `CarrierFloor(carrier, position, rotation, height,
     areas) { Closed, Nodes }`, rectangles (`FloorArea`) at one height in the carrier's space. A walk to a point over a `Closed` floor fails as
     one without a path. A body getting up within 20 of a floor's height stands where it lies. An open floor is the player's own ground
-    wherever it stands (no town's; within 10 of its height), and build mode places ghosts on it: interior furniture may stand there, and a
+    wherever it stands (no town's; within 10 of its height), and build mode places ghosts on it, square to the floor as it leans:
+    interior furniture may stand there, and a
     turret on a floor with `Nodes` (`FloorNode`) of its type snaps to one. `SetLanes(owner, lanes)` gives the lanes its moving carriers sweep
     (`CarrierLane(position, rotation, half, way, reach) { SideMargin, HeightReach }`): a character in one, ahead of the body, steps out
     sideways at its top speed. `owner` is `CarrierId.OwnerOf(modId)`. `WorldSnapshot.CarrierFloors` publishes the floors.
@@ -1548,11 +1625,18 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
 - <a id="moving-meshes"></a>**Moving meshes:** `context.Meshes` (host thread, from the mod's frame) shows meshes drawn this frame.
   `Draw(key, meshes, tint)` takes `ModMesh(file, transform)`. `DrawBuilding(key, record, transform, turret)` draws a building record
   (FCS type BUILDING) whole: its parts and materials as the game builds them. The game's turrets are such records, so a mod can draw one it
-  carries; `turret` (optional) is the simulation's key for that turret, and the barrel is turned to where it aims. A key not drawn in a frame is gone. The meshes are real objects with motion vectors, drawn as loose
+  carries; `turret` (optional) is the simulation's key for that turret, and the barrel is turned to where it aims. A key not drawn in a
+  frame is gone. `Lamps(lamps)` shows `WorldLight`s (world space) this frame as moving lamps, in the list the characters' lanterns are
+  in: each is lit by its own `Rule` (a `Night` lamp only by night), counts toward the renderer's lamp limit and casts the traced lamp
+  shadows; lamps not shown again in a frame are gone, and nothing of them reaches the simulation. The meshes are real objects with
+  motion vectors, drawn as loose
   pieces where the object renderer is off. `ModFrame.PreviousSnapshot` and `Alpha` let a mod draw between ticks. `Draw(key, meshes, tint,
   carrier)` and `DrawBuilding(key, record, transform, turret, carrier)` draw them standing on a [carrier](#carriers): while it is in
   `HiddenCarriers` ([interior view and camera](#interior-view-and-camera)) they are not drawn nor picked, as a building's floor above the
-  viewed one, and still cast their shadows (as loose pieces they are left out). Cost: once a frame a carrier test per key.
+  viewed one, and still cast their shadows (as loose pieces they are left out). `DrawBuilding(key, record, transform, turret, carrier, site)` draws
+  it as the building site `site` the mod draws in the engine's place (a stowed one): its parts that turn by themselves turn as that site's,
+  by its machine's output and by the wind where it is drawn, a wind head in the drawn frame, and its lamps burn where it is drawn at the
+  power its machine gives them, under the night rule of a building's lights outdoors. Cost: once a frame a carrier test per key.
 - <a id="generated-sounds"></a>**Generated sounds:** `context.Streams.Play(stream, rate, at, volumeDb, reach)` plays an `ISampleStream`
   (mono, made on the audio thread) on a sound object of its own, heard to `reach` times the Sound range setting. `Move` and `Stop(fade)` act
   on it; `HeardDistanceSquared` measures from the ears. The main menu stops every stream (`ModStream.Alive` turns false).
@@ -1598,6 +1682,11 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   leaves a widget out, so a layout holding a pool of rows, frames or labels shows the ones placed. `bind.TextSize(text, font, textScale)`
   measures a line in a font resource (default the standard text's), in layout pixels. `bind.Line(new UiWindowLine(from, to, colour) { Width,
   Anchor })` draws a straight line over the layout's widgets and under the item slots, from the window's or `Anchor`'s corner.
+  A `TabControl` (skin `Kenshi_TabControl`) with `TabItem` pages works as in the game's windows: a click on a tab opens its page, a hidden page
+  has no tab, and a tab's caption is the page's `Caption` or the bound text `<control>@tab<i>`, cropped where it does not fit (shortened with
+  "..." with the control's property `Ellipsize` `true`). `bind.Tab(control)` is the open tab's index
+  among those shown and `bind.SelectTab(control, index)` opens one; every tab control opens on its first tab with the window. Lines and item
+  slots are not widgets of a page: a binding declares them for the open tab only.
   **Observed** (2026-12-07, macOS Metal, a scratch mod): placed and hidden pooled widgets and lines following a dragged window.
 - <a id="item-slots"></a>**Item slots:** in a window's `bind`, `bind.ItemSlot(new UiItemSlot(key, section, x, y) { Anchor, Cell, Tint, Frame,
   FrameWidth })` shows a [container section](#container-sections) as a slot, declared again at each binding (any number, changing with what
@@ -1638,12 +1727,17 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   it takes no text, in the character editor, and for the mouse's extra buttons in photo mode, as the game's own actions do; a numpad key bound
   to one is not the cinema camera's. On the Metal host F7, F8, F11, F12 and Print Screen are the view's own keys and never reach an action.
   A plain binding is one key or button, as the game's own bindings are in Meitou: the action fires whatever Shift, Ctrl or Alt is held, and the
-  press tells which in its context. A mod's action may also take chords (`KeyModifiers`): `Binding.Of(Key.P).With(KeyModifiers.Ctrl |
-  KeyModifiers.Shift)` as a default, or on the Controls page its key pressed with the modifiers held (a modifier alone waits; the game's rows
-  stay plain). A chord fires only with exactly its modifiers held; its key going down that way is the chord's before photo mode, the
-  interface's keys and the game's bindings (Ctrl+Shift+P is not photo mode's P, Ctrl+J not Rescue's J), and while that key stays down no plain
-  binding of it fires. A chord is not taken while a text field has the keys, over the title or in photo mode. It is saved as `Ctrl+Shift+P`
-  (modifiers in any order when read); the game's own actions take no chord (one in `bindings` is skipped as unknown). The host's own
+  press tells which in its context. An action may also take chords (`KeyModifiers`): a mod's as a default
+  (`Binding.Of(Key.P).With(KeyModifiers.Ctrl | KeyModifiers.Shift)`), and a mod row or a game key row (not Select or Command, the pointer
+  buttons) on the Controls page by its key pressed with the modifiers held (a modifier alone waits). A chord fires only with exactly its
+  modifiers held. A chord of an action read on the control tick (a mod's, and the game's camera, time, speed, floor, save, screenshot,
+  stats, highlight, Edit HUD and quit keys) takes its key going down that way before photo mode, the interface's keys and the other
+  bindings (Ctrl+Shift+P is not photo mode's P, Ctrl+J not Rescue's J), and while that key stays down no plain binding of it fires; in build
+  mode it yields to a build key's chord. A chord of an action the game handles on key-down (the windows, orders, squad selection, build
+  mode's keys, settings, debug menu, hide interface, photo mode, chat, players, rotate item) is matched there instead: a plain binding of
+  the key gives way to a chord another action of its key map holds, and fires with modifiers held when none does (Shift+1 still adds the
+  first member). A chord is not taken while a text field has the keys, over the title or in photo mode. It is saved as `Ctrl+Shift+P`
+  (modifiers in any order when read), in `bindings` for a game action. The host's own
   combinations never reach the bindings: Alt+Enter, Alt+F4, Shift+F9 and its Ctrl+F9 alias, Ctrl+C, Ctrl+V and Shift with F1, F2, F11 or
   F12 are left out as defaults with a log line and refused on the page; on the Metal host a chord of F7, F8, F11, F12 or Print Screen never fires. **Observed** (scratch
   program on `InputBindings`: laying, taking, resolving against photo mode's P, saving and reading back); the hosts' key path and the Controls
@@ -1945,8 +2039,10 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   `VisibleWhen`, `SubGroup`, `Tab` or `Look`); a declared key is set as its row sets it (a number clamped and snapped). It answers `true` or
   `false` and why; a second call (a hot reload) replaces the group, keeping the values. `get` of a declared key gives its value; of another, the
   kept value or `default`. Also `camera.worldToScreen(x, y, z)` (viewport pixels and whether the point is on screen; nil without a camera or
-  behind it) and `input.isKeyDown(name)` (a `Key` name such as `LeftShift`, read-only; false for another name or while a text box or the
-  console has the keyboard). None of them touches the simulation. Engine API, not in KenshiLua.
+  behind it) and `input.isKeyDown(name)` (a `Key` name such as `LeftShift`, held at the host's last frame, read-only; false for another name or
+  while a text box or the console has the keyboard). None of them touches the simulation. The scripts run in the world's tick
+  ([Lua in the tick](simulation.md#lua-in-the-tick)): the store keeps the values under a lock and copies changes into the config on the
+  interface's thread each frame and before the settings are saved. Engine API, not in KenshiLua.
 - **Feature rows:** `Header = true` on a `bool` or a list with a `SubGroup` makes it that sub-group's header row
   (`ModSettingsRows.AddModSubGroup`): its label, hint and control on the header's line and the sub-group's other settings folded under it,
   as a feature's switch on the game's own pages; no arrow while nothing under it is visible (a `VisibleWhen` on the others hides them while
@@ -2038,6 +2134,17 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   read `CarryModifiers` (it is made on first use), only from the mod's system outside the parallel phases. A new body starts without modifiers.
   The [modifier table](#registration-surface)'s carrying capacity (`ModifierTarget.Of(BodyNumber.Carry)`, `Scale` and `Add`) covers the same
   and more, for a race or race group too; both count. Engine API, not in the original.
+- **Speed caps:** `cold.SpeedCaps.Set(key, speed)` / `Remove(key)` (`SpeedCaps`, `src/Meitou.Simulation/Movement`) hold a character's walking
+  speed at most `speed` units per second under a key of the mod's own (`context.Id + ".pace"`); the lowest cap of all keys counts (`Lowest`).
+  It holds every walk out of combat after the game's own speed chain: a path walk (a move order's run under threat and its group speed
+  included) and a follower's last steps to its aim; a fight's steps are the combat system's and are not held. Engine API, not in the original.
+  It enters the state hash while any cap is set and is not saved: keep it in the mod's `IModSaveData` and set it again after a load (for
+  example in `IWorldReady`). Change it only from the mod's system outside the parallel phases. **Verified** by `SpeedCapsTests`.
+- **Job checks:** `world.Decisions.JobCheck(world, slot, k)` answers whether job `k` of a character's list would run now, as the job pass
+  asks it (the jobs switch, the repertoire, the list tests, the type's contributors in order and the desire filters): `Can` when it would start
+  or runs (`Running`), else `Why`. A Medic, Splint Rigging or Robotics job answers by its finder (a patient that needs this medic's kits), a
+  Find and rescue job by the rescue finder (a downed ally to carry to a free bed). It calls the contributors' `IJobSource.CanRun`, which must stay
+  a read; serial phases only. It starts nothing and records nothing. Engine API, not in the original. **Verified** by `FirstAidTests`.
 - **Modifiers:** `world.Modifiers` (`ModifierTable`, `src/Meitou.Simulation/Bodies`) holds keyed modifiers for every character of a race group
   (`ForRaceGroup(groupId)`, the RACE_GROUP's string id, not its name: the editor's race, with every RACE it lists, those a mod adds included; Human's
   is `42900-rebirth.mod`), of a race (`ForRace(raceId)`, the RACE string id: the editor's subrace), each reaching characters made later too, or for
@@ -2215,7 +2322,7 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
     `vendors refresh time` hours while a member lives: those goods are made from nothing, as an NPC trader's, and a restock replaces the stock,
     so goods the player sold to the shop are gone after it. Without a template the stock is the mod's: add items to `Squad.Shop.Stock`
     (`Inventory.Add`, items from `context.Population.Items.Create`) in a serial phase, one tick after the command.
-  - NPC shoppers do not buy there (they buy only from shop buildings' containers; the player's shop counters are that route).
+  - NPC shoppers do not buy there (they buy only from shop counters in town buildings; the player's shop counters are that route).
   - A second `on` for a squad that has a shop only notes the owner and gives back a purse that was ended; end the shop first to change the
     template. Off, a load without the owner mod running (with a notice) or the player removing the emptied squad ends the shop: its goods go to
     the members, and what does not fit onto the ground (nothing is lost); the purse stays.
@@ -2296,6 +2403,23 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   as player-owned with `meitou taken over` ([save](formats/save.md) "Taken over"), so a load keeps the owner and the contents. **Verified** by
   `BuildingTakeOverTests` (synthetic town, a house and a shop): the chest's contents and fixture owners kept, doors opened, the squad moved out
   with its shop off the building, and a save/read round trip of owner and contents.
+- **Damaging town buildings** (engine API, not in the original; serial phases): `world.Fixtures.DamageBuilding(world, building, amount, attacker)`
+  lowers a town building's condition (its key; 0 to 1 of whole, `Condition(building)`, 1 when none is kept) by `amount` for faction `attacker` (-1
+  none); at 0 it becomes a ruin. `SetRuined(world, building, destroyed)` ruins one at once (condition 0) or stands a ruin up whole (a level-file
+  ruin too), registered again with its doors, fixtures and item slots. The squads living in a ruin a mod makes move out as from a building the
+  player takes over (another house of their town for sale, never the ruin, else none), and a shop over its stock containers moves to their new
+  home's, else to a squad stock, keeping its fill count and restock time. A ruin goes as an override's does
+  ([buildings](game/buildings-production.md#ruined-by-residents): its doors, furniture and item slots with what they hold; drawn, pathed and lit
+  as a ruin). `CanRuin(world, building)` says which they take: a building of a registered town that is not the player's and has a ruin (a
+  `destroyed mesh`, or a wall gate); the calls return false, changing nothing, for any other, in a parallel phase, for a ruin (damage) or one
+  already in that state. A registered system implementing `ITownBuildingObserver` (`Meitou.Simulation.Locks`) hears `BuildingDamaged(World, in
+  TownBuildingDamage)` (condition now, amount lost, attacker) and `BuildingRuinChanged(World, in TownBuildingRuin)` for every town building that
+  becomes a ruin or stands again once the world is ready, an override's included (not a load's restored state), after the change; a throw disables
+  both for that world. Saved: the condition as `meitou condition` ([save](formats/save.md) "Building condition"), the ruin as `destroyed`, a
+  level-file ruin stood up with `meitou stood up`; a load keeps what a mod did under a town override too. A town override resetting the zone makes
+  its buildings whole again. The selected building's Condition bar shows the share.
+  **Verified** by `TownBuildingDamageTests` (synthetic town): refusals, damage to a ruin and back, the notices, the residents and their shop
+  moving out, and save/read round trips of the condition, a ruin and a stood-up level ruin.
 - **Placed-town lifecycle.** Register an `ITownLifecycleObserver` (`Meitou.Simulation.Population`) with `ModContext.AddSystem`.
   `TownLoaded(World, in TownSiteNotice)` sees a committed site, including a site with zero residents. `TownUnloading` sees the loaded site
   before captive or resident teardown. An unfinished or cancelled build produces neither callback. Read
@@ -2372,10 +2496,10 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   `PopulationRoaming` (the unloaded platoons' step and `HoldsDead`); the original's behaviour is under `regenerates` in
   [factions, squads and towns](game/factions-squads-towns.md).
 - **Platoon notices** (engine API, not in the original): a registered system implementing `IPlatoonObserver` (`Meitou.Simulation.Factions`)
-  receives `PlatoonChanged(World, in PlatoonNotice)` for each platoon `Added` (a town's pool, a campaign, a split or a mod made it, or a town
+  receives `PlatoonChanged(World, in PlatoonNotice)` for each platoon `Added` (a town's pool, a campaign, a split or a mod made it, a campaign drafted a homeless squad, or a town
   kept its squads on as stand-ins or loaded; not the platoons a save brings, though those whose characters are made at its first ticks are
   told `Loaded`), `Removed` (with `Gone`: `Despawned` by the engine, `LostFight` with `By` the winner's id, `NoMembers`, `Dropped` for a
-  save's stand-in a town replaced, `ByMod`, `Other`; the platoon object is no longer in `World.Platoons`, and a loaded platoon removed gets no
+  save's stand-in a town replaced, `ByMod`, `Other` (also a drafted homeless squad back in its sector as a squad of no platoon); the platoon object is no longer in `World.Platoons`, and a loaded platoon removed gets no
   `Unloaded` first), `Loaded`, `Unloaded`, and `Arrived` when a held platoon's stand-in reaches the goal its mod sent it to (for a followed
   character, the route goal, which may trail the character by up to 200; off screen only; told once per sending, saved with a named hold). The
   platoon is to read: change it through the population's API. They are
@@ -2755,7 +2879,7 @@ come back. Last, it runs the game without mods: if that differs too, the fault i
   Harmony update that rewords it needs the rule checked. A throwing `Prepare`, `TargetMethod` or transpiler is wrapped the same way but comes
   from the mod (a `TargetInvocationException` over the mod's fault) and keeps its own notice; so does a parameter of a changed type ("The
   boxed value cannot have the requested type").
-- The manifest's `apiVersion` must lie in `ModApi.MinimumVersion` (1) to `ModApi.Version` (8); otherwise the mod is refused at load with a
+- The manifest's `apiVersion` must lie in `ModApi.MinimumVersion` (1) to `ModApi.Version` (9); otherwise the mod is refused at load with a
   message. 2 added `version`, `dependencies`, `loadAfter`, `incompatible`, `gameVersion`, `ModContext.Dependency<T>` and
   `IModDependents`. 3 added the chooser surface ("Chooser goals and jobs", `World.GiveOrder`) and removed `CharacterCold.Engaged`,
   `AiMind.Engine` / `EngineGoals` and `HoldPlatoon`'s in-world hold, so a mod on that surface declares 3 and an older game refuses it at load.
@@ -2763,7 +2887,8 @@ come back. Last, it runs the game without mods: if that differs too, the fault i
   objects](#world-objects), [windows](#mod-windows) and [console commands](#console-commands). 5 added the [terrain
   patches](#terrain-patches). 6 added the [map patches](#map-patches). 7 added the native HUD's `ModContext.MeitouUi`
   ([meitou-ui-modding](meitou-ui-modding.md)). 8 added [container sections](#container-sections), [item slots](#item-slots) in mod windows, [item
-  picker categories](#item-picker-categories) and the production holds (`IProductionHold`).
+  picker categories](#item-picker-categories) and the production holds (`IProductionHold`). 9 added [networked commands](#networked-commands) and
+  [networked snapshot extras](#networked-snapshot-extras).
   An API 1 or 2 mod loads unchanged; one that uses a removed member gets the notice above. `gameVersion` ties a mod to the engine releases it was built against. The
   [data phase](#data-phase) (`IModDataPhase`) adds no manifest key; a mod using it names the releases that have it in `gameVersion`.
 - Harmony patches non-public members; compiling against them takes the [reference package](#reference-package)'s publicized set, or a

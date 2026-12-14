@@ -137,7 +137,8 @@ public sealed partial class LockSystem
 
         // The task itself ends on a broken door or one open or opening and reads no lock (FUN_140348c10); a planner NPC's plan is dropped once
         // its door is unlocked and the planner would open it (72) instead (see PlanDropped).
-        if (door is null || door.DoorBroken || door.Motion is DoorMotion.Open or DoorMotion.Opening || PlanDropped(world, door, c)
+        if (door is null || world.Offline.Frozen(door.Owner) || door.DoorBroken
+            || door.Motion is DoorMotion.Open or DoorMotion.Opening || PlanDropped(world, door, c)
                 || c.Medical is { Incapacitated: true } || (!c.BashOrdered && !c.BashErrand && next[s].Task != (byte)CharacterTask.Attack)
                         || world.Fixtures.DoorSpotOf(door) is not { } spot)
         {
@@ -321,7 +322,7 @@ public sealed partial class LockSystem
     /// </summary>
     static bool Damage(World world, Fixture door, float damage)
     {
-        if (door.Kind != FixtureKind.Door || door.DoorBroken) return false;
+        if (door.Kind != FixtureKind.Door || door.DoorBroken || world.Offline.Frozen(door.Owner)) return false;
 
         // the damage number at the door (FUN_14029d2b0); queued only while the host shows floaters
         world.Floaters?.Enqueue(Floater.BuildingHit(door.Position, (int)damage));
@@ -452,7 +453,7 @@ public sealed partial class LockSystem
     {
         var c = world.Characters.Cold(s)!;
         var at = world.Characters.Next[s].Position;
-        if (!order && SquadAutonomy.KeepsPlayerLocks(c) && world.Fixtures.OwnsBuilding(building, world.Player.Faction))
+        if (!order && SquadAutonomy.KeepsPlayerLocks(c) && world.Fixtures.OwnedByHuman(world, building))
             return DoorWayKind.None;
 
         if (world.Sight.BuildingOf(s) == building) return WayOut(world, c, building, at);
@@ -475,15 +476,17 @@ public sealed partial class LockSystem
     /// The way in (state 59's 52 and !54, <b>Verified</b>, row table and the planner's best-first order): 78 / 140 Unlocking door when the door is
     /// its own (list B <c>isObjectMine</c>, which 81's list B excludes); else 81 Bashing door when it may (<see cref="Bashes"/>; desire 1 or 1.1);
     /// else, where the restricted rows are offered (<see cref="Restricted"/>), 285 Cutting lock (desire 1.0) with a tool (122 <c>hasTools</c>) and
-    /// a working arm, else 76 Lockpicking (desire 0.1) when its skill condition holds (166, <see cref="Lockpicking.Allowed"/>); else none.
+    /// a working arm, else 76 Lockpicking (desire 0.1) when its skill condition holds (166, <see cref="Lockpicking.Allowed"/>); else none. None
+    /// either into a building of a human faction mutual war keeps the walker's from (<see cref="Factions.ClanShield"/>, <b>Engine</b>).
     /// </summary>
     DoorWayKind WayIn(World world, CharacterCold c, string building, Vector3 at, Fixture? door, bool order)
     {
         if (IsMine(world, c, building)) return DoorWayKind.Unlock;
+        if (Factions.ClanShield.Shields(world, c, world.Fixtures.OwnerOf(building), at)) return DoorWayKind.None;
         if (Bashes(world, c, building, at)) return DoorWayKind.Bash;
         if (!Restricted(c, order) || door is not { IsGate: false, Lock: { } l }) return DoorWayKind.None;
 
-        if (Lockpicking.BestTool(c) is not null && CanWorkLock(c)) return DoorWayKind.Cut;
+        if (Lockpicking.BestTool(c) is not null && Lockpicking.CanWork(c)) return DoorWayKind.Cut;
         return Picking.Allowed(c, l.Level) ? DoorWayKind.Pick : DoorWayKind.None;
     }
 
@@ -493,12 +496,6 @@ public sealed partial class LockSystem
     /// order runs).
     /// </summary>
     static bool Restricted(CharacterCold c, bool order) => !c.IsPlayer || order || c.Running is { Source: TaskSource.Order };
-
-    /// <summary>
-    /// Whether the character can work a lock with its hands: conscious, not carried or carrying, one arm working.
-    /// </summary>
-    static bool CanWorkLock(CharacterCold c) =>
-        c.Medical is not { Incapacitated: true } && c.CarriedBy.IsNone && c.Carrying.IsNone && c.Medical?.Aggregates().BothArmsDisabled != true;
 
     /// <summary>
     /// 81 / 287 Bashing door may serve (<b>Verified</b>, row table): the door is not its own (70) and its faction is no ally of the walker's (128),
@@ -654,7 +651,7 @@ public sealed partial class LockSystem
 
         if (!locked)
         {
-            FixtureRegistry.OpenDoor(door);
+            OpenBy(world, door, c.Faction);
             WalkOn(table, s, c);
         }
         else WorkOnTheWay(world, s, c, door, spot, way);
@@ -719,7 +716,7 @@ public sealed partial class LockSystem
         if (outcome is not (PickOutcome.Success or PickOutcome.Open)) return;
 
         world.EmitSound(SoundKind.Unlocked, s, world.Characters.Next[s].Position);
-        FixtureRegistry.OpenDoor(door);
+        OpenBy(world, door, c.Faction);
         WalkOn(world.Characters, s, c);
     }
 
@@ -733,7 +730,7 @@ public sealed partial class LockSystem
         if (!Picking.CutLock(world, s, door, world.TickSeconds, Crimes)) return;
 
         world.EmitSound(SoundKind.Unlocked, s, world.Characters.Next[s].Position);
-        FixtureRegistry.OpenDoor(door);
+        OpenBy(world, door, c.Faction);
         WalkOn(world.Characters, s, c);
     }
 

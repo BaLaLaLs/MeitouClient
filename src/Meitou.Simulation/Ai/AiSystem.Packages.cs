@@ -104,11 +104,10 @@ public sealed partial class AiSystem
         var at = Flat(p);
         var best = CampaignTown.None;
         float bestD = float.MaxValue, bestR = 0;
-        foreach (var site in data.Sites)
+        if (data.TownIndex.Nearest(at) is ( >= 0 and var nearest, var nearestD))
         {
-            if (site.Town.Type is TownType.NestMarker or TownType.Null) continue;
-            float d = Vector2.DistanceSquared(at, Flat(site.Position));
-            if (d < bestD) (best, bestD, bestR) = (CampaignTown.OfSite(site.Index), d, site.Town.Radius);
+            var site = data.Sites[nearest];
+            (best, bestD, bestR) = (CampaignTown.OfSite(site.Index), nearestD, site.Town.Radius);
         }
 
         foreach (var town in world.Buildings.Towns)
@@ -119,6 +118,23 @@ public sealed partial class AiSystem
 
         return bestD <= bestR * bestR ? best : CampaignTown.None;
     }
+
+    /// <summary>
+    /// A character's status town as its next status update would write it: <see cref="StatusTownAt"/> from where it stands now and the town it
+    /// holds (<see cref="CharacterCold.StatusTown"/>, a spotting pass old). The one way to read it with town data in hand (callers without town
+    /// data in hand use <see cref="Crime.CrimeSystem.StandingTown(World, int)"/>); never pass <c>Next[slot].Position</c> and <c>cold.StatusTown</c>
+    /// to <see cref="StatusTownAt"/> directly.
+    /// </summary>
+    internal static CampaignTown StatusTownNow(PopulationData data, World world, int slot, CharacterCold cold) =>
+        StatusTownAt(data, world, world.Characters.Next[slot].Position, cold.StatusTown);
+
+    /// <summary>
+    /// The status town a character holds (<see cref="CharacterCold.StatusTown"/>, written on the spotting pass) or, while it holds none (made or
+    /// loaded since the last pass), the one at <paramref name="at"/> (<see cref="StatusTownAt"/> with no current town). The one way to read the held
+    /// town with that fallback; never test <c>StatusTown.IsNone</c> and call <see cref="StatusTownAt"/> inline.
+    /// </summary>
+    internal static CampaignTown HeldStatusTown(PopulationData data, World world, CharacterCold cold, Vector3 at) =>
+        cold.StatusTown.IsNone ? StatusTownAt(data, world, at, CampaignTown.None) : cold.StatusTown;
 
     /// <summary>
     /// The character's status town (the original's status <c>+0x88</c>, written by <c>FUN_1405a51e0</c> before each status update,
@@ -132,8 +148,8 @@ public sealed partial class AiSystem
     internal static CampaignTown StatusTownAt(PopulationData data, World world, Vector3 p, CampaignTown current)
     {
         var at = Flat(p);
-        int player = world.Player.Faction >= 0 ? world.Player.Faction : data.PlayerFaction;
-        if (NearestSite(data, at, player) is { } own && Reaches(at, own, PlayerTownReach)) return own.Town;
+        int player = data.PlayerFactionOf(world);
+        if (NearestSite(data, at, player, world) is { } own && Reaches(at, own, PlayerTownReach)) return own.Town;
 
         float reach = current.IsNone ? EnterReach : StayReach;
         var regions = world.SystemOf<AiSystem>()?.GateRegions;
@@ -160,10 +176,14 @@ public sealed partial class AiSystem
     }
 
     /// <summary>
-    /// The nearest placed town but a nest marker (of <paramref name="faction"/> when it is 0 or more).
+    /// The nearest placed town but a nest marker (of <paramref name="faction"/> when it is 0 or more; with a <paramref name="world"/>, of any faction
+    /// a human plays as well, <see cref="PopulationData.IsPlayerFaction"/>).
     /// </summary>
-    static PlacedTown? NearestSite(PopulationData data, Vector2 at, int faction)
+    static PlacedTown? NearestSite(PopulationData data, Vector2 at, int faction, World? world = null)
     {
+        // A human side's search looks only at the towns it owns (the same towns in the same order as the full scan below).
+        if (world is not null && faction >= 0) return NearestOf(data, at, data.PlacedSitesOwnedBy(world, faction));
+
         PlacedTown? best = null;
         float bestD = float.MaxValue;
         var sites = data.Sites;
@@ -171,14 +191,46 @@ public sealed partial class AiSystem
         {
             var site = sites[i];
             if (site.Town.Type is TownType.NestMarker or TownType.Null) continue;
-            if (faction >= 0 && (site.Index >= data.SiteFactions.Count || data.SiteFactions[site.Index] != faction)) continue;
+            if (faction >= 0 && !OwnedBy(data, world, data.FactionOfSite(site.Index), faction)) continue;
 
-            float d = Vector2.DistanceSquared(at, Flat(site.Position));
-            if (d < bestD) (best, bestD) = (new PlacedTown(CampaignTown.OfSite(site.Index), Flat(site.Position), site.Town.Radius), d);
+            Nearer(site, at, ref best, ref bestD);
         }
 
         return best;
     }
+
+    /// <summary>
+    /// The nearest town but a nest marker among the <see cref="PopulationData.Sites"/> at <paramref name="positions"/> (ascending; the first of
+    /// two equally near wins).
+    /// </summary>
+    static PlacedTown? NearestOf(PopulationData data, Vector2 at, int[] positions)
+    {
+        PlacedTown? best = null;
+        float bestD = float.MaxValue;
+        foreach (int i in positions)
+        {
+            var site = data.Sites[i];
+            if (site.Town.Type is TownType.NestMarker or TownType.Null) continue;
+
+            Nearer(site, at, ref best, ref bestD);
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// Takes <paramref name="site"/> as the nearest to <paramref name="at"/> when it is strictly nearer than <paramref name="best"/>.
+    /// </summary>
+    static void Nearer(TownSite site, Vector2 at, ref PlacedTown? best, ref float bestD)
+    {
+        float d = Vector2.DistanceSquared(at, Flat(site.Position));
+        if (d < bestD) (best, bestD) = (new PlacedTown(CampaignTown.OfSite(site.Index), Flat(site.Position), site.Town.Radius), d);
+    }
+
+    /// <summary>
+    /// Whether a town's <paramref name="owner"/> is <paramref name="faction"/>, or (with a <paramref name="world"/>) a faction a human plays.
+    /// </summary>
+    static bool OwnedBy(PopulationData data, World? world, int owner, int faction) => data.OwnedBy(world, owner, faction);
 
     /// <summary>
     /// The nest standing nearest <paramref name="at"/> (<see cref="PopulationSystem.PlacedNests"/>); null when none stands, or without a
@@ -302,7 +354,7 @@ public sealed partial class AiSystem
         if (InTownStep(world, squad, board.InTown, board.InTownSince) is not { } now) return;
 
         (board.InTown, board.InTownSince) = now;
-        if (now.Town.Site >= 0 && !_townPlaces.Has(now.Town.Site)) _townPlaces.Refresh(world, this);
+        if (now.Town.Site >= 0 && !_townPlaces.Has(now.Town.Site)) FindPlacesOf(world, now.Town.Site);
     }
 
     /// <summary>
@@ -342,7 +394,7 @@ public sealed partial class AiSystem
         var lead = world.SystemOf<PopulationSystem>()?.EffectiveLeader(world, squad) ?? squad.Leader;
         if (!table.TryResolveNext(lead, out int s) || table.Cold(s) is not { } leader || CharacterFacts.Down(leader)) return CampaignTown.None;
 
-        return StatusTownAt(data, world, table.Next[s].Position, leader.StatusTown);
+        return StatusTownNow(data, world, s, leader);
     }
 
     #endregion
@@ -464,7 +516,7 @@ public sealed partial class AiSystem
         var lead = world.SystemOf<PopulationSystem>()?.EffectiveLeader(world, squad) ?? squad.Leader;
         if (!table.TryResolveNext(lead, out int s) || table.Cold(s) is not { } leader) return false;
 
-        var town = StatusTownAt(data, world, table.Next[s].Position, leader.StatusTown);
+        var town = StatusTownNow(data, world, s, leader);
         return town.IsNone || world.GameHours - board.InTownSince > PatrolTownHours;
     }
 
@@ -606,10 +658,12 @@ public sealed partial class AiSystem
     }
 
     /// <summary>
-    /// Whether a character belongs to <paramref name="faction"/>: its own faction, or a player character when the faction is the player's.
+    /// Whether a character belongs to <paramref name="faction"/>: its own faction, or a player character of no human faction (a stray)
+    /// when the faction is the player's.
     /// </summary>
     bool OfFaction(World world, CharacterCold c, int faction) =>
-        c.Faction == faction || c.IsPlayer && faction == (world.Player.Faction >= 0 ? world.Player.Faction : data.PlayerFaction);
+        c.Faction == faction
+        || c.IsPlayer && world.Players.Of(c.Faction) is null && faction == data.PlayerFactionOf(world);
 
     /// <summary>
     /// Whether a passing-by assault may start (vtable +0x60, <c>FUN_140290450</c>): attacks not set to Never; not spent; its leader in a town of the
@@ -967,24 +1021,36 @@ public sealed partial class AiSystem
 
     /// <summary>
     /// The occupation gives way (vtable +0x38, <c>FUN_140296150</c>): "{1} squad has been removed from {2}" (its faction, the town) while the
-    /// town stands.
+    /// town stands, posted to the town's owner (every player when it is an NPC town).
     /// </summary>
     void OccupyEnded(World world, Squad squad, Blackboard board)
     {
-        if (OccupiedTownName(world, board.Destination) is not { } town) return;
+        if (OccupiedTown(world, board.Destination) is not { } town) return;
 
-        string faction = squad.Faction >= 0 && squad.Faction < data.Factions.Count ? World.ShownName(data.Factions[squad.Faction]) : "";
-        world.Post(Loc.Tr("{1} squad has been removed from {2}", faction, town));
+        string faction = squad.Faction >= 0 && squad.Faction < data.Factions.Count ? World.ShownName(data.FactionRecord(squad.Faction)) : "";
+        string message = Loc.Tr("{1} squad has been removed from {2}", faction, town.Name);
+        if (board.Destination.PlayerTown > 0)
+        {
+            if (world.Players.Of(town.Owner) is { } played) world.Post(played, message);
+            else if (!world.Player.Exists && world.Players.Factions.Count == 1) world.Post(message);
+            return;
+        }
+
+        world.PostAbout(town.Owner, message);
     }
 
     /// <summary>
-    /// The shown name of the occupied town while it stands: a placed town's, an outpost's; null for none or an outpost that is gone.
+    /// The shown name and owning faction of the occupied town while it stands: a placed town's, an outpost's; null for none or an outpost that is
+    /// gone.
     /// </summary>
-    string? OccupiedTownName(World world, CampaignTown town)
+    (string Name, int Owner)? OccupiedTown(World world, CampaignTown town)
     {
-        if (town.Site >= 0) return town.Site < data.Sites.Count ? data.Sites[town.Site].Town.ShownName() : null;
+        if (town.Site >= 0)
+            return town.Site < data.Sites.Count ? (data.Sites[town.Site].Town.ShownName(), data.FactionOfSite(town.Site)) : null;
 
-        return town.PlayerTown > 0 && world.Buildings.FindTown(town.PlayerTown) is { } outpost ? world.ShownName(outpost) : null;
+        return town.PlayerTown > 0 && world.Buildings.FindTown(town.PlayerTown) is { } outpost
+            ? (world.ShownName(outpost), outpost.Owner)
+            : null;
     }
 
     /// <summary>

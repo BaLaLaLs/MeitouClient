@@ -132,8 +132,8 @@ finished refine, a mismatched load, and `UnloadImpostor`/teardown (after the `Ne
 4.2 GB to 85 MB); 4 alternating pairs (both orders): allocated 4.9-5.0 to 4.0-4.1 GB, peak working set 5.4-6.4 to 4.9-5.8 GB (set while loading),
 0 MB native held at the end, gen2 counts 3-4 vs 3, p99 unchanged. Cancel on window close. Helpers/services dispose/join with their owning scene/session.
 After warm-up, loading panels ease off the left/right edges over 0.7s while the loading image fades to the live scene and UI (Faithful: hidden at once, as the original).
-Input remains blocked through this reveal. A new game ends warm-up as soon as the squad's characters are drawable, skips the sky arrival and opens the
-character editor first (`CharacterEditorHost`); once it closes, the loading screen returns and the world warms up as above. Sky loads dismiss only panels that were shown, keeping the sky flight visible.
+Input remains blocked through this reveal. A new game ends warm-up as soon as the characters the editor's scene draws are drawable (the shown one, and in the editor bar
+the seated others; `CharacterFeed.EditorDraws`), skips the sky arrival and opens the character editor first (`CharacterEditorHost`); once it closes, the loading screen returns and the world warms up as above. Sky loads dismiss only panels that were shown, keeping the sky flight visible.
 
 Meitou UI mode presents title controls over a live view of the real world; Faithful retains
 the original title image and loading screen. Advanced settings persist two independent scene-transition
@@ -162,7 +162,7 @@ loading; warm-up renders the destination before descent. Errors drop the flight 
 `TitleComposition` shows the real world at a fixed spot near Okran's Shield (Okran's Pride),
 given as a viewer camera code (`TitleComposition.Spot`, the game's 45° lens), just after sunrise (`Sunrise + 0.75` h,
 the sun peeking over the hill right of the valley; clear weather, cloud coverage 0.38). The host's renderers stream round that camera as
-round any other; booting to the title starts the world there. Everything below is presentation only, set
+round any other; booting to the title starts the world there. Settings > Interface > Main menu scene, Where you left off (off by default; `UserConfig.MainMenuSceneFromSave`), replaces that spot at boot with one of the views in `TitleSpots`: the nearest within 10000 units to where the player's squad stood in the save Continue loads (of the player faction's live platoons in `quick.save`, the one nearest the CAMERA pivot, else the first in the squad order), else the nearest of the save's region (CAMERA `area`), else Okran's Pride; the wanderer, ridge and road fight are staged in it the same way. Everything below is presentation only, set
 while the title draws or shows and cleared when it closes; simulation and saves never see it:
 - `SkyClock.SunTurn` turns the sun path about the vertical (height unchanged) to ~26° right of the heading;
   stars use the unturned path so their orientation stays continuous into the loading sky.
@@ -210,7 +210,7 @@ The title menu is the [Meitou UI kit](meitou-ui.md)'s main menu (`MeitouTitleMen
 1600×900 sizes scaled with the height, over the kit's vignette. The card (paper, edge, rounded corners, drop shadow), the plates (Button1Skin
 9-slice at 70%, pushed skin at 85% under the mouse) and the key chip are baked on the CPU from crops of `Kenshi_UI.png` and uploaded as
 the atlas is (UNORM, so they draw in its colours); icons are atlas rectangles. The card shows the newest save's name, day, place,
-squad (when it differs from the name), money and members (play time is not read from saves yet) and is Enter's default. The original buttons stay as invisible hit targets at the
+squad (when it differs from the name), money and members (not the play time a Meitou save records; the load window shows it) and is Enter's default. The original buttons stay as invisible hit targets at the
 same bounds, so input is the faithful screen's. Lettering is Exo 2 from the painter's 16 px atlas (ASCII and Latin-1 up to U+00B7),
 or a 48 px bake past 1.25x, so it stays sharp.
 The Meitou wordmark, top right, is `assets/branding/kenshi-logo.png` (Lo-Fi's logo, embedded; see THIRD_PARTY_NOTICES),

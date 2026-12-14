@@ -71,6 +71,12 @@ internal static class MeitouPanelHelpers
     }
 
     /// <summary>
+    /// Whether <paramref name="c"/> is wholly outside its clip (a row scrolled out of its view): the arranger's clip is then empty, which means
+    /// nothing shows, not "unclipped".
+    /// </summary>
+    public static bool ClippedAway(UiControl c) => c.Clip is { } clip && (clip.Width <= 0f || clip.Height <= 0f);
+
+    /// <summary>
     /// Draws a weathered dark iron-umber recessed well (warmer and more legible than flat pitch black).
     /// </summary>
     public static void DrawWarmWell(KitCanvas canvas, UiRect r, float radius = 4f)
@@ -101,6 +107,23 @@ internal static class MeitouPanelHelpers
             return tokens.GreyedBright;
 
         return MyGuiColours.Parse(colour, tokens.Main);
+    }
+
+    /// <summary>
+    /// Draws a HUD line's text across <paramref name="width"/> from <paramref name="x"/>: the label on the left, fitted to what the value leaves,
+    /// and the value on the right, fitted to 65 % of the width.
+    /// </summary>
+    public static void DrawLabelValue(KitCanvas canvas, string label, string value, Vector4 labelCol, Vector4 valueCol, float x, float width, float ty,
+        float px, float s)
+    {
+        float valW = value.Length > 0 ? canvas.Renderer.MeasureText(value, px) : 0f;
+        float maxLblW = valW > 0f ? MathF.Max(10f, width - valW - 8f * s) : width;
+        if (label.Length > 0) canvas.Renderer.DrawText(canvas.Renderer.FitText(label, maxLblW, px), x, ty, px, labelCol);
+        if (value.Length == 0) return;
+
+        string fittedVal = canvas.Renderer.FitText(value, width * 0.65f, px);
+        float drawW = canvas.Renderer.MeasureText(fittedVal, px);
+        canvas.Renderer.DrawText(fittedVal, x + width - drawW, ty, px, valueCol);
     }
 
     /// <summary>
@@ -177,20 +200,7 @@ internal static class MeitouPanelHelpers
                 }
                 else
                 {
-                    float valW = cleanValue.Length > 0 ? canvas.Renderer.MeasureText(cleanValue, px) : 0f;
-                    float maxLblW = valW > 0f ? MathF.Max(10f, innerR.Width - valW - 8f * s) : innerR.Width;
-                    if (cleanLabel.Length > 0)
-                    {
-                        string fitted = canvas.Renderer.FitText(cleanLabel, maxLblW, px);
-                        canvas.Renderer.DrawText(fitted, innerR.X, ty, px, labelCol);
-                    }
-
-                    if (cleanValue.Length > 0)
-                    {
-                        string fittedVal = canvas.Renderer.FitText(cleanValue, innerR.Width * 0.65f, px);
-                        float drawW = canvas.Renderer.MeasureText(fittedVal, px);
-                        canvas.Renderer.DrawText(fittedVal, innerR.X + innerR.Width - drawW, ty, px, valueCol);
-                    }
+                    DrawLabelValue(canvas, cleanLabel, cleanValue, labelCol, valueCol, innerR.X, innerR.Width, ty, px, s);
                 }
 
                 var rowR = new UiRect(innerR.X, y, innerR.Width, step);
@@ -240,6 +250,28 @@ internal static class MeitouPanelHelpers
     }
 
     /// <summary>
+    /// Draws an item icon for <paramref name="itemRecord"/> inside a recessed slot <paramref name="box"/> using the shared icon pipeline (Vulkan
+    /// and Metal); returns <see langword="true"/> when the texture was ready and drawn.
+    /// </summary>
+    public static bool TryDrawItemIcon(KitCanvas canvas, PlayerInterface player, string itemRecord, UiRect box, float radius = 2f)
+    {
+        if (string.IsNullOrEmpty(itemRecord) || player.UiTextures is not { } textures) return false;
+
+        canvas.Well(box, radius);
+        if (player.ItemCells.ItemIcons?.Choose(itemRecord, "") is not { } choice) return false;
+
+        string? file = choice.Source == ItemIconSource.File ? choice.File : null;
+        string? rendered = choice.Source == ItemIconSource.Render ? UiPainter.RenderedIconTexture(itemRecord, "", choice.Colour) : null;
+        if (textures.TryGetIconSampled(file, rendered) is not { } tex) return false;
+
+        float inset = MathF.Min(2f, box.Width * 0.1f);
+        var inner = new UiRect(box.X + inset, box.Y + inset, MathF.Max(1f, box.Width - inset * 2f), MathF.Max(1f, box.Height - inset * 2f));
+        var fit = FitAspect(inner, tex.Width, tex.Height);
+        canvas.Renderer.Texture(tex.Sampled, fit, new Vector4(0f, 0f, 1f, 1f), Vector4.One, radius: radius, flipV: tex.FlipV);
+        return true;
+    }
+
+    /// <summary>
     /// Fits a texture of size <paramref name="texW"/> x <paramref name="texH"/> proportionally centered inside <paramref name="box"/>.
     /// </summary>
     public static UiRect FitAspect(UiRect box, int texW, int texH)
@@ -250,6 +282,20 @@ internal static class MeitouPanelHelpers
         float w = texW * scale;
         float h = texH * scale;
         return new UiRect(box.X + (box.Width - w) * 0.5f, box.Y + (box.Height - h) * 0.5f, w, h);
+    }
+
+    /// <summary>
+    /// How many of a list a search matched, at the left of <paramref name="r"/> and vertically centred: brass, or red for none.
+    /// </summary>
+    public static void DrawMatchCount(KitCanvas canvas, UiRect r, int count, float s)
+    {
+        string text = count == 0
+            ? Loc.Tr("No matches")
+            : count == 1 ? Loc.Tr("1 match") : Loc.Tr("{1,num} matches", count);
+        float px = 11.5f * s;
+        float y = r.Y + (r.Height - canvas.Renderer.LineHeight(px)) * 0.5f;
+        var ink = count > 0 ? canvas.Tokens.BrassLight : canvas.Tokens.BadBright;
+        canvas.Renderer.DrawText(canvas.Renderer.FitText(text, r.Width, px), r.X, y, px, ink);
     }
 
     /// <summary>
@@ -365,6 +411,31 @@ internal static class MeitouPanelHelpers
 
         canvas.Renderer.PopClip();
         return query;
+    }
+
+    /// <summary>
+    /// Draws a compact non-blocking Meitou rust-plate tooltip pill offset cleanly below-right of <paramref name="pointer"/>, clamped inside
+    /// <paramref name="bounds"/> (flipping left or above near the edges).
+    /// </summary>
+    public static void DrawCursorHintPill(KitCanvas canvas, string text, Vector2 pointer, UiRect bounds, float s, bool highlight = false)
+    {
+        var t = canvas.Tokens;
+        float px = 10.5f * s;
+        float pw = canvas.Renderer.MeasureText(text, px) + 18f * s;
+        float ph = 22f * s;
+        float margin = 10f * s;
+        float x = pointer.X + 18f * s;
+        if (x + pw > bounds.X + bounds.Width - margin) x = pointer.X - pw - 14f * s;
+        x = Math.Clamp(x, bounds.X + margin, MathF.Max(bounds.X + margin, bounds.X + bounds.Width - pw - margin));
+        float y = pointer.Y + 20f * s;
+        if (y + ph > bounds.Y + bounds.Height - margin) y = pointer.Y - ph - 12f * s;
+        y = Math.Clamp(y, bounds.Y + margin, MathF.Max(bounds.Y + margin, bounds.Y + bounds.Height - ph - margin));
+        var pillR = new UiRect(MathF.Round(x), MathF.Round(y), MathF.Round(pw), MathF.Round(ph));
+
+        canvas.Plate(pillR, 5f, dropShadow: true);
+        var rim = highlight ? t.BrassLight with { W = 0.72f } : t.PlateRim with { W = 0.50f };
+        canvas.Renderer.Rect(pillR, Vector4.Zero, 5f * s, rim, 1f * s);
+        canvas.DrawCenteredText(text, pillR, px, highlight ? t.PaperLight : t.Main);
     }
 
     /// <summary>

@@ -38,6 +38,24 @@ public sealed partial class MedicalState
     }
 
     /// <summary>
+    /// The game's F10 debug resuscitate (Meitou only, not the original's): brings a dead character back to life, restores its head if decapitated,
+    /// heals every part and blood as <see cref="Heal"/> does (stumps and prosthetics stay), and refills hunger so a starved body stays alive. Returns
+    /// false when the character was not dead.
+    /// </summary>
+    public bool Resuscitate(in MedicalContext ctx)
+    {
+        if (!Dead) return false;
+
+        Dead = false;
+        DeathUnreported = false;
+        Decapitated = false;
+        Cause = DeathCause.None;
+        Heal(ctx);
+        Hunger = MaxHunger;
+        return true;
+    }
+
+    /// <summary>
     /// The F10 debug full heal's limbs (Meitou only): every stump and crushed limb is the original again; a fitted prosthetic stays. True when one
     /// changed.
     /// </summary>
@@ -192,8 +210,7 @@ public sealed partial class MedicalState
         // object and an original or crushed limb; the tick (a wound worsening) needs Frequent and an original limb. A prosthetic is never cut off
         // (FUN_14064edc0 returns for a replaced slot).
         var setting = ctx.Options.Dismemberment;
-        bool blowSevers = setting >= Dismemberment.Rare && ctx.HasStats && HasStatsObject
-            && (p.Limb is LimbState.Original or LimbState.Crushed) && p.Template.Severance;
+        bool blowSevers = BlowSevers(p, setting, ctx.HasStats);
         if (p.IsVital)
         {
             Die(DeathCause.VitalPart, events);
@@ -206,6 +223,14 @@ public sealed partial class MedicalState
         bool severs = inHitPath ? blowSevers : setting >= Dismemberment.Frequent && p.Limb == LimbState.Original && p.Template.Severance;
         if (severs) Sever(index, cause, ctx, events);
     }
+
+    /// <summary>
+    /// Whether a blow cuts <paramref name="p"/> off once it is destroyed (<c>FUN_14064f300</c>, <b>Verified</b>; <see cref="CheckPart"/>): the
+    /// Dismemberment setting at Rare or more, a stats object and an original or crushed limb whose template has <c>severance</c>. The tick's rule is
+    /// narrower (Frequent, an original limb).
+    /// </summary>
+    public bool BlowSevers(HealthPart p, Dismemberment setting, bool hasStats) =>
+        setting >= Dismemberment.Rare && hasStats && HasStatsObject && (p.Limb is LimbState.Original or LimbState.Crushed) && p.Template.Severance;
 
     /// <summary>
     /// The head was cut off by the blow that killed the character (Meitou, <see cref="BodyOptions.Decapitation"/>); saved as <c>meitou
@@ -245,6 +270,19 @@ public sealed partial class MedicalState
         Blood -= 5 + 25 * NextRoll(ctx);
         _wounds.Add(ctx.Constants.BleedRate * 200);
         events?.Add(new MedicalEvent(MedicalEventKind.PartSevered, part) { Conscious = !Incapacitated });
+    }
+
+    /// <summary>
+    /// Cuts limb <paramref name="part"/> off directly (debug menu's Remove limb): severs it, drops its flesh to the freshly severed stump level
+    /// (-M), and runs <see cref="LegCollapse"/> when a leg is lost while standing.
+    /// </summary>
+    internal void SeverLimb(int part, in MedicalContext ctx, List<MedicalEvent>? events = null)
+    {
+        Sever(part, LimbCause.Other, ctx, events);
+        var p = Parts[part];
+        p.Flesh = MathF.Min(p.Flesh, -p.MaxHp);
+        p.WasDown = true;
+        LegCollapse(events);
     }
 
     /// <summary>
@@ -488,12 +526,12 @@ public sealed partial class MedicalState
             Die(DeathCause.BloodLoss, events);
             return;
         }
-        if (Blood < 0 && !BloodKo)
+        if (Blood < BloodKoBelow && !BloodKo)
         {
             BloodKo = true;
             StartKo(ctx, events);
         }
-        else if (BloodKo && Blood < -25 && !Unconscious) StartKo(ctx, events);
+        else if (Blood < BloodKoBelow && !Unconscious) StartKo(ctx, events);
     }
 
     #endregion

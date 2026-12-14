@@ -63,11 +63,6 @@ sealed class PointerView(PlayerInterface player)
     public const float OutlineReach = 2000;
 
     /// <summary>
-    /// How far from the camera's focus the held Highlight key outlines characters (<see cref="HighlightTargets"/>).
-    /// </summary>
-    public const float HighlightRadius = 500;
-
-    /// <summary>
     /// The hover outline of a character or building no order applies to.
     /// </summary>
     internal static readonly Vector4 WhiteOutline = new(0.95f, 0.93f, 0.85f, 0.85f);
@@ -120,10 +115,18 @@ sealed class PointerView(PlayerInterface player)
     /// <summary>
     /// The building under the cursor within <see cref="OutlineReach"/> along the ray (no character there, as a left click picks it) for the building
     /// outline: its placement key, floor and the colour of what a right click on it would do, as <see cref="HoverTarget"/>'s; null over the interface
-    /// or none.
+    /// or none, or one hovering does not outline (<see cref="BuildingSelection.HoverOutlines"/>: a town's wall, gate or plain building).
     /// </summary>
-    public (string Key, float Floor, Vector4 Colour)? HoverBuilding =>
-        Point() is { Building: { } b } p && b.T <= OutlineReach ? (b.Building.Instance, b.Building.Position.Y, PointerColour(p.Name)) : null;
+    public (string Key, float Floor, Vector4 Colour)? HoverBuilding
+    {
+        get
+        {
+            if (Point() is not { Building: { } b } p || b.T > OutlineReach) return null;
+
+            var colour = PointerColour(p.Name);
+            return player.BuildingSelection.HoverOutlines(b.Building, colour) ? (b.Building.Instance, b.Building.Position.Y, colour) : null;
+        }
+    }
 
     /// <summary>
     /// The outline colour for the order a pointer shows: attack red, treat green, talk gold, carry or loot blue, else white.
@@ -138,13 +141,16 @@ sealed class PointerView(PlayerInterface player)
     };
 
     /// <summary>
-    /// The pointer, its character and building: the map's hand while it pans, the arrow over the interface and the windows, the build pointer, else
-    /// the last pick while it holds, or a new one (a standing hostile shows attk with nobody selected).
+    /// The pointer, its character and building: the map's hand while it pans, the green arrow while placing a map pin, the arrow over the interface
+    /// and the windows, the build pointer, else the last pick while it holds, or a new one (a standing hostile shows attk with nobody selected).
     /// </summary>
     (long Tick, Vector2 Mouse, bool Ctrl, bool Alt, string Name, CharacterId? Target,
         (BuildingSelection.SelectedBuilding Building, float T)? Building) Point()
     {
         if (player.WorldMap.MapDrag is not null) return (-1, player.Mouse, player.CtrlHeld, player.AltHeld, "hand", null, null);   // the map's pan
+        if (player.WorldMap.PlacingPinCursor && !player.ContextMenuWindow.ContextMenuOpen && !player.ModalOpen
+            && !player.SettingsOpen && !player.TitleOpen)
+            return (-1, player.Mouse, player.CtrlHeld, player.AltHeld, "green", null, null);
         if (player.UiVisible && PointerOverUi || player.UiCapturesPointer || player.ContextMenuWindow.ContextMenuOpen || player.ModalOpen
             || player.Dragging || player.SettingsOpen || player.TitleOpen)
             return (-1, player.Mouse, player.CtrlHeld, player.AltHeld, "arrow", null, null);
@@ -173,7 +179,7 @@ sealed class PointerView(PlayerInterface player)
         (string Name, CharacterId? Target) chosen = ChoosePointer();
         chosen.Target ??= player.Picking.PickWhere(player.Mouse, _ => true);
 
-        player.Session.World.Player.Pointed = chosen.Target ?? CharacterId.None;
+        player.Session.Pointed = chosen.Target ?? CharacterId.None;
         _pointerView = player.ViewProjection;
         _pointerStamp = Stopwatch.GetTimestamp();
         var hovered = chosen.Target is null ? player.BuildingSelection.PickBuildingAt(player.Mouse) : null;
@@ -272,7 +278,7 @@ sealed class PointerView(PlayerInterface player)
     /// <summary>
     /// Another faction's hostile character on its feet (not downed, dead or carried): a target of Attack All.
     /// </summary>
-    internal bool StandingHostile(CharacterSnapshot c) => !c.IsPlayer && c.Conscious && c.HostileToPlayer;
+    internal bool StandingHostile(CharacterSnapshot c) => !player.IsViewers(c) && c.Conscious && c.HostileToPlayer;
 
     #endregion
 
@@ -368,6 +374,44 @@ sealed class PointerView(PlayerInterface player)
     float? BuildingLockChance(Vector3 at, int level) => player.FixLockpickLabel
         ? player.ContextMenuWindow.ShownLockChance(at, level, building: true)
         : player.ContextMenuWindow.LockChance(at, level);
+
+    #endregion
+
+    #region Refill label
+
+    /// <summary>
+    /// How far left of the mouse the refill label ends, in pixels at 1080: clear of the chance label, which is centred over the mouse.
+    /// </summary>
+    const float PointerRefillGap = 40;
+
+    /// <summary>
+    /// The label beside the pointer over a container the server's loot respawn fills again (<see cref="ContainerSpot.RefillDue"/>; Meitou,
+    /// docs/simulation.md "Loot respawn"): the time left, and that what lies in it is cleared then.
+    /// </summary>
+    internal void AddPointerRefill(List<UiControl> controls)
+    {
+        if (!player.CanMeasureUiText || PointedRefillHours() is not { } hours) return;
+
+        var lines = new List<TooltipLine>
+        {
+            new(Loc.Tr("Refills in:"), FactionWindow.TotalTime(hours)),
+            new(Loc.Tr("Items left inside are removed."), Paragraph: true),
+        };
+        var corner = new Vector2(player.Mouse.X - PointerRefillGap * player.UiScale, player.Mouse.Y);
+        player.TooltipRuntime.PlaceTooltip(controls, lines, TooltipKind.Floating, null, "pointer-refill", corner);
+    }
+
+    /// <summary>
+    /// The game hours until the container under a container pointer is filled again (never below 0: a due refill waits while a player is at the
+    /// building); null over anything else, or when no refill is coming.
+    /// </summary>
+    double? PointedRefillHours()
+    {
+        if (Point().Name is not ("scavenge" or "lockpick" or "use")) return null;
+        if (player.Furniture.PickContainer(player.Mouse) is not { RefillDue: > 0 } container) return null;
+
+        return Math.Max(0, container.RefillDue - player.Session.CurrentSnapshot.Clock.GameHours);
+    }
 
     #endregion
 

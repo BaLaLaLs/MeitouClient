@@ -46,6 +46,12 @@ internal sealed class OverviewSquadsTab
     /// </summary>
     readonly HashSet<int> _collapsedSquads = [];
 
+    /// <summary>
+    /// The height of a row of a card's control strip (the owner's ticks of who may control the squad), its caption's width and the width of each
+    /// player's tick and name, unscaled.
+    /// </summary>
+    const float ControlStripH = 26f, ControlCaptionW = 70f, ControlSlotW = 140f;
+
     #endregion
 
     #region Entry Point
@@ -151,7 +157,7 @@ internal sealed class OverviewSquadsTab
 
         var addR = new UiRect(badgeR.X - gap - addW, r.Y, addW, r.Height);
         if (canvas.ForgedButton(KitMotion.Id(0x7500u), addR, Loc.Tr("ADD SQUAD"), fontSize: 12f))
-            player.Say(new NewSquadCommand(player.Session.Camera.Current.Target) { Tick = player.Session.World.Tick });
+            player.Say(new NewSquadCommand(player.Session.Camera.Current.Target) { Tick = player.Session.CommandTick });
 
         float rightLimit = addR.X - gap;
         if (squads.Count > 1)
@@ -184,15 +190,7 @@ internal sealed class OverviewSquadsTab
             float countX = searchR.X + searchR.Width + 10f * s;
             float countW = MathF.Max(0f, rightLimit - countX);
             if (countW > 30f * s)
-            {
-                string matchText = matchCount == 0
-                    ? Loc.Tr("No matches")
-                    : matchCount == 1 ? Loc.Tr("1 match") : Loc.Tr("{1,num} matches", matchCount);
-                float px = 11.5f * s;
-                float ty = r.Y + (r.Height - canvas.Renderer.LineHeight(px)) * 0.5f;
-                var col = matchCount > 0 ? canvas.Tokens.BrassLight : canvas.Tokens.BadBright;
-                canvas.Renderer.DrawText(canvas.Renderer.FitText(matchText, countW, px), countX, ty, px, col);
-            }
+                MeitouPanelHelpers.DrawMatchCount(canvas, new UiRect(countX, r.Y, countW, r.Height), matchCount, s);
         }
     }
 
@@ -246,6 +244,7 @@ internal sealed class OverviewSquadsTab
         // Build filtered squad entries and measure dynamic card heights.
         var visible = new List<(SquadView Squad, int Index, List<CharacterId> Members, bool Collapsed, float Height)>(squads.Count);
         float totalH = 0f;
+        int controlled = ClanSection.ControlMembers(player.Session.CurrentSnapshot).Count;
         bool searching = query.Length > 0;
         for (int i = 0; i < squads.Count; i++)
         {
@@ -263,6 +262,7 @@ internal sealed class OverviewSquadsTab
             if (searching && !squadNameMatch && shownMembers.Count == 0) continue;
 
             bool collapsed = !searching && _collapsedSquads.Contains(sq.Id);
+            float strip = ControlStripHeight(controlled, innerR.Width - 8f * s, s);
             float h;
             if (collapsed)
             {
@@ -271,7 +271,7 @@ internal sealed class OverviewSquadsTab
             else
             {
                 int rows = Math.Max(1, (shownMembers.Count + cols - 1) / cols);
-                h = 34f * s + 14f * s + rows * (tileH + tileGap);
+                h = 34f * s + 14f * s + strip + rows * (tileH + tileGap);
             }
 
             visible.Add((sq, i, shownMembers, collapsed, h));
@@ -314,7 +314,7 @@ internal sealed class OverviewSquadsTab
 
     /// <summary>
     /// Draws one squad card: worn parchment header strip (collapse toggle, editable name, optional formations, Select button, member count, Delete
-    /// button) above the portrait grid well (omitted when collapsed).
+    /// button), for the faction's owner the strip of who may control the squad, then the portrait grid well (both omitted when collapsed).
     /// </summary>
     void DrawSquadCard(KitCanvas canvas, PlayerInterface player, SquadView squad, int squadIndex, List<CharacterId> members, bool collapsed,
         int maxSquadSize, Dictionary<CharacterId, CharacterSnapshot> byId, Dictionary<CharacterId, int> cellIndex,
@@ -329,6 +329,30 @@ internal sealed class OverviewSquadsTab
 
         float headerH = 30f * s;
         var headerR = new UiRect(cardR.X + 4f * s, cardR.Y + 4f * s, cardR.Width - 8f * s, headerH);
+        DrawCardHeader(canvas, player, squad, squadIndex, collapsed, maxSquadSize, byId, headerR, clipR, s);
+        if (collapsed) return;
+
+        float gridY = headerR.Y + headerR.Height + 7f * s;
+        var others = ClanSection.ControlMembers(player.Session.CurrentSnapshot);
+        if (others.Count > 0)
+        {
+            float stripH = ControlStripHeight(others.Count, headerR.Width, s);
+            DrawControlStrip(canvas, player, squad, others, new UiRect(headerR.X, gridY - 3f * s, headerR.Width, stripH), s);
+            gridY += stripH;
+        }
+
+        var grid = new UiRect(cardR.X + 10f * s, gridY, cardR.Width - 20f * s, cardR.Y + cardR.Height - gridY);
+        DrawMemberGrid(canvas, player, squad, squadIndex, members, byId, cellIndex, portraitAtlas, portraitAtlasW, portraitAtlasH, grid, clipR,
+            cols, tileW, tileH, tileGap, s, draggingPortrait, ref dropMemberIndex);
+    }
+
+    /// <summary>
+    /// Draws a card's header strip in <paramref name="headerR"/>: the collapse chevron, Delete, the member count, Select (off for a squad the viewer
+    /// may not control), the formation controls when on, the editable name and the blank grip that drags the card to reorder.
+    /// </summary>
+    void DrawCardHeader(KitCanvas canvas, PlayerInterface player, SquadView squad, int squadIndex, bool collapsed, int maxSquadSize,
+        Dictionary<CharacterId, CharacterSnapshot> byId, UiRect headerR, UiRect clipR, float s)
+    {
         canvas.PaperCard(headerR, 3f, dropShadow: false);
 
         // Left collapse/expand chevron button
@@ -344,7 +368,7 @@ internal sealed class OverviewSquadsTab
         float delW = 64f * s;
         var delR = new UiRect(headerR.X + headerR.Width - delW - 5f * s, by, delW, chevSz);
         if (canvas.ForgedButton(KitMotion.Id(0x7520u, squad.Id), delR, Loc.Tr("Delete"), danger: true, fontSize: 10.5f))
-            player.Say(new RemoveSquadCommand(squad.Id) { Tick = player.Session.World.Tick });
+            player.Say(new RemoveSquadCommand(squad.Id) { Tick = player.Session.CommandTick });
 
         float countW = 48f * s;
         var countR = new UiRect(delR.X - countW - 5f * s, headerR.Y, countW, headerR.Height);
@@ -354,82 +378,202 @@ internal sealed class OverviewSquadsTab
         float selW = 64f * s;
         var selR = new UiRect(countR.X - selW - 5f * s, by, selW, chevSz);
         var presentIds = squad.Members.Where(byId.ContainsKey).ToArray();
-        if (canvas.ForgedButton(KitMotion.Id(0x7528u, squad.Id), selR, Loc.Tr("Select"), disabled: presentIds.Length == 0, fontSize: 10.5f))
+        bool controlled = ViewerControls(player.Session.CurrentSnapshot, squad);
+        string? selectTip = controlled ? null : Loc.Tr("The faction's owner has not let you control this squad.");
+        if (canvas.ForgedButton(KitMotion.Id(0x7528u, squad.Id), selR, Loc.Tr("Select"), disabled: presentIds.Length == 0 || !controlled,
+            fontSize: 10.5f, tooltip: selectTip))
             player.Select(presentIds, canvas.Input.ShiftHeld);
 
         float rightLimit = selR.X - 6f * s;
+        float nameX = chevR.X + chevR.Width + 6f * s;
+        UiRect[]? chips = null;
         if (player.SquadFormations)
         {
-            float tickSz = 18f * s;
-            var leadR = new UiRect(rightLimit - tickSz, headerR.Y + (headerR.Height - tickSz) * 0.5f, tickSz, tickSz);
-            if (canvas.TickBox(KitMotion.Id(0x7530u, squad.Id), leadR, squad.LeaderAhead,
-                Loc.Tr("Leader in front: when the squad follows its leader, the leader walks alone ahead and the formation follows behind.")))
-                player.Say(new SquadShapeCommand(squad.Id, LeaderAhead: !squad.LeaderAhead) { Tick = player.Session.World.Tick });
-
-            float shapeW = 128f * s;
-            var shapeR = new UiRect(leadR.X - shapeW - 6f * s, by, shapeW, chevSz);
-            if (canvas.ForgedButton(KitMotion.Id(0x7540u, squad.Id), shapeR, SquadShapeControls.Caption(squad.Shape), fontSize: 10f))
-                _openShapeSquad = _openShapeSquad == squad.Id ? null : squad.Id;
-
+            var shapeR = DrawFormationControls(canvas, player, squad, headerR, rightLimit, by, chevSz, s);
+            rightLimit = shapeR.X - 8f * s;
             if (_openShapeSquad == squad.Id)
             {
-                var shapes = FormationShapes.All;
-                float chipW = 58f * s;
-                float sx = shapeR.X - shapes.Count * (chipW + 3f * s) - 4f * s;
-                for (int k = 0; k < shapes.Count; k++)
-                {
-                    var chipR = new UiRect(sx + k * (chipW + 3f * s), by, chipW, chevSz);
-                    if (canvas.ForgedButton(KitMotion.Id(0x7550u, squadIndex * 16 + k), chipR, SquadShapeControls.Name(shapes[k]),
-                        selected: shapes[k] == squad.Shape, fontSize: 9.5f))
-                    {
-                        player.Say(new SquadShapeCommand(squad.Id, Shape: shapes[k]) { Tick = player.Session.World.Tick });
-                        _openShapeSquad = null;
-                    }
-                }
+                chips = ShapeChipRects(nameX, shapeR, FormationShapes.All.Count, s);
+                rightLimit = chips[0].X - 8f * s;
             }
-
-            rightLimit = shapeR.X - 8f * s;
         }
 
-        // Editable squad name next to the collapse chevron
-        float nameX = chevR.X + chevR.Width + 6f * s;
-        float nameW = MathF.Min(230f * s, MathF.Max(80f * s, rightLimit - nameX - 6f * s));
+        var nameR = DrawName(canvas, player, squad, headerR, nameX, rightLimit, keepNameWidth: chips is null, s);
+        float gripX = nameR.X + nameR.Width + 6f * s;
+        DrawGrip(canvas, squad, new UiRect(gripX, headerR.Y, rightLimit - gripX, headerR.Height), clipR, s);
+
+        // The picker last: the last widget drawn under a press takes it, and neither the name nor the drag handle may (they end left of it)
+        if (chips is not null) DrawShapeChips(canvas, player, squad, squadIndex, chips);
+    }
+
+    /// <summary>
+    /// Draws the squad's editable name from <paramref name="nameX"/>, ending by <paramref name="rightLimit"/>, and returns its rectangle. The name
+    /// keeps at least 80 (scaled) when <paramref name="keepNameWidth"/>; otherwise it shrinks, and is left out below 24.
+    /// </summary>
+    static UiRect DrawName(KitCanvas canvas, PlayerInterface player, SquadView squad, UiRect headerR, float nameX, float rightLimit,
+        bool keepNameWidth, float s)
+    {
+        float room = rightLimit - nameX - 6f * s;
+        float nameW = MathF.Min(230f * s, keepNameWidth ? MathF.Max(80f * s, room) : MathF.Max(0f, room));
         var nameR = new UiRect(nameX, headerR.Y + 3f * s, nameW, headerR.Height - 6f * s);
+        if (nameW < 24f * s) return nameR;
+
         if (canvas.EditableLabel(KitMotion.Id(0x7560u, squad.Id), nameR, squad.Name, canEdit: true, fontSize: 13.5f,
             colour: canvas.Tokens.Secondary) is { } renamed)
         {
             string trimmed = renamed.Length > SquadManagement.NameLength ? renamed[..SquadManagement.NameLength] : renamed;
-            player.Say(new RenameSquadCommand(squad.Id, trimmed) { Tick = player.Session.World.Tick });
+            player.Say(new RenameSquadCommand(squad.Id, trimmed) { Tick = player.Session.CommandTick });
         }
 
-        // Blank parchment header zone acts as a drag handle to reorder squads
-        float gripX = nameR.X + nameR.Width + 6f * s;
-        float gripW = rightLimit - gripX;
-        if (gripW > 12f * s)
+        return nameR;
+    }
+
+    /// <summary>
+    /// Whether the viewer may control <paramref name="squad"/> (the server's test is <c>PlayerSeat.MayControl</c>): the host's seat and the owner
+    /// always, any other player when the squad is open to them.
+    /// </summary>
+    static bool ViewerControls(WorldSnapshot snapshot, SquadView squad)
+    {
+        int seat = snapshot.Viewer.SeatId;
+        return squad.ControlledBy(seat, seat == 0 || ClanSection.OwnsFaction(snapshot));
+    }
+
+    /// <summary>
+    /// How many players a row of a control strip <paramref name="width"/> wide holds.
+    /// </summary>
+    static int ControlSlotsPerRow(float width, float s) => Math.Max(1, (int)((width - ControlCaptionW * s) / (ControlSlotW * s)));
+
+    /// <summary>
+    /// The height of a control strip <paramref name="width"/> wide for <paramref name="players"/> players: as many rows as they fill; 0 for none.
+    /// </summary>
+    static float ControlStripHeight(int players, float width, float s)
+    {
+        if (players == 0) return 0f;
+
+        int perRow = ControlSlotsPerRow(width, s);
+        return (players + perRow - 1) / perRow * ControlStripH * s;
+    }
+
+    /// <summary>
+    /// Draws the owner's control strip in <paramref name="r"/>: its caption, then a tick and name for each other player of the faction in rows, lit
+    /// while they may control the squad; a click lets them or stops them (<see cref="SquadControlCommand"/>).
+    /// </summary>
+    static void DrawControlStrip(KitCanvas canvas, PlayerInterface player, SquadView squad, List<SeatListing> others, UiRect r, float s)
+    {
+        float px = 11.5f * s;
+        float rowH = ControlStripH * s;
+        float textDy = (rowH - canvas.Renderer.LineHeight(px)) * 0.5f;
+        canvas.Renderer.DrawText(Loc.Tr("Control:"), r.X + 6f * s, r.Y + textDy, px, canvas.Tokens.Secondary);
+
+        int perRow = ControlSlotsPerRow(r.Width, s);
+        float tickSz = 16f * s;
+        for (int k = 0; k < others.Count; k++)
         {
-            var gripR = new UiRect(gripX, headerR.Y, gripW, headerR.Height).Intersect(clipR);
-            if (gripR.Width > 0f && gripR.Height > 0f)
-            {
-                var (_, pressed, _, _, _) = canvas.Input.Interact(KitMotion.Id(0x7570u, squad.Id), gripR, silent: true);
-                if (pressed && _squadDrag is null && _portraitDrag is null)
-                    _squadDrag = (squad.Id, canvas.Input.Pointer);
-            }
+            var member = others[k];
+            float x = r.X + ControlCaptionW * s + k % perRow * ControlSlotW * s;
+            float y = r.Y + k / perRow * rowH;
+            bool allowed = squad.ControlledBy(member.Seat, false);
+            var tickR = new UiRect(x, y + (rowH - tickSz) * 0.5f, tickSz, tickSz);
+            string tip = Loc.Tr("Let {1} control this squad.", member.Name);
+            if (canvas.TickBox(KitMotion.Id(0x7590u, squad.Id * 256 + member.Seat), tickR, allowed, tip))
+                player.Say(new SquadControlCommand(squad.Id, member.Seat, !allowed) { Tick = player.Session.CommandTick });
+
+            string name = canvas.Renderer.FitText(member.Name, ControlSlotW * s - tickSz - 14f * s, px);
+            canvas.Renderer.DrawText(name, tickR.X + tickSz + 4f * s, y + textDy, px, allowed ? canvas.Tokens.Main : canvas.Tokens.GreyedBright);
         }
+    }
 
-        if (collapsed) return;
+    /// <summary>
+    /// Draws the squad's leader-ahead tick box and its <c>FORMATION</c> button left of <paramref name="rightLimit"/>, and returns the button's
+    /// rectangle. A click on the button opens or closes the squad's shape picker.
+    /// </summary>
+    UiRect DrawFormationControls(KitCanvas canvas, PlayerInterface player, SquadView squad, UiRect headerR, float rightLimit, float by,
+        float chevSz, float s)
+    {
+        float tickSz = 18f * s;
+        var leadR = new UiRect(rightLimit - tickSz, headerR.Y + (headerR.Height - tickSz) * 0.5f, tickSz, tickSz);
+        if (canvas.TickBox(KitMotion.Id(0x7530u, squad.Id), leadR, squad.LeaderAhead,
+            Loc.Tr("Leader in front: when the squad follows its leader, the leader walks alone ahead and the formation follows behind.")))
+            player.Say(new SquadShapeCommand(squad.Id, LeaderAhead: !squad.LeaderAhead) { Tick = player.Session.CommandTick });
 
-        // Member portraits grid inside the card
-        float gridX = cardR.X + 10f * s;
-        float gridY = headerR.Y + headerR.Height + 7f * s;
+        float shapeW = 128f * s;
+        var shapeR = new UiRect(leadR.X - shapeW - 6f * s, by, shapeW, chevSz);
+        if (canvas.ForgedButton(KitMotion.Id(0x7540u, squad.Id), shapeR, SquadShapeControls.Caption(squad.Shape), fontSize: 10f))
+            _openShapeSquad = _openShapeSquad == squad.Id ? null : squad.Id;
+
+        return shapeR;
+    }
+
+    /// <summary>
+    /// The open shape picker's chips: <paramref name="count"/> in a row on the <c>FORMATION</c> button's line, ending 6 (scaled) left of the
+    /// button at <paramref name="shapeR"/> and starting no further left than <paramref name="left"/>; each 58 wide (scaled), narrower when the
+    /// room is short.
+    /// </summary>
+    internal static UiRect[] ShapeChipRects(float left, UiRect shapeR, int count, float s)
+    {
+        float gap = 3f * s;
+        float right = shapeR.X - 6f * s;
+        float room = MathF.Max(0f, right - left - gap * (count - 1));
+        float chipW = MathF.Min(58f * s, room / count);
+        float x = right - count * chipW - (count - 1) * gap;
+
+        var chips = new UiRect[count];
+        for (int k = 0; k < count; k++)
+            chips[k] = new UiRect(x + k * (chipW + gap), shapeR.Y, chipW, shapeR.Height);
+        return chips;
+    }
+
+    /// <summary>
+    /// Draws the open shape picker of <paramref name="squad"/>, a chip per shape at <paramref name="chips"/> (its own selected). A pick sets the
+    /// shape and closes the picker.
+    /// </summary>
+    void DrawShapeChips(KitCanvas canvas, PlayerInterface player, SquadView squad, int squadIndex, UiRect[] chips)
+    {
+        var shapes = FormationShapes.All;
+        for (int k = 0; k < shapes.Count; k++)
+        {
+            if (!canvas.ForgedButton(KitMotion.Id(0x7550u, squadIndex * 16 + k), chips[k], SquadShapeControls.Name(shapes[k]),
+                selected: shapes[k] == squad.Shape, fontSize: 9.5f))
+                continue;
+
+            player.Say(new SquadShapeCommand(squad.Id, Shape: shapes[k]) { Tick = player.Session.CommandTick });
+            _openShapeSquad = null;
+        }
+    }
+
+    /// <summary>
+    /// The blank parchment header zone <paramref name="gripR"/>: a press there starts dragging the card to reorder the squads.
+    /// </summary>
+    void DrawGrip(KitCanvas canvas, SquadView squad, UiRect gripR, UiRect clipR, float s)
+    {
+        if (gripR.Width <= 12f * s) return;
+
+        var hitR = gripR.Intersect(clipR);
+        if (hitR.Width <= 0f || hitR.Height <= 0f) return;
+
+        var (_, pressed, _, _, _) = canvas.Input.Interact(KitMotion.Id(0x7570u, squad.Id), hitR, silent: true);
+        if (pressed && _squadDrag is null && _portraitDrag is null) _squadDrag = (squad.Id, canvas.Input.Pointer);
+    }
+
+    /// <summary>
+    /// Draws the card's member portraits in <paramref name="grid"/> (or the drop hint when it has none), each draggable and double-clicked to
+    /// select and focus; reports the member under the pointer.
+    /// </summary>
+    void DrawMemberGrid(KitCanvas canvas, PlayerInterface player, SquadView squad, int squadIndex, List<CharacterId> members,
+        Dictionary<CharacterId, CharacterSnapshot> byId, Dictionary<CharacterId, int> cellIndex,
+        SampledTexture? portraitAtlas, int portraitAtlasW, int portraitAtlasH, UiRect grid, UiRect clipR,
+        int cols, float tileW, float tileH, float tileGap, float s, bool draggingPortrait, ref int dropMemberIndex)
+    {
+        float gridX = grid.X;
+        float gridY = grid.Y;
         var ptr = canvas.Input.Pointer;
 
         if (members.Count == 0)
         {
-            var emptyR = new UiRect(gridX, gridY, cardR.Width - 20f * s, tileH);
+            var emptyR = new UiRect(gridX, gridY, grid.Width, tileH);
             canvas.DrawCenteredText(Loc.Tr("Drop characters here"), emptyR, 11.5f * s, canvas.Tokens.GreyedBright with { W = 0.65f });
             return;
         }
-
         for (int k = 0; k < members.Count; k++)
         {
             var id = members[k];
@@ -558,7 +702,7 @@ internal sealed class OverviewSquadsTab
             {
                 player.Say(new MoveToSquadCommand(pd.Character, dropSquad, dropMemberIndex, canvas.Input.ShiftHeld)
                 {
-                    Tick = player.Session.World.Tick,
+                    Tick = player.Session.CommandTick,
                 });
             }
         }
@@ -572,7 +716,7 @@ internal sealed class OverviewSquadsTab
                 for (int i = 0; i < squads.Count; i++)
                     if (squads[i].Id == dropSquad) { targetIdx = i; break; }
                 if (targetIdx >= 0)
-                    player.Say(new ReorderSquadCommand(sd.SquadId, targetIdx) { Tick = player.Session.World.Tick });
+                    player.Say(new ReorderSquadCommand(sd.SquadId, targetIdx) { Tick = player.Session.CommandTick });
             }
         }
     }

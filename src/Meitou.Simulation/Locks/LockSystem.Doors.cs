@@ -4,6 +4,7 @@ using Meitou.Simulation.Ai;
 using Meitou.Simulation.Movement;
 using Meitou.Simulation.Player;
 using Meitou.Simulation.Population;
+using Meitou.Simulation.Towns;
 
 namespace Meitou.Simulation.Locks;
 
@@ -30,7 +31,8 @@ public sealed record DoorOrder(IReadOnlyList<CharacterId> Characters, string Doo
 /// The context menu's Lock (77) or Unlock (140) on one of the player's doors, or Lock (77) / Unlock (78) on one of its cages (<c>FUN_1407a6bc0</c>):
 /// the nearest of the characters (the selection when empty) walks to it and works the lock for <see cref="LockSystem.LockWorkSeconds"/>
 /// (Task_LockDoor / Task_UnlockDoor, whose update closes the target's door only when it has one, <c>FUN_140337670</c>); not the panel's instant
-/// toggle (<see cref="ToggleDoorLocksOrder"/>). A cage's unlock runs row 140, whose conditions are 78's.
+/// toggle (<see cref="ToggleDoorLocksOrder"/>). A cage's unlock runs row 140, whose conditions are 78's. On an empty cage, a carrier puts the one
+/// it carries in instead (<see cref="LockSystem.CagesCarried"/>).
 /// </summary>
 public sealed record DoorLockOrder(IReadOnlyList<CharacterId> Characters, string Door, bool Lock) : OrderCommand;
 
@@ -93,12 +95,18 @@ public sealed partial class LockSystem
     /// </summary>
     void DoorInputs(World world, SimCommand command)
     {
+        if (world.Players.SeatOf(command)?.Faction is not { } player) return;
+
         var fixtures = world.Fixtures;
+        int faction = player.Index;
         switch (command)
         {
             case ToggleDoorsOrder toggle:
                 {
-                    var doors = PlayerDoors(world, toggle.Building);
+                    // A faction holding a building in another's outpost opens and closes its gates (docs/simulation.md "Eminent domain").
+                    var doors = PlayerDoors(world, toggle.Building, faction);
+                    if (doors.Count == 0 && Construction.TownLookup.HeldGateTown(world, toggle.Building, faction) is { } town)
+                        doors = PlayerDoors(world, toggle.Building, town.Owner);
                     if (doors.Count == 0) break;
 
                     // Meitou: a door still moving counts by where it is heading and turns back (the original's open and close act only from closed /
@@ -127,23 +135,36 @@ public sealed partial class LockSystem
                 }
             case ToggleDoorLocksOrder lockToggle:
                 {
-                    var doors = PlayerDoors(world, lockToggle.Building);
-                    if (doors.Count == 0) break;
-                    bool wants = !doors.All(d => d.WantsLock);
-                    foreach (var d in doors)
+                    var doors = PlayerDoors(world, lockToggle.Building, faction);
+                    if (doors.Count > 0)
                     {
-                        d.WantsLock = wants;
-                        if (d.Lock is not { } l) continue;
-                        if (wants && d.Motion == DoorMotion.Closed) l.Locked = true;
-                        else if (!wants && l.EffectivelyLocked) l.Locked = false;
-                        fixtures.Touch(d);
+                        bool wants = !doors.All(d => d.WantsLock);
+                        foreach (var d in doors)
+                        {
+                            d.WantsLock = wants;
+                            if (d.Lock is not { } l) continue;
+                            if (wants && d.Motion == DoorMotion.Closed) l.Locked = true;
+                            else if (!wants && l.EffectivelyLocked) l.Locked = false;
+                            fixtures.Touch(d);
+                        }
+
+                        break;
+                    }
+
+                    if (fixtures.Find(lockToggle.Building) is { Rack: true, Lock: { } rackLock } rack && rack.Owner == faction)
+                    {
+                        bool wants = !(rack.WantsLock || rackLock.EffectivelyLocked);
+                        rack.WantsLock = wants;
+                        if (!wants && rackLock.EffectivelyLocked) rackLock.Locked = false;
+                        else if (wants && !FixtureRegistry.IsFree(world.Characters, rack)) rackLock.Locked = true;
+                        fixtures.Touch(rack);
                     }
 
                     break;
                 }
             case Construction.SetBuildingPublic open when world.Buildings.Find(open.Building) is null or { LevelPlacement: not null }:
                 // A town building the player owns (a site's flag is the construction system's).
-                if (world.Fixtures.OwnsBuilding(open.Building, world.Player.Faction))
+                if (world.Fixtures.OwnsBuilding(open.Building, faction))
                     fixtures.SetPublic(open.Building, open.Public);
 
                 break;
@@ -221,14 +242,15 @@ public sealed partial class LockSystem
     /// </summary>
     void DoorOrderInput(World world, DoorOrder order)
     {
+        if (world.Players.SeatOf(order)?.Faction is not { } player) return;
         if (world.Fixtures.Find(order.Door) is not { Kind: FixtureKind.Door, DoorBroken: false } door) return;
         var table = world.Characters;
-        bool barred = door.Lock is { EffectivelyLocked: true } && door.Motion == DoorMotion.Closed && door.Owner != world.Player.Faction;
+        bool barred = door.Lock is { EffectivelyLocked: true } && door.Motion == DoorMotion.Closed && door.Owner != player.Index;
         var row = barred && order.PickLock ? TaskType.PickLock : door.Motion is DoorMotion.Open or DoorMotion.Opening ? TaskType.CloseDoor
                 : TaskType.OpenDoor;
         var point = DoorPoint(world, order, door, barred);
         bool given = false;
-        foreach (var id in Who(world, order.Characters))
+        foreach (var id in world.Ordered(order, order.Characters))
         {
             if (!table.TryResolveNext(id, out int s) || table.Cold(s) is not { IsPlayer: true }) continue;
 
@@ -236,7 +258,7 @@ public sealed partial class LockSystem
             given = true;
         }
 
-        if (given && barred && !order.PickLock) world.Post("Hold down the ALT key to pick the lock.");
+        if (given && barred && !order.PickLock) world.Post(order, "Hold down the ALT key to pick the lock.");
     }
 
     /// <summary>
@@ -244,8 +266,9 @@ public sealed partial class LockSystem
     /// </summary>
     void DoorLockInput(World world, DoorLockOrder order)
     {
+        if (world.Players.SeatOf(order)?.Faction is not { } player) return;
         if (world.Fixtures.Find(order.Door) is not { Kind: FixtureKind.Door or FixtureKind.Cage, DoorBroken: false, Lock: { } l } door
-                || door.Owner != world.Player.Faction
+                || door.Owner != player.Index
             || l.EffectivelyLocked == order.Lock)
         {
             return;
@@ -255,7 +278,7 @@ public sealed partial class LockSystem
         int best = -1;
         float bestDistance = float.MaxValue;
         var row = order.Lock ? TaskType.LockDoor : TaskType.UnlockDoorPlayerOrder;
-        foreach (var id in Who(world, order.Characters))
+        foreach (var id in world.Ordered(order, order.Characters))
         {
             if (!table.TryResolveNext(id, out int s) || table.Cold(s) is not { Medical.Incapacitated: false, IsImprisoned: false } c
                     || !c.CarriedBy.IsNone || !TaskStart.Eligible(world, c, row))
@@ -265,7 +288,20 @@ public sealed partial class LockSystem
             if (d < bestDistance) (best, bestDistance) = (s, d);
         }
 
-        if (best >= 0) StartWork(world, best, CharacterTask.GoTo, row, door.Id, queued: order.Queued);
+        if (best < 0 || CagesCarried(world, best, door, order)) return;
+        StartWork(world, best, CharacterTask.GoTo, row, door.Id, queued: order.Queued);
+    }
+
+    /// <summary>
+    /// Lock or Unlock on the player's own empty cage given to a character carrying someone puts the carried one in, as Put in (108) does, and the
+    /// entry leaves the cage locked whichever was chosen (<b>Observed</b>, 1.0.68: a goat and a carried person, both caged and the cage locked
+    /// after Unlock too). So a carried animal, which the menu offers no Put in for, goes in by these rows (#2365). False when it is not that case,
+    /// or when the cage could not take the body (reserved, or another carrier's goal): then the lock work goes ahead.
+    /// </summary>
+    bool CagesCarried(World world, int slot, Fixture door, DoorLockOrder order)
+    {
+        if (door.Kind != FixtureKind.Cage || Arrests(world) is not { } arrests || !arrests.CageOpenTo(world, door.Id, slot)) return false;
+        return arrests.GiveCaging(world, slot, order, door.Id);
     }
 
     /// <summary>
@@ -283,7 +319,7 @@ public sealed partial class LockSystem
             if (!next[s].Alive || table.Cold(s) is not { DoorJob: { } job } c) continue;
             ref var n = ref next[s];
             if (world.Fixtures.Find(job.Door) is not { Kind: FixtureKind.Door or FixtureKind.Cage, DoorBroken: false, Lock: { } l } door
-                    || job.Lock == l.EffectivelyLocked
+                    || world.Offline.Frozen(door.Owner) || job.Lock == l.EffectivelyLocked
                 || c.Medical is { Incapacitated: true } || !c.CarriedBy.IsNone || c.IsImprisoned || c.InCombat
                         || n.Task is not ((byte)CharacterTask.Idle or (byte)CharacterTask.GoTo))
             {
@@ -322,6 +358,7 @@ public sealed partial class LockSystem
                 else FixtureRegistry.CloseDoor(door);
             }
 
+            if (door.Rack) door.WantsLock = job.Lock;
             world.Fixtures.SetLocked(door, job.Lock);
             world.EmitSound(job.Lock ? SoundKind.Locked : SoundKind.Unlocked, s, n.Position);
         }
@@ -342,7 +379,7 @@ public sealed partial class LockSystem
     /// Each tick, in slot order: each door walker (<see cref="CharacterCold.DoorWalk"/>) in reach opens or closes its door; one given another order,
     /// downed or gone gives up.
     /// </summary>
-    static void DoorWalkers(World world)
+    void DoorWalkers(World world)
     {
         var table = world.Characters;
         for (int s = 0; s < table.HighWater; s++)
@@ -354,10 +391,11 @@ public sealed partial class LockSystem
     /// <summary>
     /// One door walker's step (<see cref="DoorWalkers"/>).
     /// </summary>
-    static void DoorWalkStep(World world, int s, CharacterCold c, string wanted)
+    void DoorWalkStep(World world, int s, CharacterCold c, string wanted)
     {
         var table = world.Characters;
-        if (!table.Next[s].Alive || world.Fixtures.Find(wanted) is not { DoorBroken: false } door || c.Medical is { Incapacitated: true }
+        if (!table.Next[s].Alive || world.Fixtures.Find(wanted) is not { DoorBroken: false } door
+            || world.Offline.Frozen(door.Owner) || c.Medical is { Incapacitated: true }
             || !c.CarriedBy.IsNone)
         {
             c.DoorWalk = null;
@@ -380,9 +418,13 @@ public sealed partial class LockSystem
         if (close)
         {
             if (door.Motion == DoorMotion.Open) FixtureRegistry.CloseDoor(door);
+            return;
         }
-        else if (open) return;
-        else if (door.Lock is { EffectivelyLocked: true })
+
+        // Task_OpenDoor's start clears the owner's house flag whatever the door's state (FUN_140337000, Verified); its update then fails at a lock.
+        NoteDoorOpened(world, door, c.Faction);
+        if (open) return;
+        if (door.Lock is { EffectivelyLocked: true })
         {
             if (c.IsPlayer) Say(world, c, "It's locked.");
         }
@@ -390,14 +432,14 @@ public sealed partial class LockSystem
     }
 
     /// <summary>
-    /// The door fixtures of a building the player's faction owns (none for any other).
+    /// The door fixtures of a building <paramref name="faction"/> owns (none for any other).
     /// </summary>
-    static List<Fixture> PlayerDoors(World world, string building)
+    static List<Fixture> PlayerDoors(World world, string building, int faction)
     {
         var list = new List<Fixture>();
         foreach (var f in world.Fixtures.OfBuilding(building))
         {
-            if (f.Kind == FixtureKind.Door && !f.DoorBroken && f.Owner >= 0 && f.Owner == world.Player.Faction)
+            if (f.Kind == FixtureKind.Door && !f.DoorBroken && f.Owner >= 0 && f.Owner == faction)
                 list.Add(f);
         }
 
@@ -411,7 +453,7 @@ public sealed partial class LockSystem
     void Doors(World world)
     {
         SyncPlayerBuildings(world);
-        world.Fixtures.StepDoors(world.TickSeconds);
+        world.Fixtures.StepDoors(world.TickSeconds, world.Offline);
         HoldAtLeaves(world);
         DoorWalkers(world);
         if (world.Tick % WalkerEveryTicks == 0) OpenForWalkers(world);
@@ -433,13 +475,16 @@ public sealed partial class LockSystem
 
         // An upgraded or downgraded building keeps its doors while it is built, and gets the new record's: their state carries over by door index.
         var carried = new Dictionary<string, Fixture[]>(StringComparer.Ordinal);
+        var data = world.Systems.OfType<PopulationSystem>().FirstOrDefault()?.Data;
         foreach (var b in fixtures.Buildings.ToArray())
         {
             if (fixtures.OfBuilding(b) is [{ Site: -1, Nest: false, Wild: < 0 } first, ..] list)
             {
                 var site = reg.Find(b);
-                // A building a carrier carries has none meanwhile, and gets them again where it stands once it is let go.
-                if (site is { Destroyed: false, Stowed: false, Carried: null } && Standing(site) && first.HostRecordId == site.Record) continue;
+                // A building a carrier carries has none meanwhile, and gets them again where it stands once it is let go. One without doors
+                // that is stowed keeps them (a bed is still lain in on a closed floor; the carrier's mod moves them, RelocateBuilding).
+                bool kept = site is { Stowed: false, Carried: null } || site is { Stowed: true } && fixtures.Doorless(data, site);
+                if (kept && site is { Destroyed: false } && Standing(site) && first.HostRecordId == site.Record) continue;
                 if (site is { Destroyed: false, Upgrading: true } or { Destroyed: false, Complete: true })
                     carried[b] = [.. list];
 
@@ -447,10 +492,10 @@ public sealed partial class LockSystem
             }
         }
 
-        if (reg.Count == 0 || world.Systems.OfType<PopulationSystem>().FirstOrDefault()?.Data is not { } data) return;
+        if (reg.Count == 0 || data is null) return;
         foreach (var site in reg.All)
         {
-            if (Standing(site) && !site.Destroyed && !site.Stowed)
+            if (Standing(site) && !site.Destroyed && (!site.Stowed || fixtures.Doorless(data, site)))
             {
                 fixtures.RegisterPlayerBuilding(world, data, site);
                 if (carried.Remove(site.Id, out var old)) fixtures.CarryDoors(site.Id, old);
@@ -503,7 +548,7 @@ public sealed partial class LockSystem
         foreach (var f in fixtures.All)
         {
             if (f.Kind != FixtureKind.Door || f.DoorBroken || f.Motion is DoorMotion.Open or DoorMotion.Opening) continue;
-            if (fixtures.DoorSpotOf(f) is not { } spot) continue;
+            if (world.Offline.Frozen(f.Owner) || fixtures.DoorSpotOf(f) is not { } spot) continue;
             var scan = new WalkerScan { World = world, Door = f, Spot = spot, OpenerFaction = -1, OpenerSlot = -1 };
             world.Grid.Query(spot.Centre.X, spot.Centre.Z, OpenReach + spot.HalfWidth, ref scan, static (int slot, ref WalkerScan s) =>
             {
@@ -616,12 +661,28 @@ public sealed partial class LockSystem
     }
 
     /// <summary>
-    /// Task_OpenDoor (<c>FUN_1403370f0</c>, <b>Verified</b>) clears the door owner's "house locked" flag whenever a character outside the player's
-    /// faction opens a door (docs/game/locks.md "Doors").
+    /// Task_OpenDoor (<c>FUN_140337000</c> / <c>FUN_1403370f0</c>, <b>Verified</b>) clears the door owner's "house locked" flag whenever a character
+    /// outside the human factions opens a door (docs/game/locks.md "Doors").
     /// </summary>
     internal void NoteDoorOpened(World world, Fixture door, int openerFaction)
     {
-        if (openerFaction != world.Player.Faction) _houseLocked.Remove(door.Building);
+        if (world.Players.IsPlayed(openerFaction)) return;
+
+        // A door opened on the first tick after a load, ahead of the rounds' step, clears a saved flag too.
+        ReadSaved(world);
+        _houseLocked.Remove(door.Building);
+    }
+
+    /// <summary>
+    /// A character's Task_OpenDoor on its way or round: opens <paramref name="door"/> and clears its owner's house flag as
+    /// <see cref="NoteDoorOpened"/>. The one way a character's work opens a door; never pair <see cref="FixtureRegistry.OpenDoor"/> with
+    /// <see cref="NoteDoorOpened"/> by hand. Two callers note apart from opening: the walkers' scan (<see cref="OpenForWalkers"/>) notes its first
+    /// opener after the scan, and the door walk (<see cref="DoorWalkStep"/>) notes at its start, when the door may be open already or locked.
+    /// </summary>
+    void OpenBy(World world, Fixture door, int openerFaction)
+    {
+        FixtureRegistry.OpenDoor(door);
+        NoteDoorOpened(world, door, openerFaction);
     }
 
     /// <summary>
@@ -631,12 +692,11 @@ public sealed partial class LockSystem
     void UnlockAndOpen(World world, int slot, CharacterCold c, Fixture door)
     {
         world.Fixtures.SetLocked(door, false);
-        FixtureRegistry.OpenDoor(door);
+        OpenBy(world, door, c.Faction);
         world.EmitSound(SoundKind.Unlocked, slot, world.Characters.Next[slot].Position);
 
         var squad = world.Squads.Find(c.SquadId);
         if ((squad?.Ai?.OwnHome ?? squad?.HomeBuilding)?.Key == door.Building) _houseLocked.Remove(door.Building);
-        NoteDoorOpened(world, door, c.Faction);
     }
 
     /// <summary>

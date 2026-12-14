@@ -1,16 +1,20 @@
 using System.Globalization;
+using System.Text;
 using Meitou.Data.Ui;
+using Meitou.Game.Title;
 using Meitou.Game.Ui.Kit;
 using Meitou.Localisation;
 using Meitou.Simulation.Construction;
+using Meitou.Simulation.Population;
 using Meitou.Simulation.Production;
 
 namespace Meitou.Game.Ui.Hud;
 
 /// <summary>
-/// Right-edge collapsible native Meitou Outpost / Owned-Town card (sits above <see cref="CommandDock"/>).
-/// Shows inline editable town name (<see cref="RenameTown"/>), town tier tag, collapse toggle, <c>Open to public</c> tickbox (<see cref="SetTownPublic"/>),
-/// Research / Power / Battery charge progress meters, and <c>AddTownPanelLines</c> mod lines.
+/// Right-edge collapsible native Meitou Outpost / Owned-Town card (sits above <see cref="CommandDock"/>), sliding open and shut.
+/// Shows inline editable town name (<see cref="RenameTown"/>, a pencil behind it), town tier tag with its conditions on hover, collapse toggle,
+/// <c>Open to public</c> tickbox (<see cref="SetTownPublic"/>), Research / Power / Battery charge progress meters, and <c>AddTownPanelLines</c> mod
+/// lines.
 /// </summary>
 internal sealed class OutpostDock
 {
@@ -27,9 +31,20 @@ internal sealed class OutpostDock
     const float CollapsedWidth = 214f;
 
     /// <summary>
+    /// The inline name box's widget id; the pencil starts its edit.
+    /// </summary>
+    static readonly ulong NameId = KitMotion.Id(0x402u);
+
+    /// <summary>
     /// Live screen-space bounding rectangle of the outpost card.
     /// </summary>
     public UiRect LastBounds { get; private set; }
+
+    /// <summary>
+    /// The town the meters show (<see cref="KitMotion.ShownSubject{T}"/>): its number and place, as owned-property towns share number 0, and the
+    /// world, as a load can give the same number again.
+    /// </summary>
+    KitMotion.ShownSubject<(int Number, System.Numerics.Vector3 Position, long World)> _shownTown;
 
     #endregion
 
@@ -40,11 +55,16 @@ internal sealed class OutpostDock
     /// </summary>
     public void Draw(KitCanvas canvas, PlayerInterface player, HudDockPlacement placement, float viewportW, float viewportH, float baseScale)
     {
-        if (!placement.Visible) return;
+        if (!placement.Visible)
+        {
+            _shownTown.Hide();
+            return;
+        }
 
         var town = player.TownPanel.ActiveTown();
         if (town is null)
         {
+            _shownTown.Hide();
             LastBounds = default;
             return;
         }
@@ -53,12 +73,16 @@ internal sealed class OutpostDock
         float s = baseScale * placement.Scale;
         canvas.Scale = s;
 
-        bool own = town.Number > 0 && town.Owner == player.Session.World.Player.Faction;
-        var modLines = player.HasModTownLines ? player.ModTownLines(town, own, player.Session.CurrentSnapshot) : [];
+        var snapshot = player.Session.CurrentSnapshot;
+        bool own = town.Number > 0 && town.Owner == player.Viewer.Faction;
+        bool showTradeVis = town.Number > 0 && player.Chat.OnServer && !snapshot.Viewer.NoPlayerShops;
+        var modLines = player.HasModTownLines ? player.ModTownLines(town, own, snapshot) : [];
 
-        float bodyH = placement.Collapsed ? 0f : (140f + modLines.Count * 18f);
-        float logicalW = placement.Collapsed ? CollapsedWidth : ExpandedWidth;
-        float logicalH = (placement.Collapsed ? 36f : 44f) + bodyH;
+        // The card slides between its collapsed and expanded sizes; the body fades with it.
+        float open = canvas.Motion.Approach(KitMotion.Id(0x406u), placement.Collapsed ? 0f : 1f, KitMotion.DrawerTau);
+        float bodyH = 140f + (showTradeVis ? 30f : 0f) + modLines.Count * 18f;
+        float logicalW = Lerp(CollapsedWidth, ExpandedWidth, open);
+        float logicalH = Lerp(36f, 44f + bodyH, open);
 
         var bounds = placement.ResolveRect(viewportW, viewportH, logicalW, logicalH, baseScale);
         LastBounds = bounds;
@@ -67,35 +91,188 @@ internal sealed class OutpostDock
         canvas.Plate(bounds);
 
         float padX = 13f * s;
-        float padY = (placement.Collapsed ? 7f : 10f) * s;
         float x = bounds.X + padX;
         float w = bounds.Width - padX * 2f;
-        float y = bounds.Y + padY;
+        float y = bounds.Y + Lerp(7f, 10f, open) * s;
 
-        // Header: inline editable name + tier tag + collapse toggle
+        float headerH = DrawHeader(canvas, player, placement, town, own, x, y, w, s);
+        if (open < 0.02f)
+        {
+            _shownTown.Hide();
+            canvas.Scale = prevScale;
+            return;
+        }
+
+        y += headerH + 8f * s;
+        DrawSlidingBody(canvas, player, town, own, showTradeVis, modLines, bounds, open, x, y, w, s);
+        canvas.Scale = prevScale;
+    }
+
+    /// <summary>
+    /// The value <paramref name="t"/> of the way from <paramref name="from"/> to <paramref name="to"/>.
+    /// </summary>
+    static float Lerp(float from, float to, float t) => from + (to - from) * t;
+
+    #endregion
+
+    #region Header
+
+    /// <summary>
+    /// Draws the header row: the inline editable name with its pencil, the tier tag with its (i) and tooltip, and the collapse toggle. Returns the
+    /// row's height.
+    /// </summary>
+    float DrawHeader(KitCanvas canvas, PlayerInterface player, HudDockPlacement placement, OutpostSnapshot town, bool own, float x, float y,
+        float w, float s)
+    {
         float toggleSz = 22f * s;
         var toggleR = new UiRect(x + w - toggleSz, y, toggleSz, toggleSz);
         if (canvas.ForgedButton(KitMotion.Id(0x401u), toggleR, placement.Collapsed ? "+" : "-", fontSize: 12f, uppercase: false))
             placement.Collapsed = !placement.Collapsed;
 
-        string tier = own ? Loc.Tr("Tier {1}", Math.Max(1, town.Level)) : Loc.Tr("Owned");
-        float tierW = canvas.Renderer.MeasureText(tier, 11f * s, 0.5f * s, uppercase: true);
-        float nameW = MathF.Max(40f * s, w - toggleSz - tierW - 14f * s);
-        var nameR = new UiRect(x, y, nameW, toggleSz);
-        if (canvas.EditableLabel(KitMotion.Id(0x402u), nameR, town.Name, own, fontSize: 13.5f) is { Length: > 0 } renamed)
-            player.Say(new RenameTown(town.Number, renamed) { Tick = player.Session.World.Tick });
+        float tierX = DrawTierTag(canvas, town, own, toggleR.X - 8f * s, y, toggleSz, s);
+        DrawName(canvas, player, town, own, new UiRect(x, y, MathF.Max(40f * s, tierX - 6f * s - x), toggleSz), s);
+        return toggleSz;
+    }
 
-        canvas.Renderer.DrawText(tier, x + nameW + 6f * s, y + (toggleSz - canvas.Renderer.LineHeight(11f * s)) * 0.5f,
-            11f * s, canvas.Tokens.BrassLight, 0.5f * s, uppercase: true);
+    /// <summary>
+    /// Draws the town's name in <paramref name="nameR"/>: an inline edit box for an owned town, with a pencil right behind the name that starts the
+    /// edit (the save menu's rename pencil).
+    /// </summary>
+    static void DrawName(KitCanvas canvas, PlayerInterface player, OutpostSnapshot town, bool own, UiRect nameR, float s)
+    {
+        const float fontSize = 13.5f;
+        float penSz = 18f * s;
+        bool editing = canvas.Input.EditingId == NameId;
+        bool pencil = own && !editing;
 
-        if (placement.Collapsed)
-        {
-            canvas.Scale = prevScale;
-            return;
-        }
+        float textW = canvas.Renderer.MeasureText(town.Name, fontSize * s) + 4f * s;
+        var labelR = pencil ? nameR with { Width = MathF.Min(textW, nameR.Width - penSz - 2f * s) } : nameR;
+        if (canvas.EditableLabel(NameId, labelR, town.Name, own, fontSize: fontSize) is { Length: > 0 } renamed)
+            player.Say(new RenameTown(town.Number, renamed) { Tick = player.Session.CommandTick });
+        if (!pencil) return;
 
-        y += toggleSz + 8f * s;
+        var penR = new UiRect(labelR.X + labelR.Width + 2f * s, nameR.Y + (nameR.Height - penSz) * 0.5f, penSz, penSz);
+        if (MeitouDialogWidgets.DrawPencilButton(canvas, KitMotion.Id(0x407u), penR, s, Loc.Tr("Rename")))
+            canvas.Input.BeginEdit(NameId, town.Name, nameR);
+    }
 
+    /// <summary>
+    /// Draws the tier tag (an owned town's "Owned") ending at <paramref name="right"/>; an outpost's has an (i) behind it and, hovered, the tooltip of
+    /// what each tier needs (<see cref="TierTooltip"/>). Returns the tag's left edge.
+    /// </summary>
+    static float DrawTierTag(KitCanvas canvas, OutpostSnapshot town, bool own, float right, float y, float rowH, float s)
+    {
+        float px = 11f * s;
+        string tier = own ? Loc.Tr("Tier {1}", town.Level) : Loc.Tr("Owned");
+        float tierW = canvas.Renderer.MeasureText(tier, px, 0.5f * s, uppercase: true);
+        float infoSz = own ? 13f * s : 0f;
+        float gap = own ? 4f * s : 0f;
+        var tagR = new UiRect(right - tierW - gap - infoSz, y, tierW + gap + infoSz, rowH);
+        bool hovered = own && canvas.Input.Hovers(tagR);
+
+        canvas.Renderer.DrawText(tier, tagR.X, y + (rowH - canvas.Renderer.LineHeight(px)) * 0.5f, px, canvas.Tokens.BrassLight, 0.5f * s,
+            uppercase: true);
+        if (!own) return tagR.X;
+
+        var infoR = new UiRect(right - infoSz, y + (rowH - infoSz) * 0.5f, infoSz, infoSz);
+        MeitouDialogWidgets.DrawInfoGlyph(canvas, infoR, s, hovered ? canvas.Tokens.PaperLight : canvas.Tokens.BrassLight with { W = 0.75f });
+        if (hovered) canvas.Input.SetTooltip(tagR, TierTooltip(town));
+
+        return tagR.X;
+    }
+
+    #endregion
+
+    #region Tier tooltip
+
+    /// <summary>
+    /// The tier tag's tooltip: the tier, then per tier what it needs (<see cref="TownLevelCounts"/>), each figure against its threshold and lit when
+    /// met, and the tier marked reached; a twin of a placed town notes that its tier follows at the close of build mode.
+    /// </summary>
+    static string TierTooltip(OutpostSnapshot town)
+    {
+        var c = town.LevelCounts;
+        var tip = new StringBuilder();
+        tip.Append(TooltipRuntime.TitleTag).Append(Loc.Tr("Tier {1}", town.Level));
+
+        AppendTier(tip, 1, Loc.Tr("Tier {1}: any one of", 1), town.Level);
+        AppendCondition(tip, Loc.Tr("Gates"), c.Gates, 1);
+        AppendCondition(tip, Loc.Tr("Buildings with rooms"), c.Houses, TownLevelCounts.Level1Houses);
+        AppendCondition(tip, Loc.Tr("Turrets"), c.Turrets, TownLevelCounts.Level1Turrets);
+        AppendCondition(tip, Loc.Tr("Research bench level"), c.Research, TownLevelCounts.Level1Research);
+
+        AppendTier(tip, 2, Loc.Tr("Tier {1}: a gate and any one of", 2), town.Level);
+        AppendUpperConditions(tip, c, TownLevelCounts.Level2Turrets);
+
+        AppendTier(tip, 3, Loc.Tr("Tier {1}: a gate and all of", 3), town.Level);
+        AppendUpperConditions(tip, c, TownLevelCounts.Level3Turrets);
+
+        tip.Append('\n').Append(TooltipRuntime.GreyTag).Append(Loc.Tr("Some raids only come for outposts of a high enough tier."));
+        if (town.Site >= 0)
+            tip.Append('\n').Append(TooltipRuntime.GreyTag).Append(Loc.Tr("This town's tier is worked out again when you leave build mode."));
+
+        return tip.ToString();
+    }
+
+    /// <summary>
+    /// Appends a tier's heading row, marked reached when the town's level is at least <paramref name="tier"/>.
+    /// </summary>
+    static void AppendTier(StringBuilder tip, int tier, string heading, int level)
+    {
+        tip.Append('\n').Append(TooltipRuntime.MainTag).Append(heading);
+        if (level >= tier) tip.Append('\t').Append(ProductionWindows.GoodTag).Append(Loc.Tr("Reached"));
+    }
+
+    /// <summary>
+    /// Appends tier 2's or 3's conditions: a gate, then buildings with rooms, turrets (<paramref name="turrets"/>) and research.
+    /// </summary>
+    static void AppendUpperConditions(StringBuilder tip, TownLevelCounts c, int turrets)
+    {
+        AppendCondition(tip, Loc.Tr("Gates"), c.Gates, 1);
+        AppendCondition(tip, Loc.Tr("Buildings with rooms"), c.Houses, TownLevelCounts.UpperHouses);
+        AppendCondition(tip, Loc.Tr("Turrets"), c.Turrets, turrets);
+        AppendCondition(tip, Loc.Tr("Research bench level"), c.Research, TownLevelCounts.UpperResearch);
+    }
+
+    /// <summary>
+    /// Appends an indented condition row: its label and <c>have/need</c>, lit when met.
+    /// </summary>
+    static void AppendCondition(StringBuilder tip, string label, int have, int need)
+    {
+        string tone = have >= need ? ProductionWindows.GoodTag : TooltipRuntime.MainTag;
+        tip.Append('\n').Append(TooltipRuntime.MainTag).Append('-').Append(label).Append('\t').Append(tone)
+            .Append(string.Format(CultureInfo.InvariantCulture, "{0}/{1}", have, need));
+    }
+
+    #endregion
+
+    #region Body
+
+    /// <summary>
+    /// Draws the body clipped to the card and faded by <paramref name="open"/>; while the card is still sliding its controls take no input.
+    /// </summary>
+    void DrawSlidingBody(KitCanvas canvas, PlayerInterface player, OutpostSnapshot town, bool own, bool showTradeVis,
+        IReadOnlyList<UiTownLine> modLines, UiRect bounds, float open, float x, float y, float w, float s)
+    {
+        bool prevBlocked = canvas.Input.BlockedByWindow;
+        if (open < 0.98f) canvas.Input.BlockedByWindow = true;
+        canvas.Renderer.PushClip(bounds);
+        canvas.Renderer.PushOpacity(open);
+
+        DrawBody(canvas, player, town, own, showTradeVis, x, ref y, w, s);
+        DrawModLines(canvas, modLines, x, y, w, s);
+
+        canvas.Renderer.PopOpacity();
+        canvas.Renderer.PopClip();
+        canvas.Input.BlockedByWindow = prevBlocked;
+    }
+
+    /// <summary>
+    /// Draws the Open to public tick, the market visibility row and the Research, Power and Battery charge meters.
+    /// </summary>
+    void DrawBody(KitCanvas canvas, PlayerInterface player, OutpostSnapshot town, bool own, bool showTradeVis, float x, ref float y, float w,
+        float s)
+    {
         // Open to public tickbox row
         float checkRowH = 22f * s;
         float tickW = 22f * s, tickH = 21f * s;
@@ -103,32 +280,43 @@ internal sealed class OutpostDock
             12f * s, own ? canvas.Tokens.Main : canvas.Tokens.GreyedBright);
         var tickR = new UiRect(x + w - tickW, y, tickW, tickH);
         if (own && canvas.TickBox(KitMotion.Id(0x403u), tickR, town.Public))
-            player.Say(new SetTownPublic(town.Number, !town.Public) { Tick = player.Session.World.Tick });
+            player.Say(new SetTownPublic(town.Number, !town.Public) { Tick = player.Session.CommandTick });
         else if (!own)
             canvas.TickBox(KitMotion.Id(0x404u), tickR, town.Public);
         y += checkRowH + 7f * s;
 
-        // Research meter: a research takes game hours, so the bar alone barely moves; the percentage shows it advancing.
-        var research = player.Session.CurrentSnapshot.Research.Queue;
-        float resFrac = research.Count > 0 ? Math.Clamp(research[0].Progress, 0f, 1f) : 0f;
-        string resVal = research.Count > 0
-            ? string.Format(CultureInfo.InvariantCulture, "{0}  {1:0.0}%", research[0].Name, resFrac * 100f)
-            : Loc.Tr("None");
-        DrawMeter(canvas, KitMotion.Id(0x410u, 0), x, ref y, w, Loc.Tr("Research"), resVal, resFrac, s);
+        if (showTradeVis) DrawTradeVisibilityRow(canvas, player, town, own, x, ref y, w, s);
 
-        // Power meter
-        var p = town.Power;
-        float powFrac = p.Demand > 0 ? Math.Clamp(p.Generated / p.Demand, 0f, 1f) : (p.Generated > 0 ? 1f : 0f);
-        string powVal = string.Format(CultureInfo.InvariantCulture, "{0}/{1}", (int)p.Generated, (int)p.Demand);
-        DrawMeter(canvas, KitMotion.Id(0x410u, 1), x, ref y, w, Loc.Tr("Power"), powVal, powFrac, s);
+        long world = player.Session.Epoch;
+        using (canvas.Motion.SnapBars(_shownTown.Show((town.Number, town.Position, world))))
+        {
+            // Research meter: a research takes game hours, so the bar alone barely moves; the percentage shows it advancing.
+            var research = player.Session.CurrentSnapshot.Research.Queue;
+            float resFrac = research.Count > 0 ? Math.Clamp(research[0].Progress, 0f, 1f) : 0f;
+            string resVal = research.Count > 0
+                ? string.Format(CultureInfo.InvariantCulture, "{0}  {1:0.0}%", research[0].Name, resFrac * 100f)
+                : Loc.Tr("None");
+            DrawMeter(canvas, KitMotion.Id(0x410u, 0), x, ref y, w, Loc.Tr("Research"), resVal, resFrac, s);
 
-        // Battery charge meter
-        float batFrac = p.Capacity > 0 ? Math.Clamp(p.Charge / p.Capacity, 0f, 1f) : 0f;
-        string batCore = string.Format(CultureInfo.InvariantCulture, "{0}/{1}", (int)p.Charge, (int)p.Capacity);
-        string batVal = p.Charging > 0 ? batCore + " >>" : p.Draining > 0 ? "<< " + batCore : batCore;
-        DrawMeter(canvas, KitMotion.Id(0x410u, 2), x, ref y, w, Loc.Tr("Battery charge"), batVal, batFrac, s);
+            // Power meter
+            var p = town.Power;
+            float powFrac = p.Demand > 0 ? Math.Clamp(p.Generated / p.Demand, 0f, 1f) : (p.Generated > 0 ? 1f : 0f);
+            string powVal = string.Format(CultureInfo.InvariantCulture, "{0}/{1}", (int)p.Generated, (int)p.Demand);
+            DrawMeter(canvas, KitMotion.Id(0x410u, 1), x, ref y, w, Loc.Tr("Power"), powVal, powFrac, s);
 
-        // Mod-added town panel lines (AddTownPanelLines)
+            // Battery charge meter
+            float batFrac = p.Capacity > 0 ? Math.Clamp(p.Charge / p.Capacity, 0f, 1f) : 0f;
+            string batCore = string.Format(CultureInfo.InvariantCulture, "{0}/{1}", (int)p.Charge, (int)p.Capacity);
+            string batVal = p.Charging > 0 ? batCore + " >>" : p.Draining > 0 ? "<< " + batCore : batCore;
+            DrawMeter(canvas, KitMotion.Id(0x410u, 2), x, ref y, w, Loc.Tr("Battery charge"), batVal, batFrac, s);
+        }
+    }
+
+    /// <summary>
+    /// Draws the mod-added town panel lines (<c>AddTownPanelLines</c>) from <paramref name="y"/> down.
+    /// </summary>
+    static void DrawModLines(KitCanvas canvas, IReadOnlyList<UiTownLine> modLines, float x, float y, float w, float s)
+    {
         for (int i = 0; i < modLines.Count; i++)
         {
             var ml = modLines[i];
@@ -148,8 +336,31 @@ internal sealed class OutpostDock
 
             y += 18f * s;
         }
+    }
 
-        canvas.Scale = prevScale;
+    /// <summary>
+    /// Draws the multiplayer market visibility toggle row (<c>Everyone</c> / <c>Allies only</c>) for a player outpost.
+    /// </summary>
+    static void DrawTradeVisibilityRow(KitCanvas canvas, PlayerInterface player, OutpostSnapshot town, bool own, float x, ref float y, float w,
+        float s)
+    {
+        float rowH = 23f * s;
+        float btnW = 92f * s;
+        string tip = Loc.Tr("Controls whether everyone or only allied factions can see this outpost's location and shop orders in the Market tab.");
+        canvas.Renderer.DrawText(Loc.Tr("Market visibility"), x, y + (rowH - canvas.Renderer.LineHeight(12f * s)) * 0.5f,
+            12f * s, own ? canvas.Tokens.Main : canvas.Tokens.GreyedBright);
+
+        bool alliesOnly = town.TradeVisibility == OutpostTradeVisibility.AlliesOnly;
+        string caption = alliesOnly ? Loc.Tr("Allies only") : Loc.Tr("Everyone");
+        var btnR = new UiRect(x + w - btnW, y, btnW, rowH);
+        if (canvas.ForgedButton(KitMotion.Id(0x405u), btnR, caption, selected: alliesOnly, disabled: !own, fontSize: 10.5f, uppercase: false,
+            tooltip: tip))
+        {
+            var next = alliesOnly ? OutpostTradeVisibility.Everyone : OutpostTradeVisibility.AlliesOnly;
+            player.Say(new SetTownTradeVisibility(town.Number, next) { Tick = player.Session.CommandTick });
+        }
+
+        y += rowH + 7f * s;
     }
 
     /// <summary>

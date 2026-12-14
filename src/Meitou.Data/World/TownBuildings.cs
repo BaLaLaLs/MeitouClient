@@ -83,6 +83,11 @@ public readonly record struct HomeSpot(HomeSpotKind Kind, Vector3 Position, floa
     /// </summary>
     public string? SitClip { get; init; }
     /// <summary>
+    /// The ITEM (string id) a chair's or throne's sitter holds in the <c>hands</c> point: its functionality's <c>special tool</c>
+    /// (<see cref="Gameplay.Construction.MachineData.ToolOf"/>); null for none and for other spots.
+    /// </summary>
+    public string? SitTool { get; init; }
+    /// <summary>
     /// The seat's functionality <c>hunger rate</c> (chairs 0.66, sit on floor 0.75; 1 by default).
     /// </summary>
     public float HungerRate { get; init; } = 1;
@@ -99,6 +104,10 @@ public readonly record struct HomeSpot(HomeSpotKind Kind, Vector3 Position, floa
     /// A bed's whole placed rotation, the host building's tilt included (its use nodes and the sleeper's lean follow it); null for other spots.
     /// </summary>
     public Quaternion? Rotation { get; init; }
+    /// <summary>
+    /// The floor of the interior layout object a bed or node spot is (<see cref="TownLayoutBuilding.Floor"/>); 0 for any other spot.
+    /// </summary>
+    public int Floor { get; init; }
     /// <summary>
     /// The <see cref="TownLayoutBuilding.Id"/> of the interior layout object a throne, dummy or workstation of <see cref="TownBuilding.Furniture"/>
     /// is; null for any other spot and for a building standing alone as one.
@@ -380,11 +389,21 @@ public sealed record TownFixture(string Id, string RecordId, bool IsCage, Vector
     /// </summary>
     public int StorageHeight { get; init; }
     /// <summary>
+    /// The floor of the layout object it is (<see cref="TownLayoutBuilding.Floor"/>).
+    /// </summary>
+    public int Floor { get; init; }
+    /// <summary>
     /// Its stock is a building shop's (functions 2 BF_RESOURCE_STORAGE, 9 BF_SHOP, 13 BF_GENERAL_STORAGE with an inventory; <c>FUN_1409562f0</c>,
     /// docs/game/economy.md "Building shops").
     /// </summary>
     public bool HoldsShopStock => StorageWidth > 0 && StorageHeight > 0
         && Function is TownBuildings.ResourceStorageFunction or TownBuildings.ShopFunction or TownBuildings.GeneralStorageFunction;
+    /// <summary>
+    /// The one test of a town container NPC shoppers buy from: a shop counter (function 9 BF_SHOP) with an inventory (<c>FUN_14054add0</c>, goal
+    /// 118/119); the resource and general storage a shop restocks (<see cref="HoldsShopStock"/>) are never sold from. Never test
+    /// <see cref="HoldsShopStock"/> for selling.
+    /// </summary>
+    public bool SellsToShoppers => StorageWidth > 0 && StorageHeight > 0 && Function == TownBuildings.ShopFunction;
 }
 
 /// <summary>

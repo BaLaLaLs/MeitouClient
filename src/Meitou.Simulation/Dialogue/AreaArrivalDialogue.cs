@@ -56,7 +56,7 @@ sealed class AreaArrivalDialogue(DialogueSystem system, PopulationData data, Dia
     bool TryArrive(World world, AreaArrival a)
     {
         var table = world.Characters;
-        if (world.Squads.Find(world.Player.Squad) is not { Members.Count: >= 2 } squad) return true;
+        if (world.Players.SeatOf(a) is not { } seat || world.Squads.Find(seat.Squad) is not { Members.Count: >= 2 } squad) return true;
         if (data.Db.Find(a.GroupId) is not { } group) return false;
         var roots = group.GetReferences("arrival dialog")
             .Select(r => dialogue.Node(r.TargetStringId))
@@ -74,7 +74,7 @@ sealed class AreaArrivalDialogue(DialogueSystem system, PopulationData data, Dia
             if (!DialogueSystem.Awake(table, s) || !c.CarriedBy.IsNone || c.InSomething != Locks.HeldState.None
                 || SquadRegistry.IsAnimal(c) || c.InCombat) continue;
             if (SensesEnemy(world, s, c)) return false;
-            if (data.TownAt(table.Next[s].Position) >= 0 || !OnScreen(world, table.Next[s].Position)) continue;
+            if (data.TownAt(table.Next[s].Position) >= 0 || !OnScreen(world, table.Next[s].Position, c)) continue;
             candidates.Add(id);
         }
 
@@ -132,14 +132,9 @@ sealed class AreaArrivalDialogue(DialogueSystem system, PopulationData data, Dia
     static bool SensesEnemy(World world, int slot, CharacterCold c) => CharacterFacts.Senses(world, slot) is { Enemies: > 0 };
 
     /// <summary>
-    /// The candidate's "on screen" test: inside the camera's view (<see cref="MedicalClock.OnScreen"/>), else within
-    /// <see cref="MedicalTimeBudget.NpcRange"/> of <see cref="World.ViewPosition"/>; a world with no camera at all (headless) passes everyone. Without
-    /// it a member travelling alone far from its squad banters with a mate out of sight and seems to talk to itself (#430).
+    /// The candidate's "on screen" test: the camera part of the view test (<see cref="MedicalClock.CameraSees"/>, without the immunity, which every
+    /// player character has); a world with no camera at all (headless) passes everyone. Without it a member travelling alone far from its squad
+    /// banters with a mate out of sight and seems to talk to itself (#430).
     /// </summary>
-    static bool OnScreen(World world, Vector3 at)
-    {
-        if (world.View is { } view) return MedicalClock.OnScreen(view, at);
-        if (world.ViewPosition is not { } eye) return true;
-        return Vector3.DistanceSquared(at, eye) <= MedicalTimeBudget.NpcRange * MedicalTimeBudget.NpcRange;
-    }
+    static bool OnScreen(World world, Vector3 at, CharacterCold c) => MedicalClock.CameraSees(world, at, c.Race is { Gigantic: true }) ?? true;
 }

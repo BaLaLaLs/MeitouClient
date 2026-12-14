@@ -73,6 +73,11 @@ public sealed class Shop
     /// </summary>
     public long NextRestockTick { get; set; }
     /// <summary>
+    /// The shop was filled and its restock countdown waits for the first trade a player opens with it (the server's daily restock,
+    /// <see cref="World.DailyRestock"/>); <see cref="NextRestockTick"/> keeps the game's own time meanwhile. Saved as <c>meitou restock waits</c>.
+    /// </summary>
+    public bool RestockWaits { get; set; }
+    /// <summary>
     /// How many times the stock was filled: the key of the next fill's rolls.
     /// </summary>
     public int Fills { get; set; }
@@ -88,6 +93,34 @@ public sealed class Shop
     /// The trader window's state (<see cref="ShopView"/>).
     /// </summary>
     internal ShopView View { get; } = new();
+    /// <summary>
+    /// The game hour since which the shop has had no vendor on duty (the server's vendor respawn, <see cref="Population.ShopVendorRespawn"/>); NaN
+    /// while it has one. Saved as <c>meitou vendor gone</c>.
+    /// </summary>
+    public double VendorGoneHours { get; set; } = double.NaN;
+    /// <summary>
+    /// The vendor that went (its lasting id; none when it was not found), retired when a new one comes. Saved as <c>meitou vendor</c>.
+    /// </summary>
+    public LastingId MissingVendor { get; set; }
+    /// <summary>
+    /// The CHARACTER record of the vendor that went, the new one's (null: the squad template's). Saved as <c>meitou vendor record</c>.
+    /// </summary>
+    public string? MissingVendorRecord { get; set; }
+
+    /// <summary>
+    /// Whether the shop is waiting for a new vendor (<see cref="VendorGoneHours"/> set).
+    /// </summary>
+    public bool VendorAway => !double.IsNaN(VendorGoneHours);
+
+    /// <summary>
+    /// Ends the wait for a new vendor: one is on duty again.
+    /// </summary>
+    public void ClearVendorWait()
+    {
+        VendorGoneHours = double.NaN;
+        MissingVendor = LastingId.None;
+        MissingVendorRecord = null;
+    }
 
     /// <summary>
     /// A building shop of <paramref name="building"/> (the shop wrapper <c>FUN_140953850</c>, <b>Observed</b>): null when the building has no stock
@@ -119,14 +152,19 @@ public sealed class Shop
     public bool Holds(string fixture) => Containers.Contains(fixture);
 
     /// <summary>
-    /// Adds the next restock tick, the fill count and a squad shop's stock to the world hash (a building shop's goods are hashed with its
-    /// containers; its trader window is not state).
+    /// Adds the next restock tick, the fill count, a squad shop's stock, a restock wait and a vendor wait to the world hash (a building shop's goods
+    /// are hashed with its containers; its trader window is not state).
     /// </summary>
     internal void Hash(ref StateHasher h)
     {
         h.Add(NextRestockTick);
         h.Add(Fills);
         if (Building is null) Stock.Hash(ref h);
+        if (RestockWaits) h.Add(true);
+        if (!VendorAway) return;
+
+        h.Add(VendorGoneHours);
+        h.Add(MissingVendor.Value);
     }
 }
 
@@ -196,7 +234,7 @@ public static class ShopFiller
         if (shop.Building is not null) n = Math.Max(n, 1);   // the building filler makes at least one
 
         int factionIndex = shop.Terms.Faction;
-        var faction = (uint)factionIndex < (uint)data.Factions.Count ? data.Db.Find(data.Factions[factionIndex].Id) : null;
+        var faction = (uint)factionIndex < (uint)data.Factions.Count ? data.Db.Find(data.FactionRecord(factionIndex).Id) : null;
         var units = new List<ItemInstance>();
         var draw = new DrawContext(units, faction, factionIndex, template, market, data, tables);
         DrawLists(draw, Lists(template, faction, data.Db), n, ref rng);
@@ -323,10 +361,21 @@ public static class ShopFiller
         var ordered = fill.Units
             .OrderByDescending(u => market.UnitPrice(u, false, shop.Terms, shop.Terms.Faction))
             .ThenBy(u => u.Record, StringComparer.Ordinal);
-        foreach (var item in ordered) shop.Stock.Add(item);
+        long value = 0;
+        foreach (var item in ordered) value += Stock(shop, item, market);
 
-        long value = shop.Stock.All().Where(i => !i.Unique).Sum(i => market.StackPrice(i, false, shop.Terms, shop.Terms.Faction));
         return Purse(fill, value);
+    }
+
+    /// <summary>
+    /// Adds a fill's <paramref name="item"/> to <paramref name="shop"/>'s stock and returns the value of the units it took (what it did not take is
+    /// destroyed). Counted as placed, not from the stock afterwards: units may top up a kept unique stack.
+    /// </summary>
+    static long Stock(Shop shop, ItemInstance item, Market market)
+    {
+        var piece = item.WithQuantity(item.Quantity);
+        int placed = shop.Stock.Add(item) ? piece.Quantity : piece.Quantity - item.Quantity;
+        return placed > 0 ? market.StackPrice(piece.WithQuantity(placed), false, shop.Terms, shop.Terms.Faction) : 0;
     }
 
     /// <summary>
@@ -335,7 +384,7 @@ public static class ShopFiller
     /// both only when both are empty). Each entry's v0 items in stacks of at most the record's raw <c>stackable</c> (at least 1: a 0 loops forever in
     /// the original), also for a map item whose stack limit elsewhere is 1, each flagged unique (<c>Item::isUnique</c>), so no fill clears them.
     /// </summary>
-    static List<ItemInstance> Specials(string templateId, GameDatabase db, Market market)
+    internal static List<ItemInstance> Specials(string templateId, GameDatabase db, Market market)
     {
         var specials = new List<ItemInstance>();
         if (db.Find(templateId) is not { } template) return specials;
@@ -510,11 +559,15 @@ public static class ShopFiller
         Spread([(g, 100), (g - 2, g > 1 ? 22 : 0), (g - 1, g > 0 ? 44 : 0), (g + 1, g < 5 ? 44 : 0), (g + 2, g < 4 ? 22 : 0)], g, ref rng);
 
     /// <summary>
-    /// A shop crossbow's grade around the template's <c>crossbow levels</c> g (<c>FUN_140955210</c>, <b>Verified</b>): g weighs 100; unless g is 5, g
-    /// - 2 20 when g > 1, g - 1 33 when g > 0, g + 1 33 when g &lt; 5, g + 2 5 when g &lt; 4. Rolled as <see cref="LimbGrade"/>.
+    /// A shop crossbow's grade around the template's <c>crossbow levels</c> g (<see cref="SquadTemplate.CrossbowGradeWeights"/>); a single grade
+    /// (g 5) is taken with no draw, else rolled as <see cref="LimbGrade"/>.
     /// </summary>
-    public static int CrossbowGrade(int g, ref RandomStream rng) => g == 5 ? g :
-        Spread([(g, 100), (g - 2, g > 1 ? 20 : 0), (g - 1, g > 0 ? 33 : 0), (g + 1, g < 5 ? 33 : 0), (g + 2, g < 4 ? 5 : 0)], g, ref rng);
+    public static int CrossbowGrade(int g, ref RandomStream rng)
+    {
+        Span<(int Grade, int Weight)> w = stackalloc (int, int)[5];
+        int n = SquadTemplate.CrossbowGradeWeights(g, w);
+        return n == 1 ? g : Spread(w[..n], g, ref rng);
+    }
 
     /// <summary>
     /// The grade of <paramref name="w"/> an int draw in [0, total) falls on against the running sums; <paramref name="g"/> when none.

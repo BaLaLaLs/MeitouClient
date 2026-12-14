@@ -11,6 +11,16 @@ public sealed record PlannedBuilding(string Record, Vector3 Position, Quaternion
     Vector3 BoundsSize = default, bool Outside = false)
 {
     /// <summary>
+    /// Spawns the building as a destroyed ruin when placed through the level editor (<see cref="DebugPlacePlayerBuildings"/>).
+    /// </summary>
+    public bool Destroyed { get; init; }
+
+    /// <summary>
+    /// Assigns ownership to the nearest static town's faction and skips player outpost creation and refit (<see cref="DebugPlacePlayerBuildings"/>).
+    /// </summary>
+    public bool TownOwned { get; init; }
+
+    /// <summary>
     /// The signature before <c>Outside</c>, kept for code mods built against it (docs/modding.md "API compatibility").
     /// </summary>
     public PlannedBuilding(string record, Vector3 position, Quaternion rotation, int floor, string? parent, Vector3 boundsSize)
@@ -117,12 +127,34 @@ public sealed record BuildModeClosed : SimCommand;
 /// The town panel's name box accepted (<c>FUN_140722d60</c>): the player's outpost <see cref="Town"/> is renamed (no uniqueness test; an empty name
 /// is ignored, engine choice).
 /// </summary>
-public sealed record RenameTown(int Town, string Name) : SimCommand;
+public sealed record RenameTown(int Town, string Name) : SimCommand
+{
+    /// <summary>
+    /// The most characters a town name keeps: the original's name box (<c>OutpostNameEditBox</c> in <c>Kenshi_MainPanel.layout</c>) sets no
+    /// <c>MaxTextLength</c>, so MyGUI's default holds.
+    /// </summary>
+    public const int MaxLength = 2048;
+
+    /// <summary>
+    /// <paramref name="name"/> as a town keeps it, what the single-line box can type: control characters dropped, cut to <see cref="MaxLength"/>.
+    /// </summary>
+    public static string Clean(string name)
+    {
+        string kept = new([.. name.Where(c => !char.IsControl(c))]);
+        return kept.Length > MaxLength ? kept[..MaxLength] : kept;
+    }
+}
 
 /// <summary>
 /// The town panel's Open to public tick on the player's outpost <see cref="Town"/> (<see cref="PlayerTown.Public"/>).
 /// </summary>
 public sealed record SetTownPublic(int Town, bool Public) : SimCommand;
+
+/// <summary>
+/// Sets whether everyone or only allied factions can see the player's outpost <see cref="Town"/> and its shop counter orders in multiplayer
+/// trading (<see cref="PlayerTown.TradeVisibility"/>).
+/// </summary>
+public sealed record SetTownTradeVisibility(int Town, OutpostTradeVisibility Visibility) : SimCommand;
 
 /// <summary>
 /// Moves an already-placed player building or furniture piece in build mode (Meitou UI): updates its world transform, floor, parent and outside

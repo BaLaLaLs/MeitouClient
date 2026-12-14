@@ -560,8 +560,8 @@ public sealed unsafe partial class WorldObjectRenderer : IObjectSpace, IDisposab
 
     /// <summary>
     /// A building the player placed (or replaced in place): part of its zone from now on (laid out apart from the rest of an already loaded zone).
-    /// Moving an existing placement into another zone removes its old parts from the previous zone; changing one within its zone replaces its parts
-    /// once the new layout is ready.
+    /// Moving an existing placement into another zone removes its old parts from the previous zone; changing one within its zone, or standing a level
+    /// building elsewhere (the level editor's move), replaces its parts once the new layout is ready.
     /// </summary>
     public void AddRuntime(BuildingPlacement placement)
     {
@@ -571,7 +571,9 @@ public sealed unsafe partial class WorldObjectRenderer : IObjectSpace, IDisposab
             if (previous.DestroyedOverride is not null) _streamer.Reload([previous.Zone]);
             else _streamer.RemoveRuntime(placement.Key, previous.InstanceId, previous.Zone);
         }
-        _streamer.AddRuntime(placement, replace: previous is not null && previous.Zone == placement.Zone);
+
+        bool replace = previous is not null ? previous.Zone == placement.Zone : _objects.IsFixed(placement.Zone, placement.Key);
+        _streamer.AddRuntime(placement, replace);
     }
 
     /// <summary>
@@ -1512,14 +1514,14 @@ public sealed unsafe partial class WorldObjectRenderer : IObjectSpace, IDisposab
     /// <summary>
     /// The nearest loaded building's movement destination, using collision up to the viewed floor, before the terrain.
     /// </summary>
-    public Vector3? MoveHit(Vector3 origin, Vector3 direction, int floor, float maxDistance) => FloorHit(origin, direction, floor,
-        maxDistance)?.Position;
+    public Vector3? MoveHit(Vector3 origin, Vector3 direction, int floor, float maxDistance) =>
+        _streamer.Rooms.FloorHit(origin, direction, floor, maxDistance, HiddenSurfaceBuilding, HiddenCarrierSites)?.Position;
 
     /// <summary>
-    /// <see cref="MoveHit"/> with the building whose collision was hit.
+    /// <see cref="MoveHit"/> with the building whose collision was hit, ruins included (the build ghost's).
     /// </summary>
     public (Vector3 Position, InteriorVolume Room)? FloorHit(Vector3 origin, Vector3 direction, int floor, float maxDistance) =>
-        _streamer.Rooms.FloorHit(origin, direction, floor, maxDistance, HiddenSurfaceBuilding, HiddenCarrierSites);
+        _streamer.Rooms.FloorHit(origin, direction, floor, maxDistance, HiddenSurfaceBuilding, HiddenCarrierSites, ruins: true);
 
     /// <summary>
     /// How far outside a room's hull a terrain hit is still tested against its drawn mask (engine choice): the cheap test before the mask's.
@@ -1705,24 +1707,15 @@ public sealed unsafe partial class WorldObjectRenderer : IObjectSpace, IDisposab
     public InteriorVolume? InteriorFor(string placementId) => _streamer.Rooms.For(placementId);
 
     /// <summary>
+    /// The loaded mask of a building or one of its layout objects (building id / item id); includes ruins when <paramref name="ruins"/> is set.
+    /// </summary>
+    public InteriorVolume? InteriorFor(string placementId, bool ruins) => _streamer.Rooms.For(placementId, ruins);
+
+    /// <summary>
     /// The loaded mask of the building a placed fixture names as its parent: a site's id or a level building's bare instance id (what a fixture in
     /// a town building records), the nearest to <paramref name="near"/> of the buildings with that id (instance ids repeat between zone files).
     /// </summary>
-    internal InteriorVolume? ContainerFor(string parent, Vector3 near)
-    {
-        InteriorVolume? best = null;
-        float bestDistance = float.MaxValue;
-        foreach (var zone in _streamer.AllZones)
-            foreach (var room in zone.Interiors)
-            {
-                if (!InteriorIndex.IsKeyOf(room.PlacementId, parent)) continue;
-
-                float distance = room.Distance(near);
-                if (distance < bestDistance) (best, bestDistance) = (room, distance);
-            }
-
-        return best;
-    }
+    internal InteriorVolume? ContainerFor(string parent, Vector3 near) => _streamer.Rooms.ContainerFor(parent, near);
 
     /// <summary>
     /// Whether a building's mask meshes cut: it has some, they do not hold its own ground while <see cref="KeepHeldGround"/>, and the building is

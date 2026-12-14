@@ -81,6 +81,7 @@ internal sealed class MeitouInventoryWindows
         var win = controls.FirstOrDefault(c => c.Type == "Window");
         if (win is null) return;
 
+        canvas.Input.CoverWith(controls);
         var winR = win.Bounds;
         var captionCtrl = controls.FirstOrDefault(c => c.Properties.GetValueOrDefault("TemplatePart") == "Caption");
         var clientCtrl = controls.FirstOrDefault(c => c.Properties.GetValueOrDefault("TemplatePart") == "Client");
@@ -112,10 +113,11 @@ internal sealed class MeitouInventoryWindows
             if (c.Type == "Window" || IsWindowChrome(c)) continue;
             if (progressBars is not null && IsProgressBarPart(c, progressBars)) continue;
             if (c.Bounds.Width <= 0.5f || c.Bounds.Height <= 0.5f) continue;
+            if (MeitouPanelHelpers.ClippedAway(c)) continue;
 
             // Clip to the control's clip rect when set
             bool pushedClip = false;
-            if (c.Clip is { Width: > 0f, Height: > 0f } clip)
+            if (c.Clip is { } clip)
             {
                 canvas.Renderer.PushClip(clip);
                 pushedClip = true;
@@ -230,47 +232,7 @@ internal sealed class MeitouInventoryWindows
 
         if (TryParseTileSize(c.Properties, out float cw, out float ch) && cw >= 6f && ch >= 6f)
         {
-            int cols = Math.Min(64, Math.Max(1, (int)MathF.Round(r.Width / cw)));
-            int rows = Math.Min(128, Math.Max(1, (int)MathF.Round(r.Height / ch)));
-            float cellW = r.Width / cols;
-            float cellH = r.Height / rows;
-
-            if (useSprite)
-            {
-                var tint = disabled && !hasDisabledSprite
-                    ? new Vector4(0.86f, 0.52f, 0.48f, 0.96f)
-                    : new Vector4(0.96f, 0.94f, 0.90f, 0.98f);
-                for (int row = 0; row < rows; row++)
-                {
-                    float y = MathF.Round(r.Y + row * cellH);
-                    float yNext = MathF.Round(r.Y + (row + 1) * cellH);
-                    for (int col = 0; col < cols; col++)
-                    {
-                        float x = MathF.Round(r.X + col * cellW);
-                        float xNext = MathF.Round(r.X + (col + 1) * cellW);
-                        var cellR = new UiRect(x, y, MathF.Max(1f, xNext - x), MathF.Max(1f, yNext - y));
-                        canvas.Renderer.Sprite(slotSprite, cellR, tint);
-                    }
-                }
-            }
-            else
-            {
-                var gridCol = disabled ? canvas.Tokens.BadBright with { W = 0.28f } : canvas.Tokens.Main with { W = darkSlots ? 0.16f : 0.28f };
-                float lineW = MathF.Max(1f, MathF.Round(0.9f * s));
-                for (int col = 1; col < cols; col++)
-                {
-                    float x = MathF.Round(r.X + col * cellW);
-                    if (x > r.X && x < r.X + r.Width)
-                        canvas.Renderer.Rect(new UiRect(x, r.Y + 1f, lineW, r.Height - 2f), gridCol);
-                }
-
-                for (int row = 1; row < rows; row++)
-                {
-                    float y = MathF.Round(r.Y + row * cellH);
-                    if (y > r.Y && y < r.Y + r.Height)
-                        canvas.Renderer.Rect(new UiRect(r.X + 1f, y, r.Width - 2f, lineW), gridCol);
-                }
-            }
+            DrawTiledSlotGrid(canvas, r, c.Clip, cw, ch, slotSprite, useSprite, disabled, hasDisabledSprite, darkSlots, s);
         }
         else if (useSprite)
         {
@@ -291,6 +253,67 @@ internal sealed class MeitouInventoryWindows
             var xCol = canvas.Tokens.BadBright with { W = 0.36f };
             canvas.Renderer.Line(new Vector2(r.X + 4f, r.Y + 4f), new Vector2(r.X + r.Width - 4f, r.Y + r.Height - 4f), 1.1f * s, xCol);
             canvas.Renderer.Line(new Vector2(r.X + r.Width - 4f, r.Y + 4f), new Vector2(r.X + 4f, r.Y + r.Height - 4f), 1.1f * s, xCol);
+        }
+    }
+
+    /// <summary>
+    /// Draws the visible portion of a tiled inventory slot grid without clamping row or column counts (tall scrolled shop grids keep true cell
+    /// proportions instead of stretching), culling tiles and lines outside <paramref name="clip"/>.
+    /// </summary>
+    static void DrawTiledSlotGrid(KitCanvas canvas, UiRect r, UiRect? clip, float cw, float ch, Rendering.Ui.MeitouAtlas.AtlasRegion slotSprite,
+        bool useSprite, bool disabled, bool hasDisabledSprite, bool darkSlots, float s)
+    {
+        int cols = Math.Max(1, (int)MathF.Round(r.Width / cw));
+        int rows = Math.Max(1, (int)MathF.Round(r.Height / ch));
+        float cellW = r.Width / cols;
+        float cellH = r.Height / rows;
+
+        int colStart = 0, colEnd = cols, rowStart = 0, rowEnd = rows;
+        if (clip is { } view)
+        {
+            colStart = Math.Clamp((int)MathF.Floor((view.X - r.X) / cellW), 0, cols);
+            colEnd = Math.Clamp((int)MathF.Ceiling((view.X + view.Width - r.X) / cellW), 0, cols);
+            rowStart = Math.Clamp((int)MathF.Floor((view.Y - r.Y) / cellH), 0, rows);
+            rowEnd = Math.Clamp((int)MathF.Ceiling((view.Y + view.Height - r.Y) / cellH), 0, rows);
+        }
+
+        if (useSprite)
+        {
+            var tint = disabled && !hasDisabledSprite
+                ? new Vector4(0.86f, 0.52f, 0.48f, 0.96f)
+                : new Vector4(0.96f, 0.94f, 0.90f, 0.98f);
+            for (int row = rowStart; row < rowEnd; row++)
+            {
+                float y = MathF.Round(r.Y + row * cellH);
+                float yNext = MathF.Round(r.Y + (row + 1) * cellH);
+                for (int col = colStart; col < colEnd; col++)
+                {
+                    float x = MathF.Round(r.X + col * cellW);
+                    float xNext = MathF.Round(r.X + (col + 1) * cellW);
+                    var cellR = new UiRect(x, y, MathF.Max(1f, xNext - x), MathF.Max(1f, yNext - y));
+                    canvas.Renderer.Sprite(slotSprite, cellR, tint);
+                }
+            }
+
+            return;
+        }
+
+        var gridCol = disabled ? canvas.Tokens.BadBright with { W = 0.28f } : canvas.Tokens.Main with { W = darkSlots ? 0.16f : 0.28f };
+        float lineW = MathF.Max(1f, MathF.Round(0.9f * s));
+        var visible = clip is { } c ? r.Intersect(c) : r;
+
+        for (int col = Math.Max(1, colStart); col < colEnd; col++)
+        {
+            float x = MathF.Round(r.X + col * cellW);
+            if (x > r.X && x < r.X + r.Width)
+                canvas.Renderer.Rect(new UiRect(x, visible.Y + 1f, lineW, MathF.Max(0f, visible.Height - 2f)), gridCol);
+        }
+
+        for (int row = Math.Max(1, rowStart); row < rowEnd; row++)
+        {
+            float y = MathF.Round(r.Y + row * cellH);
+            if (y > r.Y && y < r.Y + r.Height)
+                canvas.Renderer.Rect(new UiRect(visible.X + 1f, y, MathF.Max(0f, visible.Width - 2f), lineW), gridCol);
         }
     }
 
@@ -341,7 +364,7 @@ internal sealed class MeitouInventoryWindows
     /// Maps a Kenshi item quality tier (<c>0..5</c>) to its <c>kenshi_colours.xml</c> grade hue (with a distinct rich amber-gold for Masterwork /
     /// Meitou).
     /// </summary>
-    static Vector4 ItemQualityColour(int grade) => grade switch
+    internal static Vector4 ItemQualityColour(int grade) => grade switch
     {
         0 => UiTokens.Hex(0x8c8c8c),
         1 => UiTokens.Hex(0xd9ccbf),
@@ -410,10 +433,9 @@ internal sealed class MeitouInventoryWindows
     static void DrawMiniForgedButton(KitCanvas canvas, UiRect r, string glyph, bool isPin, bool selected, bool hovered, bool danger, float s)
     {
         float rad = 3f * s;
-        float bright = selected ? 0.94f : hovered ? 0.94f : 0.78f;
-        var tint = danger ? new Vector4(bright * 1.05f, bright * 0.82f, bright * 0.80f, 1f) : new Vector4(bright, bright, bright, 1f);
-        var rim = selected ? canvas.Tokens.BrassLight with { W = 0.75f }
-            : hovered ? canvas.Tokens.PaperLight with { W = 0.36f } : canvas.Tokens.Main with { W = 0.20f };
+        var rim = selected ? canvas.Tokens.PaperLight with { W = 0.34f }
+            : hovered ? canvas.Tokens.PaperLight with { W = 0.36f }
+            : canvas.Tokens.Main with { W = 0.20f };
 
         var atlas = canvas.Renderer.Atlas;
         if (!isPin && glyph == "x" && atlas.HasAtlas && atlas.CloseNormal.Valid)
@@ -423,15 +445,18 @@ internal sealed class MeitouInventoryWindows
             return;
         }
 
+        // A pinned pin is sunk like a pressed button; otherwise the raised skin, brighter under the pointer.
+        float bright = selected || hovered ? 0.94f : 0.78f;
+        var tint = danger ? new Vector4(bright * 1.05f, bright * 0.82f, bright * 0.80f, 1f) : new Vector4(bright, bright, bright, 1f);
         var skin = selected ? atlas.ButtonPressed : atlas.ButtonRaised;
         if (atlas.HasAtlas && skin.Valid)
             canvas.Renderer.NineSlice(skin, r, 5f * s, 5f * s, rad, tint, rim, 1f, selected ? 0f : 0.08f);
         else
             canvas.Renderer.Rect(r, canvas.Tokens.Plate, rad, rim, 1f);
 
+        var ink = selected || hovered ? canvas.Tokens.PaperLight : canvas.Tokens.Main;
         if (isPin)
         {
-            var ink = selected ? canvas.Tokens.BrassLight : hovered ? canvas.Tokens.PaperLight : canvas.Tokens.Main;
             float cx = r.X + r.Width * 0.5f;
             float cy = r.Y + r.Height * 0.5f;
             float headW = MathF.Round(7f * s), headH = MathF.Round(3.5f * s);
@@ -444,7 +469,7 @@ internal sealed class MeitouInventoryWindows
         }
 
         float px = Math.Clamp(r.Height * 0.52f, 10f * s, 12.5f * s);
-        canvas.DrawCenteredText(glyph, r, px, selected || hovered ? canvas.Tokens.PaperLight : canvas.Tokens.Main);
+        canvas.DrawCenteredText(glyph, r, px, ink);
     }
 
     /// <summary>
@@ -605,11 +630,8 @@ internal sealed class MeitouInventoryWindows
         float textW = canvas.Renderer.MeasureText(fitted, basePx);
         float textH = canvas.Renderer.LineHeight(basePx);
 
-        float x = align.Contains("Right", StringComparison.OrdinalIgnoreCase)
-            ? c.Bounds.X + c.Bounds.Width - pad - textW
-            : align.Contains("HCenter", StringComparison.OrdinalIgnoreCase) || align.Equals("Center", StringComparison.OrdinalIgnoreCase)
-                ? c.Bounds.X + (c.Bounds.Width - textW) * 0.5f
-                : c.Bounds.X + pad;
+        var padded = new UiRect(c.Bounds.X + pad, c.Bounds.Y, c.Bounds.Width - pad * 2f, c.Bounds.Height);
+        float x = UiTextLayout.LineLeft(padded, textW, align);
 
         float y = align.Contains("Bottom", StringComparison.OrdinalIgnoreCase)
             ? c.Bounds.Y + c.Bounds.Height - pad - textH

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using Meitou.Data.Ui;
 using Meitou.Game.Title;
@@ -8,7 +9,7 @@ namespace Meitou.Game.Ui.Hud;
 
 /// <summary>
 /// Native Meitou UI Message / Confirmation dialog (<c>"message"</c>): unified rust plate with folded parchment title header, weathered dark iron
-/// content well (supporting plain text, <see cref="StackSplitDialog"/> slider, and <see cref="Building.RenameBuildingDialog"/> text input), and
+/// content well (supporting plain text, <see cref="StackSplitDialog"/> slider, and <see cref="MessageTextInput"/> text input), and
 /// parchment primary + forged secondary action buttons. Always renders on top of all other windows and frontend dialogs.
 /// </summary>
 internal sealed class MeitouMessageBox
@@ -18,17 +19,18 @@ internal sealed class MeitouMessageBox
     /// <summary>
     /// Logical dimensions of the confirmation dialog.
     /// </summary>
-    const float DefaultWidth = 440f, Pad = 12f, HeaderHeight = 36f, ButtonHeight = 34f, ButtonGap = 8f;
+    const float DefaultWidth = 440f, Pad = 12f, HeaderHeight = 36f, ButtonHeight = 34f, ButtonGap = 8f, MinButtonWidth = 110f, ButtonPadX = 24f;
+
+    /// <summary>
+    /// A large box's (<see cref="FrontendScreens.Confirmation.Large"/>) width, header height and title and body text sizes; the normal box's are
+    /// <see cref="DefaultWidth"/>, <see cref="HeaderHeight"/>, 14.5 and 13.
+    /// </summary>
+    const float LargeWidth = 720f, LargeHeaderHeight = 46f, LargeTitlePx = 20f, LargeBodyPx = 17f;
 
     /// <summary>
     /// Last confirmation instance seen (used to auto-focus the rename input box on open).
     /// </summary>
     FrontendScreens.Confirmation? _lastConfirmation;
-
-    /// <summary>
-    /// True while dragging the stack-split slider thumb.
-    /// </summary>
-    bool _draggingSlider;
 
     /// <summary>
     /// Pop-in animation progress (<c>0..1</c>).
@@ -49,7 +51,6 @@ internal sealed class MeitouMessageBox
         if (!isOpen || confirm is null)
         {
             _lastConfirmation = null;
-            _draggingSlider = false;
             _openProgress = 0f;
             return false;
         }
@@ -58,38 +59,39 @@ internal sealed class MeitouMessageBox
         if (firstFrame)
         {
             _lastConfirmation = confirm;
-            _draggingSlider = false;
             _openProgress = 0f;
         }
 
-        _openProgress = Math.Clamp(_openProgress + canvas.Motion.DeltaTime / 0.14f, 0f, 1f);
+        _openProgress = canvas.Motion.Advance(_openProgress, 0.14f);
         float ease = 1f - MathF.Pow(1f - _openProgress, 3f);
 
         float prevScale = canvas.Scale;
         bool prevBlocked = canvas.Input.BlockedByWindow;
-        float s = Math.Clamp(MathF.Min(baseScale, (viewportW - 32f) / DefaultWidth), 0.70f, 1.40f);
+        float boxWidth = confirm.Large ? LargeWidth : DefaultWidth;
+        float s = Math.Clamp(MathF.Min(baseScale, (viewportW - 32f) / boxWidth), 0.70f, 1.40f);
         canvas.Scale = s;
         canvas.Input.BlockedByWindow = false;
 
         // Subtle scrim dimming everything beneath the confirmation box.
         canvas.Renderer.Rect(new UiRect(0f, 0f, viewportW, viewportH), UiTokens.Rgba(8, 6, 5, 0.52f * ease));
 
-        // Measure buttons & wrapped body height so long messages never clip.
+        // Measure buttons & wrapped body height so long messages and captions never clip.
         var buttons = CollectButtons(confirm);
         float pad = Pad * s;
-        float headH = HeaderHeight * s;
+        float headH = (confirm.Large ? LargeHeaderHeight : HeaderHeight) * s;
         float btnH = ButtonHeight * s;
         float btnGap = ButtonGap * s;
-        float minBtnRowW = buttons.Count * 110f * s + (buttons.Count - 1) * btnGap + pad * 2f;
-        float w = MathF.Min(viewportW - 32f, MathF.Max(DefaultWidth * s, minBtnRowW));
+        var minBtnWidths = MeasureButtonWidths(canvas, buttons, s);
+        float minBtnRowW = SumWidths(minBtnWidths) + Math.Max(0, buttons.Count - 1) * btnGap + pad * 2f;
+        float w = MathF.Min(viewportW - 32f, MathF.Max(boxWidth * s, minBtnRowW));
         float innerW = w - pad * 2f;
 
-        float bodyPx = 13f * s;
+        float bodyPx = (confirm.Large ? LargeBodyPx : 13f) * s;
         float lineStep = canvas.Renderer.LineHeight(bodyPx) + 2f * s;
-        var wrapped = !confirm.SplitAmount && !confirm.NameEntry
+        var wrapped = !confirm.SplitAmount && confirm.TextInput is null
             ? canvas.Renderer.WrapText(confirm.Text, MathF.Max(80f, innerW - 24f * s), bodyPx)
             : [];
-        float bodyH = confirm.SplitAmount || confirm.NameEntry
+        float bodyH = confirm.SplitAmount || confirm.TextInput is not null
             ? 96f * s
             : Math.Clamp(wrapped.Count * lineStep + 28f * s, 72f * s, MathF.Min(320f * s, viewportH * 0.50f));
 
@@ -104,7 +106,7 @@ internal sealed class MeitouMessageBox
         // Folded parchment header strip inside the unified rust plate.
         var headR = new UiRect(winR.X + pad, winR.Y + pad, innerW, headH);
         canvas.PaperCard(headR, 4f, dropShadow: false);
-        float titlePx = 14.5f * s;
+        float titlePx = (confirm.Large ? LargeTitlePx : 14.5f) * s;
         string title = canvas.Renderer.FitText(confirm.Title, innerW - 20f * s, titlePx, 0.6f * s, uppercase: true);
         canvas.DrawCenteredText(title, headR, titlePx, canvas.Tokens.Secondary, 0.6f * s);
 
@@ -114,14 +116,15 @@ internal sealed class MeitouMessageBox
 
         if (confirm.SplitAmount)
             DrawSplitAmountBody(canvas, player, wellR, s);
-        else if (confirm.NameEntry)
-            DrawRenameBody(canvas, player, wellR, firstFrame, s);
+        else if (confirm.TextInput is { } input)
+            DrawTextInputBody(canvas, input, wellR, firstFrame, s);
         else
             DrawMessageTextBody(canvas, wrapped, bodyPx, lineStep, wellR, s);
 
         // Bottom buttons row.
         var btnRowR = new UiRect(winR.X + pad, wellR.Y + bodyH + 12f * s, innerW, btnH);
-        DrawButtonsRow(canvas, player, buttons, btnRowR, btnGap, s);
+        var btnWidths = ResolveButtonWidths(minBtnWidths, btnRowR.Width, btnGap);
+        DrawButtonsRow(canvas, player, buttons, btnWidths, btnRowR, btnGap, s);
 
         canvas.Renderer.PopOpacity();
         canvas.Input.BlockedByWindow = prevBlocked;
@@ -163,69 +166,41 @@ internal sealed class MeitouMessageBox
     }
 
     /// <summary>
-    /// Draws the interactive stack-split slider (<c>"Take N of M"</c>, <c>-</c>/<c>+</c> stepper buttons, and draggable brass slider track).
+    /// Draws the interactive stack-split amount: <c>"Take N of M"</c> over the Meitou slider control (<see cref="KitCanvas.SteppedSlider"/>).
     /// </summary>
-    void DrawSplitAmountBody(KitCanvas canvas, PlayerInterface player, UiRect wellR, float s)
+    static void DrawSplitAmountBody(KitCanvas canvas, PlayerInterface player, UiRect wellR, float s)
     {
         var split = player.StackSplitDialog;
         int max = Math.Max(1, split.Max);
         var labelR = new UiRect(wellR.X + 10f * s, wellR.Y + 10f * s, wellR.Width - 20f * s, 28f * s);
         canvas.DrawCenteredText(Loc.Tr("Take {1} of {2}", split.Amount, max), labelR, 14.5f * s, canvas.Tokens.PaperLight);
 
-        float rowY = wellR.Y + 48f * s;
-        float btnSz = 28f * s;
-        var lessR = new UiRect(wellR.X + 14f * s, rowY, btnSz, btnSz);
-        var moreR = new UiRect(wellR.X + wellR.Width - btnSz - 14f * s, rowY, btnSz, btnSz);
-        if (canvas.ForgedButton(KitMotion.Id(0x7D10u), lessR, "-", fontSize: 14f, uppercase: false))
-            split.Amount = Math.Clamp(split.Amount - 1, 1, max);
-        if (canvas.ForgedButton(KitMotion.Id(0x7D11u), moreR, "+", fontSize: 14f, uppercase: false))
-            split.Amount = Math.Clamp(split.Amount + 1, 1, max);
-
-        float trackX = lessR.X + btnSz + 10f * s;
-        float trackW = MathF.Max(40f, moreR.X - 10f * s - trackX);
-        var hitR = new UiRect(trackX, rowY, trackW, btnSz);
-        var (_, pressed, _, _, _) = canvas.Input.Interact(KitMotion.Id(0x7D12u), hitR, focusable: true, silent: true);
-        if (pressed) _draggingSlider = true;
-        if (_draggingSlider)
-        {
-            if (canvas.Input.LeftDown)
-            {
-                float frac = Math.Clamp((canvas.Input.Pointer.X - trackX) / MathF.Max(1f, trackW), 0f, 1f);
-                split.Amount = Math.Clamp(1 + (int)MathF.Round(frac * (max - 1)), 1, max);
-            }
-            else
-            {
-                _draggingSlider = false;
-            }
-        }
-
-        float barH = 8f * s;
-        var trackR = new UiRect(trackX, rowY + (btnSz - barH) * 0.5f, trackW, barH);
-        canvas.Renderer.Rect(trackR, UiTokens.Rgba(10, 8, 7, 0.92f), barH * 0.5f, canvas.Tokens.MetalEdge, 1f);
-        float t = max > 1 ? (split.Amount - 1f) / (max - 1f) : 1f;
-        canvas.Renderer.Rect(trackR with { Width = trackR.Width * t }, canvas.Tokens.BrassLight, barH * 0.5f);
-
-        float thumbW = 14f * s, thumbH = 24f * s;
-        var thumbR = new UiRect(trackX + t * trackW - thumbW * 0.5f, rowY + (btnSz - thumbH) * 0.5f, thumbW, thumbH);
-        canvas.Renderer.Rect(thumbR, canvas.Tokens.PaperLight, 3f * s, canvas.Tokens.Secondary, 1.2f);
+        var rowR = new UiRect(wellR.X + 14f * s, wellR.Y + 48f * s, wellR.Width - 28f * s, 28f * s);
+        float next = canvas.SteppedSlider(KitMotion.Id(0x7D10u), rowR, split.Amount, 1, max, 1f, FormatAmount);
+        split.Amount = Math.Clamp((int)next, 1, max);
     }
 
     /// <summary>
-    /// Draws the building rename prompt hint and live text input box.
+    /// The split amount as the slider's value box shows it.
     /// </summary>
-    static void DrawRenameBody(KitCanvas canvas, PlayerInterface player, UiRect wellR, bool firstFrame, float s)
+    static string FormatAmount(float value) => ((int)value).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Draws a text-input prompt hint and live text input box (<see cref="MessageTextInput"/>).
+    /// </summary>
+    static void DrawTextInputBody(KitCanvas canvas, MessageTextInput input, UiRect wellR, bool firstFrame, float s)
     {
         var hintR = new UiRect(wellR.X + 10f * s, wellR.Y + 10f * s, wellR.Width - 20f * s, 26f * s);
-        canvas.DrawCenteredText(Loc.Tr("Leave it empty for the building's own name."), hintR, 12f * s, canvas.Tokens.GreyedBright);
+        canvas.DrawCenteredText(input.Hint, hintR, 12f * s, canvas.Tokens.GreyedBright);
 
         var boxR = new UiRect(wellR.X + 16f * s, wellR.Y + 46f * s, wellR.Width - 32f * s, 32f * s);
         ulong editId = KitMotion.Id(0x7D20u);
         if (firstFrame)
-            canvas.Input.BeginEdit(editId, player.RenameBuildingDialog.NameText, boxR);
+            canvas.Input.BeginEdit(editId, input.Text, boxR);
 
         string updated = MeitouPanelHelpers.DrawSearchBox(canvas, editId, KitMotion.Id(0x7D21u),
-            boxR, player.RenameBuildingDialog.NameText, Loc.Tr("Rename"), s, showSearchIcon: false);
-        player.RenameBuildingDialog.NameText = updated;
+            boxR, input.Text, input.Placeholder, s, showSearchIcon: false);
+        input.Text = updated;
     }
 
     #endregion
@@ -239,7 +214,7 @@ internal sealed class MeitouMessageBox
     {
         var list = new List<(string, string, bool)>(3)
         {
-            ("ButtonA", confirm.OkOnly ? TitleMenu.UpperTr("OK") : confirm.Yes, true),
+            ("ButtonA", confirm.Yes, true),
         };
         if (confirm.OkOnly) return list;
 
@@ -257,28 +232,102 @@ internal sealed class MeitouMessageBox
     }
 
     /// <summary>
+    /// Minimum pixel width for each button so its uppercase caption fits with horizontal padding.
+    /// </summary>
+    static float[] MeasureButtonWidths(KitCanvas canvas, List<(string Widget, string Label, bool Primary)> buttons, float s)
+    {
+        var widths = new float[buttons.Count];
+        float minW = MinButtonWidth * s;
+        float padX = ButtonPadX * s;
+        float fontPx = 13f * s;
+        for (int i = 0; i < buttons.Count; i++)
+        {
+            var (_, label, primary) = buttons[i];
+            float tracking = (primary ? 0.7f : 0.6f) * s;
+            float textW = canvas.Renderer.MeasureText(label, fontPx, tracking, uppercase: true);
+            widths[i] = MathF.Max(minW, textW + padX);
+        }
+
+        return widths;
+    }
+
+    /// <summary>
+    /// Sum of <paramref name="widths"/>.
+    /// </summary>
+    static float SumWidths(float[] widths)
+    {
+        float sum = 0f;
+        for (int i = 0; i < widths.Length; i++) sum += widths[i];
+
+        return sum;
+    }
+
+    /// <summary>
+    /// Resolves final button widths inside <paramref name="rowWidth"/>: equal widths when every caption fits in an equal share, otherwise minimum
+    /// widths with remaining space distributed evenly (or scaled proportionally if the viewport is too narrow).
+    /// </summary>
+    static float[] ResolveButtonWidths(float[] minWidths, float rowWidth, float gap)
+    {
+        int count = minWidths.Length;
+        var resolved = new float[count];
+        if (count == 0) return resolved;
+
+        float avail = MathF.Max(1f, rowWidth - gap * Math.Max(0, count - 1));
+        float equal = avail / count;
+        float maxMin = 0f, sumMin = 0f;
+        for (int i = 0; i < count; i++)
+        {
+            maxMin = MathF.Max(maxMin, minWidths[i]);
+            sumMin += minWidths[i];
+        }
+
+        if (maxMin <= equal)
+        {
+            for (int i = 0; i < count; i++) resolved[i] = equal;
+        }
+        else if (sumMin <= avail)
+        {
+            float extra = (avail - sumMin) / count;
+            for (int i = 0; i < count; i++) resolved[i] = minWidths[i] + extra;
+        }
+        else
+        {
+            float scale = avail / sumMin;
+            for (int i = 0; i < count; i++) resolved[i] = minWidths[i] * scale;
+        }
+
+        return resolved;
+    }
+
+    /// <summary>
     /// Draws the bottom button row (<c>ButtonA</c> as worn parchment primary action; secondary choices as forged buttons).
     /// </summary>
     static void DrawButtonsRow(KitCanvas canvas, PlayerInterface player, List<(string Widget, string Label, bool Primary)> buttons,
-        UiRect rowR, float gap, float s)
+        float[] widths, UiRect rowR, float gap, float s)
     {
-        float btnW = (rowR.Width - gap * Math.Max(0, buttons.Count - 1)) / Math.Max(1, buttons.Count);
+        float x = rowR.X;
+        float fontPx = 13f * s;
         for (int i = 0; i < buttons.Count; i++)
         {
             var (widget, label, primary) = buttons[i];
-            var btnR = new UiRect(rowR.X + i * (btnW + gap), rowR.Y, btnW, rowR.Height);
+            float btnW = widths[i];
+            var btnR = new UiRect(x, rowR.Y, btnW, rowR.Height);
+            x += btnW + gap;
+
+            float tracking = (primary ? 0.7f : 0.6f) * s;
+            string fitted = canvas.Renderer.FitText(label, MathF.Max(12f * s, btnW - 12f * s), fontPx, tracking, uppercase: true);
             bool clicked;
             if (primary)
             {
                 var (hov, pressed, c, _, _) = canvas.Input.Interact(KitMotion.Id(0x7D30u, i), btnR, focusable: true);
                 var drawR = pressed ? btnR with { Y = btnR.Y + 1f } : btnR;
                 canvas.PaperCard(drawR, 4f, brightness: pressed ? 0.94f : hov ? 1.08f : 1.00f, dropShadow: false);
-                canvas.DrawCenteredText(label, drawR, 13f * s, canvas.Tokens.Secondary, 0.7f * s, uppercase: true);
+                canvas.DrawCenteredText(fitted, drawR, fontPx, canvas.Tokens.Secondary, tracking, uppercase: true);
                 clicked = c;
             }
             else
             {
-                clicked = canvas.ForgedButton(KitMotion.Id(0x7D30u, i), btnR, label, fontSize: 13f);
+                clicked = canvas.ForgedButton(KitMotion.Id(0x7D30u, i), btnR, fitted, fontSize: 13f);
             }
 
             if (clicked)

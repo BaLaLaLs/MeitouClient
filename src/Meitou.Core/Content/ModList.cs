@@ -77,13 +77,41 @@ public static class ModList
             foreach (var folder in Directory.EnumerateDirectories(install.ModsDirectory).Order(StringComparer.Ordinal))
             {
                 var name = Path.GetFileName(folder);
-                var file = Path.Combine(folder, name + ".mod");
+                var file = LocalModFile(folder);
 
                 // A name the code page cannot hold becomes ?s in the original, and that path names no file.
                 if (GameNameEncoding.CanEncode(name) && File.Exists(file))
                     mods[name] = new ModInfo(name, file, ModSource.Local);
             }
         return [.. mods.Values.OrderBy(m => m.Name, StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    /// The file the game loads from the local mod folder <paramref name="folder"/>: <c>mods/&lt;name&gt;/&lt;name&gt;.mod</c>.
+    /// </summary>
+    static string LocalModFile(string folder) => Path.Combine(folder, Path.GetFileName(folder) + ".mod");
+
+    /// <summary>
+    /// The folders of the install's <c>mods</c> directory that hold <c>.mod</c> files but none named like the folder, so no mod is taken from
+    /// them (<see cref="Discover(GameInstall, IReadOnlySet{ulong}?)"/>), in name order: the launcher warns about them.
+    /// </summary>
+    public static List<MisnamedModFolder> FindMisnamedFolders(GameInstall install)
+    {
+        var misnamed = new List<MisnamedModFolder>();
+        if (!Directory.Exists(install.ModsDirectory)) return misnamed;
+
+        foreach (var folder in Directory.EnumerateDirectories(install.ModsDirectory).Order(StringComparer.Ordinal))
+        {
+            if (File.Exists(LocalModFile(folder))) continue;
+
+            var files = Directory.EnumerateFiles(folder)
+                .Where(f => Path.GetExtension(f).Equals(".mod", StringComparison.OrdinalIgnoreCase))
+                .Select(f => Path.GetFileName(f))
+                .Order(StringComparer.Ordinal)
+                .ToList();
+            if (files.Count > 0) misnamed.Add(new MisnamedModFolder(Path.GetFileName(folder), files));
+        }
+        return misnamed;
     }
 
     /// <summary>
@@ -209,9 +237,15 @@ public static class ModList
         var known = ReadKnown(install);
         var names = list.Select(e => e.Mod.Name).ToList();
         names.AddRange(known.Where(n => !names.Contains(n, StringComparer.Ordinal)).Order(StringComparer.Ordinal));
-        WriteLines(Path.Combine(install.DataDirectory, "mods.cfg"), list.Where(e => e.Enabled).Select(e => e.Mod.Name + ".mod"));
+        WriteModsCfg(Path.Combine(install.DataDirectory, "mods.cfg"), list.Where(e => e.Enabled).Select(e => e.Mod.Name));
         WriteLines(Path.Combine(install.DataDirectory, "__mods.list"), names);
     }
+
+    /// <summary>
+    /// Writes a mods.cfg file at <paramref name="path"/> that enables <paramref name="names"/> (each as <c>&lt;name&gt;.mod</c>) in that order, CRLF in
+    /// the code page names are kept in: the install's own (<see cref="Save"/>) or a session's (<c>--mods-cfg</c>).
+    /// </summary>
+    public static void WriteModsCfg(string path, IEnumerable<string> names) => WriteLines(path, names.Select(name => name + ".mod"));
 
     /// <summary>
     /// Writes <paramref name="lines"/> to <paramref name="path"/>, each ended by CRLF, in the code page names are kept in
@@ -265,6 +299,13 @@ public static class ModList
         return dot >= 1 ? name[..dot] : name;
     }
 }
+
+/// <summary>
+/// A folder of the install's <c>mods</c> directory named unlike every <c>.mod</c> file in it (<see cref="ModList.FindMisnamedFolders"/>).
+/// </summary>
+/// <param name="Name">The folder's name.</param>
+/// <param name="ModFiles">The <c>.mod</c> files in it, by file name.</param>
+public sealed record MisnamedModFolder(string Name, IReadOnlyList<string> ModFiles);
 
 /// <summary>
 /// Where a mod was found.

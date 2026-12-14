@@ -188,8 +188,17 @@ public sealed class GroundItems
     {
         var rotation = SimRotation.AroundAxis(Vector3.UnitY, yaw);
         _items.Add(new GroundItem(_nextId++, item, position, rotation) { Dropped = true, Fall = fall, OwnedBy = item.Mark.Faction });
-        for (int extra = _items.Count(Capped) - _limit; extra > 0; extra--) _items.RemoveAt(_items.FindIndex(Capped));
+        for (int extra = _items.Count(Capped) - _limit; extra > 0; extra--) Evict(_items.FindIndex(Capped));
         Revision++;
+    }
+
+    /// <summary>
+    /// Takes the item at <paramref name="index"/> off the ground for good (the limit's oldest), telling the blueprint recovery.
+    /// </summary>
+    void Evict(int index)
+    {
+        _world?.LootRecovery.NoteGone(_items[index].Item);
+        _items.RemoveAt(index);
     }
 
     /// <summary>
@@ -219,6 +228,18 @@ public sealed class GroundItems
         if (k < 0) return;
         var g = _items[k];
         _items[k] = g with { Slot = slot, OwnedBy = owner, Dropped = g.Dropped || YawOnly(g.Rotation) };
+        Revision++;
+    }
+
+    /// <summary>
+    /// Binds a lying item to the camp that laid it (a loaded save's item found where the camp lays one, <see cref="GroundItem.Camp"/>).
+    /// </summary>
+    public void ClaimCamp(int id, int camp)
+    {
+        int k = _items.FindIndex(i => i.Id == id);
+        if (k < 0) return;
+
+        _items[k] = _items[k] with { Camp = camp };
         Revision++;
     }
 
@@ -373,10 +394,17 @@ public sealed class GroundItems
     }
 
     /// <summary>
-    /// Takes every item that <paramref name="match"/> picks off the ground (one <see cref="Revision"/> for them all); returns how many went.
+    /// Takes every item that <paramref name="match"/> picks off the ground for good (one <see cref="Revision"/> for them all), telling the blueprint
+    /// recovery; returns how many went.
     /// </summary>
     internal int RemoveAll(Predicate<GroundItem> match)
     {
+        if (_world is { } world)
+        {
+            foreach (var g in _items)
+                if (match(g)) world.LootRecovery.NoteGone(g.Item);
+        }
+
         int gone = _items.RemoveAll(match);
         if (gone > 0) Revision++;
 
