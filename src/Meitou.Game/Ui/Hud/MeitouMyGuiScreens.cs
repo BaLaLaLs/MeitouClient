@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using Meitou.Data.Ui;
 using Meitou.Game.Ui.Kit;
@@ -649,6 +650,25 @@ internal sealed class MeitouMyGuiScreens
     }
 
     /// <summary>
+    /// How far wrapped text is scrolled up: the control's <c>TextScroll</c>, else for a focused multiline edit box without one, enough to keep its
+    /// last line in view (<paramref name="innerW"/> by <paramref name="innerH"/> inside the padding).
+    /// </summary>
+    static float WrappedTextScroll(KitCanvas canvas, UiControl c, string plain, float innerW, float innerH, float px)
+    {
+        if (c.Properties.TryGetValue("TextScroll", out string? scrollText)
+            && float.TryParse(scrollText, NumberStyles.Float, CultureInfo.InvariantCulture, out float textScroll))
+        {
+            return MathF.Max(0f, textScroll);
+        }
+
+        if (!UiPainter.IsEditCaption(c) || c.Properties.GetValueOrDefault("Focused") != "true") return 0f;
+
+        var lines = canvas.Renderer.WrapText(plain, innerW, px);
+        float totalH = lines.Count * (canvas.Renderer.LineHeight(px) + 1f);
+        return MathF.Max(0f, totalH - innerH);
+    }
+
+    /// <summary>
     /// Draws aligned single-line or wrapped text from a <see cref="UiControl"/>.
     /// </summary>
     static void DrawControlText(KitCanvas canvas, UiControl c, bool onPaper, float s)
@@ -662,7 +682,13 @@ internal sealed class MeitouMyGuiScreens
 
         if (IsWrapped(c, plain))
         {
-            canvas.Renderer.DrawWrappedText(plain, c.Bounds.X + padX, c.Bounds.Y + padY, MathF.Max(16f, c.Bounds.Width - padX * 2f), px, col);
+            float innerW = MathF.Max(16f, c.Bounds.Width - padX * 2f);
+            float innerH = MathF.Max(1f, c.Bounds.Height - padY * 2f);
+            float drawY = c.Bounds.Y + padY - WrappedTextScroll(canvas, c, plain, innerW, innerH, px);
+
+            canvas.Renderer.PushClip(c.Bounds);
+            canvas.Renderer.DrawWrappedText(plain, c.Bounds.X + padX, drawY, innerW, px, col);
+            canvas.Renderer.PopClip();
             return;
         }
 
@@ -696,8 +722,7 @@ internal sealed class MeitouMyGuiScreens
         if (c.TextColour is not { } tc) return canvas.Tokens.Main;
 
         // Kenshi's parchment EditBoxes carry dark Secondary ink; lift dark ink onto warm off-white for dark iron wells.
-        float luma = tc.X * 0.299f + tc.Y * 0.587f + tc.Z * 0.114f;
-        return luma < 0.35f ? canvas.Tokens.Main : tc;
+        return MeitouPanelHelpers.LiftDarkInk(canvas.Tokens, tc);
     }
 
     #endregion

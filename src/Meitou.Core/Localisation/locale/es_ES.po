@@ -795,6 +795,15 @@ msgstr "Consciente"
 msgid "Contact shadows"
 msgstr "Sombras de contacto"
 
+msgid "Moving shadows"
+msgstr "Sombras en movimiento"
+
+msgid "Meitou keeps its far shadow cascades from frame to frame, so a fast character or object stood in the shadow it cast a few frames before and flickered dark; with this, what moves is drawn into them again whenever it moved (docs/render-shadows.md \"Movers\")"
+msgstr "Meitou conserva sus cascadas de sombras lejanas de un fotograma a otro, por lo que un personaje u objeto rápido quedaba dentro de la sombra que había proyectado unos fotogramas antes y parpadeaba en oscuro; con esto, lo que se mueve se vuelve a dibujar en ellas cada vez que se ha movido (docs/render-shadows.md \"Movers\")"
+
+msgid "Keep the far shadows of moving characters and objects up to date, so they don't flicker dark. Uses more video memory."
+msgstr "Mantiene al día las sombras lejanas de los personajes y objetos en movimiento para que no parpadeen en oscuro. Usa más memoria de vídeo."
+
 msgid "Contrast"
 msgstr "Contraste"
 
@@ -3369,8 +3378,8 @@ msgstr "Tomar los mods y su orden de carga de esta partida:"
 msgid "Tech level:"
 msgstr "Nivel tecnológico:"
 
-msgid "Tell us what went wrong or what you think. It becomes a public issue on GitHub, with your Meitou version and load order."
-msgstr "Cuéntanos qué ha fallado o qué opinas. Se convierte en una incidencia pública en GitHub, con tu versión de Meitou y tu orden de carga."
+msgid "Tell us what went wrong or what you think. It becomes a public issue on GitHub, with your Meitou version, settings and load order."
+msgstr "Cuéntanos qué ha fallado o qué opinas. Se convierte en una incidencia pública en GitHub, con tu versión de Meitou, tus ajustes y tu orden de carga."
 
 msgid "Temperature"
 msgstr "Temperatura"
@@ -7332,6 +7341,9 @@ msgstr "Limitar distancia al mover edificios"
 msgid "Limits how far a building can be moved with the gizmo in build mode to half its size. Off, buildings can be moved freely without a distance limit."
 msgstr "Limita a la mitad de su tamaño la distancia que se puede mover un edificio con el gizmo en el modo construcción. Desactivado, los edificios se pueden mover libremente sin límite."
 
+msgid "This server limits how far a building can be moved with the gizmo in build mode to half its size."
+msgstr "Este servidor limita a la mitad de su tamaño la distancia que se puede mover un edificio con el gizmo en el modo construcción."
+
 msgid "Remove queued building"
 msgstr "Quitar edificio en cola"
 
@@ -7680,9 +7692,6 @@ msgstr "¿Cargar esta partida para todos los jugadores? Se perderá el progreso 
 msgid "Debug: admin login"
 msgstr "Depuración: inicio de sesión de administrador"
 
-msgid "Admin"
-msgstr "Admin"
-
 msgid "Admin password"
 msgstr "Contraseña de administrador"
 
@@ -7697,6 +7706,9 @@ msgstr "Iniciando sesión..."
 
 msgid "The connection to the server is down."
 msgstr "La conexión con el servidor está caída."
+
+msgid "Logged out of admin."
+msgstr "Sesión de administrador cerrada."
 
 msgid "Wrong password."
 msgstr "Contraseña incorrecta."
@@ -8549,6 +8561,9 @@ msgstr "Aún no hay mensajes de chat"
 
 msgid "Blueprints stay where they lie. Right-click one to learn it."
 msgstr "Los planos se quedan donde están. Haz clic derecho en uno para aprenderlo."
+
+msgid "Maps stay where they lie. Right-click one to read it."
+msgstr "Los mapas se quedan donde están. Haz clic derecho en uno para leerlo."
 
 msgid "---Members---"
 msgstr "---Miembros---"
@@ -9684,3 +9699,225 @@ msgid "{1}: {2,num} player shop"
 msgid_plural "{1}: {2,num} player shops"
 msgstr[0] "{1}: {2,num} tienda de jugador"
 msgstr[1] "{1}: {2,num} tiendas de jugadores"
+
+msgid "Show on the map"
+msgstr "Mostrar en el mapa"
+
+msgid "{1}'s location"
+msgstr "Ubicación de {1}"
+
+msgid "Click to add it as a pin."
+msgstr "Haz clic para añadirla como marcador."
+
+msgid "Also controlled by {1}"
+msgstr "Control compartido con {1}"
+
+msgid "Box select inspects"
+msgstr "La selección por recuadro inspecciona"
+
+msgid "A box drawn over no characters of yours but over another faction's shows that character in the panels at the bottom left, as a click on it does. In the game the box selects only your own."
+msgstr "Un recuadro que no abarca a ninguno de tus personajes pero sí a uno de otra facción muestra a ese personaje en los paneles de abajo a la izquierda, como al hacer clic en él. En el juego el recuadro solo selecciona a los tuyos."
+
+msgid "Attack move"
+msgstr "Ataque en movimiento"
+
+msgid "Hold the Attack move key (X by default) and right click the ground: the selected characters walk there and attack the nearest enemy to that spot. The movement marker shows red. The game has no attack move."
+msgstr "Mantén pulsada la tecla de ataque en movimiento (X por defecto) y haz clic derecho en el suelo: los personajes seleccionados van allí y atacan al enemigo más cercano a ese punto. El marcador de movimiento se ve rojo. El juego no tiene ataque en movimiento."
+
+msgid "Hold and right click the ground: the selected characters walk there and attack the nearest enemy to that spot."
+msgstr "Mantén pulsado y haz clic derecho en el suelo: los personajes seleccionados van allí y atacan al enemigo más cercano a ese punto."
+
+msgid "Search items..."
+msgstr "Buscar objetos..."
+
+msgid "No matching items."
+msgstr "No hay objetos coincidentes."
+
+msgid "Search shop, town, item, or owner..."
+msgstr "Buscar tienda, ciudad, objeto o propietario..."
+
+msgid "Shop sign"
+msgstr "Letrero de la tienda"
+
+msgid "Sign"
+msgstr "Letrero"
+
+msgid "No sign"
+msgstr "Sin letrero"
+
+msgid "Choose the sign that hangs outside this shop's building."
+msgstr "Elige el letrero que cuelga fuera del edificio de esta tienda."
+
+msgid "Player shops"
+msgstr "Tiendas de jugadores"
+
+msgid "Towns"
+msgstr "Ciudades"
+
+msgid "{1} shops & towns, {2} houses"
+msgstr "{1} tiendas y ciudades, {2} casas"
+
+msgid "{1} shops & towns"
+msgstr "{1} tiendas y ciudades"
+
+msgid "Shop / Town"
+msgstr "Tienda / Ciudad"
+
+msgid "Actions"
+msgstr "Acciones"
+
+msgid "No visible player shops or towns right now. Open a Shop Counter to list items or post buy orders."
+msgstr "No hay tiendas de jugadores ni ciudades visibles en este momento. Abre un mostrador para poner objetos a la venta o publicar órdenes de compra."
+
+msgid "Open {1} to view all items for sale and buy orders."
+msgstr "Abre {1} para ver todos los objetos en venta y las órdenes de compra."
+
+msgid "View stock"
+msgstr "Ver existencias"
+
+msgid "Player shop"
+msgstr "Tienda de jugador"
+
+msgid "Access:"
+msgstr "Acceso:"
+
+msgid "Public: characters of every faction may work here, haul to and from it and use its inventory and crafting queue. Private: only your faction's."
+msgstr "Público: los personajes de cualquier facción pueden trabajar aquí, traer y llevarse cosas y usar su inventario y su cola de fabricación. Privado: solo los de tu facción."
+
+msgid "Copper Ore Drill"
+msgstr "Taladro de Cobre"
+
+msgid "Copper Ore Drill II"
+msgstr "Taladro de Cobre II"
+
+msgid "Copper Ore Drill III"
+msgstr "Taladro de Cobre III"
+
+msgid "A semi-automated mining system for hauling raw copper out of the ground."
+msgstr "Un sistema de extracción semi-automático para sacar cobre en bruto del suelo."
+
+msgid "A fully-automated, cutting edge copper mining system."
+msgstr "Un sistema de extracción de cobre de vanguardia, completamente automático."
+
+msgid "Copper Mine"
+msgstr "Mina de Cobre"
+
+msgid "Copper drills"
+msgstr "Taladros de cobre"
+
+msgid "Copper Ore Drills I, II and III, built on copper rocks as the Ore Drills are on iron, unlock with the same research and mine copper without a pickaxe. In the game copper is only mined by hand. Off, they are no longer offered; drills already built keep working."
+msgstr "Los Taladros de Cobre I, II y III se construyen sobre rocas de cobre como los Taladros Mineral sobre hierro, se desbloquean con la misma investigación y extraen cobre sin pico. En el juego el cobre solo se extrae a mano. Desactivado, ya no se ofrecen; los taladros ya construidos siguen funcionando."
+
+msgid "Copper drills in the Advanced settings"
+msgstr "Taladros de cobre en los ajustes Avanzados"
+
+msgid "Copper drills in the Advanced settings is on"
+msgstr "Taladros de cobre en los ajustes Avanzados está activado"
+
+msgid "{1} rented for c.{2,num} a day."
+msgstr "{1} alquilado por {2,num} c. al día."
+
+msgid "Auto-renews every 24 game hours. Accessible even while the owner is offline or the door is locked."
+msgstr "Se renueva automáticamente cada 24 horas de juego. Accesible aunque el dueño esté desconectado o la puerta cerrada con llave."
+
+msgid "Can't afford c.{1,num} for inn rental."
+msgstr "No puedes pagar {1,num} c. por el alquiler de la posada."
+
+msgid "End the inn lease of {1} now? Rent already paid is not refunded, and items left behind revert to the owner."
+msgstr "¿Terminar el alquiler de posada de {1} ahora? La renta ya pagada no se reembolsa y los objetos dejados pasarán al dueño."
+
+msgid "End this inn lease now. Rent already paid is not refunded, and items left behind revert to the owner."
+msgstr "Termina este alquiler de posada ahora. La renta ya pagada no se reembolsa y los objetos dejados pasarán al dueño."
+
+msgid "Enter a whole number from 0 to 1,000,000,000."
+msgstr "Introduce un número entero de 0 a 1.000.000.000."
+
+msgid "Enter the rent per game day in cats (0 to unlist, up to 1,000,000,000)."
+msgstr "Introduce el alquiler por día de juego en cats (0 para retirar, hasta 1.000.000.000)."
+
+msgid "Give the tenant notice: the lease ends after {1,num} hours and the unused part of the day's rent is refunded."
+msgstr "Dar aviso al inquilino: el alquiler termina tras {1,num} horas y se reembolsa la parte no usada del día."
+
+msgid "Includes {1,num} linked storage chest(s). Auto-renews every 24 game hours."
+msgstr "Incluye {1,num} cofre(s) vinculado(s). Se renueva automáticamente cada 24 horas de juego."
+
+msgid "Inn combo:"
+msgstr "Pack de posada:"
+
+msgid "Inn rent"
+msgstr "Alquiler de posada"
+
+msgid "Inn rent:"
+msgstr "Alquiler de posada:"
+
+msgid "Inn:"
+msgstr "Posada:"
+
+msgid "Link this chest to {1} so both rent together as one inn combo."
+msgstr "Vincula este cofre a {1} para alquilarlos juntos como un pack de posada."
+
+msgid "Link to bed"
+msgstr "Vincular a cama"
+
+msgid "Link: {1}"
+msgstr "Vincular: {1}"
+
+msgid "Linked chests:"
+msgstr "Cofres vinculados:"
+
+msgid "Linked to {1}. Unlink to rent or use this chest on its own."
+msgstr "Vinculado a {1}. Desvincula para alquilar o usar este cofre por separado."
+
+msgid "Rent {1} (with {2,num} linked chest(s)) for c.{3,num} a day?"
+msgstr "¿Alquilar {1} (con {2,num} cofre(s) vinculado(s)) por {3,num} c. al día?"
+
+msgid "Rent {1} for c.{2,num} a day?"
+msgstr "¿Alquilar {1} por {2,num} c. al día?"
+
+msgid "Rented"
+msgstr "Alquilado"
+
+msgid "Set rent"
+msgstr "Fijar alquiler"
+
+msgid "Set the daily inn rent in cats (enter 0 to unlist)."
+msgstr "Fija el alquiler diario de posada en cats (0 para retirar)."
+
+msgid "That rental is active; end the lease before changing its rent."
+msgstr "Ese alquiler está activo; termina el contrato antes de cambiar la renta."
+
+msgid "That rental is active; it can't be changed while the lease lasts."
+msgstr "Ese alquiler está activo; no puede cambiarse mientras dure el contrato."
+
+msgid "That storage is rented to another faction."
+msgstr "Ese almacenamiento está alquilado a otra facción."
+
+msgid "The chest and bed must be in the same building."
+msgstr "El cofre y la cama deben estar en el mismo edificio."
+
+msgid "The rent is overdue; the lease ends a day after it fell due unless it is paid."
+msgstr "El alquiler está vencido; el contrato termina un día después del vencimiento si no se paga."
+
+msgid "The rent of c.{1,num} for {2} is overdue; the lease ends in {3,num} hours unless it is paid."
+msgstr "El alquiler de {1,num} c. por {2} está vencido; el contrato termina en {3,num} horas si no se paga."
+
+msgid "Unlink"
+msgstr "Desvincular"
+
+msgid "Unlink the chest from its bed before setting its own rent."
+msgstr "Desvincula el cofre de su cama antes de fijarle su propio alquiler."
+
+msgid "[online]"
+msgstr "[en línea]"
+
+msgid "Player: {1}"
+msgstr "Jugador: {1}"
+
+msgid "Players: {1}"
+msgstr "Jugadores: {1}"
+
+msgid "Hide slot"
+msgstr "Ocultar ranura"
+
+msgid "Show slot"
+msgstr "Mostrar ranura"

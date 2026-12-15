@@ -42,7 +42,7 @@ sealed class TownMachineUse(PlayerInterface player)
                 ? WorldPicking.PlotT(ray, hull, terrain)
                 : player.Picking.BuildingRayT(ray, hull, candidate.Footprint.YMin, candidate.Footprint.YMax, b.BuildingId, b.Position, y, b.Rotation);
             if (hit is not { } t || t >= bestT || player.Hidden(ray, t)) continue;
-            if (host.WorldInfo(b) is not { Machine: true, Destroyed: false } info) continue;
+            if (host.WorldInfo(b) is not { Destroyed: false } info || (!info.Machine && !info.CorpseDisposal)) continue;
 
             (best, bestT) = ((candidate, info, hull, y, t), t);
         }
@@ -57,6 +57,17 @@ sealed class TownMachineUse(PlayerInterface player)
     internal bool Press(Vector2 p)
     {
         if (player.SelectedIds().Count == 0 || PickAt(p) is not { } hit) return false;
+
+        if (hit.Info.CorpseDisposal)
+        {
+            string key = hit.Building.Placement.Key;
+            void DisposeHere() => player.Production.DisposeCorpse(player.SelectedIds(), key);
+            ContextMenuWindow.ContextMenu? DisposalMenu(Vector2 at) => player.ContextMenuWindow.Menu(hit.Info.Name, at, [("Corpse Disposal", DisposeHere)]);
+
+            Action disposeQuick = () => player.Production.DisposeCorpse(player.SelectedIds(), key, clicked: true);
+            if (!player.ContextMenuWindow.ContextPressOn(p, DisposalMenu, disposeQuick)) disposeQuick();
+            return true;
+        }
 
         string site = SiteOf(hit.Building);
         ContextMenuWindow.ContextMenu? Menu(Vector2 at) => player.ContextMenuWindow.Menu(hit.Info.Name, at, Verbs(site, hit));
@@ -73,6 +84,7 @@ sealed class TownMachineUse(PlayerInterface player)
     internal string? Pointer(Vector2 p)
     {
         if (PickAt(p) is not { } hit) return null;
+        if (hit.Info.CorpseDisposal) return "use";
 
         return player.Production.Machine(SiteOf(hit.Building))?.Function is MachineData.MineFunction or MachineData.NaturalMineFunction
             ? "mine"

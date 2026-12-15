@@ -15,6 +15,11 @@ public sealed record WorldRules
     public bool ForceCameraLeash { get; init; }
 
     /// <summary>
+    /// The build gizmo moves a building at most half its size whatever the client's setting (<see cref="ServerScaling.LimitBuildingMoves"/>).
+    /// </summary>
+    public bool LimitBuildingMoves { get; init; }
+
+    /// <summary>
     /// <see cref="Player.PlayerRoster.MutualWar"/>.
     /// </summary>
     public bool MutualWar { get; init; }
@@ -170,6 +175,11 @@ public sealed record WorldRules
     public bool CarryUnstoredOutput { get; init; }
 
     /// <summary>
+    /// <see cref="World.CopperDrills"/>.
+    /// </summary>
+    public bool CopperDrills { get; init; }
+
+    /// <summary>
     /// <see cref="World.TakeIntoBackpack"/>.
     /// </summary>
     public bool TakeIntoBackpack { get; init; }
@@ -190,7 +200,7 @@ public sealed record WorldRules
     public bool StorageLevelsApply { get; init; }
 
     /// <summary>
-    /// <see cref="World.LearnInPlace"/>: a right click on a blueprint in any window reads it where it lies.
+    /// <see cref="World.LearnInPlace"/>: a right click on a blueprint or a map item in any window reads it where it lies.
     /// </summary>
     public bool LearnInPlace { get; init; }
 
@@ -217,6 +227,7 @@ public sealed record WorldRules
     {
         Seed = world.Seed,
         ForceCameraLeash = world.Settings.Server?.ForceCameraLeash == true,
+        LimitBuildingMoves = world.Settings.Server?.LimitBuildingMoves == true,
         MutualWar = world.Players.MutualWar,
         PvpZone = world.PvpZone?.Names ?? "",
         BenchFacingFix = world.BenchFacingFix,
@@ -246,6 +257,7 @@ public sealed record WorldRules
         AnimalsEatLimbs = world.AnimalsEatLimbs,
         FullHaulLoads = world.FullHaulLoads,
         CarryUnstoredOutput = world.CarryUnstoredOutput,
+        CopperDrills = world.CopperDrills,
         TakeIntoBackpack = world.TakeIntoBackpack,
         DropFromLoot = world.DropFromLoot,
         Luckyren = world.Luckyren,

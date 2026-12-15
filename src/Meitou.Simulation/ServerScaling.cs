@@ -30,7 +30,13 @@ public sealed record ServerScaling
     public bool ForceCameraLeash { get; init; }
 
     /// <summary>
-    /// Blueprints are read in place for the reader's faction and never move (docs/game/loot-recovery.md "Learn in place").
+    /// Every client's build gizmo moves a building at most half its size, whatever its own Limit building move distance setting says: on for a
+    /// dedicated server unless <c>--free-building-moves</c>, off for one the Host game window started (docs/replication.md "Server rules").
+    /// </summary>
+    public bool LimitBuildingMoves { get; init; }
+
+    /// <summary>
+    /// Blueprints and map items are read in place for the reader's faction and never move (docs/game/loot-recovery.md "Learn in place").
     /// </summary>
     public bool LearnInPlace { get; init; }
 
@@ -51,6 +57,12 @@ public sealed record ServerScaling
     /// The game hours from a shop's first trade to its restock with <see cref="DailyRestock"/>.
     /// </summary>
     public const float DailyRestockHours = 24;
+
+    /// <summary>
+    /// Each player faction trades with its own share of an NPC trader's purse, set anew for all at each fill, so one player's sales do not empty it
+    /// for the rest (<c>--per-player-vendor-cats</c>; docs/simulation.md "Per-player vendor cats"); off: one purse, as in the game.
+    /// </summary>
+    public bool PerPlayerVendorCats { get; init; }
 
     /// <summary>
     /// A unique character dead or imprisoned for this many game hours is made again, and its old body is a unique no more (<c>--boss-respawn</c>;

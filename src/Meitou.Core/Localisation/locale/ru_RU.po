@@ -795,6 +795,15 @@ msgstr "В сознании"
 msgid "Contact shadows"
 msgstr "Контактные тени"
 
+msgid "Moving shadows"
+msgstr "Движущиеся тени"
+
+msgid "Meitou keeps its far shadow cascades from frame to frame, so a fast character or object stood in the shadow it cast a few frames before and flickered dark; with this, what moves is drawn into them again whenever it moved (docs/render-shadows.md \"Movers\")"
+msgstr "Meitou хранит дальние каскады теней от кадра к кадру, поэтому быстрый персонаж или объект оказывался в тени, которую сам отбросил несколько кадров назад, и мерцал, темнея; с этой настройкой всё, что движется, перерисовывается в них каждый раз, когда сдвинулось (docs/render-shadows.md \"Movers\")"
+
+msgid "Keep the far shadows of moving characters and objects up to date, so they don't flicker dark. Uses more video memory."
+msgstr "Поддерживает дальние тени движущихся персонажей и объектов актуальными, чтобы они не мерцали, темнея. Требует больше видеопамяти."
+
 msgid "Contrast"
 msgstr "Контраст"
 
@@ -3369,8 +3378,8 @@ msgstr "Взять моды и их порядок загрузки из это�
 msgid "Tech level:"
 msgstr "Тех. уровень:"
 
-msgid "Tell us what went wrong or what you think. It becomes a public issue on GitHub, with your Meitou version and load order."
-msgstr "Расскажите, что пошло не так или что вы думаете. Это станет публичной задачей на GitHub с вашей версией Meitou и порядком загрузки."
+msgid "Tell us what went wrong or what you think. It becomes a public issue on GitHub, with your Meitou version, settings and load order."
+msgstr "Расскажите, что пошло не так или что вы думаете. Это станет публичной задачей на GitHub с вашей версией Meitou, настройками и порядком загрузки."
 
 msgid "Temperature"
 msgstr "Температура"
@@ -7335,6 +7344,9 @@ msgstr "Ограничить дальность сдвига построек"
 msgid "Limits how far a building can be moved with the gizmo in build mode to half its size. Off, buildings can be moved freely without a distance limit."
 msgstr "Ограничивает расстояние, на которое можно сдвинуть постройку гизмо в режиме строительства, половиной её размера. Если выключено, постройки можно двигать свободно без ограничения."
 
+msgid "This server limits how far a building can be moved with the gizmo in build mode to half its size."
+msgstr "Этот сервер ограничивает расстояние, на которое можно сдвинуть постройку гизмо в режиме строительства, половиной её размера."
+
 msgid "Remove queued building"
 msgstr "Удалить запланированную постройку"
 
@@ -7683,9 +7695,6 @@ msgstr "Загрузить это сохранение для всех игро�
 msgid "Debug: admin login"
 msgstr "Отладка: вход администратора"
 
-msgid "Admin"
-msgstr "Админ"
-
 msgid "Admin password"
 msgstr "Пароль администратора"
 
@@ -7700,6 +7709,9 @@ msgstr "Вход..."
 
 msgid "The connection to the server is down."
 msgstr "Соединение с сервером прервано."
+
+msgid "Logged out of admin."
+msgstr "Вы вышли из режима администратора."
 
 msgid "Wrong password."
 msgstr "Неверный пароль."
@@ -8552,6 +8564,9 @@ msgstr "Сообщений в чате пока нет"
 
 msgid "Blueprints stay where they lie. Right-click one to learn it."
 msgstr "Чертежи остаются на месте. Щёлкните по одному правой кнопкой, чтобы изучить его."
+
+msgid "Maps stay where they lie. Right-click one to read it."
+msgstr "Карты остаются на месте. Щёлкните по одной правой кнопкой, чтобы прочитать её."
 
 msgid "---Members---"
 msgstr "---Участники---"
@@ -9688,3 +9703,225 @@ msgid_plural "{1}: {2,num} player shops"
 msgstr[0] "{1}: {2,num} магазин игроков"
 msgstr[1] "{1}: {2,num} магазина игроков"
 msgstr[2] "{1}: {2,num} магазинов игроков"
+
+msgid "Show on the map"
+msgstr "Показать на карте"
+
+msgid "{1}'s location"
+msgstr "Местоположение: {1}"
+
+msgid "Click to add it as a pin."
+msgstr "Щёлкните, чтобы добавить метку."
+
+msgid "Also controlled by {1}"
+msgstr "Совместное управление: {1}"
+
+msgid "Box select inspects"
+msgstr "Рамка показывает чужих"
+
+msgid "A box drawn over no characters of yours but over another faction's shows that character in the panels at the bottom left, as a click on it does. In the game the box selects only your own."
+msgstr "Рамка выделения, в которую не попал ни один ваш персонаж, но попал персонаж другой фракции, показывает его на панелях слева внизу, как щелчок по нему. В игре рамка выделяет только ваших."
+
+msgid "Attack move"
+msgstr "Атака с движением"
+
+msgid "Hold the Attack move key (X by default) and right click the ground: the selected characters walk there and attack the nearest enemy to that spot. The movement marker shows red. The game has no attack move."
+msgstr "Удерживайте клавишу атаки с движением (по умолчанию X) и щёлкните правой кнопкой по земле: выбранные персонажи идут туда и атакуют врага, ближайшего к этому месту. Маркер движения становится красным. В игре нет атаки с движением."
+
+msgid "Hold and right click the ground: the selected characters walk there and attack the nearest enemy to that spot."
+msgstr "Удерживайте и щёлкните правой кнопкой по земле: выбранные персонажи идут туда и атакуют врага, ближайшего к этому месту."
+
+msgid "Search items..."
+msgstr "Поиск предметов..."
+
+msgid "No matching items."
+msgstr "Нет подходящих предметов."
+
+msgid "Search shop, town, item, or owner..."
+msgstr "Поиск лавки, города, предмета или владельца..."
+
+msgid "Shop sign"
+msgstr "Вывеска лавки"
+
+msgid "Sign"
+msgstr "Вывеска"
+
+msgid "No sign"
+msgstr "Без вывески"
+
+msgid "Choose the sign that hangs outside this shop's building."
+msgstr "Выберите вывеску, которая висит снаружи здания этой лавки."
+
+msgid "Player shops"
+msgstr "Лавки игроков"
+
+msgid "Towns"
+msgstr "Города"
+
+msgid "{1} shops & towns, {2} houses"
+msgstr "{1} лавок и городов, {2} домов"
+
+msgid "{1} shops & towns"
+msgstr "{1} лавок и городов"
+
+msgid "Shop / Town"
+msgstr "Лавка / Город"
+
+msgid "Actions"
+msgstr "Действия"
+
+msgid "No visible player shops or towns right now. Open a Shop Counter to list items or post buy orders."
+msgstr "Сейчас нет видимых лавок игроков или городов. Откройте прилавок, чтобы выставить товары или разместить заказы на покупку."
+
+msgid "Open {1} to view all items for sale and buy orders."
+msgstr "Открыть {1}, чтобы просмотреть все товары на продажу и заказы на покупку."
+
+msgid "View stock"
+msgstr "Смотреть товары"
+
+msgid "Player shop"
+msgstr "Лавка игрока"
+
+msgid "Access:"
+msgstr "Доступ:"
+
+msgid "Public: characters of every faction may work here, haul to and from it and use its inventory and crafting queue. Private: only your faction's."
+msgstr "Общий: персонажи любой фракции могут здесь работать, приносить и забирать вещи, пользоваться инвентарём и очередью изготовления. Личный: только ваша фракция."
+
+msgid "Copper Ore Drill"
+msgstr "Медный бур"
+
+msgid "Copper Ore Drill II"
+msgstr "Медный бур II"
+
+msgid "Copper Ore Drill III"
+msgstr "Медный бур III (Авто)"
+
+msgid "A semi-automated mining system for hauling raw copper out of the ground."
+msgstr "Полуавтоматизированная система для извлечения медного сырья из-под земли."
+
+msgid "A fully-automated, cutting edge copper mining system."
+msgstr "Передовая, полностью автоматизированная система добычи меди."
+
+msgid "Copper Mine"
+msgstr "Медный рудник"
+
+msgid "Copper drills"
+msgstr "Медные буры"
+
+msgid "Copper Ore Drills I, II and III, built on copper rocks as the Ore Drills are on iron, unlock with the same research and mine copper without a pickaxe. In the game copper is only mined by hand. Off, they are no longer offered; drills already built keep working."
+msgstr "Медные буры I, II и III ставятся на медные залежи, как рудные буры на железные, открываются тем же исследованием и добывают медь без кирки. В игре медь добывают только вручную. Если выключить, их больше нельзя построить; уже построенные буры продолжают работать."
+
+msgid "Copper drills in the Advanced settings"
+msgstr "Медные буры в расширенных настройках"
+
+msgid "Copper drills in the Advanced settings is on"
+msgstr "Медные буры в расширенных настройках включены"
+
+msgid "{1} rented for c.{2,num} a day."
+msgstr "{1} арендовано за {2,num} к. в день."
+
+msgid "Auto-renews every 24 game hours. Accessible even while the owner is offline or the door is locked."
+msgstr "Автопродление каждые 24 игровых часа. Доступно, даже если владелец не в сети или дверь заперта."
+
+msgid "Can't afford c.{1,num} for inn rental."
+msgstr "Недостаточно средств ({1,num} к.) для аренды в трактире."
+
+msgid "End the inn lease of {1} now? Rent already paid is not refunded, and items left behind revert to the owner."
+msgstr "Завершить аренду {1} сейчас? Оплаченная сумма не возвращается, а оставленные вещи перейдут владельцу."
+
+msgid "End this inn lease now. Rent already paid is not refunded, and items left behind revert to the owner."
+msgstr "Завершить эту аренду сейчас. Оплаченная сумма не возвращается, а оставленные вещи перейдут владельцу."
+
+msgid "Enter a whole number from 0 to 1,000,000,000."
+msgstr "Введите целое число от 0 до 1 000 000 000."
+
+msgid "Enter the rent per game day in cats (0 to unlist, up to 1,000,000,000)."
+msgstr "Введите плату за игровой день в катах (0: снять, до 1 000 000 000)."
+
+msgid "Give the tenant notice: the lease ends after {1,num} hours and the unused part of the day's rent is refunded."
+msgstr "Уведомить арендатора: аренда закончится через {1,num} ч., а неиспользованная часть дневной платы будет возвращена."
+
+msgid "Includes {1,num} linked storage chest(s). Auto-renews every 24 game hours."
+msgstr "Включает {1,num} связ. сундук(ов). Автопродление каждые 24 игровых часа."
+
+msgid "Inn combo:"
+msgstr "Комплект:"
+
+msgid "Inn rent"
+msgstr "Аренда в трактире"
+
+msgid "Inn rent:"
+msgstr "Аренда:"
+
+msgid "Inn:"
+msgstr "Трактир:"
+
+msgid "Link this chest to {1} so both rent together as one inn combo."
+msgstr "Связать этот сундук с {1}, чтобы сдавать их вместе как единый комплект."
+
+msgid "Link to bed"
+msgstr "Связать с кроватью"
+
+msgid "Link: {1}"
+msgstr "Связать: {1}"
+
+msgid "Linked chests:"
+msgstr "Связанные сундуки:"
+
+msgid "Linked to {1}. Unlink to rent or use this chest on its own."
+msgstr "Связан с {1}. Отвяжите, чтобы сдавать или использовать сундук отдельно."
+
+msgid "Rent {1} (with {2,num} linked chest(s)) for c.{3,num} a day?"
+msgstr "Арендовать {1} (и {2,num} связ. сундук(ов)) за {3,num} к. в день?"
+
+msgid "Rent {1} for c.{2,num} a day?"
+msgstr "Арендовать {1} за {2,num} к. в день?"
+
+msgid "Rented"
+msgstr "Арендовано"
+
+msgid "Set rent"
+msgstr "Указать плату"
+
+msgid "Set the daily inn rent in cats (enter 0 to unlist)."
+msgstr "Укажите дневную плату в катах (0: снять с аренды)."
+
+msgid "That rental is active; end the lease before changing its rent."
+msgstr "Эта аренда активна; завершите договор перед изменением платы."
+
+msgid "That rental is active; it can't be changed while the lease lasts."
+msgstr "Эта аренда активна; её нельзя изменить, пока действует договор."
+
+msgid "That storage is rented to another faction."
+msgstr "Это хранилище арендовано другой фракцией."
+
+msgid "The chest and bed must be in the same building."
+msgstr "Сундук и кровать должны находиться в одном здании."
+
+msgid "The rent is overdue; the lease ends a day after it fell due unless it is paid."
+msgstr "Оплата просрочена; аренда прекратится через день после срока, если не оплатить."
+
+msgid "The rent of c.{1,num} for {2} is overdue; the lease ends in {3,num} hours unless it is paid."
+msgstr "Оплата {1,num} к. за {2} просрочена; аренда прекратится через {3,num} ч., если не оплатить."
+
+msgid "Unlink"
+msgstr "Отвязать"
+
+msgid "Unlink the chest from its bed before setting its own rent."
+msgstr "Отвяжите сундук от кровати, прежде чем назначать ему отдельную плату."
+
+msgid "[online]"
+msgstr "[в сети]"
+
+msgid "Player: {1}"
+msgstr "Игрок: {1}"
+
+msgid "Players: {1}"
+msgstr "Игроки: {1}"
+
+msgid "Hide slot"
+msgstr "Скрыть слот"
+
+msgid "Show slot"
+msgstr "Показать слот"

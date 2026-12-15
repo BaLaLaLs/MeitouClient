@@ -67,6 +67,11 @@ sealed class BuildingSelection(PlayerInterface player)
     HouseLeaseLines Leases { get; } = new(player);
 
     /// <summary>
+    /// The inn rental lines of a player-built bed or storage chest (docs/simulation.md "Inn rentals").
+    /// </summary>
+    InnRentalLines InnRentals { get; } = new(player);
+
+    /// <summary>
     /// A left click on the ground ends the building's selection (Advanced settings "Click away deselects"); false: it stays, as in the game.
     /// </summary>
     public bool DeselectBuildings { get; set; } = true;
@@ -491,13 +496,17 @@ sealed class BuildingSelection(PlayerInterface player)
         (status, bad) = powerSite ? ProductionWindows.GeneratorWord(unfinished!) ?? (status, bad) : (work, workBad);
 
         AddPublicLines(focus, site, detail, mine, playerSite, stats);
+        AddAccessLine(site, playerSite, stats);
         Gifts.AddLines(focus.Instance, stats);
         Reclaims.AddLines(focus.Instance, stats);
         Leases.AddLines(focus.Instance, stats);
+        InnRentals.AddLines(focus.Instance, stats);
         var snapshot = player.Session.CurrentSnapshot;
         if (!snapshot.Viewer.NoPlayerShops && snapshot.Players.Count >= 2
             && player.Production.Machine(focus.Instance) is { Function: Data.World.TownBuildings.ShopFunction })
             stats.Add(new("", Loc.Tr("Trade"), Action: "meitou:building-shop", ButtonWidth: 0.5f));
+        if (playerSite && ShopSignPicker.SpotOf(snapshot, focus.Instance) is not null)
+            stats.Add(new("", Loc.Tr("Shop sign"), Tooltip: SignTip, Action: "meitou:building-sign", ButtonWidth: 0.5f));
         if (playerSite && site is { Complete: true } && player.UiMode == Data.Ui.UiMode.Meitou) AddPriorityLines(focus, stats);
         var header = HeaderLine(focus, site, detail, rock, mine, inspected, worldName.Name);
         return (header, [.. state], [.. stats], status, bad, [.. extended]);
@@ -659,6 +668,34 @@ sealed class BuildingSelection(PlayerInterface player)
     }
 
     /// <summary>
+    /// The Access line of a complete production building or storage (<see cref="Simulation.Construction.BuildSite.PublicUse"/>, Meitou's, both UI
+    /// styles): a Public / Private toggle on the player's own, a caption on another faction's that is public.
+    /// </summary>
+    void AddAccessLine(Simulation.Construction.BuildingSnapshot? site, bool playerSite, List<PlayerInterface.HudLine> stats)
+    {
+        if (site is not { Complete: true } || !IsWorkplace(player.Production.Machine(site.Id))) return;
+        if (!playerSite && !site.PublicUse) return;
+
+        string value = site.PublicUse ? "Public" : "Private";
+        string colour = site.PublicUse ? PlayerInterface.GoodColour : PlayerInterface.BadBrightColour;
+        stats.Add(playerSite
+            ? new(Loc.Tr("Access:"), value, PlayerInterface.MainColour, colour, AccessTip, "meitou:building-public-use", ButtonWidth: 0.3f)
+            : new(Loc.Tr("Access:"), value, PlayerInterface.MainColour, colour, AccessTip));
+    }
+
+    /// <summary>
+    /// Whether a machine is a production building or storage, which the Access line marks public: one with an inventory or one a worker operates,
+    /// not a turret.
+    /// </summary>
+    static bool IsWorkplace(Simulation.Production.MachineSnapshot? machine) =>
+        machine is not null && machine.Function != Data.World.ObjectRanges.TurretFunction && (machine.Operable || BuildMode.HasInventory(machine));
+
+    /// <summary>
+    /// The Access line's tooltip.
+    /// </summary>
+    static string AccessTip => Loc.Tr("Public: characters of every faction may work here, haul to and from it and use its inventory and crafting queue. Private: only your faction's.");
+
+    /// <summary>
     /// A complete storage of the player's: its Put priority and Take priority buttons (<see cref="Simulation.Items.StoragePriority"/>), a click
     /// raising the level, Shift+click lowering it (each wraps). Meitou's setting, not in the original: the Meitou UI only.
     /// </summary>
@@ -772,6 +809,11 @@ sealed class BuildingSelection(PlayerInterface player)
     /// The Rename button's tooltip.
     /// </summary>
     static string RenameTip => Loc.Tr("Give the building a name of your own, shown on its panel, its inventory and the jobs that use it.");
+
+    /// <summary>
+    /// The Shop sign button's tooltip.
+    /// </summary>
+    static string SignTip => Loc.Tr("Choose the sign that hangs outside this shop's building.");
 
     /// <summary>
     /// The panel's Rename button line.
@@ -1248,7 +1290,7 @@ sealed class BuildingSelection(PlayerInterface player)
     /// The panel's own buttons on a selected building of the player's: Dismantle (after the original's "Are you sure?"), pause, upgrade, downgrade,
     /// the doors, their locks and Open to public.
     /// </summary>
-    internal void BuildingAction(string action)
+    internal void BuildingAction(string action, string argument = "")
     {
         if (BuildingFocus() is not { } focus) return;
         if (action == "building-shop")
@@ -1257,9 +1299,17 @@ sealed class BuildingSelection(PlayerInterface player)
             return;
         }
 
+        if (action == "building-sign")
+        {
+            player.InterfaceSounds.Sound("General_Click");
+            player.ShopSignPicker.Open(focus.Instance);
+            return;
+        }
+
         if (Gifts.Press(action, focus.Instance)) return;
         if (Reclaims.Press(action, focus.Instance)) return;
         if (Leases.Press(action, focus.Instance)) return;
+        if (InnRentals.Press(action, argument, focus.Instance)) return;
 
         var detail = player.Session.CurrentSnapshot.InspectedBuilding is { } d && d.Instance == focus.Instance ? d : null;
         if (action == "building-buy" && detail?.SalePrice is { } price)
@@ -1324,6 +1374,11 @@ sealed class BuildingSelection(PlayerInterface player)
         {
             player.InterfaceSounds.Sound("General_Click");
             player.Say(new Simulation.Construction.SetBuildingPublic(id, !site.Public) { Tick = player.Session.CommandTick });
+        }
+        else if (action == "building-public-use" && own && site is not null)
+        {
+            player.InterfaceSounds.Sound("General_Click");
+            player.Say(new Simulation.Construction.SetSitePublicUse(id, !site.PublicUse) { Tick = player.Session.CommandTick });
         }
 
         if (action == "building-rename" && own && site is not null)

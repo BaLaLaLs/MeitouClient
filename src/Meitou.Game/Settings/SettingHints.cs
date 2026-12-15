@@ -169,6 +169,7 @@ static class SettingHints
         "Mesh welding" => "Store the game's models more compactly: about half the video memory, the same look.",
         "Bolt tracers" => "Draw a faint streak behind a crossbow bolt in flight.",
         "Contact shadows" => "Short sharp shadows where small objects meet surfaces.",
+        "Moving shadows" => "Keep the far shadows of moving characters and objects up to date, so they don't flicker dark. Uses more video memory.",
         "Advanced materials" => "Finer shading of hair, cloth, skin, eyes and metal on characters. Each part has its own switch.",
         WorldFrame.MaterialHairSwitch => "Two highlights along the strands of hair and beards.",
         WorldFrame.MaterialClothSwitch => "A soft sheen on the edges of cloth, a little on leather.",
@@ -276,6 +277,7 @@ static class SettingHints
             + "time of day and composition guides takes pictures.",
         InputAction.OpenChat => "On a server: start typing a chat message (Enter sends it, Tab changes the channel, Esc cancels).",
         InputAction.TogglePlayers => "On a server: open or close the players window.",
+        InputAction.AttackMove => "Hold and right click the ground: the selected characters walk there and attack the nearest enemy to that spot.",
         _ => $"Choose the control for {SettingsMenu.ActionLabel(action).ToLowerInvariant()}.",
     };
 }

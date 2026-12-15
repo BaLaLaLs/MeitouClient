@@ -4,6 +4,7 @@ using Meitou.Game.Rendering.Gpu;
 using Meitou.Game.Tutorials;
 using Meitou.Game.Ui.Kit;
 using Meitou.Localisation;
+using Meitou.Modding;
 
 namespace Meitou.Game.Ui.Hud;
 
@@ -105,7 +106,8 @@ internal sealed class MeitouOverviewWindow
     /// Draws the native Meitou Overview window when <c>"overview"</c> is open; returns <see langword="true"/> when drawn.
     /// </summary>
     public bool Draw(KitCanvas canvas, PlayerInterface player, float viewportW, float viewportH, float baseScale,
-        SampledTexture? portraitAtlas, int portraitAtlasW, int portraitAtlasH)
+        SampledTexture? portraitAtlas, int portraitAtlasW, int portraitAtlasH,
+        ModHudHost? modHost = null, MeitouHudContext? modContext = null)
     {
         bool hidden = !player.UiVisible
             || player.TitleOpen
@@ -117,11 +119,16 @@ internal sealed class MeitouOverviewWindow
         {
             _dragging = false;
             _openProgress = 0f;
+            _marketTab.CloseDialog();
             return false;
         }
 
         bool isOpen = player.FaithfulScreens.IsOpen("overview");
-        if (!isOpen) _dragging = false;
+        if (!isOpen)
+        {
+            _dragging = false;
+            _marketTab.CloseDialog();
+        }
 
         _openProgress = canvas.Motion.Advance(_openProgress, isOpen ? OpenDuration : -CloseDuration);
         if (_openProgress <= 0.001f) return false;
@@ -136,6 +143,11 @@ internal sealed class MeitouOverviewWindow
         ClanTab.KeepSelection(player);
         MarketTab.KeepSelection(player);
         int activeTab = Math.Clamp(player.FaithfulScreens.GetTab("overview", "TabsMain"), 0, MarketTab.Index);
+        if (activeTab != MarketTab.Index) _marketTab.CloseDialog();
+
+        bool marketModal = isOpen && activeTab == MarketTab.Index && _marketTab.HasOpenDialog;
+        if (marketModal) canvas.Input.BlockedByWindow = true;
+
         float slideY = (1f - ease) * OpenSlidePx * s;
         var (winR, headR, bodyR) = ResolveBounds(viewportW, viewportH, s, slideY);
         if (isOpen) canvas.Input.RegisterOverlayHitArea(winR);
@@ -161,8 +173,21 @@ internal sealed class MeitouOverviewWindow
         canvas.Rule(bodyR.X + padX, ruleY, bodyR.Width - padX * 2f, soft: false);
 
         float contentY = ruleY + 8f * s;
+        if (modHost is { HasOverviewTabButtons: true } && modContext is not null)
+        {
+            var modBarR = new UiRect(bodyR.X + padX, contentY, bodyR.Width - padX * 2f, 28f * s);
+            float usedH = modHost.DrawOverviewTabButtons(canvas, modContext, activeTab, modBarR);
+            if (usedH > 0f) contentY += usedH + 6f * s;
+        }
+
         var contentR = new UiRect(bodyR.X + padX, contentY, bodyR.Width - padX * 2f, bodyR.Y + bodyR.Height - padY - contentY);
         DrawActiveTab(canvas, player, activeTab, contentR, s, portraitAtlas, portraitAtlasW, portraitAtlasH);
+
+        if (marketModal)
+        {
+            canvas.Input.BlockedByWindow = prevBlocked;
+            _marketTab.DrawDialog(canvas, player, winR, s);
+        }
 
         canvas.Renderer.PopOpacity();
         canvas.Input.BlockedByWindow = prevBlocked;

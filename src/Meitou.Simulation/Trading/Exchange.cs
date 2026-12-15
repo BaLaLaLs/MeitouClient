@@ -327,7 +327,15 @@ internal sealed class Exchange
         var faction = seat.Faction;
         _deals[faction] = deal;
         var mine = deal.Side(faction);
+        if (mine.HasMember(ownerId)) return;
+
         var other = deal.Other(mine);
+        if (!Offer.InTradeRange(world, ownerId, other.Owner))
+        {
+            world.Post(faction, "Out of trading range.");
+            return;
+        }
+
         mine.Ready = other.Ready = false;
         mine.AddItem(offered, ownerId);
         Show(world, data, deal);
@@ -398,7 +406,7 @@ internal sealed class Exchange
         Add(ExchangeRowKind.Decline, "", Loc.Tr("Decline"), _ => End(deal));
         Add(ExchangeRowKind.SetMoney, "c.", Loc.Tr("Offer"), c => mine.Money = c.Price);
         Add(ExchangeRowKind.Accept, mine.Ready ? "✓" : "", Loc.Tr("Accept"), _ => mine.Ready = !mine.Ready);
-        mine.Options(world, data, seat, Add);
+        mine.Options(world, data, seat, other.Owner, Add);
 
         string title = ClanMembership.FactionLabel(data, other.Owner);
         var view = new ExchangeView(++_revision, title, rows, [.. other.Terms(world, data)], false, false, mine.Ready, other.Ready, mine.Money,
@@ -568,9 +576,9 @@ sealed class Offer(PlayerFaction owner)
     readonly Dictionary<PropertyRef, (string Name, ulong Key)> _property = [];
 
     /// <summary>
-    /// Single units from selected characters.
+    /// Offered item units from selected characters, mapped to their holder and unit count.
     /// </summary>
-    readonly Dictionary<ItemInstance, CharacterId> _items = [];
+    readonly Dictionary<ItemInstance, (CharacterId Holder, int Count)> _items = [];
 
     /// <summary>
     /// Consenting player.
@@ -583,12 +591,53 @@ sealed class Offer(PlayerFaction owner)
     Inventory? _destination;
 
     /// <summary>
-    /// Adds <paramref name="item"/> held by character <paramref name="holder"/> to this side's offer.
+    /// Whether character <paramref name="id"/> is already offered on this side of the deal.
     /// </summary>
-    internal void AddItem(ItemInstance item, CharacterId holder) => _items[item] = holder;
+    internal bool HasMember(CharacterId id) => _members.ContainsKey(id);
 
     /// <summary>
-    /// Presents all non-money offered assets for the opposite side to inspect, including character stats and building type/location.
+    /// Offers character <paramref name="id"/> (automatically including all their equipment, inventory, and backpack) and clears any separately
+    /// offered items held by them so they cannot conflict.
+    /// </summary>
+    internal void AddMember(CharacterId id, string name)
+    {
+        _members[id] = name;
+        foreach (var item in _items.Where(p => p.Value.Holder == id).Select(p => p.Key).ToArray())
+            _items.Remove(item);
+    }
+
+    /// <summary>
+    /// Adds one unit of <paramref name="item"/> held by character <paramref name="holder"/> to this side's offer when unoffered units remain.
+    /// </summary>
+    internal void AddItem(ItemInstance item, CharacterId holder)
+    {
+        if (_items.TryGetValue(item, out var existing))
+        {
+            if (existing.Count < item.Quantity) _items[item] = (holder, existing.Count + 1);
+            return;
+        }
+
+        if (item.Quantity > 0) _items[item] = (holder, 1);
+    }
+
+    /// <summary>
+    /// Adds one unoffered unit from the first available stack in <paramref name="sources"/> held by <paramref name="holder"/>.
+    /// </summary>
+    void OfferOne(List<ItemInstance> sources, CharacterId holder)
+    {
+        foreach (var item in sources)
+        {
+            int offered = _items.TryGetValue(item, out var existing) ? existing.Count : 0;
+            if (offered >= item.Quantity) continue;
+
+            _items[item] = (holder, offered + 1);
+            return;
+        }
+    }
+
+    /// <summary>
+    /// Presents all non-money offered assets for the opposite side to inspect, including character stats, every offered character's equipment and
+    /// backpack contents (with stackable items grouped), and building type/location.
     /// </summary>
     internal IEnumerable<ExchangeTerm> Terms(World world, PopulationData data)
     {
@@ -596,9 +645,19 @@ sealed class Offer(PlayerFaction owner)
         {
             var (brief, info) = DescribeCharacter(world, id);
             yield return new(ExchangeRowKind.OfferMember, name, brief) { Info = info };
+
+            if (world.Characters.Cold(id.Slot)?.Inventory is not { } bag) continue;
+
+            foreach (var (sample, where, count) in GroupCarried(bag))
+            {
+                string label = FormatCountLabel(sample.ShownName(), count);
+                string detail = where.Length > 0 ? $"{name} ({where})" : name;
+                yield return new(ExchangeRowKind.OfferItem, label, detail) { Record = sample.Record };
+            }
         }
 
-        foreach (var item in _items.Keys) yield return new(ExchangeRowKind.OfferItem, item.ShownName()) { Record = item.Record };
+        foreach (var (sample, _, count, _) in GroupOfferedItems(world, byHolder: false))
+            yield return new(ExchangeRowKind.OfferItem, FormatCountLabel(sample.ShownName(), count)) { Record = sample.Record };
 
         foreach (var (key, property) in _property)
         {
@@ -608,21 +667,34 @@ sealed class Offer(PlayerFaction owner)
     }
 
     /// <summary>
-    /// Select assets from all characters in the active squad (and any selected characters) and remove previously offered ones.
+    /// Select assets from all characters in the active squad (and any selected characters) and remove previously offered ones; items are shown
+    /// only for characters within trading range of <paramref name="otherFaction"/>.
     /// </summary>
-    internal void Options(World world, PopulationData data, PlayerSeat seat,
+    internal void Options(World world, PopulationData data, PlayerSeat seat, PlayerFaction otherFaction,
         Action<ExchangeRowKind, string, string, Action<ExchangeCommand>, string, string, int, string> add)
     {
         foreach (var (id, name) in _members)
         {
             var (brief, info) = DescribeCharacter(world, id);
             add(ExchangeRowKind.RemoveMember, name, Loc.Tr("Remove"), _ => _members.Remove(id), brief, "", 0, info);
+
+            if (world.Characters.Cold(id.Slot)?.Inventory is not { } bag) continue;
+
+            foreach (var (sample, where, count) in GroupCarried(bag))
+            {
+                string label = FormatCountLabel(sample.ShownName(), count);
+                string detail = where.Length > 0 ? $"{name} ({where})" : name;
+                add(ExchangeRowKind.RemoveItem, label, "", _ => { }, detail, sample.Record, 0, "");
+            }
         }
 
-        foreach (var (item, id) in _items)
+        foreach (var (sample, holder, count, sources) in GroupOfferedItems(world, byHolder: true))
         {
-            string holder = world.Characters.Cold(id.Slot)?.Name ?? "";
-            add(ExchangeRowKind.RemoveItem, item.ShownName(), Loc.Tr("Remove"), _ => _items.Remove(item), holder, item.Record, 0, "");
+            string label = FormatCountLabel(sample.ShownName(), count);
+            add(ExchangeRowKind.RemoveItem, label, Loc.Tr("Remove"), _ =>
+            {
+                foreach (var src in sources) _items.Remove(src);
+            }, holder, sample.Record, 0, "");
         }
 
         foreach (var (key, value) in _property)
@@ -631,23 +703,25 @@ sealed class Offer(PlayerFaction owner)
             add(ExchangeRowKind.RemoveProperty, value.Name, Loc.Tr("Remove"), _ => _property.Remove(key), detail, "", 0, info);
         }
 
+        bool canOfferMoreMembers = SquadManagement.FactionHeads(world, owner) > _members.Count + 1;
         foreach (var id in OfferCandidates(world, seat))
         {
             var cold = world.Characters.Cold(id.Slot)!;
-            if (!_members.ContainsKey(id))
+            if (_members.ContainsKey(id)) continue;
+
+            if (canOfferMoreMembers)
             {
                 var (brief, info) = DescribeCharacter(world, id);
-                add(ExchangeRowKind.OfferMember, cold.Name, Loc.Tr("Offer"), _ => _members[id] = cold.Name, brief, "", 0, info);
+                add(ExchangeRowKind.OfferMember, cold.Name, Loc.Tr("Offer"), _ => AddMember(id, cold.Name), brief, "", 0, info);
             }
 
-            if (cold.Inventory is not { } bag) continue;
+            if (cold.Inventory is not { } bag || !InTradeRange(world, id, otherFaction)) continue;
 
-            foreach (var (item, where) in OfferableItems(bag))
+            foreach (var (sample, where, remaining, sources) in GroupOfferableItems(bag))
             {
-                if (_items.ContainsKey(item)) continue;
-
+                string label = FormatCountLabel(sample.ShownName(), remaining);
                 string detail = where.Length > 0 ? $"{cold.Name} ({where})" : cold.Name;
-                add(ExchangeRowKind.OfferItem, item.ShownName(), Loc.Tr("Offer"), _ => _items[item] = id, detail, item.Record, 0, "");
+                add(ExchangeRowKind.OfferItem, label, Loc.Tr("Offer"), _ => OfferOne(sources, id), detail, sample.Record, 0, "");
             }
         }
 
@@ -713,6 +787,165 @@ sealed class Offer(PlayerFaction owner)
             yield return (item, where);
         }
     }
+
+    /// <summary>
+    /// All items transferring automatically with an offered character: equipped gear, worn backpack and its contents, and main inventory items
+    /// (including nested backpack contents), excluding prosthetic limbs and death items.
+    /// </summary>
+    static IEnumerable<(ItemInstance Item, string Where)> CarriedItems(Inventory bag)
+    {
+        foreach (var item in bag.Items)
+        {
+            if (item.Quantity <= 0 || item.Death || InventoryCommands.IsLimbSection(item.Section)) continue;
+
+            if (item.Section == "backpack_attach")
+            {
+                yield return (item, Loc.Tr("Equipped"));
+
+                if (item.Contents is { } pack)
+                {
+                    foreach (var inner in pack.Items)
+                    {
+                        if (inner.Quantity > 0 && !inner.Death) yield return (inner, Loc.Tr("Backpack"));
+                    }
+                }
+
+                continue;
+            }
+
+            string where = item.Section == "main" ? "" : Loc.Tr("Equipped");
+            yield return (item, where);
+
+            if (item.Contents is { } nested)
+            {
+                foreach (var inner in nested.Items)
+                {
+                    if (inner.Quantity > 0 && !inner.Death) yield return (inner, Loc.Tr("Backpack"));
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="item"/> can be grouped with matching stackable items in barter rows.
+    /// </summary>
+    static bool IsStackable(ItemInstance item) => !InventoryCommands.NeverStacks(item.Type) && item.Contents is null;
+
+    /// <summary>
+    /// Grouping key for stackable items sharing the same record, material, manufacturer, and location/holder tag.
+    /// </summary>
+    readonly record struct StackKey(string Record, string MaterialId, string CompanyId, string Tag);
+
+    /// <summary>
+    /// Groups stackable items in <see cref="CarriedItems"/> by record/material/manufacturer/location while keeping non-stackable gear individual.
+    /// </summary>
+    static List<(ItemInstance Sample, string Where, int Count)> GroupCarried(Inventory bag)
+    {
+        var result = new List<(ItemInstance Sample, string Where, int Count)>();
+        var index = new Dictionary<StackKey, int>();
+
+        foreach (var (item, where) in CarriedItems(bag))
+        {
+            if (!IsStackable(item))
+            {
+                result.Add((item, where, item.Quantity));
+                continue;
+            }
+
+            var key = new StackKey(item.Record, item.MaterialId, item.CompanyId, where);
+            if (index.TryGetValue(key, out int pos))
+            {
+                var cur = result[pos];
+                result[pos] = (cur.Sample, cur.Where, cur.Count + item.Quantity);
+            }
+            else
+            {
+                index[key] = result.Count;
+                result.Add((item, where, item.Quantity));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Groups unoffered units in <see cref="OfferableItems"/> for stackable items while keeping non-stackable gear individual.
+    /// </summary>
+    List<(ItemInstance Sample, string Where, int Remaining, List<ItemInstance> Sources)> GroupOfferableItems(Inventory bag)
+    {
+        var result = new List<(ItemInstance Sample, string Where, int Remaining, List<ItemInstance> Sources)>();
+        var index = new Dictionary<StackKey, int>();
+
+        foreach (var (item, where) in OfferableItems(bag))
+        {
+            int offered = _items.TryGetValue(item, out var existing) ? existing.Count : 0;
+            int remaining = item.Quantity - offered;
+            if (remaining <= 0) continue;
+
+            if (!IsStackable(item))
+            {
+                result.Add((item, where, remaining, [item]));
+                continue;
+            }
+
+            var key = new StackKey(item.Record, item.MaterialId, item.CompanyId, where);
+            if (index.TryGetValue(key, out int pos))
+            {
+                var cur = result[pos];
+                cur.Sources.Add(item);
+                result[pos] = (cur.Sample, cur.Where, cur.Remaining + remaining, cur.Sources);
+            }
+            else
+            {
+                index[key] = result.Count;
+                result.Add((item, where, remaining, [item]));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Groups currently offered stackable items in <see cref="_items"/> (optionally split by holder name for the seller's side).
+    /// </summary>
+    List<(ItemInstance Sample, string Holder, int Count, List<ItemInstance> Sources)> GroupOfferedItems(World world, bool byHolder)
+    {
+        var result = new List<(ItemInstance Sample, string Holder, int Count, List<ItemInstance> Sources)>();
+        var index = new Dictionary<StackKey, int>();
+
+        foreach (var (item, (holderId, count)) in _items)
+        {
+            if (count <= 0) continue;
+
+            string holder = byHolder ? world.Characters.Cold(holderId.Slot)?.Name ?? "" : "";
+            if (!IsStackable(item))
+            {
+                result.Add((item, holder, count, [item]));
+                continue;
+            }
+
+            var key = new StackKey(item.Record, item.MaterialId, item.CompanyId, holder);
+            if (index.TryGetValue(key, out int pos))
+            {
+                var cur = result[pos];
+                cur.Sources.Add(item);
+                result[pos] = (cur.Sample, cur.Holder, cur.Count + count, cur.Sources);
+            }
+            else
+            {
+                index[key] = result.Count;
+                result.Add((item, holder, count, [item]));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Formats an item name with its quantity when <paramref name="count"/> is greater than 1.
+    /// </summary>
+    static string FormatCountLabel(string name, int count) =>
+        count > 1 ? name + " (" + Loc.Tr("x{1}", count) + ")" : name;
 
     /// <summary>
     /// Finds <paramref name="target"/> (by reference first, else matching record and grade after a stack merge) in <paramref name="bag"/>.
@@ -843,9 +1076,10 @@ sealed class Offer(PlayerFaction owner)
         if (_property.Keys.Any(world.Players.Locks)) return false;
         if (_items.Count == 0) return true;
 
-        foreach (var (item, id) in _items)
+        foreach (var (item, (id, count)) in _items)
         {
-            if (!Clans.Movable(world.Characters, seat, id) || _members.ContainsKey(id)) return false;
+            if (count <= 0 || item.Quantity < count || !Clans.Movable(world.Characters, seat, id) || _members.ContainsKey(id)) return false;
+            if (!InTradeRange(world, id, target)) return false;
             if (world.Characters.Cold(id.Slot)?.Inventory is not { } bag || !OfferableItems(bag).Any(g => ReferenceEquals(g.Item, item)))
                 return false;
         }
@@ -853,19 +1087,88 @@ sealed class Offer(PlayerFaction owner)
         var recipient = receiving.Signer;
         if (recipient is null) return false;
 
-        foreach (var id in OfferCandidates(world, recipient))
+        foreach (var id in ReceiveCandidates(world, recipient, target))
         {
             if (receiving._members.ContainsKey(id) || InventoryCommands.MainClosed(world.Characters.Cold(id.Slot))) continue;
+            if (!InTradeRange(world, id, owner)) continue;
             if (world.Characters.Cold(id.Slot)?.Inventory is not { } bag) continue;
 
             var copy = bag.Copy();
-            if (!_items.Keys.All(i => copy.Add(Counter.Unit(i)))) continue;
+            if (!FitsAll(copy, _items)) continue;
 
             _destination = bag;
             return true;
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Whether character <paramref name="id"/> is within trading range (<see cref="TradeSettings.PassRange"/>) of any living member of
+    /// <paramref name="otherFaction"/>.
+    /// </summary>
+    internal static bool InTradeRange(World world, CharacterId id, PlayerFaction otherFaction)
+    {
+        if (!world.Characters.TryResolveNext(id, out int slot)) return false;
+
+        float range = world.SystemOf<TradeSystem>()?.Settings.PassRange ?? 1000f;
+        float rangeSq = range * range;
+        var pos = world.Characters.Next[slot].Position;
+
+        foreach (var squad in world.Squads.All)
+        {
+            if (squad.Faction != otherFaction.Index) continue;
+
+            foreach (var otherId in squad.Members)
+            {
+                if (!world.Characters.TryResolveNext(otherId, out int otherSlot)) continue;
+                if (world.Characters.Cold(otherSlot)?.Medical is { Dead: true }) continue;
+
+                var otherPos = world.Characters.Next[otherSlot].Position;
+                float dx = pos.X - otherPos.X;
+                float dz = pos.Z - otherPos.Z;
+                if (dx * dx + dz * dz <= rangeSq) return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="bag"/> can accept every unit in <paramref name="items"/>.
+    /// </summary>
+    static bool FitsAll(Inventory bag, Dictionary<ItemInstance, (CharacterId Holder, int Count)> items)
+    {
+        foreach (var (item, (_, count)) in items)
+        {
+            for (int i = 0; i < count; i++)
+                if (!bag.Add(Counter.Unit(item))) return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Candidates that can receive traded items: active squad and selected characters first, then any other living movable member of
+    /// <paramref name="faction"/> so selling the initiating character never prevents receiving items in return.
+    /// </summary>
+    static IEnumerable<CharacterId> ReceiveCandidates(World world, PlayerSeat recipient, PlayerFaction faction)
+    {
+        var seen = new HashSet<CharacterId>();
+        foreach (var id in OfferCandidates(world, recipient))
+        {
+            if (seen.Add(id)) yield return id;
+        }
+
+        foreach (var squad in world.Squads.All)
+        {
+            if (squad.Faction != faction.Index) continue;
+
+            foreach (var id in squad.Members)
+            {
+                if (seen.Add(id) && Clans.Movable(world.Characters, recipient, id)) yield return id;
+            }
+        }
     }
 
     /// <summary>
@@ -876,10 +1179,14 @@ sealed class Offer(PlayerFaction owner)
         owner.Money -= Money;
         target.Money += Money;
 
-        foreach (var (item, id) in _items)
+        foreach (var (item, (id, count)) in _items)
         {
-            _destination!.Add(Counter.Unit(item));
-            world.Characters.Cold(id.Slot)!.Inventory!.RemoveOne(item);
+            var bag = world.Characters.Cold(id.Slot)!.Inventory!;
+            for (int i = 0; i < count; i++)
+            {
+                _destination!.Add(Counter.Unit(item));
+                bag.RemoveOne(item);
+            }
         }
 
         foreach (var key in _property.Keys) PropertyTransfers.Give(world, PropertyScope.Of(world, key, owner.Index)!, target.Index);

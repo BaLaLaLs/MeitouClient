@@ -233,12 +233,13 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     }
 
     /// <summary>
-    /// <paramref name="research"/> allows a plan: its record is unlocked, or it is a wall subsection of an unlocked BUILDING (a wall line lays
-    /// those pieces; no research enables them, docs/game/buildings-production.md "Walls").
+    /// <paramref name="research"/> allows a plan: its record is offered (<see cref="ResearchState.Offered"/>, with the copper drills Meitou added
+    /// when <paramref name="copperDrills"/>), or it is a wall subsection of an unlocked BUILDING (a wall line lays those pieces; no research
+    /// enables them, docs/game/buildings-production.md "Walls").
     /// </summary>
-    bool Unlocked(ResearchState research, string record)
+    bool Unlocked(ResearchState research, string record, bool copperDrills)
     {
-        if (research.IsUnlocked(record)) return true;
+        if (research.Offered(copperDrills).Contains(record)) return true;
         if (_sectionOf is null)
         {
             _sectionOf = new(StringComparer.Ordinal);
@@ -723,8 +724,20 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
 
         var leases = world.Players.Leases;
         bool rented = leases.IsLeased(id) || Root(world.Buildings, world.Buildings.Find(id)) is { } root && leases.IsLeased(root.Id);
-        if (rented) world.Post(command, Loc.Tr("That house is rented out; it can't be changed while the lease lasts."));
-        return rented;
+        if (rented)
+        {
+            world.Post(command, Loc.Tr("That house is rented out; it can't be changed while the lease lasts."));
+            return true;
+        }
+
+        var inn = world.Players.InnRentals;
+        if (inn.IsLeasedSite(id) || inn.HasActiveLeaseInBuilding(world, id))
+        {
+            world.Post(command, Loc.Tr("That rental is active; it can't be changed while the lease lasts."));
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -766,6 +779,17 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
                 if (reg.Find(open.Building) is { } shown && shown.Owner == faction && shown.Public != open.Public)
                 {
                     shown.Public = open.Public;
+                    reg.Touch();
+                }
+
+                break;
+
+            // Only a building with a machine (production or storage) takes it.
+            case SetSitePublicUse use:
+                if (reg.Find(use.Site) is { } shared && shared.Owner == faction && shared.PublicUse != use.PublicUse
+                    && world.Machines.Find(shared.Id) is not null)
+                {
+                    shared.PublicUse = use.PublicUse;
                     reg.Touch();
                 }
 
@@ -965,7 +989,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     BuildSite? Place(World world, PlannedBuilding plan, int faction, PlayerSeat? seat = null)
     {
         var data = Data(plan.Record);
-        if (data is null || !Unlocked(world.Players.ResearchOf(faction), plan.Record))
+        if (data is null || !Unlocked(world.Players.ResearchOf(faction), plan.Record, world.CopperDrills))
         {
             world.PostAbout(faction, PlacementRules.Message(PlacementFailure.NotAvailable));
             return null;
@@ -2465,12 +2489,14 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     }
 
     /// <summary>
-    /// The squared distance from <paramref name="at"/> to a complete building of the builder's faction within <see cref="SourceRangeSquared"/>
-    /// and in its town (<paramref name="inTown"/>, null: no limit); null for any other.
+    /// The squared distance from <paramref name="at"/> to a complete building of the builder's faction, or one marked for public use
+    /// (<see cref="BuildSite.PublicUse"/>), within <see cref="SourceRangeSquared"/> and in its town (<paramref name="inTown"/>, null: no limit);
+    /// null for any other.
     /// </summary>
     static float? OwnSource(World world, CharacterCold cold, Production.Machine m, Vector3 at, Func<Vector3, bool>? inTown)
     {
-        if (world.Buildings.Find(m.Site) is not { Complete: true } building || building.Owner != cold.Faction) return null;
+        if (world.Buildings.Find(m.Site) is not { Complete: true } building || !building.PublicUse && building.Owner != cold.Faction)
+            return null;
 
         float d = Vector3.DistanceSquared(building.Position, at);
         if (d > SourceRangeSquared || inTown is not null && !inTown(building.Position)) return null;

@@ -1013,6 +1013,11 @@ sealed class UserConfig
     /// </summary>
     public bool CarryUnstoredOutput { get; set; } = true;
     /// <summary>
+    /// The copper drills Meitou adds are offered once the Ore Drill research is done (Advanced settings, a Faithful / Meitou switch; Faithful: not
+    /// offered, as in the game; <c>World.CopperDrills</c>).
+    /// </summary>
+    public bool CopperDrills { get; set; } = true;
+    /// <summary>
     /// Other buildings' parts (the Hub's wall in the Shinobi Thieves tower) are cut inside a building in the interior view (Fixes settings; off:
     /// drawn, as the game does; docs/render-interior-cut.md).
     /// </summary>
@@ -1199,6 +1204,16 @@ sealed class UserConfig
     /// game).
     /// </summary>
     public bool DeselectBuildings { get; set; } = true;
+    /// <summary>
+    /// A box select with none of the player's characters in it shows another faction's character in it in the HUD panels, as a click on it does
+    /// (Advanced settings, on by default; Meitou only: the original's box takes the player's characters alone).
+    /// </summary>
+    public bool BoxSelectInspects { get; set; } = true;
+    /// <summary>
+    /// A right click on the ground with the Attack move key held (default X) is an attack move: the selection walks there and attacks the nearest
+    /// enemy to the spot, the movement marker red (Advanced settings, on by default; Meitou only).
+    /// </summary>
+    public bool AttackMove { get; set; } = true;
     /// <summary>
     /// A character that takes a fatal hit explodes, covers everything around in blood and sends bones flying (Advanced settings; an easter egg, off
     /// by default, not part of the all Faithful / all Meitou switches; docs/game/luckyren.md).
@@ -1466,6 +1481,43 @@ sealed class UserConfig
     /// <see cref="ForBenchmark"/>'s config as compact JSON, its benchmark-neutral settings left out (the benchmark's fingerprint, BenchmarkSpec).
     /// </summary>
     internal static string BenchmarkText() => JsonSerializer.Serialize(ForBenchmark(), BenchmarkJson);
+
+    /// <summary>
+    /// This config as indented JSON for a feedback report: omits <c>multiplayer</c> (server addresses and MOTD) and <c>feedback</c> (remembered
+    /// Discord name when unticked), and hides the player's user folder in every text (<see cref="UserName.Hide"/>).
+    /// </summary>
+    internal string FeedbackJson()
+    {
+        var node = JsonSerializer.SerializeToNode(this, Json)!.AsObject();
+        node.Remove("multiplayer");
+        node.Remove("feedback");
+        HideUserName(node);
+        return node.ToJsonString(Json);
+    }
+
+    /// <summary>
+    /// Hides the user folder in each text under <paramref name="node"/>: done on the values, as the written JSON doubles the backslashes the
+    /// folder's Windows form is matched with.
+    /// </summary>
+    static void HideUserName(JsonNode? node)
+    {
+        if (node is JsonObject obj)
+        {
+            foreach (var (key, child) in obj.ToList())
+            {
+                if (child is JsonValue v && v.TryGetValue(out string? text)) obj[key] = UserName.Hide(text);
+                else HideUserName(child);
+            }
+        }
+        else if (node is JsonArray array)
+        {
+            for (int i = 0; i < array.Count; i++)
+            {
+                if (array[i] is JsonValue v && v.TryGetValue(out string? text)) array[i] = UserName.Hide(text);
+                else HideUserName(array[i]);
+            }
+        }
+    }
 
     /// <summary>
     /// Removes the config's properties marked <see cref="BenchmarkNeutralAttribute"/> from <paramref name="info"/>.

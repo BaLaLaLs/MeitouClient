@@ -40,10 +40,12 @@ sealed class ScreenRouter(PlayerInterface player)
         else if (e.Screen == Multiplayer.MultiplayerLayouts.DialogScreen) player.MultiplayerDialog.Action(e);
         else if (e.Screen == Multiplayer.MultiplayerLayouts.HostScreen) player.HostMenu.Action(e);
         else if (e.Screen == Multiplayer.MultiplayerLayouts.PlayersScreen) player.Players.Action(e);
+        else if (e.Screen == Building.ShopSignPicker.ScreenId) player.ShopSignPicker.Action(e);
         else if (e.Screen == DebugCharactersLayout.Screen) player.CharactersWindow.Action(e);
         else if (e.Screen == DebugItemsLayout.Screen) player.ItemsWindow.Action(e);
         else if (e.Screen == DebugSpawnLayout.Screen) player.SpawnWindow.Action(e);
         else if (e.Screen == DebugResearchLayout.Screen) player.ResearchWindow.Action(e);
+        else if (e.Screen == DebugRelationsLayout.Screen) player.RelationsEditor.Action(e);
         else if (player.ModWindows.Action(e)) { }
         else if (e.Screen == Modding.LuaHudOverlay.ScreenId) player.LuaHudEvent?.Invoke(e);
         else if (player.Frontend.HandleFrontendAction(e)) player.UpdateMenuPause();
@@ -80,6 +82,18 @@ sealed class ScreenRouter(PlayerInterface player)
             {
                 bool bag = InventoryWindows.ScreenKind(e.Screen) == "bag";
                 player.Say(new Simulation.Items.ArrangeInventory(lead.Id, bag) { Tick = player.Session.CommandTick });
+            }
+            else if (InventoryWindows.ScreenKind(e.Screen) == "inventory"
+                && e.Action.StartsWith(InventoryLayout.SlotToggleActionPrefix, StringComparison.Ordinal)
+                && player.InventoryWindows.WindowCharacter(e.Screen) is { } visOwner
+                && player.IsViewers(visOwner))
+            {
+                string section = e.Action[InventoryLayout.SlotToggleActionPrefix.Length..];
+                if (Simulation.Items.InventoryCommands.IsHideableSlot(section))
+                {
+                    bool hide = !visOwner.HiddenSlots.Contains(section);
+                    player.Say(new Simulation.Items.SetSlotHidden(visOwner.Id, section, hide) { Tick = player.Session.CommandTick });
+                }
             }
         }
     }
@@ -132,6 +146,12 @@ sealed class ScreenRouter(PlayerInterface player)
             return b;
         }
 
+        if (id == Building.ShopSignPicker.ScreenId)
+        {
+            player.ShopSignPicker.Bind(b);
+            return b;
+        }
+
         if (id == DebugCharactersLayout.Screen)
         {
             player.CharactersWindow.Bind(b);
@@ -153,6 +173,12 @@ sealed class ScreenRouter(PlayerInterface player)
         if (id == DebugResearchLayout.Screen)
         {
             player.ResearchWindow.Bind(b);
+            return b;
+        }
+
+        if (id == DebugRelationsLayout.Screen)
+        {
+            player.RelationsEditor.Bind(b);
             return b;
         }
 
@@ -521,6 +547,9 @@ sealed class ScreenRouter(PlayerInterface player)
             player.ItemCells.AddItemCell(controls, name, area, item.Record, item.Material, item.Name, item.Quantity, tip, "InventoryItem",
                 item.Index, clip, charge: item.Charge, colour: item.Colour, rotated: item.Rotated, playerFaction: lead.IsPlayer);
         }
+
+        if (id == "inventory" && player.IsViewers(lead))
+            player.InventoryLayout.AddSlotVisibilityToggles(controls, lead);
     }
 
     /// <summary>

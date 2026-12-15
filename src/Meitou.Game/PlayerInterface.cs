@@ -241,6 +241,10 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     /// </summary>
     internal TownShopsNotice TownShops => field ??= new(this);
     /// <summary>
+    /// The shop sign picker of a shop counter's panel.
+    /// </summary>
+    internal Building.ShopSignPicker ShopSignPicker => field ??= new(this);
+    /// <summary>
     /// The low video memory warning at the screen's top left edge.
     /// </summary>
     internal MemoryWarning MemoryWarning => field ??= new(this);
@@ -280,6 +284,10 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     /// The debug menu's Research window for unlocking or forgetting technologies per player faction.
     /// </summary>
     internal DebugResearchWindow ResearchWindow => field ??= new(this);
+    /// <summary>
+    /// The debug menu's Faction relations window (docs/game/ui-input.md "Faction relations window", Meitou only).
+    /// </summary>
+    internal DebugRelationsEditor RelationsEditor => field ??= new(this);
     /// <summary>
     /// The game database loaded by the client scene (available on both host and replica clients), for browsing tradeable items and records.
     /// </summary>
@@ -568,6 +576,17 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     public bool LimitBuildMoveDistance { get; set; } = true;
 
     /// <summary>
+    /// Whether the server this client plays on limits building moves whatever <see cref="LimitBuildMoveDistance"/> says
+    /// (<see cref="Simulation.Session.WorldRules.LimitBuildingMoves"/>).
+    /// </summary>
+    internal bool ServerLimitsBuildMoves => Session.CurrentSnapshot.Rules.LimitBuildingMoves;
+
+    /// <summary>
+    /// Whether the build gizmo holds a building's move to half its size: the local setting or the server's rule.
+    /// </summary>
+    internal bool BuildMovesLimited => LimitBuildMoveDistance || ServerLimitsBuildMoves;
+
+    /// <summary>
     /// A selected building's own window opens above the information panel extended, and follows its ^ button, instead of over its state lines
     /// (<see cref="UserConfig.FixBuildingWindowClear"/>); off, it sits above the collapsed panel as in the original.
     /// </summary>
@@ -647,6 +666,18 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     /// The `Rotation marker` option: off, the marker on the pivot never shows (tested in the camera update <c>FUN_1406b0f90</c>).
     /// </summary>
     public bool RotationMarker { get; set; } = true;
+
+    /// <summary>
+    /// The `Box select inspects` option (<see cref="UserConfig.BoxSelectInspects"/>, Meitou only): a box with none of the player's characters in it
+    /// shows another faction's character in it in the HUD panels, as a click on it does.
+    /// </summary>
+    public bool BoxSelectInspects { get; set; } = true;
+
+    /// <summary>
+    /// The `Attack move` option (<see cref="UserConfig.AttackMove"/>, Meitou only): a right click on the ground with the Attack move key held is an
+    /// attack move (<see cref="Simulation.MoveOrder.Attack"/>).
+    /// </summary>
+    public bool AttackMove { get; set; } = true;
 
     #endregion
 
@@ -1288,10 +1319,11 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     }
 
     /// <summary>
-    /// Orders the selected characters to walk to <paramref name="target"/>; <paramref name="queued"/> adds it after their orders. With the debug
-    /// "Move instantly" on, the selected characters are teleported there instead (a player-issued move only: jobs and fights keep walking).
+    /// Orders the selected characters to walk to <paramref name="target"/>; <paramref name="queued"/> adds it after their orders, and
+    /// <paramref name="attack"/> makes it an attack move (<see cref="MoveOrder.Attack"/>). With the debug "Move instantly" on, the selected characters
+    /// are teleported there instead (a player-issued move only: jobs and fights keep walking).
     /// </summary>
-    public void Move(Vector3 target, bool queued)
+    public void Move(Vector3 target, bool queued, bool attack = false)
     {
         if (InstantMove)
         {
@@ -1299,8 +1331,13 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
             return;
         }
 
-        Say(new MoveOrder([], target) { Tick = Session.CommandTick, Queued = queued });
+        Say(new MoveOrder([], target) { Tick = Session.CommandTick, Queued = queued, Attack = attack });
     }
+
+    /// <summary>
+    /// Whether a right click on the ground now is an attack move: the Attack move option is on and its key is held.
+    /// </summary>
+    internal bool AttackMoveHeld => AttackMove && Session.Bindings.IsHeld(InputAction.AttackMove, Session.Input);
 
     /// <summary>
     /// A right press on a storage's Put or Take priority button in the building panel: the level goes down (Meitou's).
@@ -1465,16 +1502,18 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
         if (kind == WorldPicking.Picked.TownMachine && TownMachines.Press(p)) return;
         if (kind == WorldPicking.Picked.ModObject && ModPicks.Press(p)) return;
         if (kind is WorldPicking.Picked.None && ModPicks.GroundPress(p, shift)) return;
-        if (kind is WorldPicking.Picked.None && Formations.Press(p, shift)) return;
+        bool attack = AttackMoveHeld;
+        if (kind is WorldPicking.Picked.None && Formations.Press(p, shift, attack)) return;
         if (kind == WorldPicking.Picked.Rock && Furniture.RockPress(p)) return;
         if (kind is WorldPicking.Picked.Site or WorldPicking.Picked.None && Build.SitePress(p)) return;
         if (Ray(p) is { } ray && Picking.MoveHit(ray.Origin, ray.Direction) is { } hit)
         {
+            // An attack move is given once: steering would give plain moves after it.
             void MoveThere()
             {
-                Move(hit, shift);
-                MoveMarker.PlaceMarker(hit);
-                (Steering, _steerTarget, _steerTick) = (!shift, hit, Session.CommandTick);
+                Move(hit, shift, attack);
+                MoveMarker.PlaceMarker(hit, attack);
+                (Steering, _steerTarget, _steerTick) = (!shift && !attack, hit, Session.CommandTick);
             }
 
             if (!GroundMenuPress(p, hit, MoveThere)) MoveThere();
@@ -1708,6 +1747,7 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
             ClickHudControl(p);
             SquadWindows.SquadPointerUp(p, shift);
             CharactersWindow.PointerUp();
+            RelationsEditor.PointerUp();
             FaithfulScreens.PointerUp(p);
             UpdateMenuPause();
             WorldMap.MapDrag = null;
@@ -1739,9 +1779,7 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
         if (Dragging)
         {
             Dragging = false;
-            var boxed = Picking.InBox(from, p);
-            Select(boxed, shift);
-            if (boxed.Count > 0) Inspect(CharacterId.None);
+            BoxRelease(from, p, shift);
         }
         else
         {
@@ -1778,12 +1816,42 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
             }
             if (hit is null && other is null && BuildingSelection.DeselectBuildings)
                 BuildingSelection.SetBuilding(null);
-            if (other is null || Viewer.Mode != Simulation.Player.PlayerMode.FreeClans)
-                Select(hit is { } id ? new[] { id } : [], shift, toggle: true);
+            if (other is { } stranger)
+            {
+                InspectStranger(stranger, shift);
+                return;
+            }
 
-            if (other is { } stranger) Inspect(stranger);
-            else if (!shift || hit is not null) Inspect(CharacterId.None);
+            Select(hit is { } id ? new[] { id } : [], shift, toggle: true);
+            if (!shift || hit is not null) Inspect(CharacterId.None);
         }
+    }
+
+    /// <summary>
+    /// The end of a box select: the player's characters in the box are selected (Shift: added). A box with none of them but with another faction's
+    /// character shows the one nearest its centre in the HUD panels, as a click on it does, when Box select inspects is on.
+    /// </summary>
+    void BoxRelease(Vector2 from, Vector2 to, bool shift)
+    {
+        var boxed = Picking.InBox(from, to);
+        if (boxed.Count == 0 && BoxSelectInspects && Picking.StrangerInBox(from, to) is { } stranger)
+        {
+            InspectStranger(stranger, shift);
+            return;
+        }
+
+        Select(boxed, shift);
+        if (boxed.Count > 0) Inspect(CharacterId.None);
+    }
+
+    /// <summary>
+    /// Shows another faction's character in the HUD panels and keeps the squad's selection (a click or a box on it, docs/game/ui-screens.md
+    /// section 4).
+    /// </summary>
+    void InspectStranger(CharacterId stranger, bool shift)
+    {
+        if (Viewer.Mode != Simulation.Player.PlayerMode.FreeClans) Select([], shift, toggle: true);
+        Inspect(stranger);
     }
 
     /// <summary>

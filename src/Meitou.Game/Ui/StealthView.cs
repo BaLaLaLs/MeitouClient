@@ -110,9 +110,9 @@ sealed class StealthView(PlayerInterface player)
     const string SelectorsFont = "Kenshi_StandardFont_Medium";
 
     /// <summary>
-    /// The colour of that line: a pale blue, apart from the name's white and grey.
+    /// The colour of that line (<see cref="OtherSelectors.Colour"/>).
     /// </summary>
-    const string SelectorsColour = "0.6 0.8 1";
+    const string SelectorsColour = OtherSelectors.Colour;
 
     /// <summary>
     /// The colour of the "[disconnected]" line under another player's character whose faction nobody plays now.
@@ -149,6 +149,12 @@ sealed class StealthView(PlayerInterface player)
     /// cannot be picked; its name tag still shows, as in the original (docs/game/perception.md).
     /// </summary>
     public Func<CharacterId, bool>? HiddenInWorld { get; set; }
+
+    /// <summary>
+    /// Whether a place is inside a building this client shows from outside, roof on: another clan's character standing there has no tag
+    /// (<b>engine</b>, multiplayer).
+    /// </summary>
+    public Func<Vector3, bool>? InClosedBuilding { get; set; }
 
     /// <summary>
     /// Where a character's head was last drawn in the world (its <c>Bip01 Head</c>); null when it was not drawn.
@@ -188,7 +194,7 @@ sealed class StealthView(PlayerInterface player)
             var feet = player.Where(anchor);
             if (Vector3.DistanceSquared(player.Eye, feet) >= NameTagRangeSquared) continue;
             if (player.Project(TagAnchor(anchor, feet)) is not { } head) continue;
-            if (!own && !NearClan(feet)) continue;
+            if (!own && !OthersTagShown(feet)) continue;
 
             AddTag(controls, c, anchor, head, own, n++);
         }
@@ -249,10 +255,16 @@ sealed class StealthView(PlayerInterface player)
     internal float TagClearance(CharacterSnapshot c)
     {
         if (!player.UiVisible || !player.ShowNames || !c.IsPlayer || c.Name.Length == 0 || HiddenBySneak(c)) return 0;
-        if (!player.IsViewers(c) && (player.Viewer.Mode != PlayerMode.FreeClans || !NearClan(player.Where(player.Carrier(c))))) return 0;
+        if (!player.IsViewers(c) && (player.Viewer.Mode != PlayerMode.FreeClans || !OthersTagShown(player.Where(player.Carrier(c))))) return 0;
 
         return TagHeight + Subtitles(c).Count * SubtitleHeight;
     }
+
+    /// <summary>
+    /// Whether another clan's character standing at <paramref name="feet"/> shows its tag: near the viewer's clan (<see cref="NearClan"/>) and not
+    /// under the roof of a building shown from outside (<see cref="InClosedBuilding"/>).
+    /// </summary>
+    bool OthersTagShown(Vector3 feet) => NearClan(feet) && InClosedBuilding?.Invoke(feet) != true;
 
     /// <summary>
     /// The viewer's living characters anchor nearby names even when the camera moves independently.
@@ -290,7 +302,7 @@ sealed class StealthView(PlayerInterface player)
 
     /// <summary>
     /// The lines under a player character's tag (with the names shown): for the viewer's own, the other players who select it; for another player's,
-    /// its faction in brackets and the players who play it ("[Faction] names"), then, on the one under the pointer, "[disconnected]" when none of
+    /// the players who play it, led by its faction in brackets when they are two or more ("[Faction] names"), then, on the one under the pointer, "[disconnected]" when none of
     /// them is connected (such a character is still in the world only until it may leave, docs/simulation.md "Logging off").
     /// </summary>
     List<(string Text, string Colour)> Subtitles(CharacterSnapshot c)
@@ -300,13 +312,15 @@ sealed class StealthView(PlayerInterface player)
 
         if (player.IsViewers(c))
         {
-            if (SelectorsOf(c) is { } selectors) lines.Add((selectors, SelectorsColour));
+            if (OtherSelectors.Of(player, [c.Id]) is { } selectors) lines.Add((selectors, SelectorsColour));
             return lines;
         }
 
-        var (names, connected) = FactionPlayers(c.Faction);
+        // The faction leads the line only for a clan of two or more players; a lone player's line is its name.
+        var (names, count, connected) = FactionPlayers(c.Faction);
         string faction = player.ShownFactionName(c.Faction) ?? "";
-        lines.Add((names.Length == 0 ? "[" + faction + "]" : Loc.Tr("[{1}] {2}", faction, names), SelectorsColour));
+        if (count >= 2) lines.Add((Loc.Tr("[{1}] {2}", faction, names), SelectorsColour));
+        else if (count == 1) lines.Add((names, SelectorsColour));
         if (!connected && c.Id == player.Session.Pointed) lines.Add(("[" + Loc.Tr("disconnected") + "]", DisconnectedColour));
 
         return lines;
@@ -314,9 +328,9 @@ sealed class StealthView(PlayerInterface player)
 
     /// <summary>
     /// The names of the players who play <paramref name="faction"/> (<see cref="WorldSnapshot.Players"/>, the server's seat left out), joined by
-    /// commas, and whether any of them is connected.
+    /// commas, how many there are, and whether any of them is connected.
     /// </summary>
-    (string Names, bool Connected) FactionPlayers(int faction)
+    (string Names, int Count, bool Connected) FactionPlayers(int faction)
     {
         List<string>? names = null;
         bool connected = false;
@@ -329,7 +343,7 @@ sealed class StealthView(PlayerInterface player)
             connected |= !seat.Away;
         }
 
-        return (names is null ? "" : string.Join(", ", names), connected);
+        return (names is null ? "" : string.Join(", ", names), names?.Count ?? 0, connected);
     }
 
     /// <summary>
@@ -357,27 +371,6 @@ sealed class StealthView(PlayerInterface player)
             _textWidths[key] = width = player.MeasureUiText(font, text, 0, player.StandardPixels)!.Value.Width;
 
         return width;
-    }
-
-    /// <summary>
-    /// The names of the other players who select <paramref name="c"/> (<see cref="WorldSnapshot.SeatSelections"/>, the viewer's own seat left
-    /// out: the brackets show its selection), joined by commas; null when none does.
-    /// </summary>
-    string? SelectorsOf(CharacterSnapshot c)
-    {
-        var seats = player.Session.CurrentSnapshot.SeatSelections;
-        if (seats.Count == 0) return null;
-
-        List<string>? names = null;
-        foreach (var seat in seats)
-        {
-            if (seat.Seat == player.Viewer.SeatId || !seat.Selected.Contains(c.Id)) continue;
-
-            names ??= [];
-            names.Add(seat.Name);
-        }
-
-        return names is null ? null : string.Join(", ", names);
     }
 
     /// <summary>

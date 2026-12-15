@@ -8,6 +8,58 @@ using Meitou.Simulation;
 namespace Meitou.Modding;
 
 /// <summary>
+/// Built-in tab of the native Meitou Overview window (<see cref="MeitouUiApi.AddOverviewTabButton"/>).
+/// Values match <c>Kenshi_OverviewWindow.layout</c>'s <c>TabsMain</c> indices.
+/// </summary>
+public enum MeitouOverviewTab
+{
+    /// <summary>
+    /// World Map tab (index 0).
+    /// </summary>
+    Map = 0,
+
+    /// <summary>
+    /// Faction relations and colours tab (index 1).
+    /// </summary>
+    Faction = 1,
+
+    /// <summary>
+    /// Research tech tree tab (index 2).
+    /// </summary>
+    Research = 2,
+
+    /// <summary>
+    /// Crafting tab (index 3).
+    /// </summary>
+    Crafting = 3,
+
+    /// <summary>
+    /// Squads management tab (index 4).
+    /// </summary>
+    Squads = 4,
+
+    /// <summary>
+    /// Dialogue log tab (index 5).
+    /// </summary>
+    Dialogue = 5,
+
+    /// <summary>
+    /// Squad AI settings tab (index 6).
+    /// </summary>
+    Ai = 6,
+
+    /// <summary>
+    /// Multiplayer Clan tab (index 7, shown when available).
+    /// </summary>
+    Clan = 7,
+
+    /// <summary>
+    /// Multiplayer Market tab (index 8, shown when available).
+    /// </summary>
+    Market = 8,
+}
+
+/// <summary>
 /// Inspector target for <see cref="MeitouUiApi.AddInspectorSection"/>.
 /// </summary>
 public enum MeitouInspectorTarget
@@ -352,6 +404,20 @@ public sealed class MeitouUiApi
         Pending.Add(h => h.RegisterFieldAction(_modId, id, label, isActive, onClick, tooltip));
 
     /// <summary>
+    /// Registers a toolbar button shown at the top of the named Overview tab (<see cref="MeitouOverviewTab"/>) in Meitou UI.
+    /// Multiple mods' buttons stack left to right sorted by <paramref name="order"/>; the toolbar strip is omitted when no visible
+    /// button is registered for the active tab.
+    /// </summary>
+    public void AddOverviewTabButton(MeitouOverviewTab tab, string id, string label,
+        Func<MeitouHudContext, bool>? isActive, Action<MeitouHudContext> onClick,
+        string? tooltip = null, int order = 0, Func<MeitouHudContext, bool>? isVisible = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        ArgumentNullException.ThrowIfNull(onClick);
+        Pending.Add(h => h.RegisterOverviewTabButton(_modId, tab, id, label, isActive, onClick, tooltip, order, isVisible));
+    }
+
+    /// <summary>
     /// Registers a custom overlay drawn over each squad portrait tile.
     /// </summary>
     public void AddPortraitOverlay(Action<MeitouHudContext, CharacterSnapshot, IMeitouCanvas, UiRect> draw) =>
@@ -394,6 +460,12 @@ internal sealed class ModKitCanvasAdapter(KitCanvas canvas) : IMeitouCanvas
     /// </summary>
     public uint Scope { get; set; }
 
+    /// <summary>
+    /// Whether each interactive widget drawn registers its rectangle as a HUD hit area, so the pointer's presses reach it: set while a seam
+    /// draws outside every dock's own hit area (the utility pills, above the Command Dock), where a press would otherwise go to the world.
+    /// </summary>
+    public bool RegistersHitAreas { get; set; }
+
     /// <inheritdoc />
     public float Scale => canvas.Scale;
 
@@ -425,24 +497,39 @@ internal sealed class ModKitCanvasAdapter(KitCanvas canvas) : IMeitouCanvas
         canvas.TwoLaneStatRow(rect, label, baseValue, delta, deltaGood, !string.IsNullOrEmpty(delta), xpFraction, tooltip);
 
     /// <inheritdoc />
-    public bool Button(string id, UiRect rect, string label, bool selected = false, bool danger = false, bool disabled = false, string? tooltip = null) =>
-        canvas.ForgedButton(KitMotion.Id(Scope, id), rect, label, selected, danger, disabled, tooltip: tooltip);
+    public bool Button(string id, UiRect rect, string label, bool selected = false, bool danger = false, bool disabled = false, string? tooltip = null)
+    {
+        TakePresses(rect);
+        return canvas.ForgedButton(KitMotion.Id(Scope, id), rect, label, selected, danger, disabled, tooltip: tooltip);
+    }
 
     /// <inheritdoc />
-    public bool PaperButton(string id, UiRect rect, string label, bool disabled = false, string? tooltip = null) =>
-        canvas.PaperButton(KitMotion.Id(Scope, id), rect, label, disabled, tooltip: tooltip);
+    public bool PaperButton(string id, UiRect rect, string label, bool disabled = false, string? tooltip = null)
+    {
+        TakePresses(rect);
+        return canvas.PaperButton(KitMotion.Id(Scope, id), rect, label, disabled, tooltip: tooltip);
+    }
 
     /// <inheritdoc />
-    public bool StanceToggle(string id, UiRect rect, string label, bool isOn, bool disabled = false, string? tooltip = null) =>
-        canvas.StanceToggle(KitMotion.Id(Scope, id), rect, label, isOn, disabled, tooltip);
+    public bool StanceToggle(string id, UiRect rect, string label, bool isOn, bool disabled = false, string? tooltip = null)
+    {
+        TakePresses(rect);
+        return canvas.StanceToggle(KitMotion.Id(Scope, id), rect, label, isOn, disabled, tooltip);
+    }
 
     /// <inheritdoc />
-    public bool Tick(string id, UiRect rect, bool isChecked, string? tooltip = null) =>
-        canvas.TickBox(KitMotion.Id(Scope, id), rect, isChecked, tooltip);
+    public bool Tick(string id, UiRect rect, bool isChecked, string? tooltip = null)
+    {
+        TakePresses(rect);
+        return canvas.TickBox(KitMotion.Id(Scope, id), rect, isChecked, tooltip);
+    }
 
     /// <inheritdoc />
-    public float Slider(string id, UiRect rect, float value, float min, float max, string? tooltip = null) =>
-        canvas.ForgedSlider(KitMotion.Id(Scope, id), rect, value, min, max, tooltip);
+    public float Slider(string id, UiRect rect, float value, float min, float max, string? tooltip = null)
+    {
+        TakePresses(rect);
+        return canvas.ForgedSlider(KitMotion.Id(Scope, id), rect, value, min, max, tooltip);
+    }
 
     /// <inheritdoc />
     public void ProgressBar(string id, UiRect rect, float fraction) =>
@@ -455,6 +542,7 @@ internal sealed class ModKitCanvasAdapter(KitCanvas canvas) : IMeitouCanvas
     /// <inheritdoc />
     public float BeginScrollWell(string id, UiRect rect, float contentHeight)
     {
+        TakePresses(rect);
         canvas.Well(rect);
         float offset = canvas.Input.Scroll(KitMotion.Id(Scope, id), rect, contentHeight);
         canvas.Renderer.PushClip(rect);
@@ -472,5 +560,13 @@ internal sealed class ModKitCanvasAdapter(KitCanvas canvas) : IMeitouCanvas
             canvas.Input.HoveredTooltip = text;
             canvas.Input.HoveredRect = rect;
         }
+    }
+
+    /// <summary>
+    /// Registers <paramref name="rect"/> as a HUD hit area when <see cref="RegistersHitAreas"/> is set, before the widget in it is drawn.
+    /// </summary>
+    void TakePresses(UiRect rect)
+    {
+        if (RegistersHitAreas) canvas.Input.RegisterHitArea(rect);
     }
 }

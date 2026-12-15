@@ -97,6 +97,7 @@ sealed class BuildingSync(GameHost host)
         var snapshot = host.Session.CurrentSnapshot;
         host.TownChanges.UpdateRuins(snapshot);
         host.TownChanges.UpdateEmptiedHouses(snapshot);
+        host.ShopSigns.Update(snapshot);
         UpdateFoliageTowns(snapshot);
         if (snapshot.BuildingsRevision != _buildingsRevision || snapshot.NestBuildingsRevision != _nestBuildingsRevision)
         {
@@ -344,7 +345,8 @@ sealed class BuildingSync(GameHost host)
         WorldLights.FromPlaced(p, interior: false, indoors: indoors) with { ContainerId = room };
 
     /// <summary>
-    /// A building's effects (a campfire's fire; docs/formats/lights.md "Effects on buildings") run while it is complete, as its lamps.
+    /// A building's effects (a campfire's fire; docs/formats/lights.md "Effects on buildings") run while it is complete, as its lamps, and show
+    /// while the floor view shows its meshes (where it stands as <see cref="Placement"/> gives it).
     /// </summary>
     void UpdateEffects(BuildingSnapshot site)
     {
@@ -356,7 +358,9 @@ sealed class BuildingSync(GameHost host)
         }
         if (!_effectBuildings.Add(site.Id) || host.Scene.Database is not { } db || db.Find(site.Record) is not { } record) return;
         var placed = new List<PlacedEffect>();
+        var placement = Placement(site);
         WorldObjectLayout.Building(db, record, site.Id, site.Position, site.Rotation, new BuildingState { Identity = site.Id }, null, placed);
+        BuildingEffects.Stand(placed, StandingView.Of(placement, LevelState(placement), site.Position));
         particles.SetBuildingEffects(site.Id, placed);
     }
 
@@ -413,6 +417,7 @@ sealed class BuildingSync(GameHost host)
         host.GroundItemSync.ForgetGroundItems();
         host.TownChanges.ForgetRuins(keepNav);
         host.TownChanges.ForgetEmptiedHouses(keepNav);
+        host.ShopSigns.Forget();
         host.FarmCrops.ForgetFarms();
         if (!keepNav && _navBuildings.Count > 0) host.Nav?.UpdateRuntimeBuildings(_navBuildings, []);
         _navBuildings.Clear();
@@ -735,12 +740,13 @@ sealed class BuildingSync(GameHost host)
         if (host.TownChanges.ShownRuins.TryGetValue(placement.Key, out var ruin)) return ruin.Destroyed;
         if (placement.DestroyedOverride is { } destroyed) return destroyed;
 
-        var levels = host.Scene.Objects?.Levels;
-        var zone = placement.StateZone ?? placement.Zone;
-        var state = levels is not null && placement.StateId is { } stateId && levels.Zones.TryGetValue(zone, out var zoneDb)
-            ? zoneDb.Find(stateId) : null;
-        return state?.GetBool("destroyed") ?? false;
+        return LevelState(placement)?.GetBool("destroyed") ?? false;
     }
+
+    /// <summary>
+    /// A level building's state record (<see cref="BuildingPlacement.StateIn"/>), null while no world is loaded.
+    /// </summary>
+    Data.GameRecord? LevelState(BuildingPlacement placement) => host.Scene.Objects?.Levels is { } levels ? placement.StateIn(levels) : null;
 
     /// <summary>
     /// What the selection shows of a level building: its name and type, its town and owner, whether it is public and destroyed.
@@ -752,6 +758,8 @@ sealed class BuildingSync(GameHost host)
         // The towns' building lists change when the level editor places or clears a building (PopulationData.BuildingsRevision).
         int townOfRevision = -1;
         var machines = new Dictionary<string, bool>(StringComparer.Ordinal);
+        var funcCache = new Dictionary<string, Data.GameRecord?>(StringComparer.Ordinal);
+        var corpseDisposals = new Dictionary<string, bool>(StringComparer.Ordinal);
         return placement =>
         {
             var (zone, instance) = (placement.Zone, placement.InstanceId);
@@ -779,8 +787,9 @@ sealed class BuildingSync(GameHost host)
                 : placement.DestroyedOverride ?? state?.GetBool("destroyed") ?? false;
             var pieces = destroyed || host.TownChanges.IsEmptied(placement.Key) ? null : own?.Pieces;
             bool machine = own is not null && TownMachine(db, machines, own.BuildingId);
+            bool corpseDisposal = info is not null && TownCorpseDisposal(db, funcCache, corpseDisposals, placement.BuildingId);
             return new(name, type, town, owner, state?.GetBool("is public day") ?? false, state?.GetBool("is public night") ?? false,
-                destroyed, own?.Turret is not null, pieces, machine);
+                destroyed, own?.Turret is not null, pieces, machine) { CorpseDisposal = corpseDisposal };
         };
     }
 
@@ -808,6 +817,20 @@ sealed class BuildingSync(GameHost host)
             && (data.IsProducer || data.Farm is not null);
         known[record] = machine;
         return machine;
+    }
+
+    /// <summary>
+    /// Whether a town building of record <paramref name="record"/> is a corpse disposal (function 11), cached in <paramref name="known"/>.
+    /// </summary>
+    static bool TownCorpseDisposal(Data.GameDatabase db, Dictionary<string, Data.GameRecord?> funcCache, Dictionary<string, bool> known,
+        string record)
+    {
+        if (known.TryGetValue(record, out bool disposal)) return disposal;
+
+        disposal = db.Find(record) is { } r
+            && Data.World.TownBuildings.FunctionOf(db, r, funcCache)?.GetInt("function", -1) == Data.World.TownBuildings.CorpseDisposalFunction;
+        known[record] = disposal;
+        return disposal;
     }
 
     /// <summary>

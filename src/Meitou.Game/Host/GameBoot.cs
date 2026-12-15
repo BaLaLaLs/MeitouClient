@@ -468,6 +468,8 @@ sealed class GameBoot(GameHost host, NewGameStart? start) : IDisposable
         host.Player.Chat.Pings.Enabled = host.Config.ChatPings;
         host.Player.Frontend.FixLoadButton = host.Config.FixLoadButton;
         host.Player.BuildingSelection.DeselectBuildings = host.Config.DeselectBuildings;
+        host.Player.BoxSelectInspects = host.Config.BoxSelectInspects;
+        host.Player.AttackMove = host.Config.AttackMove;
         host.Player.InventoryWindows.RotateItems = host.Config.RotateItems;
         host.Player.InventoryWindows.AutoOpenBags = host.Config.AutoOpenBags;
         GearBlood.KeptStains = host.Config.KeptStains;
@@ -511,6 +513,7 @@ sealed class GameBoot(GameHost host, NewGameStart? start) : IDisposable
 
         host.Player.Floor = (() => host.Interiors.ViewedFloorValue, host.Interiors.StepFloor);
         host.Player.StealthView.HiddenInWorld = host.Interiors.HiddenIndoors.Contains;
+        host.Player.StealthView.InClosedBuilding = host.Interiors.InClosedBuilding;
         host.Player.StealthView.DrawnHead = id => host.ActiveCharacters?.BonePosition(host.Characters.DrawKey(id), "Bip01 Head");
         host.Player.Furniture.AboveViewedFloor = host.Interiors.AboveViewedFloor;
         host.Player.Furniture.FloorAboveViewed = host.Interiors.FloorAboveViewed;
@@ -612,7 +615,7 @@ sealed class GameBoot(GameHost host, NewGameStart? start) : IDisposable
     {
         if (host.Scene.Database is not { } characterDb || host.GameOptions.NoPopulation || host.Gpu.Characters is not null) return;
 
-        host.Gpu.Characters = new CharacterRenderer(context, host.Install, characterDb, host.Assets, host.CharacterRigs)
+        host.Gpu.Characters = new CharacterRenderer(context, host.Install, characterDb, host.Assets, host.CharacterRigs, host.Gpu.TexFeedback)
         {
             DrawDistance = GameplaySettings.NpcRange(host.Install),
             Source = host.Characters.FillDrawList,

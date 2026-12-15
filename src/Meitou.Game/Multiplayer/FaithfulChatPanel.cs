@@ -8,7 +8,8 @@ namespace Meitou.Game.Multiplayer;
 /// The chat in the Faithful UI (docs/replication.md "Chat"): <see cref="MultiplayerLayouts.Chat"/> in the game's own panel and text skins, added to the
 /// frame's controls each frame while <see cref="ChatBox.Shown"/>. It shows channel filter buttons along the top (<c>All</c> by default, plus each
 /// channel) and the newest lines, which never fade; while typing it shows the scrollback over the message being typed with its channel. Only the
-/// channel buttons take the mouse; the text is plain (a <c>#</c> never starts a colour). A ping (<see cref="ChatPings"/>) tints the panel and each mention is
+/// channel buttons take the mouse; the text is plain (a <c>#</c> never starts a colour). A ping (<see cref="ChatPings"/>) tints the panel, stars a
+/// channel button whose lines the view hides (in the mention colour) until it or All is picked, and each mention is
 /// drawn in its colour (<see cref="ChatInk.Of"/>; MyGUI text has no bold or underline). Under the panel a second one lists the <c>@</c> name drop-down
 /// (<see cref="ChatBox.Suggestions"/>), the selected name in the mention colour.
 /// </summary>
@@ -22,9 +23,10 @@ sealed class FaithfulChatPanel(PlayerInterface player)
         SuggestionsRoot = "ChatSuggestions", SuggestionsBox = "ChatSuggestionsText";
 
     /// <summary>
-    /// The drop-down panel's place on screen as fractions of it (its left, top and width) and the height of its frame and of a name in it.
+    /// The drop-down panel's place on screen as fractions of it (its left, top and width), the height of its frame and of a name in it (the skin's
+    /// standard text, 17 pixels at 1080) and its text's inset from the frame's sides as a fraction of its width.
     /// </summary>
-    const float DropX = 0.015f, DropY = 0.292f, DropWidth = 0.14f, DropFrame = 0.026f, DropLine = 0.021f;
+    const float DropX = 0.015f, DropY = 0.292f, DropWidth = 0.14f, DropFrame = 0.02f, DropLine = 0.016f, DropInset = 0.06f;
 
     /// <summary>
     /// The channel tab buttons in display order.
@@ -88,11 +90,11 @@ sealed class FaithfulChatPanel(PlayerInterface player)
         if (chat.Typing) b.Text[InputBox] = TypingCaption(chat);
         else b.Hidden.Add(InputBox);
 
-        BindSuggestions(b, chat.Suggestions);
+        BindSuggestions(b, chat.Suggestions, player.Width, player.Height);
 
         foreach (var (name, channel) in Tabs)
         {
-            b.Text[name] = ChatLog.ViewName(channel);
+            b.Text[name] = TabCaption(channel, chat.Pings.Unread(channel));
             b.Properties[name] = new Dictionary<string, string> { ["StateSelected"] = chat.ViewChannel == channel ? "true" : "false" };
         }
 
@@ -105,11 +107,24 @@ sealed class FaithfulChatPanel(PlayerInterface player)
     }
 
     /// <summary>
-    /// The drop-down: hidden while closed, else a name a line, the selected one in <see cref="ChatInk.Mention"/>, its panel as tall as its lines.
+    /// A channel tab's caption: its view's name, with an unread ping (<paramref name="unread"/>) in the colour of a mention of this player and
+    /// starred.
     /// </summary>
-    void BindSuggestions(UiBindings b, ChatSuggestions suggestions)
+    static string TabCaption(ChatChannel? channel, bool unread)
     {
-        if (suggestions.Names.Count == 0 || _layout?.Find(SuggestionsRoot) is not { } root)
+        string label = ChatLog.ViewName(channel);
+        if (!unread) return label;
+
+        return PlayerInterface.Tag(ChatInk.Mention) + MyGuiColours.Literal(label + " *");
+    }
+
+    /// <summary>
+    /// The drop-down on a <paramref name="width"/> by <paramref name="height"/> screen: hidden while closed, else a name a line, the selected one in
+    /// <see cref="ChatInk.Mention"/>, its panel as tall as its lines.
+    /// </summary>
+    static void BindSuggestions(UiBindings b, ChatSuggestions suggestions, float width, float height)
+    {
+        if (suggestions.Names.Count == 0)
         {
             b.Hidden.Add(SuggestionsRoot);
             return;
@@ -117,7 +132,11 @@ sealed class FaithfulChatPanel(PlayerInterface player)
 
         var lines = suggestions.Names.Select((name, i) => SuggestionLine(name, i == suggestions.Selected));
         b.Text[SuggestionsBox] = string.Join('\n', lines);
-        b.RelativePositions[root] = new UiRect(DropX, DropY, DropWidth, DropFrame + DropLine * suggestions.Names.Count);
+
+        var panel = new UiRect(DropX * width, DropY * height, DropWidth * width, (DropFrame + DropLine * suggestions.Names.Count) * height);
+        float inset = DropInset * panel.Width, frame = DropFrame * height / 2;
+        b.Positions[SuggestionsRoot] = panel;
+        b.Positions[SuggestionsBox] = new UiRect(panel.X + inset, panel.Y + frame, panel.Width - inset * 2, panel.Height - frame * 2);
     }
 
     /// <summary>
@@ -140,30 +159,11 @@ sealed class FaithfulChatPanel(PlayerInterface player)
     {
         string time = PlayerInterface.Tag(ChatInk.Time) + ChatInk.TimePrefix(entry);
         string ink = PlayerInterface.Tag(entry.IsNotice ? ChatInk.Notice(entry) : ChatInk.Text);
-        string text = ink + MentionedText(entry, ink);
+        string text = ink + ChatInk.Marked(entry.Text, entry.Mentions, ink);
         if (entry.Channel is not { } channel) return time + text;
 
         string tag = PlayerInterface.Tag(ChatInk.Tag(channel)) + MyGuiColours.Literal(ChatInk.Letter(channel));
         return tag + time + PlayerInterface.Tag(ChatInk.NameOf(entry)) + MyGuiColours.Literal(entry.Sender) + ": " + text;
-    }
-
-    /// <summary>
-    /// <paramref name="entry"/>'s text, literal, each mention in its colour (<see cref="ChatInk.Of"/>) and the rest in <paramref name="ink"/>.
-    /// </summary>
-    static string MentionedText(ChatEntry entry, string ink)
-    {
-        var text = new StringBuilder();
-        int from = 0;
-        foreach (var mention in entry.Mentions)
-        {
-            text.Append(MyGuiColours.Literal(entry.Text[from..mention.Start]));
-            text.Append(PlayerInterface.Tag(ChatInk.Of(mention)));
-            text.Append(MyGuiColours.Literal(entry.Text.Substring(mention.Start, mention.Length)));
-            text.Append(ink);
-            from = mention.Start + mention.Length;
-        }
-
-        return text.Append(MyGuiColours.Literal(entry.Text[from..])).ToString();
     }
 
     /// <summary>

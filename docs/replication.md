@@ -268,6 +268,7 @@ answer for any seat); `ISnapshotSource.Publish(world)` keeps its signature (its 
 | `UnlockedBuildings` | Faction | `faction.Research.Unlocked` |  |
 | `Doors` | Public | fixtures |  |
 | `OwnedTownBuildings` | Faction | `FixtureRegistry.OwnedProperties` of the faction |  |
+| `ShopSigns` | Public | `ShopSigns`: each shop building's sign spot and the sign its owner chose (`ShopSignPlacement`: key, sign record or "", a position and rotation per sign family) | the same list until the buildings, roster or ruins change |
 | `PlayerShops` | Public | `PlayerShopListings`: every building with a shop counter its human owner built inside (`PlayerShopListing`: key, shown name, owner, position, town) | the same list until the buildings, town building names or roster change; empty with `--no-player-shops` |
 | `PlayedTownBuildings` | Public | `FixtureRegistry.PlayedProperties`: the town houses any human faction owns (a ghost refuses another's) | the same set while unchanged |
 | `InspectedBuilding` | Seat | the seat's inspected building: bed or fixture detail for the viewer's faction | neutral null |
@@ -275,6 +276,7 @@ answer for any seat); `ISnapshotSource.Publish(world)` keeps its signature (its 
 | `InspectedProperty` | Seat | `PropertyTransfers.ListingOf`: the property the seat's inspected building belongs to as its faction may give it, with the preview (docs/simulation.md "Property transfer") | neutral null; null while the world has one human faction |
 | `InspectedReclaim` | Seat | `HouseReclaims.ViewOf`: eminent domain over the seat's inspected house, for its holder and the town's faction (anyone, for a town no human faction owns) (docs/simulation.md "Eminent domain") | neutral null |
 | `InspectedLease` | Seat | `HouseLeases.ViewOf`: the lease of the seat's inspected house, for its landlord and its tenant (docs/simulation.md "Renting") | neutral null |
+| `InspectedInnRental` | Seat | `InnRentals.ViewOf`: inn rental state of the seat's inspected player-built bed or storage chest (docs/simulation.md "Inn rentals") | neutral null |
 | `InspectedSale` | Seat | `PropertyTransfers.SaleListingOf`: the house of an outpost the inspected building is or stands in, as the viewer's faction may sell it while it owns the whole outpost (docs/simulation.md "Eminent domain") | neutral null |
 | `InspectedGateOpens` | Seat | whether the inspected building is a gate of an outpost the viewer's faction holds a house in (`TownLookup.HeldGateTown`) | neutral false |
 | `InspectedLevelPower` | Seat | the seat's inspected building | neutral null |
@@ -285,7 +287,7 @@ answer for any seat); `ISnapshotSource.Publish(world)` keeps its signature (its 
 | `MachinesVersion` | Public | the machines' view list, which changes only when a neutral view does |  |
 | `ContainerSections` | Seat | `ContainerSections.Published(world, seat)`: the sections of the containers the seat shows | neutral empty |
 | `Research` | Faction | `ProductionSystem.ResearchView(world, faction)` | the cost counts use the benches near the camera focus the simulation keeps (seat 0's on a server too) |
-| `CraftStations` | Faction | crafting machines of the faction and its allies |  |
+| `CraftStations` | Faction | crafting machines of the faction, its allies and [public use](simulation.md#public-use) sites |  |
 | `Crafts` | Faction | bench options unlocked by the faction's research |  |
 | `Smiths` | Public | each crafting bench's smith |  |
 | `Epoch` | Public | `World.Epoch`: a counter of the worlds the process made | another value after a new game or a load |
@@ -444,8 +446,9 @@ Game assemblies.
    list, and refuses the command when the list names some and none is the seat's or the command names one. This is for the commands whose handlers do not scope by the seat (found by reading each
    handler): `AttackOrder` (also reset: `Source`, `Row`, `Job`, `Cause`, `Resumes`, the engine's own fields), `StopCommand`, `StandUpCommand`, `InPlayEditorOpened`, `ShowInventoryCommand`,
    `ProspectOrder`, `DismissCommand`, `TakeOffShacklesOrder`, `ReadMapItem`, `ArrangeInventory`, `RotateItem`, `QuickMoveItem` (and its `Into`), `PutInMachine`, `TakeFromMachine`, `LiftItem`, `MoveJob`,
-   `RemoveJob`, `EditCharacter` (also `AnyCharacter` cleared). A site the seat's faction does not own (`world.Buildings`) refuses `CancelSite`, `PauseSite`, `QueueCraft`,
-   `CancelCraft`, `MoveCraft`, `RepeatCrafts`, `SetMachinePower`, and `ArrangeMachine` unless its site is the seat's open container. Positions and rotations must be finite and within 1,000,000 (`MoveOrder` and its points, `FocusCommand`, `NewSquadCommand`,
+   `RemoveJob`, `EditCharacter` (also `AnyCharacter` cleared). A site the seat's faction does not own (`world.Buildings`) refuses `CancelSite`, `PauseSite` and
+   `SetMachinePower`; `QueueCraft`, `CancelCraft`, `MoveCraft`, `RepeatCrafts` and `ArrangeMachine` also pass on a site marked for
+   [public use](simulation.md#public-use), and `ArrangeMachine` on the seat's open container. Positions and rotations must be finite and within 1,000,000 (`MoveOrder` and its points, `FocusCommand`, `NewSquadCommand`,
    `MoveBuilding`, each plan of `PlaceBuildings`); `PlaceBuildings` has at most 64 plans, `ShowContainers` 16 sites, `MoveCraft.Expected` is not null.
 4. **Tick clamp**: the command's tick is clamped to the world's current tick and `MaxTicksAhead` = 10 ticks (a third of a second at 30 ticks a second) after it. A tick at or before the world's is
    due at the next tick (`CommandQueue.TakeDue` takes every command at or before it), and in the paused interface step at once (it takes those at or before the world's tick: clamping up
@@ -471,6 +474,13 @@ faction owns, and answers a refusal with a message.
 **Renting commands** (`ListHouseForRentCommand` 231, `RentListedHouseCommand` 232, `EndLeaseCommand` 233, all `Seat`, protocol 36; applied by
 `HouseMarket` and `HouseLeases` in the population's inputs, docs/simulation.md "Renting"): the guard refuses a building key over 256 characters and a
 rent above the market's highest price (a rent of 0 or less unlists); the handlers act for the giving seat's faction and answer a refusal with a message.
+
+**Public use command** (`SetSitePublicUse` 235, `Seat`; applied by `ConstructionSystem`, docs/simulation.md "Public use"): the handler acts only on a
+site of the giving seat's faction with a machine; the flag reaches every seat as `BuildingSnapshot.PublicUse`.
+
+**Shop sign command** (`SetShopSign` 240, `Seat`, protocol 40; applied by `PopulationSystem`, docs/simulation.md "Shop
+signs"): the guard refuses a counter the seat's faction does not own and a sign id over 256 characters; the handler takes only a complete shop counter
+of the faction and a BUILDING with `is sign` whose family the building has a spot for.
 
 **War and peace commands** (`DeclareWarCommand` 204, `OfferPeaceCommand` 205, `WithdrawPeaceCommand` 206, `DeclinePeaceCommand` 207, all `Seat`, each naming the other
 faction's place; applied by `Diplomacy` in the population's inputs, docs/simulation.md "War and peace"): unguarded, the handler acts for the giving seat's faction only.
@@ -585,9 +595,9 @@ the same seat again). Code: `src/Meitou.Game/Host/Replica/`.
   `ServerClockPolicy` (run before each server frame's ticks) sets the world's clock from the present (not `Away`) seats' requests; a seat still
   making its character (`OfflineProtection.Held`, e.g. after a clan restart) asks for nothing. An admin's plain click votes like anyone's;
   an admin's Shift+click on a speed button forces it (`SetTimeScale.Forced`, which `CommandGate` clears from a connection that is no admin's): the clock follows it over every
-  other vote, in either mode, until the admin Shift+clicks it again, clicks another speed plainly, or leaves. Otherwise, in `SharedCoop` the
+  other vote, in either mode, until the admin Shift+clicks it again, clicks another speed plainly, logs out of admin, or leaves. Otherwise, in `SharedCoop` the
   slowest requested speed, paused while any seat holds pause (a seat that leaves stops asking); in `FreeClans` the voters must agree: the
-  slowest speed among the players who voted (one who asked nothing or took the vote back does not count; 1x while nobody voted) and only an admin pauses (`CommandGate` takes the pause out of anyone else's `SetTimeScale`, keeping its speed); 1x while nobody is present. With `--release-normal-speed` (default `on`; `off` disables it), a seat's non-forced 1x vote is withdrawn automatically after 30 unpaused seconds while its faction has no living character in combat or under immediate melee threat (the timer resets while fighting and freezes while paused). With `--pause-when-empty` the clock stops (speed 0, so the paused interface step still seats a joiner) while no remote seat is present
+  slowest speed among the players who voted (one who asked nothing or took the vote back does not count; 1x while nobody voted) and only an admin pauses (`CommandGate` takes the pause out of anyone else's `SetTimeScale`, keeping its speed); 1x while nobody is present. With `--release-normal-speed on` (default `off`), a seat's non-forced 1x vote is withdrawn automatically after 30 unpaused seconds while its faction has no living character in combat or under immediate melee threat (the timer resets while fighting and freezes while paused). With `--pause-when-empty` the clock stops (speed 0, so the paused interface step still seats a joiner) while no remote seat is present
   (`PlayerRoster.AnyPresent`) and runs again at its last speed when one is, in either mode. The replica reads speed and pause from `snapshot.Clock`. `ClockView.Votes` lists each present seat's request (seat, the player's name, paused,
   speed, forced): the speed buttons of both HUDs count the players asking for each and name them in the tooltip (the forced button's count on a
   red chip, every button's tooltip naming the forcing admin, an admin's telling the Shift+click), and the PAUSED banner (the original HUD's
@@ -787,7 +797,7 @@ costs its changed units. A character that changes zone leaves the old zone's chu
 **Overlays** (`StreamState`, `StreamEncoders`). A payload is a flag byte (1: a keyframe), the mask of the members that follow (varint) and their bytes (a member equal to the send
 before's is left out; a keyframe has them all), then the stream's character sets and lists. The **faction** overlay: the 14 faction members of `FactionPart.Views` (a list or a
 dictionary of them, such as the crafts, is an element list: only the changed elements travel), the relation row (`HostileToAll` and `HostileRow`, what `SnapshotDerive` reads), the
-characters it singles out (units `IsTrader` and `InPlayerBuilding`), the sneakers it may see (public records) and the machines of its own and its allies' sites
+characters it singles out (units `IsTrader` and `InPlayerBuilding`), the sneakers it may see (public records) and the machines of its own, its allies' and public use sites
 (`FactionPart.Machines`, an element list; `ProductionSystem.OwnerOfSite`, `IsFriendlyOwner`). The faction overlay also carries the **details** (`ReplicationParts.DetailsOf`, `OverlayUnits.Details`): a third character set of the characters
 any seat of the faction selects or inspects, with the panels of the Seat bucket that the character and the faction decide, as 26 units: one flag unit (`KidnapVictim`), 14
 members through the generic codec, and the HUD in 11 units (`HudUnits`: the view's scalars, the stats lines, the extended figures, the tips' scalars and their four row lists, the current
@@ -890,7 +900,7 @@ refused, `StalledFor` grows, and once it reads the queue drains with the byte co
 
 **Messages** (`HubProtocol`; the first byte is the kind; fields are `WireWriter` values). Client to server: `Hello` (a magic, the protocol version, `CommandWire.SchemaHash`, the player's name: at
 most 64 UTF-8 bytes, no control characters, the client's mod manifest hash or null, and its public key; "Identity"), `Proof` (10: the signed challenge), `Command` (`CommandWire.Encode`), `Interest` (a position, three floats), `SeatInterest` (the seat's inputs,
-"Replica session"), `Query` (a question with a kind), `Ping` (a token and the client's round trip; "Responsiveness"), `KeepAlive`, `Resync`, `Bye`, from kind 33 the host's: `HostAuth`, `HostRequest`, and `AdminAuth` (35; "Host and join"). Server to client: `Welcome` (seat, epoch, tick, `SendTicks`), `Frame` (the frame of
+"Replica session"), `Query` (a question with a kind), `Ping` (a token and the client's round trip; "Responsiveness"), `KeepAlive`, `Resync`, `Bye`, from kind 33 the host's: `HostAuth`, `HostRequest`, `AdminAuth` (35) and `AdminLogout` (36; "Host and join"). Server to client: `Welcome` (seat, epoch, tick, `SendTicks`), `Frame` (the frame of
 "Wire format" and the zone sections, after the kind byte), `Reject` (a reason; the link closes after it), `Reply` (an answer to a `Query`), `Pong` (the ping's token and the world's tick), `Challenge`
 (6: 32 random bytes; "Identity"), `ModManifest`
 (kind 16: the server's mod manifest, before the `Reject` of a client whose mods differ: "Mod parity"), from kind 33 `HostGrant`, `HostResult`, and `AdminGrant` (35; "Host and join"). The protocol is version 18
@@ -898,7 +908,10 @@ most 64 UTF-8 bytes, no control characters, the client's mod manifest hash or nu
 a faction member; the faction member `SeatSelections` and optional move routes; the identity: the hello's name and key, `Challenge`, `Proof`, host and admin proofs, the seats' names, no identity in the seat views; moderation: `Ban`, `Unban`, `Mute`, `Unmute`, `HostBans`; version 13: the chat messages and the seats' property offers; version 14: the war and peace commands and the seats' peace offers).
 Version 15 adds the forced camera leash to `WorldRules`. Version 16 adds `SeatView.Starter` for [first-join creation](simulation.md#players).
 Version 17 adds the speaker to Local chat deliveries and the admin byte to every one. Version 18 adds mutual war (`WorldRules.MutualWar`, `PeaceOffer.War`,
-`MutualWarCommand`, `ReleaseCarriedCommand`, `HostRequestKind.SetMutualWar`).
+`MutualWarCommand`, `ReleaseCarriedCommand`, `HostRequestKind.SetMutualWar`). Version 38 sends the speaker with every chat delivery, not only Local. Version 40 publishes
+the towns' player shops and their signs (`PlayerShops`, `ShopSigns`, `SetShopSign`). Version 41 adds the faction owning a shop's town
+(`PlayerShopListing.TownOwner`). Version 42 adds the floor of a shop sign's spot (`ShopSignSpot.Floor`). Version 44 adds a cooperative joiner's own creation squad
+(`SeatView.CreationMembers`): every new player of a shared-faction server after the first gets the start's squad of its own and the character editor on it.
 The version is the hello's first field after the magic, so a hub reads it from a hello of any version and rejects another with which side is older ("the game is older than the server's
 (protocol 11, the server's 12): update the game to the server's version"). A hello of another schema, or with no valid name, or (where the hub checks mods) with another mod hash, or with
 no key, is rejected. The frame header's flags byte (`FrameFlags`) has one bit, `Reset`: the frame is made of
@@ -1391,16 +1404,22 @@ Whatever the rules, the characters of players who are not there leave the world 
 - The camera leash is forced by default: a client that is not an admin (the host is one) keeps the leash with its own faction's characters as
   anchors, overriding the local switch; an admin follows its own setting. `noCameraLeash` (`--no-camera-leash`) frees every client's camera;
   `forceCameraLeash` (`--force-camera-leash`), the default, turns it back on after it.
+- A dedicated server limits building moves: every client's build gizmo moves a building at most half its size, as the *Limit building move
+  distance* setting does, which the client shows on and greyed (`WorldRules.LimitBuildingMoves`, protocol 43; the client clamps its drags,
+  the server does not check `MoveBuilding`). `freeBuildingMoves` (`--free-building-moves`) leaves each client to its own setting; a server the
+  Host game window starts (`--stop-with-host`) never limits them.
 - `mutualWar` (`--mutual-war`) turns [mutual war](simulation.md#mutual-war) on at each world the server starts (`HubSettings.MutualWar`, a
   `MutualWarCommand` once per world); the host menu's Mutual war (`HostRequestKind.SetMutualWar`, `on` or `off`) switches it while playing.
 - `pvpZone` (`--pvp-zone <names>`, needs `--listen`; default Bast, `off` for none) names the biome groups of the [PvP zone](simulation.md#pvp-zone)
   (`ServerScaling.PvpZone`), where human factions harm each other without a war and start none; the Host game dialog does not set it.
-- `learnInPlace` reads blueprints where they lie and keeps them from moving (`ReadBlueprint`, key 211; protocol 19;
+- `learnInPlace` reads blueprints and map items where they lie and keeps them from moving (`ReadBlueprint`, key 211; protocol 19;
   [Learn in place](game/loot-recovery.md#learn-in-place)).
 - `vendorRespawn` (`--vendor-respawn`) gives a town shop a new vendor a game day after its own went ([vendor respawn](simulation.md#vendor-respawn-meitou-only));
   server only: clients see the new character.
 - `dailyRestock` (`--daily-restock`) restocks a trader 24 game hours after the first trade with it since its last restock
   ([daily restock](simulation.md#daily-restock-meitou-only)); server only: clients get the time left in the trade view (protocol 30).
+- `perPlayerVendorCats` (`--per-player-vendor-cats`) gives each player faction its own share of a trader's purse; off, all share one, as in the game
+  ([per-player vendor cats](simulation.md#per-player-vendor-cats-meitou-only)); server only: the trade view carries the seat's amount.
 - `bossRespawn` (`--boss-respawn <hours>`, 0-2400, default 0 = never) makes a unique character again once it has been dead or imprisoned that
   many game hours ([boss respawn](simulation.md#boss-respawn-meitou-only)); server only, not in `WorldRules`: clients see the new character.
 - `nestRespawn` (`--nest-respawn <hours>`, 0-2400, default 0 = never) makes a wiped-out nest stand again as a new one after that many game
@@ -1437,7 +1456,7 @@ Whatever the rules, the characters of players who are not there leave the world 
 `MeitouChatPanel.cs`.
 
 - **Wire.** `ClientMessage.Chat` (11): a `ChatChannel` byte (0 Global, 1 Local, 2 Faction) and the text. The hub sends `ServerMessage.Chat` (7: channel,
-  sender's name, sender's tag, text, an admin byte, then the speaker's `CharacterId` for Local only) to the audience, or `ServerMessage.ChatRefused` (8: a `ChatRefusal`, 1 muted, 2 no speaker, 3 too fast, 4 bad text) to
+  sender's name, sender's tag, text, an admin byte, then the speaker's `CharacterId`, none when the sender has no character selected) to the audience, or `ServerMessage.ChatRefused` (8: a `ChatRefusal`, 1 muted, 2 no speaker, 3 too fast, 4 bad text) to
   the sender alone. Read and answered in the hub's message pump, apart from the frames and the world events and not a command (no `CommandTable` key), so it
   works while the world is paused.
 - **Sender.** Taken from the connection, never the message: the seat's name (`PlayerSeat.Name`) and the identity (mute, rate). The identity never goes on the
@@ -1453,10 +1472,11 @@ Whatever the rules, the characters of players who are not there leave the world 
   (`--chat-local-radius`, default 2250 world units, the camera leash's `KenshiCamera.LeashRadius`; X/Z distance, from the last publish) of the speaker gets the line once. The camera (`ViewPosition`) never counts; a client out of range
   gets no payload. In `SharedCoop` every seat plays the player faction and the speaker is one of its characters, so Local reaches every seated player and
   differs from Global only in needing a speaker; it separates players in `FreeClans`.
-- **Local bubbles** (**Observed** in `HubChat`, `ChatLog` and `SpeechBubbles`): the server uses the same speaker for range and display. Each recipient
-  sees the latest Local line above that visible character, full for 12 s, then fading over 3 s; its text is drawn literally (`#` doubled, never a colour tag), and an
-  admin's starts with the chat's blue `[Admin]` tag. Ignoring the sender or loading a world clears the bubble.
-  Global and Faction messages stay in the chat panel.
+- **Bubbles** (**Observed** in `HubChat`, `ChatLog` and `SpeechBubbles`): every line carries its speaker, the sender's first living selected character
+  (`HubChat.Speaker`; none without one, and a Local line is then refused), which on Local is also the range's centre. Each recipient sees the sender's
+  latest line, whatever its channel, above that character while it is drawn for them, full for 12 s, then fading over 3 s; its text is drawn literally
+  (`#` doubled, never a colour tag) in the channel's colour as the chat tags it, its mentions and shared places in theirs, an admin's like anyone's.
+  Ignoring the sender or loading a world clears the bubble.
 - **Kept**: nothing on the server; a player sees what was said while seated. The server's log prints each delivered message with its channel, sender and
   audience size.
 - **Typing** (`ChatBox`, `PlayerInterface.Chat`): shown while the game plays on a server (`HostMenu.Connection`) and the HUD is up
@@ -1464,17 +1484,22 @@ Whatever the rules, the characters of players who are not there leave the world 
   while the HUD's docks are (`HudComposer.DocksHidden`: not in build mode). `OpenChat` (Meitou's
   own input action, default Enter, rebindable) starts typing while shown and seated, with no modal window open and no text box focused, after the windows'
   own keys (`PlayerInterface.UiKey`: a window's focused or default button still takes Enter); the open key's own character is dropped. While typing every key is the chat's and `UiEditing` is true, so the game's shortcuts, camera keys and mods' chords wait: Enter
-  sends (empty: just closes), Esc cancels, Tab / Shift+Tab cycles Global, Local, Faction (kept between messages), except with the caret at the end of a word that starts with `@` (the `@` opening the draft or after a space): then it completes the word to the first held seat's name (`ChatCompletion`: the latest snapshot's seats but the server's and the own, alphabetical, any case) that starts with what was typed, plus a space, and each further Tab (Shift+Tab back; Down and Up the same) swaps in the next match until another key is pressed; no match, nothing happens. While the caret ends such a word, or a cycle runs among several names, a drop-down under the panel (in the Meitou UI over the typing line when its dock is anchored to the bottom) lists up to six matches, the one Tab puts next (or put last) highlighted; the wheel scrolls three lines per step and Page Up / Page Down seven (the Faithful panel's page, with one line of overlap). New messages keep the current page in place. Left,
+  sends (empty: just closes), Esc cancels, Tab / Shift+Tab cycles Global, Local, Faction (kept between messages), except with the caret at the end of a word that starts with `@` (the `@` opening the draft or after a space): then it completes the word to the first held seat's name (`ChatCompletion`: the latest snapshot's seats but the server's and the own, alphabetical, any case) that starts with what was typed, plus a space, and each further Tab (Shift+Tab back; Down and Up the same) swaps in the next match until another key is pressed; no match, nothing happens. While the caret ends such a word, or a cycle runs among several names, a drop-down under the panel (in the Meitou UI over the typing line when its dock is anchored to the bottom) lists up to six matches (the Meitou UI marks each `[online]` in the monospace font), the one Tab puts next (or put last) highlighted; the wheel scrolls three lines per step and Page Up / Page Down seven (the Faithful panel's page, with one line of overlap). New messages keep the current page in place. Left,
   Right, Home, End, Backspace and Delete edit (a surrogate pair is one character), Ctrl+V pastes on one line. Typing ends when a modal window opens or the link
-  goes. Any Unicode text, at most 300 characters.
+  goes. Any Unicode text, at most 300 characters; characters beyond the BMP (emoji from Win+.) arrive whole, as their surrogate pair
+  (`TypedCharacters`: GLFW's character callback, as Silk.NET's `KeyChar` cuts them to one UTF-16 unit, 😎 U+1F60E to U+F60E).
 - **`@location`** (`ChatLocation`, client side): on sending, each `@location` (any case, the next character no letter or digit) becomes the sender's
   camera pivot as the world map's cursor readout writes a position (`WorldMap.FormatCoords`: `X: <x>, Z: <z>`, whole world units); the message is then cut
-  to 300 characters.
+  to 300 characters. A received line's positions written so (on the map) are shared places (`ChatLocation.FindAll`, kept with its mentions as
+  `ChatMention.Place`): drawn in the other mentions' teal, in the Meitou UI underlined as a link that opens the Overview's map centred on the place
+  (`ChatBox.ShowPlace`; the chat panel and the Overview's chat history). The world map of both styles marks the newest 8 different ones in the log
+  (`WorldMap.AddChatPlaces`), labelled with the sender; on the Meitou map a click on one opens the pin editor with it as a new pin named
+  "<sender>'s location". They go with their line, fade out over 10 s once it is 5 minutes old, and go at once when their sender leaves the server.
 - **Lines** (`ChatLog`): arrivals cross from the receive thread through a queue (`ReplicaConnection.TryTakeChat`); the newest 200 are kept. The log and the
   ignores start over when the game leaves its server or plays another (a reconnect to the same address keeps them). A refusal shows as a notice.
   A message reads `[G] [hh:mm:ss] Name: text`: the first letter of its channel's name in brackets in the channel's colour (`ChatInk.Letter`; the Meitou
   UI names the channel in a tooltip on it), the time it arrived on this computer's clock on the 24-hour clock in a muted colour (`ChatEntry.Time`,
-  `ChatInk.TimePrefix`; the wire carries no time), the sender's name (an admin's blue, `ChatInk.NameOf`) and the text; a notice has no letter. The
+  `ChatInk.TimePrefix`; the wire carries no time), the sender's name (the server's yellow, an admin's blue, `ChatInk.NameOf`) and the text; a notice has no letter. The
   Meitou UI draws the letter and the time in a monospace system font (`DebugOverlay.SystemMonoFont`: Consolas, DejaVu or Liberation Mono; the UI
   font when none is installed); the Faithful UI in its own. The tip and `/help`'s lines have no time.
 - **Joins and leaves** show as notices ("Host and join", "Join and leave"). When this game's seat first joins a server (not again on a reconnect to it),
@@ -1495,12 +1520,14 @@ Whatever the rules, the characters of players who are not there leave the world 
   the HUD's dock pass (hidden with the docks, so also in build mode), the text drawn as it is, in the `chat` dock's box that HUD Edit Mode places, scales,
   resizes, fades (its opacity, 20-100%, whole while typing) and hides (a hidden chat still shows while typing); the same code on Metal. While typing, the Meitou panel holds the whole scrollback
   (as far back as puts the oldest line at its top), glides to each scroll (Kit's scroll easing, `ChatScrollback`) and shows Kit's scrollbar in its right padding when the
-  lines overflow; only the channel buttons take the mouse. The Faithful panel pages the 8 lines without a bar.
+  lines overflow; only the channel buttons and the shared places' links take the mouse. The Faithful panel pages the 8 lines without a bar.
 - **Mentions and pings** (`ChatPings`, **Observed**): every `@` followed by a held seat's name (the latest snapshot's seats but the server's; any case,
   the longest name that fits, the next character no letter or digit) is a mention, drawn soft teal (`ChatInk.OtherMention`) for every player. One of
   this player's seat name (`Welcome.Seat`) in a player's or the server's line is drawn gold (`ChatInk.Mention`), in the Meitou panel and history also
   bold and underlined, and plays `Notifications`/`Thing_Complete` once per frame and flashes the chat for 1.5 s (Meitou: the plate warms toward paper
-  in three pulses; Faithful: the panel is tinted gold). The player's own lines never ping (their mentions stay teal). Interface settings' Chat pings
+  in three pulses; Faithful: the panel is tinted gold). A ping in a channel the panel's view hides marks that channel's tab unread (Meitou: a gold
+  dot in its corner; Faithful: the caption gold and starred) until that tab or All is picked or the game leaves the server; the history window's tabs
+  keep no mark. The player's own lines never ping (their mentions stay teal). Interface settings' Chat pings
   (`UserConfig.ChatPings`, default on) mutes them; an admin's line (`ChatLine.IsAdmin`, so also the server's) pings anyway. Client-side only.
 - **History** (Meitou UI, `MeitouChatHistory`): while the game plays on a server the Overview's DIALOGUE tab has a Dialogue / Chat switch; Chat lists
   every line kept, laid out as in the panel (`ChatRows`), under a search box (keeping lines whose sender or text holds the query, any case) and the same
@@ -1508,8 +1535,11 @@ Whatever the rules, the characters of players who are not there leave the world 
 
 **Verified** for the server's line (2026-12-13, a `--server --no-gpu --new-game` run and a `--connect --headless` client, Faithful UI): `server-say`
 with a text was delivered to the one seated client, whose chat showed the line from `Server` in Global and whose message box showed the text; with
-no text it was refused as `BadText`. The rest is only built (Release, and the `MeitouMetal` build): it has not run against a live server, in either UI
-style or on Metal; the control channel's only chat command is `server-say`.
+no text it was refused as `BadText`. **Observed** (2026-12-14, the same setup with four `--bots` and a `--headless` client in the Meitou UI, typed into
+by a local control command; and a `--low-end` client for the Faithful UI): the `@name` drop-down in both styles, the `[G]`/`[F]` letters and time
+(in Consolas in the Meitou UI) and the mentions drew as described; an `@location` line's link opened the map zoomed in on the place, marked with the
+sender's name, and a click on the mark opened the pin editor prefilled. The rest is only built (Release, and the `MeitouMetal` build): an admin's blue
+name, the channel tooltip and Metal have not run against a live server; the control channel's only chat command is `server-say`.
 
 ## Unstuck
 
@@ -1554,6 +1584,8 @@ style or on Metal; the control channel's only chat command is `server-say`.
   and the connection's challenge, after its `Proof`); the hub makes the connection an admin's when the answer is right and answers `AdminGrant` with an `AdminAnswer` (`Granted`,
   `Wrong`, `NoPassword`, `LockedOut`); the server logs each login's name, short identity, address and answer. Five wrong passwords from one address (the remote end without
   its port, so a new connection or key does not start over) lock it out for 5 minutes. The host's connection is an admin's too. The flag is the connection's.
+  The admin menu's Tools > Log out of admin (offered to a logged-in admin, not the host) sends `AdminLogout`: the hub clears the flag (the host's stays), withdraws the seat's
+  clock request when only an admin could make it (a forced speed, a pause on a clans server), logs the logout and answers `AdminGrant` `LoggedOut`, after which F10 shows the login again with "Logged out of admin.".
 - **Cheats on a server** (`DebugMenu`, `ReplicaSession.Enqueue`): an admin's client sends the debug menu's `Debug` commands with its seat; a non-admin's are not sent. The menu
   reads its switches from the seat's view (`SeatView`), and leaves out what needs the world in hand: Force hits and the body part list (Damage cuts as a blow
   does), the bounties' faction list (Clear bounties clears all), Faction relations, the mods' rows and the tools; Recruit opens no editor, and its answer, as the others' results, is

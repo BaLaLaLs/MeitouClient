@@ -71,12 +71,12 @@ sealed class SpeechBubbles(PlayerInterface player)
     }
 
     /// <summary>
-    /// A visible dialogue or Local chat line (<paramref name="Entry"/>, null for dialogue) before overlapping panels are separated.
+    /// A visible dialogue or chat line (<paramref name="Entry"/>, null for dialogue) before overlapping panels are separated.
     /// </summary>
     readonly record struct PlacedSpeech(SpeechBubble Bubble, FittedSpeech Text, float Alpha, UiRect Panel, ChatEntry? Entry);
 
     /// <summary>
-    /// Project a line at the speaker's head. Local chat also respects character visibility, name tags and the chat clock.
+    /// Project a line at the speaker's head. Chat also respects character visibility, name tags and the chat clock.
     /// </summary>
     PlacedSpeech? Place(SpeechBubble bubble, ChatEntry? entry = null)
     {
@@ -138,19 +138,21 @@ sealed class SpeechBubbles(PlayerInterface player)
     }
 
     /// <summary>
-    /// The text box's caption: the fitted lines. A Local chat line is a player's text, drawn literally (each <c>#</c> doubled, so it never starts a
-    /// colour tag); an admin's starts with its [Admin] tag in the chat's admin blue.
+    /// The text box's caption: the fitted lines. A chat line is a player's text, drawn literally (each <c>#</c> doubled, so it never starts a colour
+    /// tag) in its channel's colour as the chat tags it (<see cref="ChatInk.Tag"/>), its mentions and shared places in theirs (<see cref="ChatInk.Of"/>).
     /// </summary>
     static string Caption(PlacedSpeech placed)
     {
-        string lines = placed.Text.Lines;
-        if (placed.Entry is not { } entry) return lines;
+        if (placed.Entry is not { } entry) return placed.Text.Lines;
 
-        string admin = ChatInk.AdminPrefix(entry);
-        if (admin.Length == 0 || !lines.StartsWith(admin, StringComparison.Ordinal)) return MyGuiColours.Literal(lines);
+        string ink = PlayerInterface.Tag(ChatInk.Tag(entry.Channel));
+        List<ChatMention> spans = [.. entry.Mentions];
+        var lines = new List<string>();
+        int cursor = 0;
+        foreach (string line in placed.Text.Lines.Split('\n'))
+            lines.Add(ChatInk.Marked(line, ChatRows.Locate(entry.Text, ref cursor, line, spans, 0) ?? [], ink));
 
-        string tag = PlayerInterface.Tag(ChatInk.AdminTag) + MyGuiColours.Literal(admin);
-        return tag + PlayerInterface.Tag(TextColour) + MyGuiColours.Literal(lines[admin.Length..]);
+        return ink + string.Join('\n', lines);
     }
 
     /// <summary>

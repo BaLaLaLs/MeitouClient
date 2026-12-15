@@ -79,7 +79,7 @@ one's, as the agent's orders read the whole selection.
 
 The game can run the next ticks on their own thread (`WorldSession.BeginTickAhead`, thread `Meitou.Tick`) during the world draw (`WorldFrame.Draw`, after
 `DrawWorld`'s host prefix), and joins them right after (`EndTickAhead`), so the frame costs about the slower of the two instead of their sum. A batch runs as many ticks as a frame has owed
-lately (smoothed, rounded down after adding 0.1; at least 1, at most the frame budget), so at 2x and 5x a frame's ticks overlap the draw instead of adding to it; only its
+lately (smoothed continuous owed ticks plus `Simulation.Alpha`, rounded down after adding 0.08; at least 1, at most the frame budget), so at 2x, 3x and 5x a frame's ticks overlap the draw instead of adding to it; only its
 last two publish. The ticks are ahead of the clock: they count as the next ones owed (`AdvanceSimulation` takes them, then runs the rest), and the game
 clock moves as each falls due. No new batch starts until the last is due; until then `CurrentSnapshot`/`PreviousSnapshot` hold the pair from before them, so the picture is where it was; `ShownTick` is the world tick on
 screen. Between `BeginTickAhead` and `EndTickAhead` nothing may touch the `World`: the renderer's host callbacks (`Source`, `PoseClock`) read only
@@ -428,8 +428,8 @@ Engine choice, to keep the publish small with ~1,400 characters: the context men
 go only to the selected, inspected and pointed character (`PlayerState.Pointed`, set by the host as the mouse moves; while paused, a move onto another
 character publishes again) and the player's (goal text);
 `CanStealthKo` tells the quick order and highlight for everyone. A body's part figures (aggregates, worst part, blood shown) are kept until a part's
-`HealthPart.Version` moves. The research view refreshes at once when the finished, queued or paid lists, the queue's order or the bench level change, else at most once a
-second (progress, bench stock, the focus zone), and at once while paused. Cages and shown doors are new lists only when one changed.
+`HealthPart.Version` moves. The research view refreshes at once when the finished, queued or paid lists, the queue's order, the bench level, the
+benches' stock (`BenchStockKey`) or the focus zone change, else at most once a second (progress, the other machines' changes), and at once while paused. Cages and shown doors are new lists only when one changed.
 A system's `BeforeAct` runs right before its own `Act`, with a barrier between. Combat's body step runs there: the medical tick (`TickMedical`), the arms, getting up,
 and the fight's end on going down. Every fighter's body step therefore finishes before any fighter decides. Otherwise a decision that reads its target's knock-out
 or fight would depend on which partition ran first. A decision reads another fighter's fight as that fighter's body step left it, because a decision's own fight end
@@ -1201,13 +1201,15 @@ session has more than one seat) works from it. **Verified** live (docs/replicati
 with one seat it is hidden. Its left column holds the clan's lines, its right one the Leave faction picker while leaving. The players to invite are those whose player or faction name contains the
 search box's text, five at most with a count of the rest (**Engine**); a right click on another player's character offers Invite to Faction
 (one row per player when its faction has several; `ClanSection.InviteVerbs`, **Engine**). **Name tags** (**Observed** in `StealthView`): in clans mode, a visible living
-character of another clan shows its name within the Player tag range setting (Interface settings, 0 to 3,000 horizontal units, default 3,000; 0 hides them; `UserConfig.PlayerTagRange`) of a living member of the viewer's faction, and under it "[Faction] players" (the
-seats that play that faction, `WorldSnapshot.Players`) and, on the one under
+character of another clan shows its name within the Player tag range setting (Interface settings, 0 to 3,000 horizontal units, default 3,000; 0 hides them; `UserConfig.PlayerTagRange`) of a living member of the viewer's faction, unless it stands inside a building this client shows from outside (roof on), and
+under it the players (the seats that play that faction, `WorldSnapshot.Players`), led by "[Faction]" when there are two or more, and, on the one under
 the pointer when none of them is connected, a grey "[disconnected]" (a character that has not left yet, [Logging off](#server-scaling)).
 Sneak hides both labels until the viewer's clan spots the character ([stealth masking](replication.md#zone-chunks-and-overlays)).
 The camera alone cannot reveal a tag. Other clans' task bars appear only while drawn.
 Under a name tag, a pale-blue line names the faction's other present players who select that character (`WorldSnapshot.SeatSelections`, `StealthView.Subtitles`;
-**Engine**); the tag is lifted by its lines (each 0.62 of the tag's height), and a carried character's also by its carrier's.
+**Engine**); the tag is lifted by its lines (each 0.62 of the tag's height), and a carried character's also by its carrier's. The same players,
+for any of the viewer's selected characters, are named in pale blue just above the squad bar in both UI modes ("Also controlled by ...",
+`OtherSelectors`; **Engine**).
 A faction's record is `PopulationData.FactionRecord(f)` / `FactionRelations.Record(f)`, clans included; `Knows(f)` is `Contains` with the clans
 (the aggro census is sized by `Total`); the crime type arrays (booking, hunters, bandit) stay the game data's, so a clan is lawless there. A load drops
 the previous game's clans, then restores the saved game's (`ClanSave`, below). The original's files never name a clan (the factions met are written for
@@ -1361,11 +1363,44 @@ with its shop's name (`PlayerShops.NameOf`): the building's custom name, which i
 
 **Engine** (`Trading.PlayerShopListings`, `Ui.TownShopsNotice`; a server's world only, none with `--no-player-shops`). Every building holding a
 complete, standing shop counter its human owner built inside is a player shop, priced or not (`WorldSnapshot.PlayerShops`: building key, name,
-owner, the town `MarketListings.ResolvePlace` puts it in). When one of the viewer's living characters enters such a town (its radius; left 150
-past it), a top-center banner names the town and how many player shops it has for 12 seconds of real time, fading in the last one, in both UI
-styles (`HudBanners` in the Meitou UI, a MyGUI banner in the faithful one). Hovering it keeps it up, lists the shops (name and owner) as its
-tooltip and outlines their buildings white as a hovered building is (`BuildingSelection.OutlinedBuildings`, Building outline on; the same list
-both backends draw). It replaces the old message-log notice on approaching another faction's priced shops.
+owner, the town `MarketListings.ResolvePlace` puts it in and the faction that owns that town: an outpost's owner, a placed town's faction,
+`TownOwner`). While one of the viewer's living characters is in such a town (its radius; left 150 past it), a top-center banner names the town, its
+owner and how many player shops it has, in both UI styles (`HudBanners`' brass-rimmed card with the shop count in the Meitou UI, a MyGUI banner in
+the faithful one, the owner first in its tooltip); it works the same in a placed town and an outpost players built. Hovering it lists the shops (name
+and owner: opened under the card in the Meitou UI, its tooltip in the faithful one) and outlines their buildings white as a hovered building is
+(`BuildingSelection.OutlinedBuildings`, Building outline on; the same list both backends draw). It replaces the old message-log notice on approaching
+another faction's priced shops.
+
+#### Public use
+
+**Engine** (not in the original). A complete production building or storage the player built (a site with a machine) is private by default; its
+owner marks it public or private with the building panel's `Access:` toggle, both UI styles (`SetSitePublicUse`, owner only; `BuildSite.PublicUse`,
+saved as [`meitou public use`](formats/save.md)). It is not the original's Open to public flag (`BuildSite.Public`, NPCs walking in). A public one is
+anyone's to use, whatever the faction (`PlayerRoster.MayUse`):
+- Player characters of every human faction find it as their own in the job finders (operating, Hauling to, the haul sources and storages, ditching
+  loads) and move items into and out of it within the owner's reach (`ProductionSystem.Near`).
+- Every seat may queue, cancel, reorder and repeat its crafts and arrange its inventory (`CommandGuards.UsableSite`); its machine is in every
+  faction's machine views and crafting stations. Power, storage priorities, pause, rename, dismantle and the toggle stay the owner's.
+- NPC haulers and builders, and every builder's material search, take it as a storage they may use (`StoresFor`, `FixtureRegistry.CanUse` for a
+  site, `ConstructionSystem.OwnSource`), even of a hostile faction. Selecting it opens its window for every viewer.
+- Mutual war does not refuse a loot order on it (`ClanShield.SiteHarm`).
+
+#### Shop signs
+
+**Engine** (`Trading.ShopSigns`, `Building.ShopSignPicker`; single player and servers). A complete shop counter's panel offers Shop sign while its
+building has a sign spot. Picking sends `SetShopSign`; every counter of the faction in that building keeps the choice (`BuildSite.ShopSign`, save key
+`meitou shop sign`), so it goes with the counters. A sign's family is the folder of its first part's mesh (`SignFamilies`): wall brackets
+(`data/buildings/signs`), signboards (`misc`) and banners (`furniture/new_furniture01`). **Verified** (base game exterior layouts, 2026-12-14, listing
+every sign of Outpost s-III's layouts): each family is placed at its own angle on the same wall, the signboards turned about 90 degrees from the
+brackets, so a building has one spot per family: the first sign of that family (by layout name) in its exterior layouts whose place, within 30 units,
+no sign of the layout it shows already takes, else the first. The picker offers only signs whose family the building has a spot for (No sign first): a
+grid at the screen's top right in the Meitou UI (hovering a cell hangs that sign meanwhile), a non-modal list window there in the faithful one.
+**Verified** (base game and installed mods, 2026-12-14, by listing `interiors.level`): the player-buildable houses with doors (`Outpost s-I` to `s-V`,
+Old House, Moor Tower, Watchtower and the Swamp ones but Swamp Store) and 28 town house types have signs in their exterior layouts; Broken Watchtower
+and Swamp Store have none. `WorldSnapshot.ShopSigns` publishes each building's spots and sign; the renderer hangs a chosen sign at its family's spot as
+a runtime placement keyed `<building>/shop sign`, kept out of the navmesh, so the Highlight key lights it as it does the towns' signs. It keeps its
+spot's layout floor (`floornum`; Outpost s-III's Bar Sign spot is on floor 2), so the floor view hides it above the viewed floor as it hides a
+town's layout sign (#2524); floor 0 is never hidden.
 
 #### Property transfer
 
@@ -1470,6 +1505,28 @@ does not ask, and houses held over the cap stay. Only built: no live run and no 
 
 Only built: no live run and no test covers it.
 
+#### Inn rentals
+
+**Engine** (not in the original; `InnRentals` in `Construction/`, on `PlayerRoster.InnRentals`). Player-to-player per-bed, per-chest and bed+chest
+combo rentals inside player-owned buildings or outposts.
+- **Setup.** An owner sets a daily rent on any completed player-built bed (regular or skeleton repair) or unlinked storage chest
+  (`SetInnRentCommand`, 0 unlists), and may link storage chests in the same building/outpost to a bed (`LinkInnChestCommand`) so both rent as one
+  combo.
+- **Renting and billing.** Another human faction rents the unit (`RentInnUnitCommand`), paying the first 24 game hours; rent auto-renews every 24
+  hours with a 24-hour grace period (`GraceHours`). The tenant ends the lease at once without refund (`EndInnLeaseCommand`); the landlord gives
+  `reclaimNotice` hours of notice and refunds the unused part of the day when it expires. Leftover items in rented chests stay with the owner on
+  expiry; any non-allowed sleeper is woken and non-allowed container windows closed.
+- **Access.** While leased, only the tenant faction may sleep in the bed or open/put/take/arrange the chest (`PlayerRoster.MayUse`,
+  `ContainerAccess`, `ProductionSystem`, `BedSystem.Cost`, `ClanShield`, `CommandGuards.UsableSite`); leased sites and their host building cannot be
+  dismantled, upgraded, downgraded or moved (`ConstructionSystem.RentedOut`). Rented units and the host building's doors (and outpost gates) stay
+  accessible to the tenant even while the landlord is offline (`OfflineProtection.FrozenSite`, `FixtureRegistry.StepDoors`) or the door is locked
+  and private (`LockSystem` opens a locked door for a passing tenant and closes/re-locks it behind them via `CloseBehindDoors.NoteLocked`).
+- **UI, both styles.** The selected building panel (`InnRentalLines`, from `WorldSnapshot.InspectedInnRental`) lets the owner set rent and link or
+  unlink chests, prospective tenants rent, and landlord/tenant view due time and end the lease. Saved in `meitou-house-market.json`
+  ([save](formats/save.md#house-market)).
+
+Only built: no live run and no test covers it.
+
 #### Dissolved clans
 
 **Engine** (not in the original). Once a game second (`ClanDissolution.Step`, the population's inputs) a clan, never the first human faction, that no
@@ -1491,6 +1548,10 @@ gives the whole property as an accepted gift does (`PropertyTransfers.Give`, fre
 stays the dissolved clan's ruin. **Observed** on a local headless server (2026-12-13; new Wanderer game, a clan's Small Shack outpost about 6700
 east of The Hub): founding a clan of the clan's only character dissolved it and ruined the shack; a quicksave wrote it `dissolved` with the site and
 outpost, a server loaded from it kept both the dissolved clan's, and a new player's character walked up and claimed the outpost. No test covers it.
+A claimed ruin is stood up again with Build: it stays complete at full progress with the destroyed flag, so state 71 isBuildingDamaged counts a
+destroyed building the player built as damaged (`RowStates.BuildingDamaged`); without that row 2's list A held and the order ended as it started.
+**Observed** (2026-12-15, a local headless game in clans mode at 61160, -90440: a seat's Small Shack given to a second clan, that clan dissolved by
+its seat joining the first, the outpost claimed): the Build order on the ruin passed its checks, started and left the builder idle (#2529).
 
 ### Order toggles
 
@@ -2386,7 +2447,7 @@ Loading an older Meitou save with locked boot shackles in a disabled slot restor
   A carrier whose squad leaves the world lets its victim go where it stands and keeps the link, taking it up again when both are back ([Carrying](#carrying-rescue-and-looting)
   and the save's `carrying` link, `CarrySystem.DropForUnload`). The victim's own platoon splits it off into a squad of its own when it unloads ([split at unload](game/factions-squads-towns.md)), so a bounty carried away from its town stays on the carrier's shoulder. A split-off member made from a save's platoon leaves that record (`SavedMember.Gone`) and is saved with its new platoon, where it is (#622: kept in the old record it loaded only with its home squad).
 - Activation of a player-owned empty platoon (**Verified**, `FUN_1404ffad0`: members are made from the template only when the owner has no player flag): it is removed, not filled (`PopulationRoaming.Activate`).
-- Activation repair (**Verified**): a platoon's squad made in a player town's open ground by a faction that is not the player's has the members that came up inside walls moved to its place, with a red message "Character <name> of <squad> tried to spawn inside walls!" (**Verified**, `FUN_1404ffad0`: the place's gate code 0, a member alive, up, not in a bed or cage and with its own code above 0, once at the build; Meitou `PopulationRoaming.MoveOutOfPlayerWalls`, for every platoon load: roaming, town-pool and never-made town squads (a saved squad's characters keep their saved places), plain colour, nothing where the codes are unknown).
+- Activation repair (**Verified**): a platoon's squad made in a player town's open ground by a faction that is not the player's has the members that came up inside walls moved to its place, with a red message "Character <name> of <squad> tried to spawn inside walls!" (**Verified**, `FUN_1404ffad0`: the place's gate code 0, a member alive, up, not in a bed or cage and with its own code above 0, once at the build; Meitou `PopulationRoaming.MoveOutOfPlayerWalls`, for every platoon load: roaming, town-pool and never-made town squads (a saved squad's characters keep their saved places), plain colour, told only to the town owner's player, nothing where the codes are unknown).
   The original's unload test (`ActivePlatoon::unloadCheck` `FUN_1404febd0`, **Verified** by decompile) holds a platoon loaded while a member carries (Character `+0x348`) a player-faction
   character (`+0x380` hand, `HandleManager::isPlayerFaction`), its 4.5 s countdown reset to 4, whatever the zone at the platoon's place (per carrier, not through the leader's zone; Meitou `PopulationRoaming.SquadCarriesPlayer`); with an NPC load it
   unloads as usual.
@@ -3175,6 +3236,20 @@ A dedicated server's rule, off by default (`--daily-restock`, `dailyRestock` in 
   (`TotalTime`); a building shop's restock still waits while a player is inside, the line then at 0.
 - Shops of a human faction (a code mod's) restock as without the rule. Saved: the wait on the platoon
   ([save keys](formats/save.md#npc-platoons-meitou-mapping)); a loaded restock is at most 24 hours or the template's time away, whichever is longer.
+
+### Per-player vendor cats (Meitou only)
+
+A dedicated server's rule, off by default (`--per-player-vendor-cats`, `perPlayerVendorCats` in
+[`meitou.server.json`](dedicated-server.md#server-config); `ServerScaling.PerPlayerVendorCats`). The original has one player and one purse per
+trader ([economy](game/economy.md)); with the rule one player's sales no longer empty a trader for everyone:
+
+- Each player faction (a clan's members share it, as they share their cats) trades with its own share of an NPC trader's purse: the squad's money
+  plus what that faction's trades put in or took out since the last fill, never below 0 (`Shop.PurseFor`, `TradeSystem.ShopMoney`, `PayShop`).
+  Every trade path pays through it: drops and drags, buy and sell, learn in place; the trader window shows that faction's amount.
+- A fill sets the squad's money and drops every share (`TradeSystem.SetPurse`), so each player starts from the fill's purse again.
+- Wages, NPC trades and dialogue still move the squad's money, which every faction's amount follows.
+- Shops of a human faction (a code mod's) keep one purse, that faction's money. Saved: the shares on the platoon
+  ([save keys](formats/save.md#npc-platoons-meitou-mapping)); hashed with the shop.
 
 ### Boss respawn (Meitou only)
 

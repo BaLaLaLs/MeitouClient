@@ -36,6 +36,12 @@ sealed class GameOptions
     public bool ForceCameraLeash { get; set; } = true;
 
     /// <summary>
+    /// A dedicated server leaves its clients' build gizmos to their own Limit building move distance setting (<c>--free-building-moves</c>); without
+    /// it every client's moves are limited (<see cref="Simulation.ServerScaling.LimitBuildingMoves"/>).
+    /// </summary>
+    public bool FreeBuildingMoves { get; set; }
+
+    /// <summary>
     /// Human factions harm each other only at a war both declared (<c>--mutual-war</c>, with --listen; docs/simulation.md "Mutual war").
     /// </summary>
     public bool MutualWar { get; set; }
@@ -52,7 +58,7 @@ sealed class GameOptions
     public bool NoPlayerShops { get; set; }
 
     /// <summary>
-    /// Blueprints are read in place for the reader's faction and never move (docs/game/loot-recovery.md "Learn in place").
+    /// Blueprints and map items are read in place for the reader's faction and never move (docs/game/loot-recovery.md "Learn in place").
     /// </summary>
     public bool LearnInPlace { get; set; }
 
@@ -67,6 +73,12 @@ sealed class GameOptions
     /// with <c>--server</c>; <see cref="Simulation.ServerScaling.DailyRestock"/>).
     /// </summary>
     public bool DailyRestock { get; set; }
+
+    /// <summary>
+    /// Each player faction trades with its own share of an NPC trader's purse (<c>--per-player-vendor-cats</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.PerPlayerVendorCats"/>).
+    /// </summary>
+    public bool PerPlayerVendorCats { get; set; }
 
     /// <summary>
     /// A unique character dead or imprisoned for this many game hours is made again (<c>--boss-respawn</c>, with <c>--server</c>;
@@ -247,7 +259,7 @@ sealed class GameOptions
     public bool PauseWhenEmpty;
     /// <summary>
     /// <c>--release-normal-speed</c>: with <c>--listen</c>, withdraws a seat's non-forced 1x speed vote after 30 unpaused seconds out of combat;
-    /// null: the default (on).
+    /// null: the default (off).
     /// </summary>
     public bool? ReleaseNormalSpeed;
     /// <summary>
@@ -528,11 +540,13 @@ sealed class GameOptions
           --offline-cages-open       with --server: an offline clan's locked cages, poles and peelers do not hold other clans' player characters
           --no-camera-leash          Let clients' cameras leave their squads (by default only admins' may).
           --force-camera-leash       Keep each client camera but an admin's near its own squads (the default).
+          --free-building-moves      with --server: clients may move buildings with the build gizmo past half their size, as their setting says
           --no-player-shops          disable multiplayer shop counters
           --mutual-war               with --listen: a war needs both factions to declare it; factions not at war cannot attack or rob each other
-          --learn-in-place           Blueprints are read where they lie, for the reader's faction, and never move (docs/game/loot-recovery.md).
+          --learn-in-place           Blueprints and maps are read where they lie, for the reader's faction, and never move (docs/game/loot-recovery.md).
           --vendor-respawn           with --server: a town shop whose vendor is dead, held or gone for a game day gets a new one (docs/simulation.md)
           --daily-restock            with --server: traders restock 24 game hours after the first trade since their last restock (docs/simulation.md)
+          --per-player-vendor-cats   with --server: each player faction trades with its own share of a trader's purse (docs/simulation.md)
           --boss-respawn <hours>     with --server: a unique character dead or held for that many game hours is made again (default 0: never)
           --nest-respawn <hours>     with --server: a nest wiped out for that many game hours stands again as a new one (default 0: never)
           --loot-respawn <hours>     with --server: nest loot and town container stock come back that many game hours after being taken or opened (default 0: never)
@@ -550,7 +564,7 @@ sealed class GameOptions
           --stop-with-host           with --listen: end the server when its host (MEITOU_HOST_TOKEN) has gone (the Host game dialog starts servers so)
           --max-players <n>          with --listen: the most players at once, the host among them (default 0: no limit)
           --pause-when-empty         with --listen: stop the clock while no player is connected
-          --release-normal-speed <on|off> with --listen: drop a seat's 1x speed vote after 30 s out of combat (default on)
+          --release-normal-speed <on|off> with --listen: drop a seat's 1x speed vote after 30 s out of combat (default off)
           --title-notice <text>      show this text in a message box when the title opens
           --connect <address>        (host:port, udp://host:port or tcp://host:port) play on a replication hub's world as a replica client (a server run with --server --no-gpu --listen); with --bots: bots instead
           --transport <udp|tcp|steam> the links of --listen and --connect: udp (default), tcp or steam (peer to peer over Steam Datagram Relay: --listen <virtual port>, --connect <steamid64>[:<port>])
@@ -819,6 +833,9 @@ sealed class GameOptions
             case "--no-camera-leash":
                 g.ForceCameraLeash = false;
                 break;
+            case "--free-building-moves":
+                g.FreeBuildingMoves = true;
+                break;
             case "--no-player-shops":
                 g.NoPlayerShops = true;
                 break;
@@ -833,6 +850,9 @@ sealed class GameOptions
                 break;
             case "--daily-restock":
                 g.DailyRestock = true;
+                break;
+            case "--per-player-vendor-cats":
+                g.PerPlayerVendorCats = true;
                 break;
             case "--boss-respawn":
                 g.BossRespawn = ParseBossRespawn(Next());
@@ -1047,9 +1067,11 @@ sealed class GameOptions
             NoOfflineRaids = NoOfflineRaids,
             OfflineCagesOpen = OfflineCagesOpen,
             ForceCameraLeash = ForceCameraLeash,
+            LimitBuildingMoves = !FreeBuildingMoves && !StopWithHost,
             LearnInPlace = LearnInPlace,
             VendorRespawn = VendorRespawn,
             DailyRestock = DailyRestock,
+            PerPlayerVendorCats = PerPlayerVendorCats,
             BossRespawnHours = BossRespawn,
             NestRespawnHours = NestRespawn,
             LootRespawnHours = LootRespawn,

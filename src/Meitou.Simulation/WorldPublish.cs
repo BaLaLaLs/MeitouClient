@@ -421,6 +421,7 @@ public sealed partial class World
             PlayedTownBuildings = Fixtures.PlayedProperties(this),
             HouseListings = HouseMarket.Published(this, population),
             PlayerShops = ShopListings.Published(this, population),
+            ShopSigns = ShopSignList.Published(this, population),
             HouseListingsRevision = HouseMarket.Revision,
             Sites = LevelViews.Sites,
             NavShapes = GroundViews.NavShapes,
@@ -496,7 +497,7 @@ public sealed partial class World
             IndependentSquads = PublishIndependentSquads(census.IndependentSquads),
             FactionHeads = census.Heads,
             CappedHeads = census.Capped,
-            UnlockedBuildings = faction.Research.Unlocked,
+            UnlockedBuildings = faction.Research.Offered(CopperDrills),
             OwnedTownBuildings = Fixtures.OwnedProperties(faction.Index),
             Research = _production?.ResearchView(this, faction) ?? Production.ResearchSnapshot.Empty,
             OwnedTowns = _production?.OwnedTownsView(this, faction) ?? [],
@@ -573,6 +574,7 @@ public sealed partial class World
             InspectedReclaim = Players.Reclaims.ViewOf(this, SystemOf<PopulationSystem>()?.Data, viewer.InspectedBuilding, viewer.Faction),
             InspectedGateOpens = Construction.TownLookup.HeldGateTown(this, viewer.InspectedBuilding, viewer.Faction) is not null,
             InspectedLease = Players.Leases.ViewOf(this, viewer.InspectedBuilding, viewer.Faction),
+            InspectedInnRental = Players.InnRentals.ViewOf(this, SystemOf<PopulationSystem>()?.Data, viewer.InspectedBuilding, viewer.Faction),
             InspectedSale = Construction.PropertyTransfers.SaleListingOf(this, viewer.InspectedBuilding, viewer.Faction),
             InspectedLevelPower = _production?.LevelPowerOf(this, viewer.InspectedBuilding),
             InspectedTownMachine = _production?.TownMachineOf(this, viewer.InspectedBuilding),
@@ -1025,6 +1027,11 @@ public sealed partial class World
         FillSeatOrders(s, i, in v, in seen, in f);
         FillSeatDetailLines(s, i, in v, in seen, in f);
         s.ClosedSlots = v.Cold is null || !(seen.Detailed || seen.Windowed) ? [] : ClosedSlotsOf(v.Cold);
+        s.HiddenSlots = v.Cold is { HiddenSlotsSorted.Length: > 0, IsPlayer: true }
+            && (seen.Detailed || seen.Windowed)
+            && (viewerFaction < 0 || v.Cold.Faction == viewerFaction)
+            ? v.Cold.HiddenSlotsSorted
+            : [];
     }
 
     /// <summary>

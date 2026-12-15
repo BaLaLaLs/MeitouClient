@@ -3849,6 +3849,15 @@ msgstr "柔和，受光"
 msgid "Contact shadows"
 msgstr "接触阴影"
 
+msgid "Moving shadows"
+msgstr "移动阴影"
+
+msgid "Meitou keeps its far shadow cascades from frame to frame, so a fast character or object stood in the shadow it cast a few frames before and flickered dark; with this, what moves is drawn into them again whenever it moved (docs/render-shadows.md \"Movers\")"
+msgstr "Meitou 会跨帧保留远处的阴影级联，因此快速移动的角色或物体会落在自己几帧前投下的阴影里并闪烁变暗；开启后，移动的物体每次移动都会重新绘制到级联中 (docs/render-shadows.md \"Movers\")"
+
+msgid "Keep the far shadows of moving characters and objects up to date, so they don't flicker dark. Uses more video memory."
+msgstr "让移动中的角色和物体的远处阴影保持最新，避免闪烁变暗。会占用更多显存。"
+
 msgid "the game's shadows stop at the cascades' resolution, so small objects float; Meitou adds short sun shadows from the depth, at full resolution, with no noise, on characters too (armour plates, straps, feet on the ground). Off by default: what the screen does not show casts nothing; for the cascades, the Traced sun shadows hold theirs"
 msgstr "游戏的阴影受级联分辨率限制，所以小物体看起来像漂浮；Meitou 根据深度添加短的阳光阴影，全分辨率、无噪点，角色也有（护甲片、带子、脚踩地面）。默认关闭：屏幕上看不到的东西不会投射阴影；对于级联，“光线追踪阳光阴影”会保留它们"
 
@@ -5173,8 +5182,8 @@ msgstr "谢谢"
 msgid "COPY LINK"
 msgstr "复制链接"
 
-msgid "Tell us what went wrong or what you think. It becomes a public issue on GitHub, with your Meitou version and load order."
-msgstr "告诉我们出了什么问题或你的想法。它会成为 GitHub 上的公开 issue，附带你的 Meitou 版本和加载顺序。"
+msgid "Tell us what went wrong or what you think. It becomes a public issue on GitHub, with your Meitou version, settings and load order."
+msgstr "告诉我们出了什么问题或你的想法。它会成为 GitHub 上的公开 issue，附带你的 Meitou 版本、设置和加载顺序。"
 
 msgid "What happened"
 msgstr "发生了什么"
@@ -8150,6 +8159,9 @@ msgstr "限制建筑移动距离"
 msgid "Limits how far a building can be moved with the gizmo in build mode to half its size. Off, buildings can be moved freely without a distance limit."
 msgstr "将建造模式下使用坐标轴移动建筑的距离限制在其自身尺寸的一半以内。关闭后可无距离限制自由移动建筑。"
 
+msgid "This server limits how far a building can be moved with the gizmo in build mode to half its size."
+msgstr "此服务器将建造模式下使用坐标轴移动建筑的距离限制在其自身尺寸的一半以内。"
+
 msgid "Remove queued building"
 msgstr "移除待建建筑"
 
@@ -8498,9 +8510,6 @@ msgstr "为所有玩家读取此存档？未保存的进度将会丢失。"
 msgid "Debug: admin login"
 msgstr "调试：管理员登录"
 
-msgid "Admin"
-msgstr "管理员"
-
 msgid "Admin password"
 msgstr "管理员密码"
 
@@ -8515,6 +8524,9 @@ msgstr "正在登录..."
 
 msgid "The connection to the server is down."
 msgstr "与服务器的连接已断开。"
+
+msgid "Logged out of admin."
+msgstr "已退出管理员登录。"
 
 msgid "Wrong password."
 msgstr "密码错误。"
@@ -9364,6 +9376,9 @@ msgstr "暂无聊天消息"
 
 msgid "Blueprints stay where they lie. Right-click one to learn it."
 msgstr "蓝图留在原处。右键点击即可学习。"
+
+msgid "Maps stay where they lie. Right-click one to read it."
+msgstr "地图留在原处。右键点击即可阅读。"
 
 msgid "---Members---"
 msgstr "---成员---"
@@ -10493,3 +10508,225 @@ msgstr "你的派系在这座城镇已拥有 {1,num} 座房屋，已达本服务
 msgid "{1}: {2,num} player shop"
 msgid_plural "{1}: {2,num} player shops"
 msgstr[0] "{1}：{2,num} 家玩家商店"
+
+msgid "Show on the map"
+msgstr "在地图上显示"
+
+msgid "{1}'s location"
+msgstr "{1}的位置"
+
+msgid "Click to add it as a pin."
+msgstr "点击将其添加为标记。"
+
+msgid "Also controlled by {1}"
+msgstr "共同控制：{1}"
+
+msgid "Box select inspects"
+msgstr "框选查看他人"
+
+msgid "A box drawn over no characters of yours but over another faction's shows that character in the panels at the bottom left, as a click on it does. In the game the box selects only your own."
+msgstr "框选中没有你的角色、但有其他势力的角色时，会像点击该角色一样在左下角的面板中显示它。游戏中框选只会选中你自己的角色。"
+
+msgid "Attack move"
+msgstr "攻击移动"
+
+msgid "Hold the Attack move key (X by default) and right click the ground: the selected characters walk there and attack the nearest enemy to that spot. The movement marker shows red. The game has no attack move."
+msgstr "按住攻击移动键（默认 X）并右键点击地面：选中的角色走到那里，并攻击离该处最近的敌人。移动标记显示为红色。游戏本身没有攻击移动。"
+
+msgid "Hold and right click the ground: the selected characters walk there and attack the nearest enemy to that spot."
+msgstr "按住并右键点击地面：选中的角色走到那里，并攻击离该处最近的敌人。"
+
+msgid "Search items..."
+msgstr "搜索物品..."
+
+msgid "No matching items."
+msgstr "没有匹配的物品。"
+
+msgid "Search shop, town, item, or owner..."
+msgstr "搜索商店、城镇、物品或所有者..."
+
+msgid "Shop sign"
+msgstr "店铺招牌"
+
+msgid "Sign"
+msgstr "招牌"
+
+msgid "No sign"
+msgstr "无招牌"
+
+msgid "Choose the sign that hangs outside this shop's building."
+msgstr "选择挂在这家店铺建筑外的招牌。"
+
+msgid "Player shops"
+msgstr "玩家商店"
+
+msgid "Towns"
+msgstr "城镇"
+
+msgid "{1} shops & towns, {2} houses"
+msgstr "{1} 个商店与城镇，{2} 栋房屋"
+
+msgid "{1} shops & towns"
+msgstr "{1} 个商店与城镇"
+
+msgid "Shop / Town"
+msgstr "商店 / 城镇"
+
+msgid "Actions"
+msgstr "操作"
+
+msgid "No visible player shops or towns right now. Open a Shop Counter to list items or post buy orders."
+msgstr "当前没有可见的玩家商店或城镇。打开商店柜台即可上架物品或发布求购单。"
+
+msgid "Open {1} to view all items for sale and buy orders."
+msgstr "打开 {1} 查看所有出售物品和求购单。"
+
+msgid "View stock"
+msgstr "查看库存"
+
+msgid "Player shop"
+msgstr "玩家商店"
+
+msgid "Access:"
+msgstr "使用权限："
+
+msgid "Public: characters of every faction may work here, haul to and from it and use its inventory and crafting queue. Private: only your faction's."
+msgstr "公开：任何派系的角色都可以在此工作、搬入搬出物品，并使用其库存和制作队列。私有：仅限你的派系。"
+
+msgid "Copper Ore Drill"
+msgstr "铜矿钻机"
+
+msgid "Copper Ore Drill II"
+msgstr "2级铜矿钻机"
+
+msgid "Copper Ore Drill III"
+msgstr "3级铜矿钻机（自动化）"
+
+msgid "A semi-automated mining system for hauling raw copper out of the ground."
+msgstr "一种半自动化的采矿系统，用于从地下开采原始铜。"
+
+msgid "A fully-automated, cutting edge copper mining system."
+msgstr "一个全自动、尖端的铜采矿系统。"
+
+msgid "Copper Mine"
+msgstr "铜矿山"
+
+msgid "Copper drills"
+msgstr "铜矿钻机"
+
+msgid "Copper Ore Drills I, II and III, built on copper rocks as the Ore Drills are on iron, unlock with the same research and mine copper without a pickaxe. In the game copper is only mined by hand. Off, they are no longer offered; drills already built keep working."
+msgstr "1、2、3级铜矿钻机像矿石钻机建在铁矿上一样建在铜矿石上，由同一项研究解锁，无需镐子就能开采铜。游戏里铜只能手工开采。关闭后不再提供建造；已建成的钻机继续工作。"
+
+msgid "Copper drills in the Advanced settings"
+msgstr "高级设置中的铜矿钻机"
+
+msgid "Copper drills in the Advanced settings is on"
+msgstr "高级设置中的铜矿钻机已开启"
+
+msgid "{1} rented for c.{2,num} a day."
+msgstr "已租用 {1}，每天 {2,num} 凯特币。"
+
+msgid "Auto-renews every 24 game hours. Accessible even while the owner is offline or the door is locked."
+msgstr "每 24 游戏小时自动续租。即使房主离线或门已上锁也可使用。"
+
+msgid "Can't afford c.{1,num} for inn rental."
+msgstr "无法支付 {1,num} 凯特币的旅馆租金。"
+
+msgid "End the inn lease of {1} now? Rent already paid is not refunded, and items left behind revert to the owner."
+msgstr "立即结束 {1} 的旅馆租约？已付租金不予退还，留下的物品将归房主所有。"
+
+msgid "End this inn lease now. Rent already paid is not refunded, and items left behind revert to the owner."
+msgstr "立即结束此旅馆租约。已付租金不予退还，留下的物品将归房主所有。"
+
+msgid "Enter a whole number from 0 to 1,000,000,000."
+msgstr "请输入 0 到 1,000,000,000 之间的整数。"
+
+msgid "Enter the rent per game day in cats (0 to unlist, up to 1,000,000,000)."
+msgstr "输入每个游戏日的租金（凯特币，0 为下架，最高 1,000,000,000）。"
+
+msgid "Give the tenant notice: the lease ends after {1,num} hours and the unused part of the day's rent is refunded."
+msgstr "向租客发出退租通知：租约将在 {1,num} 小时后结束，并退还当日未使用的租金。"
+
+msgid "Includes {1,num} linked storage chest(s). Auto-renews every 24 game hours."
+msgstr "包含 {1,num} 个关联储物箱。每 24 游戏小时自动续租。"
+
+msgid "Inn combo:"
+msgstr "旅馆套餐："
+
+msgid "Inn rent"
+msgstr "旅馆租金"
+
+msgid "Inn rent:"
+msgstr "旅馆租金："
+
+msgid "Inn:"
+msgstr "旅馆："
+
+msgid "Link this chest to {1} so both rent together as one inn combo."
+msgstr "将此储物箱关联到 {1}，作为旅馆套餐一起出租。"
+
+msgid "Link to bed"
+msgstr "关联到床铺"
+
+msgid "Link: {1}"
+msgstr "关联：{1}"
+
+msgid "Linked chests:"
+msgstr "关联储物箱："
+
+msgid "Linked to {1}. Unlink to rent or use this chest on its own."
+msgstr "已关联到 {1}。取消关联后可单独出租或使用此储物箱。"
+
+msgid "Rent {1} (with {2,num} linked chest(s)) for c.{3,num} a day?"
+msgstr "以每天 {3,num} 凯特币租用 {1}（含 {2,num} 个关联储物箱）？"
+
+msgid "Rent {1} for c.{2,num} a day?"
+msgstr "以每天 {2,num} 凯特币租用 {1}？"
+
+msgid "Rented"
+msgstr "已出租"
+
+msgid "Set rent"
+msgstr "设置租金"
+
+msgid "Set the daily inn rent in cats (enter 0 to unlist)."
+msgstr "设置每日旅馆租金（凯特币，输入 0 下架）。"
+
+msgid "That rental is active; end the lease before changing its rent."
+msgstr "该租约正在生效中；请先结束租约再修改租金。"
+
+msgid "That rental is active; it can't be changed while the lease lasts."
+msgstr "该租约正在生效中；租期内无法更改。"
+
+msgid "That storage is rented to another faction."
+msgstr "该储物箱已出租给其他派系。"
+
+msgid "The chest and bed must be in the same building."
+msgstr "储物箱和床铺必须在同一栋建筑内。"
+
+msgid "The rent is overdue; the lease ends a day after it fell due unless it is paid."
+msgstr "租金已逾期；若未支付，租约将在到期一天后结束。"
+
+msgid "The rent of c.{1,num} for {2} is overdue; the lease ends in {3,num} hours unless it is paid."
+msgstr "{2} 的租金（{1,num} 凯特币）已逾期；若未支付，租约将在 {3,num} 小时后结束。"
+
+msgid "Unlink"
+msgstr "取消关联"
+
+msgid "Unlink the chest from its bed before setting its own rent."
+msgstr "请先取消储物箱与床铺的关联，再单独设置租金。"
+
+msgid "[online]"
+msgstr "[在线]"
+
+msgid "Player: {1}"
+msgstr "玩家：{1}"
+
+msgid "Players: {1}"
+msgstr "玩家：{1}"
+
+msgid "Hide slot"
+msgstr "隐藏槽位"
+
+msgid "Show slot"
+msgstr "显示槽位"

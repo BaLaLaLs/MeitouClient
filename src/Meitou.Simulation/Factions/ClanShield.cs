@@ -93,12 +93,13 @@ static class ClanShield
     }
 
     /// <summary>
-    /// The rows that harm the owner of the site they name: a container's loot, a door bashed, or a lock picked, cut or broken other than a torture
-    /// rack (peeler).
+    /// The rows that harm the owner of the site they name: a container's loot (not of a building marked for public use, which is anyone's to use),
+    /// a door bashed, or a lock picked, cut or broken other than a torture rack (peeler).
     /// </summary>
     static bool SiteHarm(World world, string site, TaskType row) => row switch
     {
-        TaskType.LootTarget or TaskType.BashDoorPlayerOrder => true,
+        TaskType.LootTarget => world.Buildings.Find(site) is not { PublicUse: true },
+        TaskType.BashDoorPlayerOrder => true,
         TaskType.PickLock or TaskType.CutLock or TaskType.BruteForceLock => world.Fixtures.Find(site) is not { Rack: true },
         _ => false,
     };
@@ -112,9 +113,15 @@ static class ClanShield
             or TaskType.LiftPersonSnatchingAllowed or TaskType.LiftPersonSnatchingAllowedInTownOnly or TaskType.EatTargetAlive;
 
     /// <summary>
-    /// The owner of a fixture (a container, a door: a bought house's are its buyer's) or a building site; -1 for none.
+    /// The owner of a fixture (a container, a door: a bought house's are its buyer's) or a building site (an inn-rented bed or chest counts as its
+    /// tenant's); -1 for none.
     /// </summary>
-    static int SiteOwner(World world, string site) => world.Fixtures.Find(site)?.Owner ?? world.Buildings.Find(site)?.Owner ?? -1;
+    static int SiteOwner(World world, string site)
+    {
+        if (world.Players.InnRentals.TenantOfSite(site) is >= 0 and var tenant) return tenant;
+
+        return world.Fixtures.Find(site)?.Owner ?? world.Buildings.Find(site)?.Owner ?? -1;
+    }
 
     /// <summary>
     /// The human faction of the character <paramref name="id"/>; -1 for none or another faction's.

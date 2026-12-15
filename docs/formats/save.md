@@ -146,6 +146,8 @@ cells and what finds no room is lost, as in the original's loader ([loading a sa
 A player storage's put and take priorities (Meitou's setting) are the GAMESTATE_BUILDING ints `meitou put priority` and `meitou take priority`
 (`StoragePriority` numbers, Forbidden -3 to Critical 4), written only when not Normal (0); a missing or unknown value reads as Normal (`Saving/MachineSave`). A player building's own name (Meitou's
 Rename) is the GAMESTATE_BUILDING string `meitou custom name`, written only when set; `name` keeps the record's name (`Saving/BuildingSave`).
+A player building marked for [public use](../simulation.md#public-use) has the GAMESTATE_BUILDING bool `meitou public use` (true), written only when
+set; a missing key reads as private (`Saving/BuildingSave`).
 **Observed** (headless, that save under the install's load order, which lacks all 68 of its mods): saves 1, 2 and 3 of an unchanged load write
 the same 183 zone files byte for byte; the first keeps every inventory and item record of the buildings it keeps and drops, with their inventories,
 the 166 player buildings whose BUILDING the data lacks, as the original does ([placement](../game/buildings-production.md#placement)).
@@ -424,7 +426,10 @@ owner, x, z }` (a house of an outpost held by another faction than its owner, an
 owner's outpost nearest that centre, as the player's files name no clan's outposts and the clans' sidecar none of the player's); a lease
 `{ building, name, landlord, tenant, rent, due, warned?, endsAt?, site? }` (a house [rented out](../simulation.md#renting): `due` the game hour the
 next rent is due, `warned` the tenant was told it is overdue, `endsAt` the hour the landlord's notice runs out, `site` a site rather than a level
-town house). A malformed file loads as none, with a console warning; a reclaim or lease whose factions the game lacks is dropped.
+town house). Optional arrays `innRates` (`{ site, rent }`), `innLinks` (`{ chest, bed }`) and `innLeases`
+(`{ site, name, landlord, tenant, rent, due, warned?, endsAt? }`) persist per-bed, per-chest and bed+chest combo
+[inn rentals](../simulation.md#inn-rentals). A malformed file loads as none, with a console warning; a reclaim or lease whose factions the game lacks
+is dropped.
 
 ### Save requests (`FUN_14047c310`)
 
@@ -791,6 +796,8 @@ PLATOON keys (**Verified**):
   [vendor respawn](../simulation.md#vendor-respawn-meitou-only), written only while it waits.
 - PLATOON `meitou restock waits` (bool): a shop whose restock countdown waits for its first trade under the server's
   [daily restock](../simulation.md#daily-restock-meitou-only), written only while it waits.
+- PLATOON `meitou player purses` (string, a JSON object of faction string id to cats): each player faction's share of the shop's purse under the
+  server's [per-player vendor cats](../simulation.md#per-player-vendor-cats-meitou-only), written only while a faction has one.
 
 ### Wild and nest platoons (Meitou mapping)
 
@@ -946,7 +953,8 @@ has an override world state (its lists are then replaced) or `0-buildinglist` ho
   `color sid`, `item function`, `level`, `quantity`, `charges`, `quality`, `inventory x/y` 0, `death` ([death item](../game/animals.md#death-items)), null-able `ownedby` and `insideBuilding` handles (Meitou adds string `meitou mod tag` when a code mod put the shared mark on the item and one string `meitou mod tag <mod id>` per mod that put its own, [modding](../modding.md#registration-surface); bool `meitou rotated`, written only when true, on an INVENTORY_ITEM_STATE in a grid: the item lies turned a quarter,
   [Rotating an item](../game/ui-screens.md#6-inventory-trade-dialogue-build); the GetRotatedIdiot mod's bool `GETROTATEDIDIOT_ROTATED_V1` is read
   as it and not written back; and string `meitou stolen from` on any INVENTORY_ITEM_STATE: the FACTION id a stolen item was stolen from, also
-  for marks naming no character; absent: not stolen); `uniform` on 49, a
+  for marks naming no character; absent: not stolen; strings `meitou crafter clan` and `meitou crafter players`, written only when set, on gear a
+  multiplayer game's smith crafted: the smith's clan and its players' names, comma-joined, at that time); `uniform` on 49, a
   `persist` handle (type 85, a town container) on 284 (the nest debris). The one severed limb (`limbs.mod`, `item function` 17) has no `persist` and adds `skin` and `blood`
   ints, a `scale` vector and a `timeout` float (131.7).
 
@@ -1317,7 +1325,8 @@ yet, is left out. Round trip checked with a throwaway probe (write, read, clear)
   writes bool `meitou war<k>` beside `relation<k>` of the faction's table, only while set.
 - **Bed rent**: the global map of last payments (`FUN_1403576c0`, [locks](../game/locks.md#beds)) is referenced by no other function (**Verified**: references to its
   address are the payment function and the static constructor and destructor), so the original forgets it on load. Meitou writes the payments less than 24 game hours old on
-  the CAMERA as `meitou rent bed<i>` (string, the bed's fixture id) and `meitou rent hours<i>` (float, absolute game hour) (`Saving/BedSave`).
+  the CAMERA as `meitou rent bed<i>` (string, the bed's fixture id), `meitou rent hours<i>` (float, absolute game hour) and, for non-zero factions,
+  `meitou rent faction<i>` (int, paying faction index; missing reads as 0) (`Saving/BedSave`).
 - **Turrets**: a turret building saves the building base, the machine keys (`batterycharge`, `gets battery`, `power on`, `broken`; `FUN_1402a14b0` / `FUN_1402a1750`)
   and the `mounted` handle (the wall it stands on; `FUN_1402a1c80` / `FUN_1402a1e30`, vtable slots 17 / 18 of `TurretBuilding`), which then calls its gun's slot 20 / 21
   (`GunClass::serialise` `FUN_1404390a0` / `loadFromSerialise` `FUN_140439140`): int `current shots` (the gun's `+0x20` loaded harpoons) into the same state, read back as

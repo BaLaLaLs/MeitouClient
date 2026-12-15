@@ -2673,13 +2673,9 @@ sealed class BuildMode(PlayerInterface player)
         // inventory (Verified, #1456); a research cost is paid from the benches' inventories only (#1342).
         else if (HasInventory(machine)) verbs.Add(("Inventory", () => OpenStorage(site)));
 
-        // A corpse machine (function 11) offers Corpse Disposal (136): with Shift the Corpse disposal job (137 and its finder 138), else order 136
-        // for every selected character, its queue cleared (FUN_1407fa650 → FUN_1407f9e20).
+        // A corpse machine (function 11) offers Corpse Disposal (136).
         if (own && machine.Function == TownBuildings.CorpseDisposalFunction)
-            verbs.Add(("Corpse Disposal", () => player.Say(player.SlowModifier
-                ? (SimCommand)new Simulation.Production.AddJob(selection, Data.Gameplay.Ai.TaskType.FeedCorpseIntoMachine, site.Id)
-                    { Tick = player.Session.CommandTick }
-                : new Simulation.Production.DisposeCorpseOrder(selection, site.Id) { Tick = player.Session.CommandTick })));
+            verbs.Add(("Corpse Disposal", () => player.Production.DisposeCorpse(selection, site.Id)));
         if (machine.Function == ObjectRanges.TurretFunction)
             verbs.Add(("Man Turret", () => player.Say(player.SlowModifier
                 ? (SimCommand)new Simulation.Production.AddJob(selection, Data.Gameplay.Ai.TaskType.UseTurret, site.Id)
@@ -2903,6 +2899,7 @@ sealed class BuildMode(PlayerInterface player)
             _closingStorage = null;
 
         if (_storageOpening is { } pending && player.Production.Machine(pending.Id) is null) _storageOpening = null;
+        if (StorageWithInventory is not null && snapshot.OpenContainer != StorageWithInventory) StorageWithInventory = null;
 
         if (snapshot.OpenContainer is not { } open || snapshot.ContainerOpener.IsNone) return;
         if (open == StorageWithInventory || open == _closingStorage?.Id || player.Production.Machine(open) is not { IsContainer: false }) return;

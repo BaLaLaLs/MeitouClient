@@ -198,7 +198,11 @@ sealed class ProductionWindows(PlayerInterface player)
             else if (_machineLinked != linked)
             {
                 // The looter's window closed, a storage still selected keeps its window as its own: the order's window is gone, and its stand ends.
-                if (!linked) CloseOpenedMachine(m.Site);
+                if (!linked)
+                {
+                    CloseOpenedMachine(m.Site);
+                    player.Build.StorageWithInventory = null;
+                }
                 PositionMachine(MachineScreen(m), m.Site, linked);
             }
 
@@ -230,15 +234,16 @@ sealed class ProductionWindows(PlayerInterface player)
     }
 
     /// <summary>
-    /// The player's storage shown beside the looter's inventory after a storage order, whatever is selected now; null for none.
+    /// The machine opened by a loot or inventory order (<see cref="BuildMode.StorageWithInventory"/>) beside the looter's inventory, whatever is
+    /// selected now; null for none.
     /// </summary>
     MachineSnapshot? OrderedStorage() =>
-        _machineLinked && ShownMachine is not null && player.Build.StorageWithInventory == ShownMachine ? Machine(ShownMachine) : null;
+        player.Build.StorageWithInventory is { } site && player.Session.CurrentSnapshot.OpenContainer == site ? Machine(site) : null;
 
     /// <summary>
-    /// Whether the shown window is an order's target (an open container, or a window linked beside the looter's inventory).
+    /// Whether the shown window is an order's target (an open container, a window linked beside the looter's inventory, or a machine opened by order).
     /// </summary>
-    bool ShownIsTarget() => Machine(ShownMachine) is { } m && (m.IsContainer || _machineLinked);
+    bool ShownIsTarget() => Machine(ShownMachine) is { } m && (m.IsContainer || _machineLinked || player.Build.StorageWithInventory == ShownMachine);
 
     /// <summary>
     /// The selected building's own window beside an order's target (<c>DAT_1421337b0</c> keeps it apart from the target, <b>Verified</b>:
@@ -296,7 +301,7 @@ sealed class ProductionWindows(PlayerInterface player)
     /// </summary>
     void HideShownMachine()
     {
-        // A linked window that is not the player's storage opened by order is a container.
+        // A linked window whose world opening ended (a container, or a machine whose opener went down or moved on) takes the inventory with it.
         bool container = _machineLinked && player.Build.StorageWithInventory != ShownMachine;
         player.FaithfulScreens.Close("building");
         player.FaithfulScreens.Close("bench");
@@ -304,8 +309,8 @@ sealed class ProductionWindows(PlayerInterface player)
         if (container) player.InventoryWindows.CloseInventory();
         CloseOpenedMachine(ShownMachine);
 
+        if (player.Build.StorageWithInventory == ShownMachine) player.Build.StorageWithInventory = null;
         ShownMachine = null;
-        player.Build.StorageWithInventory = null;
     }
 
     /// <summary>
@@ -331,8 +336,8 @@ sealed class ProductionWindows(PlayerInterface player)
         if (_machineLinked) player.InventoryWindows.CloseInventory();
 
         ClosedMachine = ShownMachine;
+        if (player.Build.StorageWithInventory == ShownMachine) player.Build.StorageWithInventory = null;
         ShownMachine = null;
-        player.Build.StorageWithInventory = null;
     }
 
     /// <summary>
@@ -408,10 +413,16 @@ sealed class ProductionWindows(PlayerInterface player)
     }
 
     /// <summary>
-    /// Whether selecting site <paramref name="site"/> opens its window: a rock's natural site, or a building site of the viewer's faction. Another
-    /// clan's opens only through its Inventory order, which mutual war may refuse (the original's owner test, <c>FUN_1405504a0</c>; #2438).
+    /// Whether selecting site <paramref name="site"/> opens its window: a rock's natural site, a building site of the viewer's faction, or one marked
+    /// for public use (Meitou's, docs/simulation.md "Public use"). Another clan's private one opens only through its Inventory order, which mutual war
+    /// may refuse (the original's owner test, <c>FUN_1405504a0</c>; #2438).
     /// </summary>
-    bool OpensOnSelection(string site) => ProductionSystem.IsNatural(site) || IsPlayerSite(site);
+    bool OpensOnSelection(string site) => ProductionSystem.IsNatural(site) || IsPlayerSite(site) || IsPublicUse(site);
+
+    /// <summary>
+    /// Whether site <paramref name="site"/> is a building marked for public use (<see cref="Simulation.Construction.BuildSite.PublicUse"/>).
+    /// </summary>
+    bool IsPublicUse(string site) => player.Session.CurrentSnapshot.Buildings.FirstOrDefault(s => s.Id == site) is { PublicUse: true };
 
     /// <summary>
     /// The machine of a focused site: a natural site's (a rock's, once mined, is no registry building), a town building's or a complete building's;
@@ -1001,6 +1012,15 @@ sealed class ProductionWindows(PlayerInterface player)
                 : new OperateOrder(selection, site.Id) { Tick = player.Session.CommandTick })));
         }
     }
+
+    /// <summary>
+    /// Corpse Disposal (136) at the corpse machine (function 11) <paramref name="site"/>: with Shift the Corpse disposal job (137 and its finder
+    /// 138), else order 136 for every selected character, its queue cleared (<c>FUN_1407fa650</c> → <c>FUN_1407f9e20</c>); <paramref name="clicked"/>:
+    /// a quick right click gave it.
+    /// </summary>
+    internal void DisposeCorpse(IReadOnlyList<CharacterId> selection, string site, bool clicked = false) => player.Say(player.SlowModifier
+        ? (SimCommand)new AddJob(selection, Data.Gameplay.Ai.TaskType.FeedCorpseIntoMachine, site) { Tick = player.Session.CommandTick }
+        : new DisposeCorpseOrder(selection, site) { Tick = player.Session.CommandTick, Clicked = clicked });
 
     /// <summary>
     /// The first stats line of a mine, farm, well or rock (<c>ProductionBuilding::getGUIFertility</c>, docs/game/ui-screens.md "Selected building"):
@@ -1977,7 +1997,8 @@ sealed class ProductionWindows(PlayerInterface player)
     }
 
     /// <summary>
-    /// The crafting benches the tab lists (<see cref="Simulation.WorldSnapshot.CraftStations"/>: the player's faction's and its allies').
+    /// The crafting benches the tab lists (<see cref="Simulation.WorldSnapshot.CraftStations"/>: the player's faction's, its allies' and those marked
+    /// for public use).
     /// </summary>
     internal List<MachineSnapshot> CraftStations()
     {
@@ -2277,11 +2298,15 @@ sealed class ProductionWindows(PlayerInterface player)
     }
 
     /// <summary>
-    /// A tooltip row as a description panel line, in the tooltip's colours on the parchment.
+    /// A tooltip row as a description panel line, translated for display and in the tooltip's colours on the parchment.
     /// </summary>
-    static PlayerInterface.HudLine PanelLine(TooltipLine line) => new(line.Key, line.Whole,
-        line.KeyTone == TooltipTone.Default ? null : TooltipRuntime.TipColour(line.KeyTone, false),
-        line.ValueTone == TooltipTone.Default ? null : TooltipRuntime.TipColour(line.ValueTone, false));
+    static PlayerInterface.HudLine PanelLine(TooltipLine line)
+    {
+        line = TooltipRuntime.Translate(line);
+        return new(line.Key, line.Whole,
+            line.KeyTone == TooltipTone.Default ? null : TooltipRuntime.TipColour(line.KeyTone, false),
+            line.ValueTone == TooltipTone.Default ? null : TooltipRuntime.TipColour(line.ValueTone, false));
+    }
 
     /// <summary>
     /// <c>Estimated Craft Time:</c> and the material rows of <c>FUN_1402b79b0</c>.

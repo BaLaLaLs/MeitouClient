@@ -22,6 +22,11 @@ sealed record ChatEntry(ChatChannel? Channel, string Sender, string SenderTag, s
     public bool IsAdmin { get; init; }
 
     /// <summary>
+    /// Whether the server itself said it (its operator's announcement or its own news), named "Server" and drawn yellow.
+    /// </summary>
+    public bool IsServer { get; init; }
+
+    /// <summary>
     /// This computer's time of day when the line arrived (the wire carries none), shown before it (<see cref="ChatInk.TimePrefix"/>).
     /// </summary>
     public DateTime Time { get; init; } = DateTime.Now;
@@ -42,7 +47,8 @@ sealed record ChatEntry(ChatChannel? Channel, string Sender, string SenderTag, s
     public bool IsGuide { get; init; }
 
     /// <summary>
-    /// The mentions in <see cref="Text"/> (<see cref="ChatPings.FindAll"/>), in order; none for a notice.
+    /// The mentions (<see cref="ChatPings.FindAll"/>) and shared places (<see cref="ChatLocation.FindAll"/>) in <see cref="Text"/>, in order; none for a
+    /// notice.
     /// </summary>
     public IReadOnlyList<ChatMention> Mentions { get; init; } = [];
 
@@ -72,7 +78,7 @@ sealed class ChatLog
     readonly List<ChatEntry> _lines = [];
 
     /// <summary>
-    /// The most recent Local line per speaker, fading out after <see cref="HoldSeconds"/> (<see cref="SpeechAlphaOf"/>).
+    /// The most recent line per speaker, fading out after <see cref="HoldSeconds"/> (<see cref="SpeechAlphaOf"/>).
     /// </summary>
     readonly List<(SpeechBubble Bubble, ChatEntry Entry)> _speech = [];
 
@@ -82,7 +88,7 @@ sealed class ChatLog
     long _speechEpoch;
 
     /// <summary>
-    /// The Local messages still visible above characters.
+    /// The messages still visible above their speakers.
     /// </summary>
     internal IReadOnlyList<(SpeechBubble Bubble, ChatEntry Entry)> Speech => _speech;
 
@@ -217,23 +223,29 @@ sealed class ChatLog
 
         string sender = server ? Loc.Tr("Server") : line.Sender;
         var mentions = MentionsOf(line, server, connection);
-        var entry = new ChatEntry(line.Channel, sender, line.SenderTag, line.Text, Stopwatch.GetTimestamp()) { IsAdmin = line.IsAdmin, Mentions = mentions };
+        var entry = new ChatEntry(line.Channel, sender, line.SenderTag, line.Text, Stopwatch.GetTimestamp())
+        {
+            IsAdmin = line.IsAdmin,
+            IsServer = server,
+            Mentions = mentions,
+        };
         Add(entry);
-        if (line.Channel != ChatChannel.Local || line.Speaker.IsNone || arrival.Epoch != _speechEpoch) return;
+        if (line.Speaker.IsNone || arrival.Epoch != _speechEpoch) return;
 
         _speech.RemoveAll(item => item.Bubble.Speaker == line.Speaker);
-        _speech.Add((new SpeechBubble(line.Speaker, ChatInk.AdminPrefix(entry) + line.Text, Large: false), entry));
+        _speech.Add((new SpeechBubble(line.Speaker, line.Text, Large: false), entry));
     }
 
     /// <summary>
-    /// The mentions of <paramref name="connection"/>'s held seats in <paramref name="line"/>; one of this player's seat is its own unless the line is
-    /// this player's (not the <paramref name="server"/>'s line and sent by that name).
+    /// The mentions of <paramref name="connection"/>'s held seats in <paramref name="line"/>, one of this player's seat its own unless the line is this
+    /// player's (not the <paramref name="server"/>'s line and sent by that name), and the shared places in it, in order.
     /// </summary>
     static IReadOnlyList<ChatMention> MentionsOf(ChatLine line, bool server, ReplicaConnection connection)
     {
         string? ownName = ChatPings.OwnName(connection);
         string[] names = [.. ChatPings.HeldSeats(connection).Select(static s => s.Name)];
-        return ChatPings.FindAll(line.Text, names, ownName, ownLine: !server && line.Sender == ownName);
+        var mentions = ChatPings.FindAll(line.Text, names, ownName, ownLine: !server && line.Sender == ownName);
+        return [.. mentions.Concat(ChatLocation.FindAll(line.Text)).OrderBy(static m => m.Start)];
     }
 
     /// <summary>
@@ -288,17 +300,23 @@ sealed class ChatLog
     #region Speech fade
 
     /// <summary>
-    /// The seconds a Local speech bubble stays at full strength, then the seconds it fades over.
+    /// The seconds a chat line's speech bubble stays at full strength, then the seconds it fades over.
     /// </summary>
     const double HoldSeconds = 12, FadeSeconds = 3;
 
     /// <summary>
     /// How strongly <paramref name="entry"/>'s speech bubble shows: 1, then fading to 0.
     /// </summary>
-    public static float SpeechAlphaOf(ChatEntry entry)
+    public static float SpeechAlphaOf(ChatEntry entry) => FadeOf(entry, HoldSeconds, FadeSeconds);
+
+    /// <summary>
+    /// How strongly something of <paramref name="entry"/>'s shows: 1 for <paramref name="holdSeconds"/> after it arrived, then fading to 0 over
+    /// <paramref name="fadeSeconds"/>.
+    /// </summary>
+    public static float FadeOf(ChatEntry entry, double holdSeconds, double fadeSeconds)
     {
         double age = Stopwatch.GetElapsedTime(entry.At).TotalSeconds;
-        return (float)Math.Clamp(1 - (age - HoldSeconds) / FadeSeconds, 0, 1);
+        return (float)Math.Clamp(1 - (age - holdSeconds) / fadeSeconds, 0, 1);
     }
 
     #endregion

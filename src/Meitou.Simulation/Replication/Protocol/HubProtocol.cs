@@ -86,10 +86,17 @@ public enum ClientMessage : byte
     /// connection may send the debug commands (cheats).
     /// </summary>
     AdminAuth = 35,
+
+    /// <summary>
+    /// The admin logout (no fields): the hub takes the admin's flag from the connection (the host's keeps it) and answers with a
+    /// <see cref="ServerMessage.AdminGrant"/> of <see cref="AdminAnswer.LoggedOut"/>.
+    /// </summary>
+    AdminLogout = 36,
 }
 
 /// <summary>
-/// How a <see cref="ClientMessage.AdminAuth"/> ended (<see cref="ServerMessage.AdminGrant"/>). Keys are append-only.
+/// How a <see cref="ClientMessage.AdminAuth"/> or <see cref="ClientMessage.AdminLogout"/> ended (<see cref="ServerMessage.AdminGrant"/>). Keys are
+/// append-only.
 /// </summary>
 public enum AdminAnswer : byte
 {
@@ -112,6 +119,11 @@ public enum AdminAnswer : byte
     /// Too many wrong passwords came from the connection's address: its logins are refused for a while.
     /// </summary>
     LockedOut = 3,
+
+    /// <summary>
+    /// The connection logged out: it is no admin's any more.
+    /// </summary>
+    LoggedOut = 4,
 }
 
 /// <summary>
@@ -336,7 +348,7 @@ public enum ServerMessage : byte
     HostResult = 34,
 
     /// <summary>
-    /// The answer to a <see cref="ClientMessage.AdminAuth"/>: an <see cref="AdminAnswer"/>.
+    /// The answer to a <see cref="ClientMessage.AdminAuth"/> or <see cref="ClientMessage.AdminLogout"/>: an <see cref="AdminAnswer"/>.
     /// </summary>
     AdminGrant = 35,
 }
@@ -398,12 +410,14 @@ public enum ChatRefusal : byte
 public sealed record ChatLine(ChatChannel Channel, string Sender, string SenderTag, string Text)
 {
     /// <summary>
-    /// The character the hub used to determine Local range. Other channels carry no speaker.
+    /// The character the line is spoken by (<c>HubChat.Speaker</c>: the sender's first living selected character), over whom the recipients show it in a
+    /// speech bubble; on Local also the one the hub measures the range from. None when the sender has none selected (a Local line is then refused) and on
+    /// the server's own lines.
     /// </summary>
     public CharacterId Speaker { get; init; } = CharacterId.None;
 
     /// <summary>
-    /// Whether the sender's connection is an admin's (the host's is) when the hub delivered the line; the chat shows an [Admin] tag before the name.
+    /// Whether the sender's connection is an admin's (the host's is) when the hub delivered the line; the chat shows the name in blue.
     /// </summary>
     public bool IsAdmin { get; init; }
 }
@@ -462,8 +476,19 @@ public static class HubProtocol
     /// <see cref="Construction.EndLeaseCommand"/>, <see cref="Construction.HouseReclaimView.Occupant"/>,
     /// <see cref="Meitou.Simulation.Session.WorldRules.Landlords"/>).
     /// Version 37: custom names on owned town buildings (<see cref="Locks.BuildingDetail.CustomName"/>).
+    /// Version 38: the speaker in every chat delivery, Global and Faction ones too (<see cref="ChatLine.Speaker"/>).
+    /// Version 39: per-bed, per-chest and bed+chest combo inn rentals (<see cref="WorldSnapshot.InspectedInnRental"/>,
+    /// <see cref="Construction.SetInnRentCommand"/>, <see cref="Construction.LinkInnChestCommand"/>, <see cref="Construction.RentInnUnitCommand"/>,
+    /// <see cref="Construction.EndInnLeaseCommand"/>).
+    /// Version 40: the player shops of the towns and their signs (<see cref="WorldSnapshot.PlayerShops"/>, <see cref="WorldSnapshot.ShopSigns"/>,
+    /// <see cref="Trading.SetShopSign"/>).
+    /// Version 41: the faction that owns a player shop's town (<see cref="Trading.PlayerShopListing.TownOwner"/>).
+    /// Version 42: the floor of a shop sign's spot (<see cref="Trading.ShopSignSpot.Floor"/>).
+    /// Version 43: the building move limit in the world rules (<see cref="Meitou.Simulation.Session.WorldRules.LimitBuildingMoves"/>).
+    /// Version 44: a cooperative joiner's own creation squad (<see cref="Player.SeatView.CreationMembers"/>).
+    /// Version 45: per-character hidden equipment slots (<see cref="CharacterSnapshot.HiddenSlots"/>, <see cref="Items.SetSlotHidden"/>).
     /// </summary>
-    public const int Version = 37;
+    public const int Version = 45;
 
     /// <summary>
     /// The longest round trip a ping reports (a minute), in milliseconds.
@@ -689,7 +714,7 @@ public static class HubProtocol
     }
 
     /// <summary>
-    /// Writes the answer to an admin login.
+    /// Writes the answer to an admin login or logout.
     /// </summary>
     public static void WriteAdminGrant(WireWriter writer, AdminAnswer answer)
     {
@@ -733,7 +758,7 @@ public static class HubProtocol
         writer.WriteString(line.SenderTag);
         writer.WriteString(line.Text);
         writer.WriteByte(line.IsAdmin ? (byte)1 : (byte)0);
-        if (line.Channel == ChatChannel.Local) writer.WriteCharacterId(line.Speaker);
+        writer.WriteCharacterId(line.Speaker);
     }
 
     /// <summary>
@@ -745,7 +770,7 @@ public static class HubProtocol
         var line = new ChatLine(channel, reader.ReadString() ?? "", reader.ReadString() ?? "", reader.ReadString() ?? "");
         line = line with { IsAdmin = reader.ReadByte() != 0 };
 
-        return channel == ChatChannel.Local ? line with { Speaker = reader.ReadCharacterId() } : line;
+        return line with { Speaker = reader.ReadCharacterId() };
     }
 
     /// <summary>

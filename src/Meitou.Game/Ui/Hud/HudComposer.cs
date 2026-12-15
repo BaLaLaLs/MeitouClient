@@ -124,6 +124,10 @@ internal sealed class HudComposer : IDisposable
     /// The players window of the host and the admins, drawn natively.
     /// </summary>
     readonly Multiplayer.MeitouPlayersWindow _playersWindow = new();
+    /// <summary>
+    /// The shop sign picker's panel.
+    /// </summary>
+    readonly MeitouShopSignPicker _shopSignPicker = new();
 
     /// <summary>
     /// The text chat on a server, drawn natively in the dock pass.
@@ -601,9 +605,11 @@ internal sealed class HudComposer : IDisposable
         bool drewInventory = _inventoryWindows.Draw(_canvas, player, baseScale,
             Config?.HudDarkInventorySlots == true, Config?.HudItemQualityBorders == true);
         bool drewStats = _statsWindow.Draw(_canvas, player, width, height, baseScale);
-        bool drewOverview = _overviewWindow.Draw(_canvas, player, width, height, baseScale, _portraitAtlas, _portraitAtlasW, _portraitAtlasH);
+        bool drewOverview = _overviewWindow.Draw(_canvas, player, width, height, baseScale, _portraitAtlas, _portraitAtlasW, _portraitAtlasH,
+            ModHost, ctx);
         bool drewProspect = _prospectWindow.Draw(_canvas, player, width, height, baseScale);
         bool drewExchange = _exchangeWindow.Draw(_canvas, player, width, height, baseScale);
+        drewExchange |= _shopSignPicker.Draw(_canvas, player, width, height);
         bool drewMyGuiScreens = _myGuiScreens.DrawScreens(_canvas, player, modalPass: false, baseScale);
         bool drewMyGuiOverlays = _myGuiScreens.DrawOverlays(_canvas, player, controls, baseScale);
         bool drewBuild = _buildWindow.Draw(_canvas, player, Layout, width, height, baseScale, buildVis, BuildSlidePx, editBuildPreview);

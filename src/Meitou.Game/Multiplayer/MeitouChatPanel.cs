@@ -14,7 +14,8 @@ namespace Meitou.Game.Multiplayer;
 /// edge (its top when the dock is anchored to the screen's top, else its bottom), as tall as its lines and capped by the box, with little channel
 /// filter buttons along the top (<c>All</c> by default, plus each channel) and the newest lines that fit (they never fade); while typing it shows the
 /// whole scrollback over a well with the channel and the draft, the caret blinking, gliding to where the wheel and page keys move it, with a scrollbar
-/// when it overflows. Only the channel buttons take the mouse (the message area and scrollbar pass clicks through); the text is drawn as it is. A ping
+/// when it overflows. Only the channel buttons and the shared places' links (<see cref="ChatLocation"/>) take the mouse (the rest of the message
+/// area and the scrollbar pass clicks through); the text is drawn as it is. A ping
 /// (<see cref="ChatPings"/>) flashes the plate.
 /// </summary>
 internal sealed class MeitouChatPanel
@@ -124,15 +125,17 @@ internal sealed class MeitouChatPanel
         DrawPlate(canvas, panel, s, chat.Pings.Flash());
 
         var tabBar = new UiRect(panel.X + pad, panel.Y + pad, box.Width - pad * 2f, TabHeight * s);
-        if (DrawChannelTabs(canvas, chat.ViewChannel, tabBar, s, interactive: !fill, registerHitArea: !fill, ChannelTabIdBase, out var picked))
-            chat.SetViewChannel(picked);
+        bool clicked = DrawChannelTabs(canvas, chat.ViewChannel, tabBar, s, interactive: !fill, registerHitArea: !fill, ChannelTabIdBase, chat.Pings,
+            out var picked);
+        if (clicked) chat.SetViewChannel(picked);
 
         var view = new UiRect(panel.X, tabBar.Y + tabsH, panel.Width, MathF.Max(0f, height - tabsH - inputH - pad * 2f));
         float back = chat.Typing ? _scrollback.Back(canvas, chat, rows, entries.Count, rowH, view.Height) : 0f;
         if (rows.Count > 0)
         {
             renderer.PushClip(view);
-            ChatRows.Draw(canvas, CollectionsMarshal.AsSpan(rows), panel.X + pad, view.Y + view.Height - contentH + back, rowH, px, view);
+            var shownRows = CollectionsMarshal.AsSpan(rows);
+            ChatRows.Draw(canvas, shownRows, panel.X + pad, view.Y + view.Height - contentH + back, rowH, px, view, fill ? null : chat.ShowPlace);
             renderer.PopClip();
         }
 
@@ -146,10 +149,11 @@ internal sealed class MeitouChatPanel
 
     /// <summary>
     /// Draws the compact row of channel filter buttons (<c>All</c>, <c>Global</c>, <c>Local</c>, <c>Faction</c>) inside <paramref name="bar"/> and
-    /// returns true with the clicked view in <paramref name="clicked"/> when one is pressed.
+    /// returns true with the clicked view in <paramref name="clicked"/> when one is pressed; a tab with an unread ping in <paramref name="pings"/> (none
+    /// when null) is marked.
     /// </summary>
     internal static bool DrawChannelTabs(KitCanvas canvas, ChatChannel? active, UiRect bar, float s, bool interactive, bool registerHitArea,
-        uint idBase, out ChatChannel? clicked)
+        uint idBase, ChatPings? pings, out ChatChannel? clicked)
     {
         clicked = active;
         if (bar.Width <= 0f || bar.Height <= 0f) return false;
@@ -195,9 +199,20 @@ internal sealed class MeitouChatPanel
             }
 
             DrawChannelTab(canvas, r, ChatLog.ViewName(tab), tab, isSelected, hovered, tabPx, s, tokens);
+            if (pings?.Unread(tab) == true) DrawUnread(canvas, r, s);
         }
 
         return changed;
+    }
+
+    /// <summary>
+    /// The unread ping mark on the tab <paramref name="r"/>: a dot in the colour of a mention of this player in its top right corner.
+    /// </summary>
+    static void DrawUnread(KitCanvas canvas, UiRect r, float s)
+    {
+        float size = 6f * s, inset = 3f * s;
+        var dot = new UiRect(r.X + r.Width - inset - size, r.Y + inset, size, size);
+        canvas.Renderer.Rect(dot, ChatRows.Ink(ChatInk.Mention), size * 0.5f);
     }
 
     /// <summary>
@@ -293,7 +308,8 @@ internal sealed class MeitouChatPanel
 
         var renderer = canvas.Renderer;
         float pad = DropPad * s, rowH = DropRowHeight * s;
-        float widest = suggestions.Names.Max(n => renderer.MeasureText("@" + n, px));
+        float tagW = renderer.MeasureMonoText(OnlineTag(), px);
+        float widest = suggestions.Names.Max(n => renderer.MeasureText("@" + n, px)) + tagW;
         float width = MathF.Min(well.Width, MathF.Max(DropMinWidth * s, widest + pad * 4f));
         float height = suggestions.Names.Count * rowH + pad * 2f;
         float top = below ? well.Y + well.Height + Pad * s + 2f * s : well.Y - height - 2f * s;
@@ -308,7 +324,8 @@ internal sealed class MeitouChatPanel
     }
 
     /// <summary>
-    /// One name of the drop-down in <paramref name="r"/>: <c>@</c> and the name, on a filled and rimmed row when <paramref name="selected"/>.
+    /// One name of the drop-down in <paramref name="r"/>: <c>@</c> and the name, then <see cref="OnlineTag"/> in the monospace font (every name offered
+    /// is a held seat, <see cref="ChatPings.HeldSeats"/>), on a filled and rimmed row when <paramref name="selected"/>.
     /// </summary>
     static void DrawSuggestion(KitCanvas canvas, string name, bool selected, UiRect r, float px)
     {
@@ -317,10 +334,19 @@ internal sealed class MeitouChatPanel
         float inset = 4f * canvas.Scale;
         if (selected) renderer.Rect(r, Vector4.Lerp(tokens.Plate, tokens.Paper, 0.3f) with { W = 0.92f }, 3f * canvas.Scale, tokens.BrassLight);
 
+        string tag = OnlineTag();
+        float tagW = renderer.MeasureMonoText(tag, px);
         float y = r.Y + (r.Height - renderer.LineHeight(px)) * 0.5f;
-        string text = renderer.FitText("@" + name, r.Width - inset * 2f, px);
-        renderer.DrawText(text, r.X + inset, y, px, selected ? tokens.PaperLight : tokens.GreyedBright);
+        string text = renderer.FitText("@" + name, r.Width - inset * 2f - tagW, px);
+        float nameW = renderer.DrawText(text, r.X + inset, y, px, selected ? tokens.PaperLight : tokens.GreyedBright);
+
+        renderer.DrawMonoText(tag, r.X + inset + nameW, y, px, ChatRows.Ink(ChatInk.Time));
     }
+
+    /// <summary>
+    /// The mark after a drop-down name whose player is online, a space before it.
+    /// </summary>
+    static string OnlineTag() => " " + Loc.Tr("[online]");
 
     /// <summary>
     /// Whether the caret shows in this half of its blink (about a second a blink).

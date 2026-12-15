@@ -221,6 +221,7 @@ static class CharacterShaders
         flat out uint vInterior;
         out float vHidden;
         //MOTION_OUT
+        //SURFACE_OUT
         out vec4 vColour;
         out vec4 vMeshColour;   // the mesh's own vertex colour, as the file holds it (the code mods' character surface hooks read it)
         out vec4 vBlood;        // the blood mapping of character.hlsl (cylinder projection of the part in its own space), before the race scale
@@ -313,9 +314,11 @@ static class CharacterShaders
             uint hideSide = (aInstanceData.z >> 16) & 3u;
             if (!bodyVertex && ((hideSide == 1u && aPosition.x >= 0.0) || (hideSide == 2u && aPosition.x < 0.0))) gl_Position *= 0.0;
             //MOTION_BODY
+            //SURFACE_BODY
             //ROW_BODY
         }
-        """).Replace("//MOTION_IN", motion ? MotionIn : "").Replace("//MOTION_BUF", motion ? MotionBuf : "")
+        """).Replace("//MOTION_IN", motion || CharacterSurfaceHooks.Installed.Count > 0 ? MotionIn : "").Replace("//MOTION_BUF", motion ? MotionBuf : "")
+          .Replace("//SURFACE_OUT", CharacterSurfaceHooks.VertexOut()).Replace("//SURFACE_BODY", CharacterSurfaceHooks.VertexStep())
           .Replace("//MOTION_OUT", motion ? "out vec4 vNow;\nout vec4 vPrevious;" : "").Replace("//MOTION_BODY", motion ? MotionBody : "")
           .Replace("//ROW_OUT", row ? "flat out uint vRow;" : "").Replace("//ROW_BODY", row ? "vRow = uint(gl_InstanceIndex);" : "");
 
@@ -497,6 +500,55 @@ static class CharacterShaders
         }
 
         {{CharacterLookTints.Functions}}
+        #ifdef TEXTURE_FEEDBACK
+        layout(std430, set = 2, binding = 0) buffer TexFeedback { uint need[4096]; } texFeedback;
+        void recordCharTexSlot(uint idx, uint req)
+        {
+            if (idx < 4096u && texFeedback.need[idx] < req) atomicMax(texFeedback.need[idx], req);
+        }
+        void recordCharFeedback(CharMaterial m, vec2 dx, vec2 dy)
+        {
+            if (frame.texFeedbackSeed <= 0.5) return;
+            int fbSeed = int(frame.texFeedbackSeed) - 1;
+            if ((((int(gl_FragCoord.x) + (fbSeed & 15)) | (int(gl_FragCoord.y) + (fbSeed >> 4))) & 15) != 0) return;
+            float fbA = length(dx);
+            float fbB = length(dy);
+            float fbHi = max(fbA, fbB);
+            float fbLo = max(min(fbA, fbB), 1e-8);
+            float fbAniso = min(ceil(fbHi / fbLo), 8.0);
+            float fbUvLod = log2(max(fbHi / fbAniso, 1e-8));
+            if (m.shading == 2u) fbUvLod += m.hairColour.w;
+            uint fbReq = uint(clamp(ceil((1.0 - fbUvLod) * 15.0), 1.0, 255.0));
+            uint f = m.flags;
+            if ((f & 1u) != 0u) recordCharTexSlot(m.tex[0], fbReq);
+            if ((f & 2u) != 0u) recordCharTexSlot(m.tex[1], fbReq);
+            if ((f & 4u) != 0u) recordCharTexSlot(m.tex[2], fbReq);
+            if (m.shading == 1u)
+            {
+                recordCharTexSlot(m.tex[3], fbReq);
+                recordCharTexSlot(m.tex[4], fbReq);
+                recordCharTexSlot(m.tex[5], fbReq);
+                recordCharTexSlot(m.tex[6], fbReq);
+                recordCharTexSlot(m.tex[7], fbReq);
+                recordCharTexSlot(m.tex[8], fbReq);
+                recordCharTexSlot(m.tex[18], fbReq);
+                recordCharTexSlot(m.tex[19], fbReq);
+                for (uint vi = 0u; vi < 3u; vi++)
+                {
+                    if (((m.vestCount >> vi) & 1u) == 0u) continue;
+                    uint b = 9u + vi * 3u;
+                    recordCharTexSlot(m.tex[b], fbReq);
+                    recordCharTexSlot(m.tex[b + 1u], fbReq);
+                    recordCharTexSlot(m.tex[b + 2u], fbReq);
+                }
+            }
+            else if (m.shading == 0u)
+            {
+                recordCharTexSlot(m.tex[18], fbReq);
+                recordCharTexSlot(m.tex[19], fbReq);
+            }
+        }
+        #endif
 
         // The Meitou skin's sun term in place of the clamped N.L (docs/character-renderer.md "Skin"; SkinScattering): the pre-integrated table at the surface's
         // curvature, read per channel with its own normal, red nearest the smooth geometric one (light that travels farther under the skin sees less of the bumps).
@@ -532,6 +584,7 @@ static class CharacterShaders
             return surfaceOn ? d + skinThrough(l) : d;
         }
 
+        {{CharacterSurfaceHooks.FragmentIn()}}
         {{CharacterSurfaceHooks.Block()}}
         void main()
         {
@@ -539,6 +592,10 @@ static class CharacterShaders
             {{(lateDepth ? "gl_FragDepth = gl_FragCoord.z;" : "")}}
             vec3 geometric = normalize(vNormal);
             float curvature = vCurvature;
+            #ifdef TEXTURE_FEEDBACK
+            vec2 fbUvDx = DFDX(vUv, vUvDx);
+            vec2 fbUvDy = DFDY(vUv, vUvDy);
+            #endif
             if (vHidden > 0.0) DISCARD;
             if (pc.depthIndex != 0u) { fragColour = vec4(pc.flatColour, 1.0); return; }
             // The chars2 switch's parts: never on the game's own stage or an icon.
@@ -824,6 +881,9 @@ static class CharacterShaders
                 }
             }
             PROBE_END
+            #ifdef TEXTURE_FEEDBACK
+            recordCharFeedback(m, fbUvDx, fbUvDy);
+            #endif
             {{ShowMetalCode}}
             // A mod's tint (docs/modding.md "Glow"): the albedo blended towards its colour before it is lit, with the blade mask only over the blade.
             if (abs(vGlow.a) >= 100.0)

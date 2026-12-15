@@ -131,6 +131,21 @@ pause) the trim waits a second, so what is drawn is marked used again before any
 
 Mip streaming holds back 1.5 levels by default, with a 512-texel minimum top side. On budgets up to 8 GiB or with the guard active, the margin is
 one level and the minimum is 256 texels. Pressure permits up to 16 coarsenings in flight after 0.5 seconds and pauses refinements.
+**GPU mip feedback and the pre-warm cone**:
+- Coarsening drops top levels GPU-to-GPU (`IGpuCommandList.CopyTextureMips`, `WorldTextureCache.TryCoarsenGpu`), with a worker reload only
+  when a texture can't be copied on the GPU.
+- Feedback (`TextureFeedback`, on devices with fragment stores and atomics): the main view's object and foliage colour passes raise each
+  bindless slot's UV footprint demand with `atomicMax` (16 KiB, set 2 binding 0) on 1 pixel in 256, jittered so 16 frames cover a 4×4 grid;
+  it is read back without blocking (`FeedbackReadback`) and kept as a 2 to 4 s peak (`FeedbackPeak`). After those 16 frames it is recorded
+  at ~16 Hz (every 60 ms) and the other frames run the plain shaders. Solid feedback shaders keep early depth (`layout(early_fragment_tests)`).
+- With feedback `MipGovernor` refines when the effective level falls under 0.35 and coarsens at 1.65 or more. A texture off screen but inside
+  the pre-warm cone (`PrewarmCone`: 201° round the view's horizontal forward, plus 8 m all round; rescanned at once on a turn past 5°) drops
+  no more than `MipStreaming.SpinSafeDrop` (0.75-level margin, 128-texel floor), so a turn shows no coarse level; one behind it, in a closed
+  interior or on impostor-only foliage drops to 128 texels and is refined off screen before it comes into view. Under `VramGuard` pressure
+  every unseen texture drops at once.
+- **Observed** (RTX 4090, 2560×1440, The Hub, Sho-Battai, Squin): 1.00 to 1.22 GB less video memory (27 to 29 %; 2.26 GB with an 8K terrain
+  pack), no measurable GPU cost, pictures unchanged (mean difference ≤ 0.004/255). Metal has the same path, untested.
+
 Under `VramGuard` pressure a texture used in a draw may still load *lean*: top side at most 256
 (`WorldTextureCache.LeanSize`), while the use stays under 94.5% of the budget (`AllowsLean`). It is refined once the pressure ends. Before this, a
 6 GB laptop (3.5 GB budget, never back under 80%) drew characters with no texture at all (**Observed**, issue #135 log).
@@ -281,7 +296,7 @@ materials): green valid, red invalid, blue queued. Not drawn in shadow or landma
 ([usage node markers](game/buildings-production.md#usage-node-markers)).
 
 **Farm plants.** The host lays out each farm machine of the snapshot once (`FarmLayout.Plant`, seeded by the building id) and
-recomputes its plants' transforms (`FarmLayout.Transform`) when the farm's growth, death or harvest count changes
+recomputes its plants' transforms (`FarmLayout.Transform`) when the farm's growth or death moves a 1/256 step (`FarmCrops.ShownSteps`) or its harvest count changes
 ([farm plants](game/buildings-production.md#farm-plants)). `FarmPlants.Set` keeps one `Loose` instance per
 plant mesh (a `BuildingPart` of the farm building flagged `PlacedMesh.FarmPlant`, `Contained` in a player's building it was placed in)
 and draws the shown ones through `DrawReal`, shadows included; an unresolved plant's centre is its spot, where the loose scan measures it. Every plant takes the farm's one material (the first plant's first part's),

@@ -328,8 +328,12 @@ internal sealed class CommandDock
         string? tip = HudHotkeyTips.For(canvas, btnR, player, Loc.Tr(tipKey), action);
         if (votes.Tip is { } voteTip) tip = (tip is null ? "" : tip + "\n") + voteTip;
 
-        var (hov, pressed, click, _, _) = canvas.Input.Interact(KitMotion.Id(0x310u, i), btnR, tip, focusable: true);
-        if (hov) speedTag.Hover(i);
+        var (hov, pressed, click, _, _) = canvas.Input.Interact(KitMotion.Id(0x310u, i), btnR, i == 0 ? tip : null, focusable: true);
+        if (hov)
+        {
+            speedTag.Hover(i);
+            if (i > 0 && !string.IsNullOrEmpty(tip)) canvas.Input.SetTooltip(SpeedButtonTag.TooltipAnchor(canvas, btnR, s), tip);
+        }
 
         // MeitouAtlas.SpeedButtonStates: pushed while held, else highlighted under the pointer; the current speed's button in the selected
         // (lit) states, as the original's.
@@ -342,7 +346,7 @@ internal sealed class CommandDock
         else
         {
             string label = i == 0 ? fallback : SpeedText(player.ButtonSpeed(i));
-            canvas.ForgedButton(KitMotion.Id(0x315u, i), btnR, label, selected: active, fontSize: 10.5f, uppercase: false, tooltip: tip);
+            canvas.ForgedButton(KitMotion.Id(0x315u, i), btnR, label, selected: active, fontSize: 10.5f, uppercase: false, tooltip: i == 0 ? tip : null);
         }
 
         if (votes.Voters.Count > 0) DrawVoteCount(canvas, btnR, votes.Voters.Count, votes.Forced, s);
@@ -408,34 +412,37 @@ internal sealed class CommandDock
     static string SpeedText(double speed) => Loc.Tr("{1}x", speed.ToString("0.##", CultureInfo.InvariantCulture));
 
     /// <summary>
-    /// Draws the worn parchment <c>Cats &amp; Clock</c> card (<c>c.58,807</c> left, <c>DAY N</c> and <c>HH:MM</c> right).
+    /// Draws the worn parchment <c>Cats &amp; Clock</c> card (<c>c.58,807</c> above, <c>DAY N</c> and <c>HH:MM</c> below).
     /// </summary>
     static void DrawCatsClockCard(KitCanvas canvas, PlayerInterface player, UiRect r, float s)
     {
         canvas.PaperCard(r);
         float padX = 10f * s;
-        float clockPx = 13f * s;
+        float catsPx = 14f * s;
+        float clockPx = 11.5f * s;
+        float lineGap = 1f * s;
         float clockGap = 8f * s;
+
+        float catsH = canvas.Renderer.LineHeight(catsPx);
+        float clockH = canvas.Renderer.LineHeight(clockPx);
+        float topY = r.Y + MathF.Max(2f * s, (r.Height - catsH - lineGap - clockH) * 0.5f);
+        float clockY = topY + catsH + lineGap;
+        float innerW = MathF.Max(0f, r.Width - padX * 2f);
+
+        string cats = canvas.Renderer.FitText("c." + player.Viewer.Money.ToString("N0", CultureInfo.InvariantCulture),
+            innerW, catsPx);
+        canvas.Renderer.DrawText(cats, r.X + padX, topY, catsPx, canvas.Tokens.Secondary);
 
         string dayText = Loc.Tr("Day {1}", player.Session.Clock.Day);
         string timeText = player.Session.Clock.TimeText;
         float timeW = canvas.Renderer.MeasureText(timeText, clockPx);
-        float dayW = canvas.Renderer.MeasureText(dayText, clockPx, 0.4f * s, uppercase: true);
-
         float rightEdge = r.X + r.Width - padX;
         float timeX = rightEdge - timeW;
-        float dayX = timeX - clockGap - dayW;
-        float clockY = r.Y + (r.Height - canvas.Renderer.LineHeight(clockPx)) * 0.5f;
+        float dayMaxW = MathF.Max(0f, timeX - (r.X + padX) - clockGap);
+        string fittedDay = canvas.Renderer.FitText(dayText, dayMaxW, clockPx, 0.4f * s, uppercase: true);
 
-        canvas.Renderer.DrawText(dayText, dayX, clockY, clockPx, canvas.Tokens.Secondary, 0.4f * s, uppercase: true);
+        canvas.Renderer.DrawText(fittedDay, r.X + padX, clockY, clockPx, canvas.Tokens.Secondary, 0.4f * s, uppercase: true);
         canvas.Renderer.DrawText(timeText, timeX, clockY, clockPx, canvas.Tokens.Secondary);
-
-        float catsPx = 15f * s;
-        float catsMaxW = MathF.Max(0f, dayX - (r.X + padX) - clockGap);
-        string cats = canvas.Renderer.FitText("c." + player.Viewer.Money.ToString("N0", CultureInfo.InvariantCulture),
-            catsMaxW, catsPx);
-        float catsY = r.Y + (r.Height - canvas.Renderer.LineHeight(catsPx)) * 0.5f;
-        canvas.Renderer.DrawText(cats, r.X + padX, catsY, catsPx, canvas.Tokens.Secondary);
     }
 
     /// <summary>

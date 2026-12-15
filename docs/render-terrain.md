@@ -18,22 +18,49 @@ world coordinates. `terrain-layer-skip` can omit insignificant layer work; thres
 choices requiring boundary/material checks. `terrain-late-colour` separates depth from shading
 where occluders justify it. A depth prepass is extra geometry, not automatically a speedup.
 
-**Layer arrays** (`TerrainTextures`), two tiers per texture pair (a BC3 diffuse and a BC5 normal):
-- **Far arrays** hold every pair of the biomes within the material distance (`--material-distance`, default 30000; the "Terrain material distance" row, live: the draw and the streamer read it each frame) at a quarter of the layer size (512² at 2048, about 0.7 MB a pair),
-  at a fixed index per pair, at most 256 (the array layers every Vulkan device has; a pair past that stays in ground colour). The R8 height array
-  and the relief texture use the same index. A biome is drawn once all its pairs are in. The arrays have a slot for every pair of the world up to that
-  cap whatever the distance (`FarSlots`, code reading), so the distance sets what is loaded and shaded, not the video memory. The quality tiers set it
-  (15000 Low, 20000 Medium, 30000 High, 45000 Ultra and Extreme; [native-ui](native-ui.md) "Settings").
-- **Near arrays** start with up to 32 full-size slots and grow in steps of eight as unique pair demand increases. The device budget caps them at
-  32 (up to 6 GiB), 48 (up to 8 GiB), or 96. Surplus slots shrink with demand, and pressure caps them at 16. A resize reloads near pairs
-  from the far fallback, prioritizing the eye, then kept points. Unused slots are replaced least recently needed first. The near range is the
-  tile size × pixels per radian ÷ layer size × 11.3, widened by an upscaler's negative bias.
-- Per sample the shader works out the near arrays' level (16x anisotropic: the long axis over up to 16 taps, never under the short axis; matching `terrainfp4.hlsl`'s `MaxAnisotropy = 16`, capped by the texture filtering setting). Below
-  `FarShift` (2) less the sampler bias it reads the near slot; otherwise, or without a slot, it reads the far array. From that level down the
-  tiers hold the same texels: a DDS layer's levels are the file's own in both (the far normal is the near normal's chain from level
-  `FarShift` down, `TerrainTextures.LoadFarNormal`; a resized layer is filtered separately at each size, so a faint seam is possible there).
-  The level is counted in rendered pixels, so the tier's edge is nearer the camera the lower the render scale, and further with an
-  upscaler's bias.
+**Layer arrays** (`TerrainTextures`): a far fallback and up to three near tiers, each a BC3 diffuse and a BC5 normal array (Vulkan and Metal;
+Metal untested).
+- **Layer size and tiers** (`TerrainTextures.DetectLayerSize`, `WorldGpuBuilder.TerrainLayerSize`): 2048² (the base game's size) unless the
+  biome layers' DDS/PNG headers show square power-of-two layers up to 8192²; the video memory budget caps it (2048² under 5 GiB, 4096² under
+  10 GiB, else 8192²), then the Landscape texture quality drop applies to the base and the largest size. `BuildNearTiers` makes up to three
+  doubling near tiers ending at the largest size, all above the far size: 1024² and 2048² for the base game, up to 4096² for 4K packs, 2048²
+  to 8192² for 8K packs. A pair's highest tier (`MaxTier`) is that of the larger of its two maps; it starts in a lower tier at mid-distance
+  and moves up as the camera nears, the old slot drawn until the new one is in, then freed. Unwanted higher-tier slots are evicted, and a
+  higher tier with no demand for 30 s is released. A pair whose maps differ in size keeps the smaller map's stored levels and upscales
+  (bilinear) only the levels above them (`UpscaleStored`, `UpscaleStoredBc5`, `StoredNormalLevels`). **Observed** (1920×1080, Maximum quality,
+  over 16 GiB, feedback settled; Sho-Battai, Squin, The Hub, Howler Maze): 173 MB with the base game's layers, 258 to 301 MB with a 4K pack,
+  685 to 770 MB with an 8K pack; town shots identical but for 1/255 here and there.
+- **Far arrays** hold every loaded pair of the biomes within the material distance (`--material-distance`, default 30000; the "Terrain
+  material distance" row, live: the draw and the streamer read it each frame) at `min(baseLayerSize >> 2, 512)` (512² at Maximum quality,
+  about 0.7 MB a pair), at an index given to the pair as it loads, at most 256 (the array layers every Vulkan device has; a pair past that
+  stays in ground colour). The R8 height array and the relief texture use the same index. A biome is drawn once all its pairs are in. The
+  diffuse, normal and height arrays start at 32 layers (`InitialFarSlots`) and grow GPU-to-GPU in steps of 16 (`FarGrowStep`); the height
+  array is made only while ground relief (parallax or displacement) is on. **Observed** (RTX 4090, 2560×1440): 65 MB at The Hub, 49 MB at
+  Sho-Battai and Squin, 43 MB at The Hub with ground relief off. The quality tiers set the material distance (15000 Low, 20000 Medium, 30000
+  High, 45000 Ultra and Extreme; [native-ui](native-ui.md) "Settings").
+- **Near arrays**: tier 0 is made at once (16 slots: 45 MB at 1024², 179 MB at 2048²), higher tiers on first demand, and a higher tier with no
+  demand for 30 s goes back to 0 slots. They grow by 8 slots (1024² and less), 4 (2048²) or 2 (4096², 8192²); the caps by budget are 32/48/64
+  (1024² and less; 16 under pressure), 16/24/32 for a higher 2048² tier or 24/32/64 for tier 0 (8/12 under pressure), 6/8/12/16 (4096²; 4)
+  and 4/4/6 (8192², up to 12, up to 16, over 16 GiB; 2). Biome parameter texels 13 and 14 hold `tier * 256 + slot` (-1: none). Compressed
+  levels over 4 MB (4K and 8K level 0) upload in bands of 4-texel block rows, about 4 MB each. A resize (`ResizeNear`, `PreserveNearSlots`)
+  copies the still-wanted and most recently used slots GPU-to-GPU, every level (`IGpuCommandList.CopyTextureLayer`), so nothing falls back to
+  512² or is decoded again. Free slots are reused: first those a promotion left, then those of the least recently needed pairs that do not
+  want the tier.
+- **GPU visibility feedback** (`TerrainFeedback`, on devices with fragment stores and atomics, `IGpuContext.HasFragmentStoresAndAtomics`):
+  the main view's terrain resolve pass (`TERRAIN_FEEDBACK`) raises each sampled layer's far-array level, as `floor((8 - lod) * 16)`, with
+  `atomicMax` into `uint need[256]` (set 2, binding 1) on 1 pixel in 256, jittered (`uCliffExtra.w`) so 16 frames cover a 4×4 grid, skipping
+  the atomic when the slot already holds as much. It is read back without blocking (`FeedbackReadback`) and kept as a 1 to 2 s peak
+  (`FeedbackPeak`). Once 16 frames are in, the higher tiers promote only on that demand (`lod + LodBias < -log2(prevTierSize / farSize) +
+  0.45`, with one trim of unused lazy slots then), while tier 0 stays all round the camera (`tile × pixelsPerRadian × 2^(-LodBias) / farSize
+  × 2.2`) so a fast turn never shows 512². Before that, or without the feature, the higher tiers go by each layer's tile distance in the view
+  (`EyeForward`) plus 350 units behind the camera.
+- **Layer sampling** (`sampleLayerPair` in `TerrainShaders`, `groundSampleLayerPair` in `Shaders`): a layer's coordinates are worked out only
+  when its weight is not zero, zero-weight cliff projections are skipped, the near flag, tier and slice are decoded once for both maps, and
+  each map is one bindless `textureGrad(textures2DArray[nonuniformEXT(arr)], ...)`. **Observed** (RTX 4090, 2560×1440, 8K pack): terrain
+  2.11 ms at The Hub, 2.15 ms at Sho-Battai, 1.89 ms at Squin. The far level is worked out per sample with 16x anisotropic gradients against
+  `textureSize(uDiffuseFar, 0).x` (as `terrainfp4.hlsl`'s `MaxAnisotropy = 16`, capped by the texture filtering setting), so the near/far
+  crossover (`uFarLod`, `-LodBias`) is the same for every tier and all tiers share the file's stored levels from the far size down
+  (`TerrainTextures.LoadFarNormal`).
 - **Stored normal mips** (`TerrainTextures.StoredNormalLevels`): the game samples a terrain normal map's own mips, and those of some maps are
   far flatter than 2 x 2 means of level 0. **Verified** (every `_NML` of `newland/land/textures` at 2048², levels 1 to 4 decoded, RMS of the
   unit normal's x and y against means of level 0): median ratio 0.94, 0.90, 0.87, 0.81 over 160 maps, under 0.5 at level 2 for 16 % of them;
@@ -41,7 +68,7 @@ where occluders justify it. A depth prepass is extra geometry, not automatically
   both tiers take the file's levels, each made unit length; a file without the full chain (or not a DDS) gets means of its level 0. Near and
   far then hold the same texels, so the tier's edge does not show (it did when only the far tier read the stored levels: patches with and
   without ripples across the dunes).
-- **Normal layers** (`TerrainTextures.LoadNearNormal`): decoded at load, every texel kept as in the game's BC1 file (its 4 x 4 blocks
+- **Normal layers** (`TerrainTextures.LoadNearNormal`): native square power-of-two BC5 DDS files at least `size²` with a full mip chain are read directly (`ReadStoredBc5`, skipping unread top mips on disk and bypassing the disk cache; decoding BC5 for heights/frame reconstructs unit Z in blue). Other files are decoded at load, every texel kept as in the game's BC1 file (its 4 x 4 blocks
   light as flat facets when magnified, as in the game), made unit vectors (`Normalise`: the game lights with `normalize(rgb * 2 - 1)`,
   **Verified** in `terrainfp4.hlsl`, `gbuffer.hlsl` and `deferred.hlsl`, and 132 of the 165 normal maps of `newland/land/textures` store a
   blue of 1 over any x and y, mean lengths up to 1.34, **Verified** by decoding them at 512²: x and y kept as stored with z rebuilt gave a
@@ -254,7 +281,9 @@ Meitou (`TerrainRenderer.Resolve`, `IWorldPostChain.TerrainResolveTargets`: `Pos
   steeply enough to meet ground that near (the eye's height over the highest ground within reach, over the distance). No such rectangle: the near triangle is not drawn.
   A rectangle over 60 % of the picture: the one full program as before (the far pass would mostly find pixels to leave: +0.06 to 0.08 ms in close views).
   Which parts a frame draws follows the camera, so the first resolve makes the programs and pipelines of every part the colour set can use (#1857: each
-  made in a turn held that frame about 3 s with a cold driver cache; [bench](bench.md) "Play benchmark").
+  made in a turn held that frame about 3 s with a cold driver cache; [bench](bench.md) "Play benchmark"). Their SPIR-V is compiled ahead in parallel
+  (`TerrainPrograms.PrecompileResolve`) once per colour set and switches: building every resolve source again each frame cost 7 ms of render thread and
+  66 MB of allocation a frame (RTX 4090), 15 ms and frames at 27 ms instead of 13.5 (RTX 3060 Laptop, `shark-flyby` High) (**Observed**, v0.30.1, 2 runs each).
   **Why**: the march's registers are the whole program's ("Registers"), so every pixel paid for it, reached or not. **Observed** (RTX 4090, 2560x1440, paused):
   a town seen from 170 m 2.18 -> 1.58 ms of terrain (night 2.35 -> 1.79), a dune field from 180 m 1.43 -> 0.92, from 250 m 1.41 -> 0.87 (the cost with the
   parallax off); from 130 m 1.46 -> 1.40; nearer, and a town at night, unchanged. **Verified** (2026-11-16, the sand scene and a second scene, 10 paused
@@ -288,10 +317,13 @@ Meitou, not in the game (`MaterialCache`, A/B `terrain-material-cache`, B: the l
 world-space pages and the relief march of a patch pixel runs over them: one read a step instead of up to five layers' heights a step. The layers
 are then shaded at the point the march gives, as after their own march, so colour, normals and gloss are the layers' own.
 - **Pages**: 7 levels, level k's texel 0.0078125 x 2^k units; a level is cut into pages of 224² texels with a border of 16 (the neighbours'
-  texels: a filtered read and a short march stay in the page). A pool of 2048 pages (1024 on budgets up to 12 GiB, 512 up to 6 GiB), a layer of
-  three 2D arrays each: the whole height (R8, over `BakeSpan` = parallax depth x max depth x cliff scale), the fine relief (R16, over half that
-  span) and the relief's shadow on the sun (R8); 512 MiB at 2048. A table per level (64² pages round the eye, toroidal, RGBA8: the slot + 1)
-  gives a page's layer. Pressure (VramGuard) releases the pool and the layers march.
+  texels: a filtered read and a short march stay in the page). The pool allocates lazily on first parallax demand and resizes dynamically in
+  128-page (32 MiB) steps up to a cap of 2048 pages (1024 on budgets up to 12 GiB, 512 up to 6 GiB; 0 MiB when parallax is off or unused),
+  storing three 2D arrays (whole height R8 over `BakeSpan` = parallax depth x max depth x cliff scale, fine relief R16 over half that span, and
+  sun self-shadow R8) plus two deviation maps. Pool resizes copy live pages GPU-to-GPU (`IGpuCommandList.CopyTextureLayer`) so baked pages
+  survive growth or shrinking (shrinking waits 30 s of sustained lower demand) without re-baking. A table per level (64² pages round the eye,
+  toroidal, RGBA8: the slot + 1) gives a page's layer. Pressure (VramGuard) releases the pool and the layers march. **Observed** (RTX 4090,
+  2560×1440, The Hub, Sho-Battai, Squin): 97 to 129 MiB, 0 with parallax off.
 - **Which pages**: each frame the pages inside the view whose pixels read their level (the level of the distance band they lie in, with the
   upscaler's texture bias less half a level), nearest the focus first; 8 new pages a frame, 4 baked again; a page no frame of the last 90 wanted
   gives its slot. Whole levels round the eye (the cache before) held the fine ones over a few metres only: at 1440p native no pixel read them.

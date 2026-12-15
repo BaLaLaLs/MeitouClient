@@ -321,6 +321,28 @@ sealed class TooltipRuntime(PlayerInterface player)
     }
 
     /// <summary>
+    /// A tooltip key in the active language: tries an exact lookup first (for catalog entries that include their leading <c>-</c>, such as
+    /// <c>-Max HP</c>), otherwise keeps any leading <c>-</c> indent mark and translates the rest through <see cref="TipTr"/>.
+    /// </summary>
+    static string TipKeyTr(string key)
+    {
+        if (!key.StartsWith('-')) return TipTr(key);
+
+        string whole = Loc.Tr(key);
+        return whole != key ? whole : "-" + TipTr(key[1..]);
+    }
+
+    /// <summary>
+    /// The one way to translate a <see cref="TooltipLine"/> for display (used by both tooltips and panels that show <see cref="ItemLines"/> such as
+    /// the Crafting tab); never translate <see cref="TooltipLine.Key"/> or <see cref="TooltipLine.Value"/> inline.
+    /// </summary>
+    internal static TooltipLine Translate(TooltipLine line) => !Loc.Translating ? line : line with
+    {
+        Key = TipKeyTr(line.Key),
+        Value = TipTr(line.Value),
+    };
+
+    /// <summary>
     /// Lays the tooltip out with the painter's measuring and adds its panel and text to <paramref name="controls"/>.
     /// </summary>
     internal void PlaceTooltip(List<UiControl> controls, IReadOnlyList<TooltipLine> lines, TooltipKind kind, UiRect? given,
@@ -341,7 +363,7 @@ sealed class TooltipRuntime(PlayerInterface player)
         // The tooltip texts the code sets are messages of the game's catalog: shown in the active language (a row's "-" mark of an indented key
         // stays).
         if (Loc.Translating)
-            lines = [.. lines.Select(l => l with { Key = l.Key.StartsWith('-') ? "-" + TipTr(l.Key[1..]) : TipTr(l.Key), Value = TipTr(l.Value) })];
+            lines = [.. lines.Select(Translate)];
 
         bool meitou = kind != TooltipKind.Static && player.UiMode == UiMode.Meitou && TooltipPlateReady();
         var layout = UiTooltips.Arrange(lines, kind, player.Width, player.Height, point ?? player.Mouse, anchor, Measure, player.InterfaceScale,
@@ -963,6 +985,16 @@ sealed class TooltipRuntime(PlayerInterface player)
         public string Crafter { get; init; } = "";
 
         /// <summary>
+        /// The clan of the smith as stamped in a multiplayer game (<see cref="InventoryItemView.CrafterClan"/>; "" not stamped: the viewer's faction).
+        /// </summary>
+        public string CrafterClan { get; init; } = "";
+
+        /// <summary>
+        /// That clan's players as stamped (<see cref="InventoryItemView.CrafterPlayers"/>; "" not stamped): a line under the crafted-by heading.
+        /// </summary>
+        public string CrafterPlayers { get; init; } = "";
+
+        /// <summary>
         /// The item's <c>unique</c> flag: the [Unique] marker row.
         /// </summary>
         public bool Unique { get; init; }
@@ -1026,6 +1058,8 @@ sealed class TooltipRuntime(PlayerInterface player)
             {
                 Goods = trade is not null,
                 Crafter = v.Crafter,
+                CrafterClan = v.CrafterClan,
+                CrafterPlayers = v.CrafterPlayers,
                 Unique = v.Unique,
                 BagItems = v.BagItems,
                 StealChance = v.StealChance,
@@ -1518,9 +1552,10 @@ sealed class TooltipRuntime(PlayerInterface player)
 
         if (t.Crafter.Length > 0)
         {
-            string faction = player.PlayerFactionName?.Invoke() ?? "", crafter = player.ShownName("character", "", t.Crafter, 0, ShownPlace.Tooltip);
+            var (crafter, faction) = CraftedBy(t);
             lines.Add(new(" "));
             lines.Add(new(Loc.Tr("[Crafted by {1}]", crafter), "", TooltipTone.Title));
+            if (CrafterPlayersLine(t) is { } players) lines.Add(players);
             lines.Add(new(t.Level >= 70 ? Loc.Tr("High quality armour crafted by the renowned smith {1} of {2}.", crafter, faction)
                 : Loc.Tr("Crafted by the smith {1} of {2}.", crafter, faction), "", TooltipTone.Title, Paragraph: true));
         }
@@ -1775,8 +1810,9 @@ sealed class TooltipRuntime(PlayerInterface player)
 
         if (t.Crafter.Length > 0)
         {
-            string faction = player.PlayerFactionName?.Invoke() ?? "", crafter = player.ShownName("character", "", t.Crafter, 0, ShownPlace.Tooltip);
+            var (crafter, faction) = CraftedBy(t);
             yield return new("[" + Loc.Tr("Crafted by {1}", crafter) + "]", "", TooltipTone.Main);
+            if (CrafterPlayersLine(t) is { } players) yield return players;
             yield return new(t.Level >= 45 ? Loc.Tr("A masterful weapon crafted by the renowned smith {1} of {2}.", crafter, faction)
                 : Loc.Tr("Crafted by the smith {1} of {2}.", crafter, faction), "", TooltipTone.Ink, Paragraph: true);
         }
@@ -1786,6 +1822,30 @@ sealed class TooltipRuntime(PlayerInterface player)
             if (company.GetShownString("company description") is { Length: > 0 } about)
                 yield return new(about, "", TooltipTone.Ink, Paragraph: true);
         }
+    }
+
+    /// <summary>
+    /// The smith's name as shown and the faction the crafted-by sentence names: the clan stamped in a multiplayer game, else the viewer's
+    /// (the original's single player crafted everything signed).
+    /// </summary>
+    (string Crafter, string Faction) CraftedBy(ItemTip t)
+    {
+        string crafter = player.ShownName("character", "", t.Crafter, 0, ShownPlace.Tooltip);
+        string faction = t.CrafterClan.Length > 0 ? player.ShownFactionName(t.CrafterClan) : player.PlayerFactionName?.Invoke() ?? "";
+
+        return (crafter, faction);
+    }
+
+    /// <summary>
+    /// Meitou's line under the crafted-by heading naming the players of the smith's clan when the item was made; null for an item crafted outside
+    /// a multiplayer game.
+    /// </summary>
+    static TooltipLine? CrafterPlayersLine(ItemTip t)
+    {
+        if (t.CrafterPlayers.Length == 0) return null;
+
+        bool several = t.CrafterPlayers.Contains(", ", StringComparison.Ordinal);
+        return new(several ? Loc.Tr("Players: {1}", t.CrafterPlayers) : Loc.Tr("Player: {1}", t.CrafterPlayers), "", TooltipTone.Main);
     }
 
     #endregion

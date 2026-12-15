@@ -686,8 +686,8 @@ public sealed partial class World : IDisposable
     /// </summary>
     public bool ShopRestockClearFix { get; set; } = true;
     /// <summary>
-    /// Multiplayer's Learn in place (the server's <c>--learn-in-place</c>, Meitou, off by default; docs/game/loot-recovery.md "Learn in place"): a blueprint is read where it
-    /// lies, for the reader's faction, and never moves (<see cref="Trading.BlueprintReading"/>); off, blueprints are taken and read as in the game.
+    /// Multiplayer's Learn in place (the server's <c>--learn-in-place</c>, Meitou, off by default; docs/game/loot-recovery.md "Learn in place"): a blueprint or map item is read
+    /// where it lies, for the reader's faction, and never moves (<see cref="Trading.BlueprintReading"/>); off, they are taken and read as in the game.
     /// </summary>
     public bool LearnInPlace => Settings.Server?.LearnInPlace == true;
     /// <summary>
@@ -700,6 +700,12 @@ public sealed partial class World : IDisposable
     /// game day after the first trade opened with it since its last fill (<see cref="Trading.TradeSystem"/>); off, from each fill, as in the game.
     /// </summary>
     public bool DailyRestock => Settings.Server?.DailyRestock == true;
+
+    /// <summary>
+    /// The server's per-player vendor cats (<c>--per-player-vendor-cats</c>, Meitou, off by default; docs/simulation.md "Per-player vendor cats"): each player
+    /// faction trades with its own share of an NPC trader's purse (<see cref="Trading.Shop.PurseFor"/>); off, all share one purse, as in the game.
+    /// </summary>
+    public bool PerPlayerVendorCats => Settings.Server?.PerPlayerVendorCats == true;
     /// <summary>
     /// The server's boss respawn (<c>--boss-respawn</c>, Meitou, off by default; docs/simulation.md "Boss respawn"): a unique character dead or
     /// imprisoned for this many game hours is made again (<see cref="Population.BossRespawn"/>); 0: never, as in the game.
@@ -804,6 +810,12 @@ public sealed partial class World : IDisposable
     /// </summary>
     public bool CarryUnstoredOutput { get; set; } = true;
     /// <summary>
+    /// The build menu offers the copper drills Meitou adds once the Ore Drill research is done, and they can be placed (Advanced settings, Meitou,
+    /// on by default; <see cref="Construction.ResearchState.Offered"/>); off, they are not offered, as in the game. Drills already built keep
+    /// working, and drills a data mod defines are offered either way (docs/game/buildings-production.md "Copper drills").
+    /// </summary>
+    public bool CopperDrills { get; set; } = true;
+    /// <summary>
     /// The player: seat 0 of <see cref="Players"/> and its faction (money, selection).
     /// </summary>
     public PlayerState Player { get; } = new();
@@ -812,6 +824,11 @@ public sealed partial class World : IDisposable
     /// Every human player's seat and faction (docs/simulation.md "Players"); seat 0 is <see cref="Player"/>.
     /// </summary>
     public PlayerRoster Players { get; }
+
+    /// <summary>
+    /// Whether the world is a multiplayer session: a dedicated server's, or one with more than one seat.
+    /// </summary>
+    internal bool IsMultiplayer => Settings.Server is not null || Players.Seats.Count > 1;
 
     /// <summary>
     /// The characters <paramref name="command"/> orders: the ones it names (<paramref name="named"/>), else the selection of the seat that gave it
@@ -1062,6 +1079,11 @@ public sealed partial class World : IDisposable
     /// The player shops published to every viewer (<see cref="Trading.PlayerShopListings"/>).
     /// </summary>
     internal Trading.PlayerShopListings ShopListings { get; } = new();
+
+    /// <summary>
+    /// The shop buildings' sign spots and signs published to every viewer (<see cref="Trading.ShopSigns"/>).
+    /// </summary>
+    internal Trading.ShopSigns ShopSignList { get; } = new();
 
     /// <summary>
     /// The spaces the mods' carriers make (Meitou's, docs/modding.md "Carriers"): their floors and the lanes they sweep.
@@ -2237,6 +2259,9 @@ public sealed partial class World : IDisposable
 
         // only while a house is rented out
         ("house leases", static (World w, ref StateHasher h) => w.Players.Leases.Hash(ref h)),
+
+        // only while an inn rental rate, link or lease exists
+        ("inn rentals", static (World w, ref StateHasher h) => w.Players.InnRentals.Hash(ref h)),
 
         ("systems", static (World w, ref StateHasher h) => w.HashSystems(ref h)),
         ("hook faults", static (World w, ref StateHasher h) => w.HashHookFaults(ref h)),

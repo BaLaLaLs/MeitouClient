@@ -285,6 +285,14 @@ public sealed class PlayerRoster
     internal bool SideOwns(CharacterCold c, int owner) => OfCharacter(c) is { } side ? side.Index == owner : IsPlayed(owner);
 
     /// <summary>
+    /// Whether <paramref name="c"/> may use the production building or storage <paramref name="site"/> (work it, haul to and from it, move items in
+    /// and out): when leased as an inn rental, only the tenant faction; else one its side owns (<see cref="SideOwns"/>), or one marked for public
+    /// use (<see cref="Construction.BuildSite.PublicUse"/>), whatever the character's faction.
+    /// </summary>
+    internal bool MayUse(CharacterCold c, Construction.BuildSite site) =>
+        InnRentals.TenantOfSite(site.Id) is >= 0 and var tenant ? OfCharacter(c)?.Index == tenant : site.PublicUse || SideOwns(c, site.Owner);
+
+    /// <summary>
     /// The faction index of the seat that gave <paramref name="command"/>, or <see cref="int.MinValue"/> (matching no owner) for a seat not at the
     /// world.
     /// </summary>
@@ -496,6 +504,11 @@ public sealed class PlayerRoster
     /// The houses rented out between human factions (docs/simulation.md "Renting"); saved with the house market.
     /// </summary>
     public Construction.HouseLeases Leases { get; } = new();
+
+    /// <summary>
+    /// Per-bed, per-chest and bed+chest combo rentals between human factions (docs/simulation.md "Inn rentals"); saved with the house market.
+    /// </summary>
+    public Construction.InnRentals InnRentals { get; } = new();
 
     /// <summary>
     /// Whether <paramref name="building"/>, a house or a building of an outpost, may not change hands now: a reclaim's notice holds it

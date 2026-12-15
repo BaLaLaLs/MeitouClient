@@ -364,12 +364,34 @@ public sealed class PlayerSystem(PopulationData? data = null) : ITickSystem, ITa
                 Scripting.ScriptCommandRules.Apply(world, data, script);
                 break;
             case Editing.FinishCreation:
-                if (seat.Id == 0 || (!seat.Starter.IsNone && faction.InCreation))
+                if (seat.Id == 0 || (seat.OwnsFactionCreation && !seat.Starter.IsNone && faction.InCreation))
                 {
-                    if (faction.InCreation) Editing.CharacterEditing.EndCreation(world, _assembly);
+                    if (faction.InCreation)
+                    {
+                        if (faction.InitialCreationMembers is { Length: > 0 } initial)
+                            Editing.CharacterEditing.EndCreation(world, _assembly, initial);
+                        else
+                            Editing.CharacterEditing.EndCreation(world, _assembly);
+                    }
+
                     faction.InCreation = false;
+                    faction.InitialCreationMembers = null;
                     foreach (var s in world.Players.Seats)
-                        if (s.Faction == faction) s.Starter = CharacterId.None;
+                    {
+                        if (s.Faction == faction && s.OwnsFactionCreation)
+                        {
+                            s.OwnsFactionCreation = false;
+                            s.Starter = CharacterId.None;
+                            s.CreationMembers = null;
+                        }
+                    }
+                }
+                else if (seat.CreationMembers is { Length: > 0 } members)
+                {
+                    Editing.CharacterEditing.EndCreation(world, _assembly, members);
+                    seat.Starter = CharacterId.None;
+                    seat.CreationMembers = null;
+                    if (faction.InCreation) Population.SessionCommands.EnsureCoopCreator(world);
                 }
                 break;
             case Editing.InPlayEditorOpened opened:
@@ -385,6 +407,16 @@ public sealed class PlayerSystem(PopulationData? data = null) : ITickSystem, ITa
                         arrange.Bag))
                 {
                     world.Post(seat.Faction, "Cannot arrange inventory: the items do not fit.");
+                }
+                break;
+            case Items.SetSlotHidden toggle:
+                if (table.TryResolveNext(toggle.Character, out int targetSlot)
+                    && table.Cold(targetSlot) is { IsPlayer: true } target
+                    && seat.Faction.Includes(target)
+                    && Items.InventoryCommands.IsHideableSlot(toggle.Section))
+                {
+                    if (target.SetSlotHidden(toggle.Section, toggle.Hidden))
+                        _assembly?.RefreshLook(target);
                 }
                 break;
         }
@@ -559,8 +591,9 @@ public sealed class PlayerSystem(PopulationData? data = null) : ITickSystem, ITa
     }
 
     /// <summary>
-    /// A map item of a player character's inventory: its towns become discovered and recently discovered for the character's faction, and it is used
-    /// up; with nothing new it stays.
+    /// A map item of a player character's inventory: its towns become discovered and recently discovered for the character's faction
+    /// (<see cref="Items.MapItems.Read"/>), and it is used up but under Learn in place (<see cref="World.LearnInPlace"/>), where it stays for the
+    /// next reader; with nothing new it stays.
     /// </summary>
     void ReadMap(World world, Items.ReadMapItem read)
     {
@@ -571,19 +604,11 @@ public sealed class PlayerSystem(PopulationData? data = null) : ITickSystem, ITa
             return;
         var t = read.Item;
         var item = inventory.All().ElementAtOrDefault(t.Index);
-        if (item is null || item.Record != t.Record || item.Section != t.Section || item.X != t.X || item.Y != t.Y
-                || item.Type != Meitou.Data.Fcs.FcsRecordType.MapItem
-            || data.Db.Find(item.Record) is not { } record) return;
-        var sites = Items.MapItems.Reveals(data, record, faction.Towns, world.Seed);
-        if (sites.Count == 0)
-        {
-            world.Post(faction, "You already know all these locations, no new information can be learned.");
-            return;
-        }
-        foreach (int site in sites) faction.Know(site, TownKnowledge.Discovered | TownKnowledge.Recent);
-        inventory.RemoveOne(item);
+        if (item is null || item.Record != t.Record || item.Section != t.Section || item.X != t.X || item.Y != t.Y) return;
+        if (!Items.MapItems.Read(world, data, faction, item)) return;
+
+        if (!world.LearnInPlace) inventory.RemoveOne(item);
         ItemUseObservers.Report(world, ItemUseKind.Map, item.Record, table.IdOf(owner), null, 1, true);
-        world.Post(faction, $"{sites.Count} location(s) added to the map.");
     }
 
     #endregion

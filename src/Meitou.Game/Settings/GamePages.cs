@@ -1362,6 +1362,11 @@ sealed class GamePages(SettingsMenu menu)
             + "Meitou: it carries the output and keeps working until its inventory is full.",
             Toggle: new("Workers carry what no storage takes", () => menu.Config.CarryUnstoredOutput,
                 v => menu.SetWorldSwitch(WorldSwitch.CarryUnstoredOutput, v), Remaster: true)));
+        result.Add(new("Copper drills",
+            "Copper Ore Drills I, II and III, built on copper rocks as the Ore Drills are on iron, unlock with the same research and mine copper "
+            + "without a pickaxe. In the game copper is only mined by hand. Off, they are no longer offered; drills already built keep working.",
+            Toggle: new("Copper drills", () => menu.Config.CopperDrills,
+                v => menu.SetWorldSwitch(WorldSwitch.CopperDrills, v), Remaster: true, OnOff: true)));
         result.Add(new("Clothes keep blood stains",
             "With Blood on weapons and gear on, blood soaks into worn clothes and armour slowly, stays when the wound heals, and washes out in "
             + "water and rain or fades with time. Off, the clothes show only the blood of the wound under them.",
@@ -1394,6 +1399,16 @@ sealed class GamePages(SettingsMenu menu)
             "A left click on the ground ends the selection of the selected building and closes its panels. In the game the building stays selected.",
             Toggle: new("Click away deselects", () => menu.Config.DeselectBuildings,
                 v => menu.Player.BuildingSelection.DeselectBuildings = menu.Config.DeselectBuildings = v, Remaster: true, OnOff: true)));
+        result.Add(new("Box select inspects",
+            "A box drawn over no characters of yours but over another faction's shows that character in the panels at the bottom left, as a "
+            + "click on it does. In the game the box selects only your own.",
+            Toggle: new("Box select inspects", () => menu.Config.BoxSelectInspects,
+                v => menu.Player.BoxSelectInspects = menu.Config.BoxSelectInspects = v, Remaster: true, OnOff: true)));
+        result.Add(new("Attack move",
+            "Hold the Attack move key (X by default) and right click the ground: the selected characters walk there and attack the nearest "
+            + "enemy to that spot. The movement marker shows red. The game has no attack move.",
+            Toggle: new("Attack move", () => menu.Config.AttackMove, v => menu.Player.AttackMove = menu.Config.AttackMove = v, Remaster: true,
+                OnOff: true)));
         result.Add(new("luckyren Mode",
             "A character that takes a fatal hit explodes, covers everything around in blood and sends bones flying everywhere. "
             + "Its gear falls to the ground around the spot.",
@@ -1441,10 +1456,7 @@ sealed class GamePages(SettingsMenu menu)
             + "item under the pointer in a character's grid, so long items fit across. Worn items are never turned. In the game items "
             + "cannot be turned. From ErasmianFolly's GetRotatedIdiot.",
             Toggle: new("Item rotation", () => menu.Config.RotateItems, SetRotateItems)));
-        result.Add(new("Limit building move distance",
-            "Limits how far a building can be moved with the gizmo in build mode to half its size. Off, buildings can be moved freely without a "
-            + "distance limit.",
-            Toggle: new("Limit building move distance", () => menu.Config.LimitBuildMoveDistance, SetLimitBuildMoveDistance, OnOff: true)));
+        result.Add(BuildMoveLimitRow());
         AddHideHatsRows(result);
         result.Add(new("Dye all colourable player gear",
             "Player faction armour and backpacks whose material has a colour map take faction and character dyes even when their record has "
@@ -1492,6 +1504,25 @@ sealed class GamePages(SettingsMenu menu)
     /// The Item rotation switch, into the config and the inventory windows.
     /// </summary>
     void SetRotateItems(bool on) => menu.Player.InventoryWindows.RotateItems = menu.Config.RotateItems = on;
+
+    /// <summary>
+    /// The Limit building move distance row (<see cref="UserConfig.LimitBuildMoveDistance"/>): shown on and greyed while the server plays by the
+    /// limit (<see cref="PlayerInterface.ServerLimitsBuildMoves"/>), the player's own choice kept for other games.
+    /// </summary>
+    SettingsMenu.Entry BuildMoveLimitRow()
+    {
+        const string label = "Limit building move distance";
+        if (menu.Player.ServerLimitsBuildMoves)
+        {
+            return new(label, "This server limits how far a building can be moved with the gizmo in build mode to half its size.",
+                Toggle: new(label, () => true, _ => { }, OnOff: true), Locked: true);
+        }
+
+        return new(label,
+            "Limits how far a building can be moved with the gizmo in build mode to half its size. Off, buildings can be moved freely without a "
+            + "distance limit.",
+            Toggle: new(label, () => menu.Config.LimitBuildMoveDistance, SetLimitBuildMoveDistance, OnOff: true));
+    }
 
     /// <summary>
     /// The Limit building move distance switch, into the config and the player interface.

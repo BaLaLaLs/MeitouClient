@@ -347,6 +347,14 @@ public sealed record InventoryItemView(int Index, string Record, string Name, st
     /// </summary>
     public string Crafter { get; init; } = "";
     /// <summary>
+    /// The clan of the smith who crafted the item, as named when it was made (<see cref="Items.ItemInstance.CrafterClan"/>; "" not stamped).
+    /// </summary>
+    public string CrafterClan { get; init; } = "";
+    /// <summary>
+    /// The players of that clan when the item was made (<see cref="Items.ItemInstance.CrafterPlayers"/>; "" not stamped).
+    /// </summary>
+    public string CrafterPlayers { get; init; } = "";
+    /// <summary>
     /// The item's shared code-mod mark (<see cref="Items.ItemInstance.ModTag"/>; "" none).
     /// </summary>
     public string ModTag { get; init; } = "";
@@ -412,6 +420,8 @@ public sealed record InventoryItemView(int Index, string Record, string Name, st
             Charge = item.ChargeFraction,
             Company = item.CompanyId,
             Crafter = item.Crafter,
+            CrafterClan = item.CrafterClan,
+            CrafterPlayers = item.CrafterPlayers,
             ModTag = item.ModTag,
             Tags = item.Tags,
             Level = item.Level,
@@ -499,7 +509,8 @@ public sealed class CharacterSnapshot
         var n = NeutralValues;
         (Selected, FirstSelected, Inspected) = (n.Selected, n.FirstSelected, n.Inspected);
         (Skills, AllSkills, StoredSkills, SkillXpMultipliers, HealthParts) = (n.Skills, n.AllSkills, n.StoredSkills, n.SkillXpMultipliers, n.HealthParts);
-        (ClosedSlots, Hud, Meters, ModSkills, Effects, ItemGrid) = (n.ClosedSlots, n.Hud, n.Meters, n.ModSkills, n.Effects, n.ItemGrid);
+        (ClosedSlots, HiddenSlots, Hud, Meters, ModSkills, Effects, ItemGrid) =
+            (n.ClosedSlots, n.HiddenSlots, n.Hud, n.Meters, n.ModSkills, n.Effects, n.ItemGrid);
         (Path, PathExact, Bounties, Disguise, Status, KidnapVictim) = (n.Path, n.PathExact, n.Bounties, n.Disguise, n.Status, n.KidnapVictim);
         (ShacklesLocked, ShackleLevel, ShacklesOpen, CanBeShackled) = (n.ShacklesLocked, n.ShackleLevel, n.ShacklesOpen, n.CanBeShackled);
         (CarriesShackles, HasMedkit, HasSplintKit) = (n.CarriesShackles, n.HasMedkit, n.HasSplintKit);
@@ -761,6 +772,11 @@ public sealed class CharacterSnapshot
     /// </summary>
     [SnapshotBucket(SnapshotBucket.Seat)]
     public IReadOnlyList<string> ClosedSlots { get; internal set; } = [];
+    /// <summary>
+    /// The equipment sections hidden visually on this character (<see cref="CharacterCold.HiddenSlots"/>; empty for most).
+    /// </summary>
+    [SnapshotBucket(SnapshotBucket.Seat)]
+    public IReadOnlyList<string> HiddenSlots { get; internal set; } = [];
     /// <summary>
     /// The HUD's numbers for a selected character (null for the others).
     /// </summary>
@@ -1497,7 +1513,8 @@ public sealed record WorldSnapshot(
     [SnapshotBucket(SnapshotBucket.Public)]
     public IReadOnlyList<Production.OutpostSnapshot> Outposts { get; init; } = [];
     /// <summary>
-    /// The level-data towns where the player owns a building, with their power totals (the town panel, negative <see cref="Production.OutpostSnapshot.Number"/>).
+    /// The level-data towns where the player owns a building, with their power totals (the town panel, negative <see cref="Production.OutpostSnapshot.Number"/>),
+    /// then the other factions' outposts where it holds a house, owned or rented (<see cref="Construction.TownLookup.HeldOutposts"/>).
     /// </summary>
     [SnapshotBucket(SnapshotBucket.Faction)]
     public IReadOnlyList<Production.OutpostSnapshot> OwnedTowns { get; init; } = [];
@@ -1594,6 +1611,12 @@ public sealed record WorldSnapshot(
     [SnapshotBucket(SnapshotBucket.Public)]
     public IReadOnlyList<Trading.PlayerShopListing> PlayerShops { get; init; } = [];
     /// <summary>
+    /// Every shop building's sign spot and the sign its owner chose (<see cref="Trading.ShopSignPlacement"/>): the renderer hangs the chosen ones, the
+    /// sign picker shows its choice there.
+    /// </summary>
+    [SnapshotBucket(SnapshotBucket.Public)]
+    public IReadOnlyList<Trading.ShopSignPlacement> ShopSigns { get; init; } = [];
+    /// <summary>
     /// Monotonically incremented whenever <see cref="HouseListings"/> changes.
     /// </summary>
     [SnapshotBucket(SnapshotBucket.Public)]
@@ -1643,6 +1666,11 @@ public sealed record WorldSnapshot(
     /// </summary>
     [SnapshotBucket(SnapshotBucket.Seat)]
     public Construction.HouseLeaseView? InspectedLease { get; init; }
+    /// <summary>
+    /// The inn rental view of the inspected player-built bed or storage chest (docs/simulation.md "Inn rentals"); null otherwise.
+    /// </summary>
+    [SnapshotBucket(SnapshotBucket.Seat)]
+    public Construction.InnRentalView? InspectedInnRental { get; init; }
     /// <summary>
     /// The power of the building the HUD shows when it is a level building of a town that draws power; null for others.
     /// </summary>
@@ -1949,6 +1977,7 @@ public sealed record WorldSnapshot(
             InspectedSale = seat.InspectedSale,
             InspectedGateOpens = seat.InspectedGateOpens,
             InspectedLease = seat.InspectedLease,
+            InspectedInnRental = seat.InspectedInnRental,
             InspectedLevelPower = seat.InspectedLevelPower,
             InspectedTownMachine = seat.InspectedTownMachine,
             InspectedOwnMachine = seat.InspectedOwnMachine,

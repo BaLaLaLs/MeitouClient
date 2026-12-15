@@ -170,6 +170,12 @@ a test scene, paused, 5 views from 20° to 88° pitch with water in view, rings 
 **Observed** (RTX 4090, 2560x1440): the whole grid (1.46 M vertices) cost 0.33 ms whatever the view; a town view with no water in
 sight draws 25 to 33 % of the indices, 0.14 to 0.16 ms; about 0.1 ms of the pass is not the grid.
 
+**Residency** (`WaterRenderer.UpdateResidency`): the water maps, biome scum arrays, polar grid buffers, ocean FFT buffers and shore field
+(`OceanWaves.ReleaseGpu`, `ShoreField.ReleaseGpu`) are made on the first frame that wants water (in view, the eye underwater, or reflections
+off so it can't be told) and released after 60 s without (`WaterIdleMs`); pipelines and CPU sources stay. Water first seen beyond
+`WaveFadeEnd` (5500 units, no wave displacement there) draws the flat quad while the polar grid is built off the render thread. **Observed**
+(RTX 4090, 2560x1440): no water memory at The Hub, Sho-Battai and Squin, 189 MB at Shark.
+
 ## Verification and limitations
 
 **Verified** MeitouWaterTests.Refraction_slice_keeps_transparent_floor_and_shore_runup checks

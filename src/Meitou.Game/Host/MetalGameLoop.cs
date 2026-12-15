@@ -960,7 +960,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (_characters is not null) Console.WriteLine($"metal     crowd ready ({_characters.Assets} appearances)");
         else if (host.Scene.Database is { } characterDb && !host.GameOptions.NoPopulation)
         {
-            _characters = new CharacterRenderer(_ctx, host.Install, characterDb, host.Assets, host.CharacterRigs)
+            _characters = new CharacterRenderer(_ctx, host.Install, characterDb, host.Assets, host.CharacterRigs, _worldGpu.TexFeedback)
             {
                 DrawDistance = GameplaySettings.NpcRange(host.Install),
                 Source = host.Characters.FillWorldDrawList, SettleFirst = true, GeneratedLod = host.WorldOptions.CharacterLod,
@@ -1013,7 +1013,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         // Put the title's camera and staging up before the streamers settle, so the menu's first frame is already the staged view.
         if (_hud is not null) host.TitleScreen.ApplyTitleCamera();
         // The streamer settles the fine heights and biome maps round the camera before the first frame draws (the still's camera does not move).
-        _streamer?.Settle(host.Camera.Eye);
+        _streamer?.SettleFacing(host.Camera.Eye, host.Camera.Target);
         if (_streamer is { } settled) Console.WriteLine($"metal     {settled.Describe()}");
         SettleStartObjects();
         // --fly-to with a still: walk the camera through the intervening windows before the picture, so the map-window
@@ -1029,7 +1029,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
                 var view = host.Session.Camera.Current;
                 host.Session.Camera.Place(new Vector2(x, z), view.Yaw, view.Pitch, view.Distance);
                 host.CameraSync.ApplyCamera(host.Session.Camera.Current);
-                _streamer?.Settle(host.Camera.Eye);
+                _streamer?.SettleFacing(host.Camera.Eye, host.Camera.Target);
                 Console.WriteLine($"metal     fly-to {i}/{steps}: {x:0}, {z:0}");
             }
             if (_streamer is { } flown) Console.WriteLine($"metal     fly-to settled: {flown.Describe()}");
@@ -1315,6 +1315,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         hud.Picking.SurfaceBelow = host.Interiors.SurfaceBelow;
         hud.Picking.ClosedBuildingHit = (origin, direction, distance, drawn) => _objects?.ClosedBuildingHit(origin, direction, distance, drawn);
         hud.StealthView.HiddenInWorld = host.Interiors.HiddenIndoors.Contains;
+        hud.StealthView.InClosedBuilding = host.Interiors.InClosedBuilding;
         hud.StealthView.DrawnHead = id => _characters?.BonePosition(host.Characters.DrawKey(id), "Bip01 Head");
         hud.Picking.ShownInteriorHit = (origin, direction, distance) => _objects?.ShownInteriorHit(origin, direction, distance);
         hud.Furniture.AboveViewedFloor = host.Interiors.AboveViewedFloor;
@@ -1661,6 +1662,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         // Lighting: the same shadow controls the Vulkan settings expose, and the sky switches the Metal sky reads.
         WorldFrame.AddShadowSliders(sliders, _shadow);
         toggles.Add(SwitchToggle("shadows"));
+        toggles.Add(SwitchToggle("movers"));
         WorldFrame.AddSkySliders(sliders, _sky, host.WorldOptions);
         if (_worldGpu.ProbeGi is { } probeGi)
         {
@@ -1913,16 +1915,22 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
                 _hud?.Build.BuildKeyUp(mapped);
             }
         };
-        keyboard.KeyChar += (_, value) =>
-        {
-            if (host.Transitions.Covered) return;
-            if (host.DevConsoleHost.ConsoleOpen) host.DevConsoleHost.DevConsole.Type(value);
-            else if (_settings?.Modal == true) _settings.TextInput(value);
-            else if (host.Sandbox.SandboxPicker is { Open: true }) host.Sandbox.SandboxPicker.TextInput(value);
-            else if (host.DebugMenu.DebugMenuOpen && host.DebugMenu.DebugMenuTakesText) host.DebugMenu.DebugMenuText(value);
-            else if (_photo?.TextInput(value) == true) { }   // a preset's name being typed
-            else _hud?.UiText(value);
-        };
+        TypedCharacters.Connect(_window, keyboard, OnKeyChar);
+    }
+
+    /// <summary>
+    /// A typed character to the first that takes text: the dev console, the settings panel, the sandbox picker, the debug menu, else the
+    /// game's interface.
+    /// </summary>
+    void OnKeyChar(char value)
+    {
+        if (host.Transitions.Covered) return;
+        if (host.DevConsoleHost.ConsoleOpen) host.DevConsoleHost.DevConsole.Type(value);
+        else if (_settings?.Modal == true) _settings.TextInput(value);
+        else if (host.Sandbox.SandboxPicker is { Open: true }) host.Sandbox.SandboxPicker.TextInput(value);
+        else if (host.DebugMenu.DebugMenuOpen && host.DebugMenu.DebugMenuTakesText) host.DebugMenu.DebugMenuText(value);
+        else if (_photo?.TextInput(value) == true) { }   // a preset's name being typed
+        else _hud?.UiText(value);
     }
 
     /// <summary>
