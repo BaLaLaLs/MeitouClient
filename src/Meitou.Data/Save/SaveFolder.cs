@@ -57,6 +57,12 @@ public sealed partial class SaveFolder
     public const string LootRecoveryName = "meitou-loot-recovery.json";
 
     /// <summary>
+    /// Meitou's file of the living Meitou-grade weapons a server's Meitou limit tracks, at the save's root (docs/simulation.md "Meitou limit",
+    /// <see cref="SaveMeitouLimit"/>); the original ignores it.
+    /// </summary>
+    public const string MeitouLimitName = "meitou-meitou-limit.json";
+
+    /// <summary>
     /// The lasting ids code mods gave characters (docs/formats/save.md "Character ids", <see cref="SaveLastingIds"/>); not a sidecar, its extension
     /// keeps it out of <see cref="ModDataFiles"/>. The original ignores it.
     /// </summary>
@@ -240,9 +246,15 @@ public sealed partial class SaveFolder
     public static string ZoneName(ZoneCoordinate zone) => $"{ZoneDirectory}/zone.{zone.X}.{zone.Y}.zone";
 
     /// <summary>
-    /// The name of a platoon's file: <c>platoon/&lt;string id&gt;.platoon</c>.
+    /// The name of a platoon's file: <c>platoon/&lt;string id&gt;.platoon</c>, of the string id only the text after its last <c>/</c> or <c>\</c>, as
+    /// the original's saver cuts it (<c>FUN_140372ef0</c> through <c>FUN_1409b4610</c>), so a faction name with a slash (a translation's gender
+    /// token, pt_BR "Escolhid/OA3/ de Kral") names no folder (#2661).
     /// </summary>
-    public static string PlatoonName(string platoonStringId) => $"{PlatoonDirectory}/{platoonStringId}.platoon";
+    public static string PlatoonName(string platoonStringId)
+    {
+        string file = platoonStringId[(platoonStringId.LastIndexOfAny(['/', Backslash]) + 1)..];
+        return $"{PlatoonDirectory}/{file}.platoon";
+    }
 
     /// <summary>
     /// Whether <paramref name="name"/> is a zone file (<c>zone/zone.X.Y.zone</c>, either slash), and its coordinate.

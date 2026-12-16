@@ -18,7 +18,10 @@ Do not clamp before HDR lighting/composite. Texture mip bias log2(render/display
 Motion uses previous camera/depth plus moving-object/grass paths; near/far depth reconstruction
 must use the corresponding projection. `sun-motion` adds clock-driven sky motion near the sun.
 Reset temporal histories after cuts, target resize or incompatible setting changes.
-DLSS (the default) where Streamline (Windows) or NGX (Linux) reports it unsupported runs FSR, then TAA. TAA zeroes NaN/Inf
+DLSS (the default) where Streamline (Windows) or NGX (Linux) reports it unsupported runs FSR, then TAA. A failed DLSS call turns
+DLSS off for the run and falls back to TAA. **Observed** (#2630): NGX can refuse every evaluation (0xbad00005) while
+`slEvaluateFeature` returns ok, only logging "[sl.dlss] NGX evaluate feature failed", and the unwritten output showed a stale picture
+under the interface; that log error counts as a failed call. TAA zeroes NaN/Inf
 in its inputs and output: GLSL `max` need not drop NaN (AMD keeps it), and one in the history spreads.
 For FSR/DLSS the merged velocity kernel zeroes them in the scene colour in place and in the motion
 (Observed: the FSR fallback on an RX 9070 XT still flickered without it).
@@ -344,7 +347,12 @@ screen size (20 / 80 px), but only while each sprite keeps the pixels its textur
 over its largest reduction, up to 32, that changes its premultiplied brightness by at most 10 %). **Observed** (the install's
 textures): soft dust and smoke (`Sand-Wisp`, `smoke_trans1`, `DustMite`) 16 px, `Snake-Wisps01` 128, ash flakes 128, the dust
 swirls' twig debris (`Ticker01`-`03`, 5 to 20 units, dark) 256, so the debris stays full size: a few flying close had sent the whole
-draw to quarter size, which blurred them into dark smudges (user report, Squin). Both chains draw the reduced-resolution particles twice, against each block's
+draw to quarter size, which blurred them into dark smudges (user report, Squin).
+At full size a storm's sprites are drawn into the scene and again into the upscaler's reactive mask (TAA: the motion target's alpha), both
+fill-bound; each pass discards a fragment whose blend leaves its target unchanged (alpha 0 for an alpha blend and the coverage, black for an
+additive one), which is the same picture to the bit. **Observed** (#2624's dust storm in Skinner's Roam, ~16 700 `Sand-Wisp` sprites, 2560 x
+1440, DLSS at 0.67, RTX 4070, alternated in one run): GPU 28.1 → 24.2 ms, the reactive-mask redraw (in `post`) 14.0 → 9.9 (with TAA before the change: 23.0 ms at full size, 10.2 at auto).
+Metal runs the same shader, untested. Both chains draw the reduced-resolution particles twice, against each block's
 nearest depth and against its farthest (`ParticleTargetsFar`), and the composite and the reactive mask take, from each of the four
 nearest texels, both draws weighted bilinearly and by how close each draw's depth is to the pixel's (`ParticleUpsample`): on a
 ridge the near draw's, on the land behind it the far draw's, which holds what lies between them. A farthest-only reduction let dust
@@ -469,8 +477,9 @@ it comes after, and a defocused light keeps its glow.
 Each writes its own target: the upscaler's output is the next frame's history. The world's overlays (UI, panels) draw later in their own layer.
 
 It runs only in a whole view of a scene (`PostOptions.CameraEffectsHeld`, `ViewWindow`), in the free camera, on a camera the cinema holds, with its editor (F6) open
-or recording (`PostOptions.CinematicView`, set per frame by the game), never over the title. "Camera effects in the strategy camera" (`CameraEffectsEverywhere`, off)
-adds that camera. Both backends run the depth of field, the vignette, the grain and photo mode's filter.
+or recording, or where a mod's [camera modifier](modding.md#camera-modifiers) asks for it (`PostOptions.CinematicView`, set per frame by the game), never over
+the title. "Camera effects in the strategy camera" (`CameraEffectsEverywhere`, off) adds that camera. Both backends run the depth of field, the vignette, the
+grain and photo mode's filter; the Metal loop never sets `CinematicView` (on by default), so there they run in every camera.
 
 ## Letterbox
 

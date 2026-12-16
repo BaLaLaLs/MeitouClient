@@ -8735,6 +8735,9 @@ msgstr "自定义开局"
 msgid "Your own squad, cash, town and gear"
 msgstr "自选小队、资金、城镇和装备"
 
+msgid "Supplies"
+msgstr "补给"
+
 msgid "Start setup"
 msgstr "开局设置"
 
@@ -8747,8 +8750,50 @@ msgstr "起始城镇"
 msgid "Random friendly town"
 msgstr "随机友好城镇"
 
+msgid "Click the map to pick where the squad starts. Drag to pan, scroll to zoom."
+msgstr "点击地图选择小队的起始位置。拖动以平移，滚轮缩放。"
+
+msgid "Use this place"
+msgstr "使用此地点"
+
+msgid "No place picked yet."
+msgstr "尚未选择地点。"
+
+msgid "{1}: too near the edge of the world."
+msgstr "{1}：离世界边缘太近。"
+
+msgid "{1}: deep water."
+msgstr "{1}：深水。"
+
+msgid "{1}: shut in by cliffs; the squad could not walk out."
+msgstr "{1}：被悬崖围住，小队无法走出。"
+
+msgid "{1}: open ground."
+msgstr "{1}：开阔地面。"
+
+msgid "Pick the start place on the map."
+msgstr "在地图上选择起始地点。"
+
 msgid "As rolled"
 msgstr "保持随机"
+
+msgid "Left arm"
+msgstr "左臂"
+
+msgid "Right arm"
+msgstr "右臂"
+
+msgid "Left leg"
+msgstr "左腿"
+
+msgid "Right leg"
+msgstr "右腿"
+
+msgid "Own limb"
+msgstr "原本肢体"
+
+msgid "Missing"
+msgstr "缺失"
 
 msgid "Search..."
 msgstr "搜索..."
@@ -9814,8 +9859,8 @@ msgstr "已向 {1} 提议结盟。"
 msgid "Only me"
 msgstr "仅自己"
 
-msgid "Only your faction's leaders can end an alliance."
-msgstr "只有派系领袖才能解除同盟。"
+msgid "Only your faction's leaders can make or end an alliance."
+msgstr "只有派系领袖才能缔结或解除同盟。"
 
 msgid "Open the shop so visiting players can buy stocked goods and fill your buy orders."
 msgstr "开启商店，让来访玩家能够购买库存商品并向你的收购订单出售物品。"
@@ -10772,3 +10817,42 @@ msgstr "仅在游戏中"
 
 msgid "not on this server"
 msgstr "此服务器不可用"
+
+msgid "{1} (cannot be used)"
+msgstr "{1}（无法使用）"
+
+msgid "{1} cannot be used: {2}."
+msgstr "{1} 无法使用：{2}。"
+
+msgid "Slavers pay for slaves"
+msgstr "奴隶贩子会为奴隶付钱"
+
+msgid "A slaver can pay for every character you offer in the Selling Slaves window. In the game the window checks the slaver's own money, and most slavers carry none, so nobody can be sold."
+msgstr "奴隶贩子能为你在出售奴隶窗口中提供的每个角色付钱。在原版游戏中，该窗口检查奴隶贩子自己的钱，而大多数奴隶贩子身无分文，因此谁也卖不出去。"
+
+msgid "Alliance offer: {1}"
+msgstr "结盟提议：{1}"
+
+msgid "They offer an alliance."
+msgstr "对方提议结盟。"
+
+msgid "Peace offer: {1}"
+msgstr "和平提议：{1}"
+
+msgid "They offer to end the war."
+msgstr "对方提议结束战争。"
+
+msgid "War offer: {1}"
+msgstr "宣战：{1}"
+
+msgid "The war starts when you declare it too."
+msgstr "你方也宣战后战争才会开始。"
+
+msgid "Age"
+msgstr "年龄"
+
+msgid "A server admin returned your Meitou {1} to the pool: it is now {2}."
+msgstr "服务器管理员已将你的 Meitou {1} 归还到公共池：它现在是 {2}。"
+
+msgid "While you were offline, a server admin returned your Meitou {1} to the pool: it is now {2}."
+msgstr "你离线期间，服务器管理员已将你的 Meitou {1} 归还到公共池：它现在是 {2}。"

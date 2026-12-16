@@ -253,7 +253,7 @@ a loaded record; `bluff`, `climbing`, `doctor` and `tracking` are not written fo
 | --- | --- |
 | `.save`, `.platoon`, `.zone` all parse with `FcsReader` as file type 15 | **Verified** (70/70 files of the sample, to the exact end of records; `.zone` and `quick.save` have a trailer, below) |
 | `portraits_texture.png` | **Verified** 2048 x 2048, 8-bit RGBA (PNG header). **Observed** (`FUN_140414380`): cells of 128 px, 16 x 16 portraits, class `PortraitImage`; written with the save. GAMESTATE_CHARACTER `portrait_serial` / `portrait_index` select the cell  |
-| Platoon file name | **Verified** (56/56): `<faction name>_<n>.platoon` where `<n>` is a per-faction counter; the PLATOON record's `content file` is `platoon/<platoon stringID>.platoon` |
+| Platoon file name | **Verified** (56/56): `<faction name>_<n>.platoon` where `<n>` is a per-faction counter; the PLATOON record's `content file` is `platoon/<platoon stringID>.platoon`. **Verified** (`FUN_140372ef0` through `FUN_1409b4610`): of the name only the text after its last `/` or `\` is used, so a faction name with a slash (pt_BR's gender token, "Escolhid/OA3/ de Kral") names the file ` de Kral_<n>.platoon` and no folder, while `platoon stringID` keeps the whole name |
 | Zone file name | **Verified** (13/13 and by `FUN_14036c070`): `zone.<X>.<Y>.zone`, X and Y the zone grid indices ([terrain.md](terrain.md#world-coordinates)) |
 
 ### Folder layout - layout/example
@@ -271,6 +271,7 @@ a loaded record; `bluff`, `climbing`, `doctor` and `tracking` are not written fo
   meitou-terrain.dat         Meitou only: terrain patches      (see Terrain patches)
   meitou-maps.dat            Meitou only: map patches          (see Map patches)
   meitou-loot-recovery.json  Meitou only: lost blueprint recovery ([loot-recovery](../game/loot-recovery.md#recovery))
+  meitou-meitou-limit.json   Meitou only: a server's living Meitou-grade weapons  (see Meitou limit)
   meitou-house-market.json   Meitou only: house market, eminent domain, leases  (see House market)
   meitou-screenshot.png      Meitou only: save preview (<=640x360 PNG, ignored by original)
 ```
@@ -297,6 +298,18 @@ An import (`SaveImport.Filter`) builds a new save without them, so mods start fr
 
 Meitou only (optional "Blood on weapons and gear", [blood-decals.md](../game/blood-decals.md#on-weapons-and-gear-meitou)): `meitou-weapon-blood.json` at the save folder's root, written with the other files (`SaveWeaponBlood`, `SaveGame.WeaponBlood`), kept by a clone, not a field of any original file. UTF-8 JSON `{ "format": 1, "weapons": [ { "hand": [type, C, CS, I, S], "amount", "wet", "colour": [r, g, b], "back", "worn": [8 levels] } ] }`: `hand` is the character's save handle (the identity that survives a load), `amount` 0..1, `wet` 0..1, `colour` the victim's blood (0..1), `worn` (optional) the stain the character's worn items keep on each of the body's first 8 parts (0..1). An entry with only worn stains has an amount of 0; an entry with neither is dropped. Older files have no `worn` and read as before, and older builds skip it. Missing, unreadable or another format reads as no entries. **Observed** (2026-11-12, a scratch save written and read back, win-x64).
 
+
+### Meitou limit
+
+Meitou only (a server's [Meitou limit](../simulation.md#meitou-limit-meitou-only)): `meitou-meitou-limit.json` at the save folder's root, written
+with the other files (`SaveMeitouLimit`, `SaveGame.MeitouLimit`) once the limit tracked a copy (never in single player or with
+`--no-meitou-limit` from the start); a clone keeps it. UTF-8 JSON `{ "format": 1, "nextCopy", "copies": [ { "id", "record", "model", "maker" } ],
+"returned": [ id ], "notices": [ { "player", "weapon", "model", "offline" } ] }`: ids are 16 hex digits, each the id a living copy carries
+under the item mark `#meitou` (its save key `meitou mod tag #meitou`), with its kind: the weapon record, model and maker. `returned` are the
+copies an admin returned to the pool before their weapons were found (made Edge Type 3 when found); `notices` the returns a player (by
+identity) is still to be told of, with the weapon's name, the model's name it was given and whether to say "while you were offline". A file
+without either key has none.
+Missing, unreadable or another format reads as no copies; the load then tracks the weapons the world holds.
 
 ### Terrain patches
 
@@ -383,6 +396,12 @@ saved: the null handle, `carrying` cleared. A clan-owned slave is written with i
 key is left out for it, as for an owner outside the game data); its owner and owner character are the sidecar's `slaveOwners` row, found by the
 slave's handle and applied when the character is made. A squad's memory of a clan (`memory` rows) is read back with the platoon's own keys when its
 squad is made; the rows of NPC squads and slaves whose platoon is not made are kept from save to save.
+A handle naming a clan's outpost (which has none in the original's files) is written null, with the outpost's instance id beside it in the string
+`meitou outpost <handle key>` (`ClanOutpostKeys`), which the load reads where the handle names no town: the war states' campaign towns
+([WAR_SAVESTATE](#war_savestate-type-9-faction-campaigns)) and a platoon's `currenttown`, `mission town` and `target town`
+([platoon blackboard](#platoon-blackboard)). `mission target` gets none: a base defender's is its `mission town`, which the load takes it from.
+Saves written before these keys kept a `currenttown` the record held before (the squad loads in that town, or in none) and a contract's null
+`mission town` and `target town` (its mission town is none, its target town the one its start chose).
 Load (`ClanSave`): after the relation table dropped the previous game's clans and before any faction id is resolved, the mode and each clan are
 restored in order through the entry founding uses (`Clans.Add`: the relation table and the roster together), then its options, rows, the
 treaties, the factions met, town knowledge, research, camps and formation; the clans' squads are made as the player's are, of their clan, and
@@ -632,6 +651,8 @@ one changed in the character editor (its keys replaced by the edited copy's, so 
 the same file (`section` `left_arm_replace` / `right_arm_replace` / `left_leg_replace` / `right_leg_replace`, `base data sid` the
 LIMB_REPLACEMENT, `level`, `quality`, `dam`, `wear`, `stun`). These items are in no INVENTORY_STATE. Reader: state 1, or 2 without a resolvable
 item, becomes a stump; 2 with an item fits it; 3 is kept. Meitou: `SaveLimbs` (data), `Saving/SavedLimbs` (medical state both ways).
+A fitted prosthetic's item keeps its code-mod marks (`meitou mod tag`, `meitou mod tag <mod id>`) as an inventory item does; one saved without them
+loads unmarked. **Verified** by `ModHookTests` (a save and read round trip).
 Meitou-only bool `meitou decapitated` on MEDICAL_STATE, written only when true ([decapitation](../game/character-stats.md#decapitation-meitou)); the original ignores it.
 A race may list more than one part in a limb slot (a second left arm: an ARM part whose `collapse part` is 4 again; none in the base game). Meitou's
 `limbs` bits then hold the slot's first part (in [part order](../game/character-stats.md#part-order)), the one a load applies them to. Each later part
@@ -808,7 +829,8 @@ at its saved place that never travels and is made as its saved characters when i
 original), a homeless one counts as one of the squads of the sector it stands in (the original files a platoon in the sector of its position, **Verified** by code
 `FUN_1408f6c80`, but a loaded one starts in the sector at the origin and is moved later, so for a while its real sector may spawn beside it; engine choice: bound at once).
 A nest squad is bound to its nest however far it stands (saves hold nest squads kilometres away), so its town goals walk it back, as the original's town hand (the nest, [town goals](../game/ai-tasks.md#town-goals)). On save the wild squads the
-population made are written as new platoons: a nest's with `basetown` = its TOWN and `hometown` = the nest's handle, a homeless one with neither, `sqt` 2.
+population made are written as new platoons: a nest's with `basetown` = its TOWN and `hometown` = the nest's handle, a homeless one with neither, `sqt` 2, `map area sid` / `map area name` its patrol's
+BIOME_GROUP (else its cell's; [patrol task](../game/factions-squads-towns.md#off-screen-world)), which a load reads back as that group.
 NPC squads of no town, platoon or wild site (a dismissed character's, a slave bought free or handed over, one separated by dialogue) are written the same way as homeless
 platoons with `persistent` true (as the original's dismissed platoon; engine choice for the others), so they load as homeless wild platoons of the sector they stand in
 (counted among its squads); a save's platoon with `persistent` set is never despawned off screen (`PopulationRoaming.Kept`, as the original keeps persistent platoons). A member made from a saved NPC platoon that left it for such a squad (a slave bought free, one split
@@ -842,6 +864,12 @@ unwritten nests come out at their old places and no nest is rolled twice (the sa
 random stream apart from its TOWN pick. **Observed** (headless, those three base saves and a new game, the player sent to 3-4 nests): saved nests = base (13, 150,
 150, 0) + the started ones (3, 3, 4, 4); reloaded with another launch seed, all 325 nests (TOWN and position) and every nest squad's nest equal those before.
 A rolled nest that loads but makes no squad is not written (rolled again). Older Meitou saves' `meitou-nest:` camp states are still read.
+
+A saved nest is filed under the group of the cell it stands in, but any group's roll finds it: a spot pushed out of a town can land in another group's cell. Such a
+nest moves to the rolling group and takes its place there; if its cell's group was laid out first, it stays there and that group rolls one nest fewer. A later entry
+of the same TOWN within 1 of an earlier one is a twin: its platoons go to the earlier one's site, and it gets no site, camp or items of its own. Twins come from
+older Meitou saves, whose load missed such a nest and wrote it again as a new entry (#2653). **Observed** (a multiplayer server's save after several restarts):
+five `Nest of Beak Things` entries at one spot 3 × Mourn's radius out, in another group's cell, with 125 eggs on its 22 places.
 
 ### Zone files
 
@@ -1149,10 +1177,10 @@ reads its own keys. Keys are looked up by name: **Observed**, two saves hold eac
 |---|---|---|---|---|
 | `runningAwayMode` | bool | `+0x14c` | set by `FUN_140269320`; while set the update `FUN_1402732b0` makes no package choice or package update; the constructor clears it | not modelled; kept as read |
 | `currentPackage` | string | `+0x48` | the running package's AI_PACKAGE id, "" none | written ([NPC platoons](#npc-platoons-meitou-mapping)) |
-| `target town` | handle | `+0xf0` | the null handle for none | `AiSave`, with a contract |
+| `target town` | handle | `+0xf0` | the null handle for none | `AiSave`, with a contract; a clan's outpost: [clans](#clans) |
 | `towntime` | float | `+0x140` | the game hour (day x 24 + hour) the squad came into `currenttown` (`FUN_1402688d0`) | `CurrentTownSave`, below |
 | `mission data` | string | `+0x100` | a record id (looked up as type 71), "" none | kept as read |
-| `currenttown` | handle | `+0x138` | the town the squad is in (`FUN_1402688d0`, [ai](../game/ai.md#package-classes)), the null handle for none | `CurrentTownSave`, below |
+| `currenttown` | handle | `+0x138` | the town the squad is in (`FUN_1402688d0`, [ai](../game/ai.md#package-classes)), the null handle for none | `CurrentTownSave`, below; a clan's outpost: [clans](#clans) |
 | `jobhr` | float | `+0x218` | the contract's end hour | `AiSave` |
 | `contractjob` | string | `+0x210` | the contract's AI_PACKAGE id, "" none | `AiSave` |
 | `replacementAI` | string | `+0x58` | the `change AI` package id, "" none | `AiSave` |
@@ -1278,6 +1306,14 @@ the original's clock after a load: the phase starts at the load's hour, the figh
 fight yet); the arrival and announcement hours (Meitou's own, read by nothing but the state hash) and the carry stamps are not started, as a
 new campaign's (**Observed**, decompile: the load reads no other clock, and the original's carry stamp lives in the assault package, which it
 saves nothing of). **Observed** (headless, real data): the four campaign floats come back equal.
+
+Clans (Meitou, [clans](#clans)): `enemy c<i>` and `req enemysid<i>` hold a clan's id like a faction's. A clan's outpost is written as the null
+handle with its instance id beside it ([clans](#clans)): `meitou outpost target c<i>`, `meitou outpost home c<i>`, `meitou outpost req targ<i>` and
+`meitou outpost req home<i>`.
+Saves before #2637 wrote both as none: the load dropped the requests against a clan, and a running campaign's leader walked to the world's
+origin and stood there (**Observed**, a clans server's autosave: a Western Hive and a Nomads campaign in phase 0 with no target and no enemy,
+both platoons at x 0, z 0). The load ends such a campaign, one with neither a target nor a target faction (phase 2 from the load's hour), so
+its platoons walk home for the ended phase's 3 h before they are released (engine choice).
 
 Campaign platoons the game has not made yet: the original's saver (`FUN_140372ef0`) writes a platoon that was never active with no file (content
 file `platoon/`), `never been activated` and its size as `char count`, and every platoon its faction's war manager holds with bool `campaign` true; its

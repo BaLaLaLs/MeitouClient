@@ -7917,6 +7917,9 @@ msgstr "Inizio personalizzato"
 msgid "Your own squad, cash, town and gear"
 msgstr "La tua squadra, denaro, città ed equipaggiamento"
 
+msgid "Supplies"
+msgstr "Provviste"
+
 msgid "Start setup"
 msgstr "Impostazione inizio"
 
@@ -7929,8 +7932,50 @@ msgstr "Città iniziale"
 msgid "Random friendly town"
 msgstr "Città amica casuale"
 
+msgid "Click the map to pick where the squad starts. Drag to pan, scroll to zoom."
+msgstr "Clicca sulla mappa per scegliere dove parte la squadra. Trascina per spostare, rotellina per lo zoom."
+
+msgid "Use this place"
+msgstr "Usa questo luogo"
+
+msgid "No place picked yet."
+msgstr "Nessun luogo ancora scelto."
+
+msgid "{1}: too near the edge of the world."
+msgstr "{1}: troppo vicino al bordo del mondo."
+
+msgid "{1}: deep water."
+msgstr "{1}: acque profonde."
+
+msgid "{1}: shut in by cliffs; the squad could not walk out."
+msgstr "{1}: chiuso tra le scogliere; la squadra non potrebbe uscirne."
+
+msgid "{1}: open ground."
+msgstr "{1}: terreno aperto."
+
+msgid "Pick the start place on the map."
+msgstr "Scegli il luogo di partenza sulla mappa."
+
 msgid "As rolled"
 msgstr "Come generato"
+
+msgid "Left arm"
+msgstr "Braccio sinistro"
+
+msgid "Right arm"
+msgstr "Braccio destro"
+
+msgid "Left leg"
+msgstr "Gamba sinistra"
+
+msgid "Right leg"
+msgstr "Gamba destra"
+
+msgid "Own limb"
+msgstr "Arto proprio"
+
+msgid "Missing"
+msgstr "Mancante"
 
 msgid "Search..."
 msgstr "Cerca..."
@@ -9002,8 +9047,8 @@ msgstr "Alleanza offerta a {1}."
 msgid "Only me"
 msgstr "Solo io"
 
-msgid "Only your faction's leaders can end an alliance."
-msgstr "Solo i leader della tua fazione possono sciogliere un'alleanza."
+msgid "Only your faction's leaders can make or end an alliance."
+msgstr "Solo i leader della tua fazione possono stringere o sciogliere un'alleanza."
 
 msgid "Open the shop so visiting players can buy stocked goods and fill your buy orders."
 msgstr "Apri il negozio affinché i visitatori possano acquistare la merce in magazzino e soddisfare i tuoi ordini di acquisto."
@@ -9963,3 +10008,42 @@ msgstr "solo in partita"
 
 msgid "not on this server"
 msgstr "non su questo server"
+
+msgid "{1} (cannot be used)"
+msgstr "{1} (non utilizzabile)"
+
+msgid "{1} cannot be used: {2}."
+msgstr "{1} non è utilizzabile: {2}."
+
+msgid "Slavers pay for slaves"
+msgstr "Gli schiavisti pagano gli schiavi"
+
+msgid "A slaver can pay for every character you offer in the Selling Slaves window. In the game the window checks the slaver's own money, and most slavers carry none, so nobody can be sold."
+msgstr "Uno schiavista può pagare ogni personaggio che offri nella finestra Vendi schiavi. Nel gioco la finestra controlla il denaro dello schiavista stesso, e la maggior parte degli schiavisti non ne ha, quindi non si può vendere nessuno."
+
+msgid "Alliance offer: {1}"
+msgstr "Offerta di alleanza: {1}"
+
+msgid "They offer an alliance."
+msgstr "Offrono un'alleanza."
+
+msgid "Peace offer: {1}"
+msgstr "Offerta di pace: {1}"
+
+msgid "They offer to end the war."
+msgstr "Offrono di porre fine alla guerra."
+
+msgid "War offer: {1}"
+msgstr "Dichiarazione di guerra: {1}"
+
+msgid "The war starts when you declare it too."
+msgstr "La guerra inizia quando la dichiari anche tu."
+
+msgid "Age"
+msgstr "Età"
+
+msgid "A server admin returned your Meitou {1} to the pool: it is now {2}."
+msgstr "Un amministratore del server ha restituito il tuo Meitou {1} alla riserva comune: ora è {2}."
+
+msgid "While you were offline, a server admin returned your Meitou {1} to the pool: it is now {2}."
+msgstr "Mentre eri offline, un amministratore del server ha restituito il tuo Meitou {1} alla riserva comune: ora è {2}."

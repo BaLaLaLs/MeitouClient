@@ -691,6 +691,9 @@ Each frame it builds a velocity from forces, not a path:
 - **Seek** along the facing (the unit vector to the target, or the lead point while chasing): with d = centre distance and R = own radius
   `+0xe0` + target radius (`getRadius`, footprint × size), m(X) = (d / (R + X) − 1) × 100; outside max the seek is m(max) × 2 × speed mult
   (walk in), inside it min(m(min), 0) (back off only inside min; not while chasing). A forced point (+0x50) adds 750 × the unit vector to it.
+  Meitou engine rule (`CombatSteering.SeekPoint`, #2678): not leading, after a target out of a fight whose aim point (place + velocity ×
+  `AimLeadSeconds`, where `StartAttack` measures the swing's gap) is farther than the target, it seeks that aim point and still faces the target;
+  seeking the target itself, an unarmed fighter paced just outside its reach behind a crawling or limping enemy.
 - **Repulsion** (`FlockingTools::calculateCurrentRepulsionVector` `FUN_1402e9740` over the [flocking list](#attack-slots-and-circling)): each
   other character c except the target, enemies (c's `isEnemy` of the mover) with radius R + ENEMY_DIST (+0xfc = 15 + 30u) and non-enemies with
   R + ALLY_DIST (+0x100 = m + 30u), pushes along the flat unit vector away from c by (1 − d / (r_c + radius)) × 100 when positive
@@ -1125,7 +1128,8 @@ all go at once on the first first-aid update that finds no open wound record (**
 renderer draws them (in flight interpolated between ticks); a stuck bolt sits 2 units back along its flight from its bone's origin (engine choice for
 the random vertex), not saved.
 Meitou `tracers` switch (default; Faithful: none, as the game): a semi-transparent streak behind each drawn bolt in flight (`GameHost.AddTracers`, drawn by
-`ParticleRenderer.Tracers` with the particles), white and unlit, 0.2 s of its flight long (at most 500 units, never back past the muzzle); when the bolt sticks or goes, its tail
+`ParticleRenderer.Tracers` with the particles), white and unlit, 0.2 s of its flight long (at most 500 units; a mod's bolt can set its own
+length, `ModBolt.TracerLength`), never back past the muzzle; when the bolt sticks or goes, its tail
 flies on into the stop point within 0.15 s. Needs the particle renderer: nothing shows with `--no-particles`. Not a base-game behaviour!
 
 ### Shot origin and flight collision

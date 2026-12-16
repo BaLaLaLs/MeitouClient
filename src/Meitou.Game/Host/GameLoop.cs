@@ -610,7 +610,7 @@ sealed class GameLoop(GameHost host)
             MonitorNames = _window is null ? null : GlfwMonitors.Names,
             MonitorChanged = MonitorChanged,
             ScreenModeRows = _screen?.Hooks,
-            GpuNames = _headless ? null : UsableGpuNames,
+            GpuCards = _headless ? null : GpuCards,
             // The loaded frame generation's state; a change it cannot follow shows as pending until the restart.
             FrameGenerationStatus = () => FrameGenerationSetup.FrameGenerationState(_display, _frameGenerationLoaded,
                 host.Config.FrameGenerationMethod, _hdrAtStart),
@@ -885,9 +885,9 @@ sealed class GameLoop(GameHost host)
     }
 
     /// <summary>
-    /// The Graphics card setting's choices: the names of the Vulkan devices the game can draw on, in the driver's order.
+    /// The Graphics card setting's cards: every Vulkan device in the driver's order, with why the game cannot draw on it (null when it can).
     /// </summary>
-    IReadOnlyList<string> UsableGpuNames() => [.. _display.Device.Candidates.Where(c => c.Unusable is null).Select(c => c.Name).Distinct()];
+    IReadOnlyList<(string Name, string? Unusable)> GpuCards() => [.. _display.Device.Candidates.Select(c => (c.Name, c.Unusable))];
 
     /// <summary>
     /// A position in window units as framebuffer pixels.
@@ -1645,8 +1645,13 @@ sealed class GameLoop(GameHost host)
         ResetLensOnLeavingFree();
         _cinema.Advance(_cinema.FrameTime(dt));   // a flight through the keys moves the camera (and takes it from the rig)
         // The camera effects (docs/render-post.md "Camera effects order"): for these cameras, never over the title.
-        host.WorldOptions.Post.CinematicView = !host.TitleScreen.TitleVisible
-            && (host.Session.Camera.IsFree || _cinemaHolds || _cinema.Playing || _cinema.Recording || _cinema.EditorVisible);
+        bool cinema = _cinemaHolds || _cinema.Playing || _cinema.Recording || _cinema.EditorVisible;
+        bool cinematicView = !host.TitleScreen.TitleVisible && (host.Session.Camera.IsFree || cinema);
+
+        // The code mods' camera modifiers (docs/modding.md "Camera modifiers") move the camera placed above and may ask for the camera effects.
+        if (!host.TitleScreen.TitleVisible && host.Modding?.Mods?.CameraModifiers is { Any: true } cameraMods)
+            cinematicView = cameraMods.Apply(host.Camera, dt, host.Session.Camera.IsFree, cinema, _photo.Active, cinematicView);
+        host.WorldOptions.Post.CinematicView = cinematicView;
 
         // The near tree fade (FoliageNearFade): the gameplay camera only, not the cameras above, photo mode or the title.
         if (host.Gpu.Foliage is { } foliage)

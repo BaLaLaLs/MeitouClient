@@ -15,8 +15,9 @@ namespace Meitou.Game.Title;
 /// <summary>
 /// The custom start generator of the Meitou new-game dialog (<see cref="MeitouNewGameDialog"/>): start-wide cash, tech level and town on top,
 /// then a per-character squad builder where each character has its own quality, starting stats, race, primary weapon, sidearm, crossbow, armour
-/// slots and backpack picked from a searchable list; an animal picked as the race wears only a backpack, its other slots shut. <see cref="Build"/>
-/// makes the start-off (<see cref="CustomStart"/>).
+/// slots, backpack and limbs (own, missing or a prosthetic) picked from a searchable list, and supplies (<see cref="CustomStartSupplies"/>); an
+/// animal picked as the race wears only a backpack, its other slots shut, and has an Age beside its Quality. A Relations tab beside them sets
+/// the start-wide faction relations (<see cref="CustomStartRelations"/>). <see cref="Build"/> makes the start-off (<see cref="CustomStart"/>).
 /// </summary>
 internal sealed class MeitouCustomStartPanel
 {
@@ -33,6 +34,11 @@ internal sealed class MeitouCustomStartPanel
         public int Grade = 2;
 
         /// <summary>
+        /// An animal member's age as an index of <see cref="AnimalData.NamedAges"/>, from the youngest to Adult (the default).
+        /// </summary>
+        public int AgeIndex = AnimalData.AdultAgeIndex;
+
+        /// <summary>
         /// Levels set explicitly for this character. Missing entries retain their rolls.
         /// </summary>
         public readonly Dictionary<StatsEnumerated, int> Levels = [];
@@ -43,19 +49,31 @@ internal sealed class MeitouCustomStartPanel
         public readonly Dictionary<CustomStartSlot, string> Picked = [];
 
         /// <summary>
+        /// The supplies the character carries (<see cref="StartKit.Supplies"/>), in the order picked.
+        /// </summary>
+        public readonly List<StartSupply> Supplies = [];
+
+        /// <summary>
+        /// The seed of this member's sample roll in the preview (<see cref="CustomStartPreview"/>).
+        /// </summary>
+        public readonly int Seed = Random.Shared.Next();
+
+        /// <summary>
         /// Makes an independent copy of this member's choices.
         /// </summary>
         public MemberSetup Clone()
         {
-            var copy = new MemberSetup { Grade = Grade };
+            var copy = new MemberSetup { Grade = Grade, AgeIndex = AgeIndex };
 
             foreach (var pair in Levels) copy.Levels[pair.Key] = pair.Value;
             foreach (var pair in Picked) copy.Picked[pair.Key] = pair.Value;
+            copy.Supplies.AddRange(Supplies);
             return copy;
         }
 
         /// <summary>
-        /// Builds the <see cref="StartKit"/> for this member: an animal picked as its race (<see cref="StartKit.Animal"/>) takes only its bag.
+        /// Builds the <see cref="StartKit"/> for this member: an animal picked as its race (<see cref="StartKit.Animal"/>) takes only its bag and its
+        /// age.
         /// </summary>
         public StartKit ToKit(GameDatabase db)
         {
@@ -64,8 +82,9 @@ internal sealed class MeitouCustomStartPanel
                 Grade = Grade,
                 StatLevels = Levels.Count == 0 ? null : new Dictionary<StatsEnumerated, int>(Levels),
                 Backpack = Picked.GetValueOrDefault(CustomStartSlot.Backpack),
+                Supplies = [.. Supplies],
             };
-            if (IsAnimal(db)) return kit with { Animal = Picked[CustomStartSlot.Race] };
+            if (IsAnimal(db)) return kit with { Animal = Picked[CustomStartSlot.Race], AnimalAge = AnimalData.NamedAges[AgeIndex] };
 
             return kit with
             {
@@ -74,6 +93,7 @@ internal sealed class MeitouCustomStartPanel
                 Sidearm = Picked.GetValueOrDefault(CustomStartSlot.Sidearm),
                 Crossbow = Picked.GetValueOrDefault(CustomStartSlot.Crossbow),
                 Clothing = [.. Picked.Where(p => CustomStartChoices.ArmourSlot(p.Key) is not null).Select(p => p.Value)],
+                Limbs = CustomStartLimbs.KitLimbs(Picked),
             };
         }
 
@@ -124,26 +144,42 @@ internal sealed class MeitouCustomStartPanel
     string? _town;
 
     /// <summary>
+    /// The start-wide faction relations of the Relations tab.
+    /// </summary>
+    readonly CustomStartRelations _relations = new();
+
+    /// <summary>
+    /// The start place picked on the map, which takes the start town's place.
+    /// </summary>
+    readonly CustomStartMapPicker _mapPicker = new();
+
+    /// <summary>
     /// The start-off of the current choices on top of the default start (the Wanderer, else the first); null without game data or starts.
     /// </summary>
     public NewGameStart? Build(PlayerInterface player)
     {
-        var starts = player.Frontend.Starts;
-        if (player.Frontend.GameData is not { } db || starts.Count == 0) return null;
+        if (player.Frontend.GameData is not { } db || BaseStart(player.Frontend.Starts) is not { } baseStart) return null;
 
         int max = MaxCharacters(player);
-        var baseStart = NewGameStart.Find(starts, NewGameStart.DefaultName) ?? starts[0];
         var kits = _members.Take(max).Select(m => m.ToKit(db)).ToList();
         var setup = new CustomStart
         {
             Characters = kits.Count,
             Money = _cash,
             Town = _town,
+            Position = _mapPicker.Place,
             TechLevel = _techLevel,
             MemberKits = kits,
+            Relations = _relations.Overrides,
         };
         return setup.Build(db, baseStart, Loc.Tr("Custom start"), Loc.Tr("Your own squad, cash, town and gear"));
     }
+
+    /// <summary>
+    /// The start a custom start is built on: the Wanderer, else the first; null without starts.
+    /// </summary>
+    internal static NewGameStart? BaseStart(IReadOnlyList<NewGameStart> starts) =>
+        starts.Count == 0 ? null : NewGameStart.Find(starts, NewGameStart.DefaultName) ?? starts[0];
 
     /// <summary>
     /// The member currently selected for editing.
@@ -172,6 +208,16 @@ internal sealed class MeitouCustomStartPanel
     static readonly ulong IdTownButton = KitMotion.Id(0x8408u);
 
     /// <summary>
+    /// Opens the start place map (<see cref="CustomStartMapPicker"/>).
+    /// </summary>
+    static readonly ulong IdMapButton = KitMotion.Id(0x84E3u);
+
+    /// <summary>
+    /// An animal member's Age slider.
+    /// </summary>
+    static readonly ulong IdAnimalAge = KitMotion.Id(0x84E4u);
+
+    /// <summary>
     /// Selects the squad member to edit.
     /// </summary>
     static readonly ulong IdMemberSlider = KitMotion.Id(0x8409u);
@@ -183,6 +229,11 @@ internal sealed class MeitouCustomStartPanel
     /// Whether the skill grid replaces the inventory pickers.
     /// </summary>
     bool _skills;
+
+    /// <summary>
+    /// The Supplies tab, which replaces the inventory pickers when open.
+    /// </summary>
+    readonly CustomStartSupplies _supplies = new();
 
     /// <summary>
     /// Matching skills in character sheet order.
@@ -215,6 +266,10 @@ internal sealed class MeitouCustomStartPanel
         CustomStartSlot.Legs,
         CustomStartSlot.Boots,
         CustomStartSlot.Backpack,
+        CustomStartSlot.LeftArm,
+        CustomStartSlot.RightArm,
+        CustomStartSlot.LeftLeg,
+        CustomStartSlot.RightLeg,
     ];
 
     /// <summary>
@@ -233,18 +288,34 @@ internal sealed class MeitouCustomStartPanel
     string _search = "";
 
     /// <summary>
+    /// The live preview of the active member beside the inventory pickers.
+    /// </summary>
+    readonly CustomStartPreview _preview = new();
+
+    /// <summary>
     /// Whether the panel's search box is being edited (the dialog then leaves Escape and Enter to it).
     /// </summary>
-    public bool OwnsEdit(KitInput input) => input.EditingId == IdSearch;
+    public bool OwnsEdit(KitInput input) => input.EditingId == IdSearch || _relations.OwnsEdit(input) || _supplies.OwnsEdit(input);
+
+    /// <summary>
+    /// Whether the Inventory tab's slot list is shown (none of Skills, Supplies and Relations).
+    /// </summary>
+    bool InventoryShown => !_skills && !_supplies.Open && !_relations.Shown;
 
     /// <summary>
     /// Draws the generator in <paramref name="r"/>: start-wide cash, tech level and town on top, the squad member bar and member tabs in
-    /// the middle, and the per-character slots beside the active slot's searchable list below.
+    /// the middle, and the per-character slots beside the active slot's searchable list and the member's live preview below.
     /// </summary>
     public void Draw(KitCanvas canvas, PlayerInterface player, UiRect r, float s)
     {
         TrimMembers(MaxCharacters(player));
-        if (!_skills && SlotShut(player, _activeSlot)) Activate(canvas, CustomStartSlot.Race);
+        if (_mapPicker.IsOpen)
+        {
+            _mapPicker.Draw(canvas, player, r, s);
+            return;
+        }
+
+        if (InventoryShown && SlotShut(player, _activeSlot)) Activate(canvas, CustomStartSlot.Race);
 
         float worldH = 48f * s;
         DrawWorldRow(canvas, player, new UiRect(r.X, r.Y, r.Width, worldH), s);
@@ -261,16 +332,41 @@ internal sealed class MeitouCustomStartPanel
 
         float lowerY = tabsY + 68f * s;
         float lowerH = MathF.Max(80f * s, r.Y + r.Height - lowerY);
+        if (_relations.Shown)
+        {
+            _relations.Draw(canvas, player.Frontend.GameData, BaseStart(player.Frontend.Starts), new UiRect(r.X, lowerY, r.Width, lowerH), s);
+            return;
+        }
+
+        if (_supplies.Open)
+        {
+            _supplies.Draw(canvas, player, ActiveMember.Supplies, new UiRect(r.X, lowerY, r.Width, lowerH), s);
+            return;
+        }
+
         if (_skills)
         {
             DrawSkills(canvas, new UiRect(r.X, lowerY, r.Width, lowerH), s);
             return;
         }
 
-        float slotsW = MathF.Round(r.Width * 0.4f);
         float gap = 10f * s;
+        float previewW = MathF.Round(r.Width * 0.24f);
+        float pickersW = r.Width - previewW - gap;
+        float slotsW = MathF.Round(pickersW * 0.4f);
         DrawSlots(canvas, player, new UiRect(r.X, lowerY, slotsW, lowerH), s);
-        DrawOptions(canvas, player, new UiRect(r.X + slotsW + gap, lowerY, r.Width - slotsW - gap, lowerH), s);
+        DrawOptions(canvas, player, new UiRect(r.X + slotsW + gap, lowerY, pickersW - slotsW - gap, lowerH), s);
+        DrawPreview(canvas, player, new UiRect(r.X + pickersW + gap, lowerY, previewW, lowerH), s);
+    }
+
+    /// <summary>
+    /// The active member's live preview in its picked race and gear.
+    /// </summary>
+    void DrawPreview(KitCanvas canvas, PlayerInterface player, UiRect r, float s)
+    {
+        if (player.Frontend.GameData is not { } db) return;
+
+        _preview.Draw(canvas, player, r, s, ActiveMember.ToKit(db), ActiveMember.Seed);
     }
 
     /// <summary>
@@ -291,19 +387,30 @@ internal sealed class MeitouCustomStartPanel
     }
 
     /// <summary>
-    /// The Start town caption and button; clicking it opens the town list on the right.
+    /// The Start town caption and button, which opens the town list on the right (or names the place picked on the map), beside the Map button.
     /// </summary>
     void DrawTownSelector(KitCanvas canvas, PlayerInterface player, UiRect r, float s)
     {
         float captionPx = 10.5f * s;
-        bool active = !_skills && _activeSlot == CustomStartSlot.Town;
+        bool active = InventoryShown && _activeSlot == CustomStartSlot.Town;
         canvas.Renderer.DrawText(Loc.Tr("Start town"), r.X + 2f * s, r.Y, captionPx,
             active ? canvas.Tokens.BrassLight : canvas.Tokens.GreyedBright, 0.4f * s, uppercase: true);
 
-        var btnR = new UiRect(r.X, r.Y + canvas.Renderer.LineHeight(captionPx) + 3f * s, r.Width, 28f * s);
-        string townName = canvas.Renderer.FitText(PickName(player, CustomStartSlot.Town), btnR.Width - 16f * s, 12f * s);
+        float mapW = 64f * s;
+        float gap = 6f * s;
+        var btnR = new UiRect(r.X, r.Y + canvas.Renderer.LineHeight(captionPx) + 3f * s, r.Width - mapW - gap, 28f * s);
+        string label = _mapPicker.PlaceName() ?? PickName(player, CustomStartSlot.Town);
+        string townName = canvas.Renderer.FitText(label, btnR.Width - 16f * s, 12f * s);
         if (canvas.ForgedButton(IdTownButton, btnR, townName, selected: active, fontSize: 12f) && !active)
             Activate(canvas, CustomStartSlot.Town);
+
+        var mapR = new UiRect(btnR.X + btnR.Width + gap, btnR.Y, mapW, btnR.Height);
+        string mapTip = Loc.Tr("Pick the start place on the map.");
+        bool picked = _mapPicker.Place is not null;
+        if (!canvas.ForgedButton(IdMapButton, mapR, Loc.Tr("Map"), selected: picked, fontSize: 11.5f, tooltip: mapTip)) return;
+
+        if (OwnsEdit(canvas.Input)) canvas.Input.CancelEdit();
+        _mapPicker.Open();
     }
 
     /// <summary>
@@ -370,18 +477,35 @@ internal sealed class MeitouCustomStartPanel
     void DrawMemberTabs(KitCanvas canvas, PlayerInterface player, UiRect r, float s)
     {
         float width = (r.Width - 10f * s) / 2;
-        float tabW = (width - 6f * s) / 2;
+        float tabW = (width - 18f * s) / 4;
         var inventory = new UiRect(r.X, r.Y + 16 * s, tabW, 28 * s);
         var skills = new UiRect(r.X + tabW + 6 * s, inventory.Y, tabW, inventory.Height);
+        var supplies = new UiRect(skills.X + tabW + 6 * s, inventory.Y, tabW, inventory.Height);
+        var relations = new UiRect(supplies.X + tabW + 6 * s, inventory.Y, tabW, inventory.Height);
 
-        if (canvas.ForgedButton(KitMotion.Id(0x8412u), inventory, Loc.Tr("Inventory"), selected: !_skills) && _skills)
+        if (canvas.ForgedButton(KitMotion.Id(0x8412u), inventory, Loc.Tr("Inventory"), selected: InventoryShown) && !InventoryShown)
             Activate(canvas, _activeSlot);
+
+        if (canvas.ForgedButton(KitMotion.Id(0x8486u), supplies, Loc.Tr("Supplies"), selected: _supplies.Open) && !_supplies.Open)
+        {
+            Activate(canvas, _activeSlot);
+            _supplies.Open = true;
+        }
 
         if (canvas.ForgedButton(KitMotion.Id(0x8413u), skills, Loc.Tr("Skills"), selected: _skills) && !_skills)
         {
             Activate(canvas, _activeSlot);
             _skills = true;
         }
+
+        if (canvas.ForgedButton(KitMotion.Id(0x8485u), relations, Loc.Tr("Relations"), selected: _relations.Shown) && !_relations.Shown)
+        {
+            Activate(canvas, _activeSlot);
+            _relations.Open(canvas);
+        }
+
+        // The relations are start-wide: no character-wide slider beside their tab.
+        if (_relations.Shown) return;
 
         var controls = new UiRect(r.X + width + 10 * s, r.Y, width, r.Height);
         if (_skills)
@@ -390,15 +514,49 @@ internal sealed class MeitouCustomStartPanel
             return;
         }
 
-        var grade = Captioned(canvas, controls, Loc.Tr("Quality"), s);
-        ActiveMember.Grade = (int)canvas.SteppedSlider(IdGrade, grade, ActiveMember.Grade, 0, StartKit.MaxGrade, 1, FormatGrade, valueWidth: 120);
+        if (ActiveMember.IsAnimal(player.Frontend.GameData))
+        {
+            DrawAnimalControls(canvas, controls, s);
+            return;
+        }
+
+        DrawQuality(canvas, controls, s);
         DrawWeaponGrade(canvas, player, ActiveMember.Grade, controls, s);
     }
 
     /// <summary>
+    /// The active member's Quality slider.
+    /// </summary>
+    void DrawQuality(KitCanvas canvas, UiRect r, float s)
+    {
+        var grade = Captioned(canvas, r, Loc.Tr("Quality"), s);
+        ActiveMember.Grade = (int)canvas.SteppedSlider(IdGrade, grade, ActiveMember.Grade, 0, StartKit.MaxGrade, 1, FormatGrade, valueWidth: 120);
+    }
+
+    /// <summary>
+    /// An animal member's Quality (its bag's; it wields no weapon) beside its Age, from the youngest age word to Adult
+    /// (<see cref="AnimalData.NamedAges"/>).
+    /// </summary>
+    void DrawAnimalControls(KitCanvas canvas, UiRect r, float s)
+    {
+        float gap = 10f * s;
+        float qualityW = MathF.Round(r.Width * 0.6f);
+        DrawQuality(canvas, new UiRect(r.X, r.Y, qualityW, r.Height), s);
+
+        var ageR = Captioned(canvas, new UiRect(r.X + qualityW + gap, r.Y, r.Width - qualityW - gap, r.Height), Loc.Tr("Age"), s);
+        int age = ActiveMember.AgeIndex;
+        ActiveMember.AgeIndex = (int)canvas.SteppedSlider(IdAnimalAge, ageR, age, 0, AnimalData.AdultAgeIndex, 1, FormatAge, valueWidth: 64);
+    }
+
+    /// <summary>
+    /// The age word (<see cref="AnimalData.AgeWord"/>) of an index of <see cref="AnimalData.NamedAges"/>.
+    /// </summary>
+    static string FormatAge(float index) => Loc.Tr(AnimalData.AgeWord(AnimalData.NamedAges[(int)index]));
+
+    /// <summary>
     /// Labels a slider and returns its track and value area.
     /// </summary>
-    static UiRect Captioned(KitCanvas canvas, UiRect r, string caption, float s)
+    internal static UiRect Captioned(KitCanvas canvas, UiRect r, string caption, float s)
     {
         float px = 10.5f * s;
         canvas.Renderer.DrawText(caption, r.X + 2f * s, r.Y, px, canvas.Tokens.GreyedBright, 0.4f * s, uppercase: true);
@@ -554,8 +712,8 @@ internal sealed class MeitouCustomStartPanel
     }
 
     /// <summary>
-    /// Whether <paramref name="slot"/> is shut for the active member: an animal's weapon, sidearm, crossbow and clothing slots (it wears only a
-    /// bag).
+    /// Whether <paramref name="slot"/> is shut for the active member: an animal's weapon, sidearm, crossbow, clothing and limb slots (it wears only
+    /// a bag).
     /// </summary>
     bool SlotShut(PlayerInterface player, CustomStartSlot slot) =>
         slot is not (CustomStartSlot.Town or CustomStartSlot.Race or CustomStartSlot.Backpack) && ActiveMember.IsAnimal(player.Frontend.GameData);
@@ -583,7 +741,7 @@ internal sealed class MeitouCustomStartPanel
     /// <summary>
     /// One list entry: its name on the left, its detail on the right.
     /// </summary>
-    static void DrawOptionRow(KitCanvas canvas, CustomStartChoice choice, UiRect rowR, bool selected, float s)
+    internal static void DrawOptionRow(KitCanvas canvas, CustomStartChoice choice, UiRect rowR, bool selected, float s)
     {
         var t = canvas.Tokens;
         float namePx = 12f * s;
@@ -630,6 +788,8 @@ internal sealed class MeitouCustomStartPanel
     {
         if (OwnsEdit(canvas.Input)) canvas.Input.CancelEdit();
         _skills = false;
+        _relations.Shown = false;
+        _supplies.Open = false;
         _activeSlot = slot;
         _search = "";
         canvas.Input.SetScroll(IdSkillsScroll, 0f);
@@ -645,6 +805,7 @@ internal sealed class MeitouCustomStartPanel
         if (_activeSlot == CustomStartSlot.Town)
         {
             _town = id;
+            _mapPicker.Clear();
             return;
         }
 
@@ -708,16 +869,19 @@ internal sealed class MeitouCustomStartPanel
         CustomStartSlot.Body => Loc.Tr("Body"),
         CustomStartSlot.Legs => Loc.Tr("Legs"),
         CustomStartSlot.Boots => Loc.Tr("Boots"),
+        _ when CustomStartLimbs.LimbOf(slot) is { } limb => CustomStartLimbs.Name(limb),
         _ => Loc.Tr("Backpack"),
     };
 
     /// <summary>
-    /// A slot's default entry: a random friendly town for the town, none for optional extra slots, and as rolled for the rest.
+    /// A slot's default entry: a random friendly town for the town, none for optional extra slots, the own limb for a limb, and as rolled for the
+    /// rest.
     /// </summary>
     static string DefaultName(CustomStartSlot slot) => slot switch
     {
         CustomStartSlot.Town => Loc.Tr("Random friendly town"),
         CustomStartSlot.Sidearm or CustomStartSlot.Crossbow => Loc.Tr("None"),
+        _ when CustomStartLimbs.LimbOf(slot) is not null => CustomStartLimbs.DefaultName,
         _ => Loc.Tr("As rolled"),
     };
 

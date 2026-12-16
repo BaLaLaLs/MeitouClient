@@ -297,7 +297,8 @@ public sealed partial class PopulationSystem
         for (int i = 0; i < group.Members.Count; i++)
         {
             var plan = group.Members[i].Plan;
-            plans.Add(plan with { Index = i, Role = !hasLeader && i == 0 ? SquadRole.Leader : plan.Role });
+            float age = start.KitFor(group.Members[i].Serial)?.AnimalAge ?? plan.Age;
+            plans.Add(plan with { Index = i, Role = !hasLeader && i == 0 ? SquadRole.Leader : plan.Role, Age = age });
         }
 
         var factionId = _data.FactionRecord(faction).Id;
@@ -325,13 +326,18 @@ public sealed partial class PopulationSystem
     }
 
     /// <summary>
-    /// What a custom start's <paramref name="kit"/> sets on a start character once it exists: its starting stats, and an animal's bag (an animal's
-    /// bag comes with its inventory, not with a look to dress, <see cref="StartKitDressing.DressAnimal"/>).
+    /// What a custom start's <paramref name="kit"/> sets on a start character once it exists: its starting stats, its missing limbs
+    /// (<see cref="StartKitDressing.CutLimbs"/>), an animal's bag (an animal's bag comes with its inventory, not with a look to dress,
+    /// <see cref="StartKitDressing.DressAnimal"/>), then its supplies (into that bag).
     /// </summary>
     void FinishKit(World world, CharacterId id, CharacterCold cold, StartKit kit)
     {
         if (kit.HasStats) StartKitDressing.ApplyStats(cold, kit);
-        if (StartKitDressing.DressAnimal(_data.Items, cold, kit) is not { } bag) return;
+        if (StartKitDressing.CutLimbs(cold, kit)) _assembly.RefreshEquipment(cold);
+
+        var bag = StartKitDressing.DressAnimal(_data.Items, cold, kit);
+        StartKitSupplies.Give(world, _data.Items, id, cold, kit);
+        if (bag is null) return;
 
         ItemCreatedObservers.Report(world, ItemCreatedKind.SpawnEquipment, bag, id);
         _assembly.RefreshEquipment(cold);
@@ -345,13 +351,7 @@ public sealed partial class PopulationSystem
     {
         if (_data.Appearances is not { } source) return null;
 
-        var look = kit?.Race is { } raceId
-            ? source.Create(recordId, factionId, seed, null, raceId)
-            : source.Create(recordId, factionId, seed);
-        if (kit is null || look?.Loadout is not { } rolled) return look;
-
-        StartKitDressing.Dress(_data.Db, rolled, kit);
-        return source.Create(recordId, rolled) ?? look;
+        return StartKitDressing.Look(source, _data.Db, recordId, factionId, seed, kit);
     }
 
     /// <summary>

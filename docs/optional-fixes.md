@@ -48,9 +48,10 @@ original's behaviour), or is to get one.
   caged slave left it back in its cage within seconds, its panel `[SLAVE]` (not `[ESCAPED SLAVE]`); a freed slave the save held out in the street (state 1, running
   home) was locked in a pen cage again 1.8 game hours later, still `[SLAVE]`. It becomes an escaped slave only when a looker of its owner's faction sees it escape
   ([escaping slave spotted](game/ai-tasks.md#slave-work-shout-and-capture)) or it leaves its owner's reach.
-- **Fix** (Fixes setting "Freed slaves stay free", `World.FreedSlaveFix`, on by default): a release by a player-faction character ends an NPC
-  slave's obedience, splits it into a squad of its own (job 187 and the split as DA 28 does; a player-faction slave has no thanks-and-escape
-  dialogue and keeps its job) and marks it an escaped slave at once (#2144: state 2 through the setter, `FixtureRegistry.TagEscaped`, as DA 25 does: the
+- **Fix** (Fixes setting "Freed slaves stay free", `World.FreedSlaveFix`, on by default): a release by a player-faction character, or its pick,
+  cut or break of the slave's cage lock or shackles (#2693; not while the slave is still locked in a cage), ends an NPC slave's obedience,
+  splits it into a squad of its own (job 187 and the split as DA 28 does; a player-faction slave has no thanks-and-escape dialogue and keeps its
+  job) and marks it an escaped slave at once, unless it still sits in its unlocked cage (`LockSystem.StayFreeIfSlave`) (#2144: state 2 through the setter, `FixtureRegistry.TagEscaped`, as DA 25 does: the
   owner kept, wanted marker 250 s, the hour stamped). It is then treated as any escaped slave: the owner's guards and slavers who see it
   while marked wanted call it out (event 36) and catch it, its owner's watchers take it up for processing, and it lies low into an ex-slave
   after 12 hours ([carry-loot](game/carry-loot.md#escaped-slaves-lie-low)). 172's finder gives such a slave no cage while it is marked freed, in state 1 or once tagged escaping (2), so it
@@ -230,6 +231,15 @@ original's behaviour), or is to get one.
   or Weapon Display in a General Shop that does not sell weapons, is never cleared, so items the player sold into it remain across restocks.
 - **Fix** (Fixes setting "Shop restock clears all containers", `World.ShopRestockClearFix`, on by default): `TradeSystem.RefillBuilding` clears
   non-unique items from every stock container in the shop on restock (still preserving unique items). Off keeps the original's usable-only clearing.
+
+## Slavers cannot pay for slaves (#2615)
+
+- **Original** (**Verified**, decompile of `FUN_1407281c0` and `FUN_1406a7740`, [slave windows](game/economy.md#12-slaves-prisoners-animals)): the Selling
+  Slaves window (DA 41) allows a sale only when its total is within the slaver's squad purse, and the confirm never takes from that purse.
+  **Observed** (base data, #2615): the Slaver Boss squad templates carry no money, so nobody can be sold through the window; base dialogue sells a
+  carried captive through DA 25 at a flat 400 instead.
+- **Fix** (Fixes setting "Slavers pay for slaves", `World.SlaveSaleFix`, on by default): `CharacterTrading.BuyerMoney` counts the slaver's money as at
+  least the price of every row the window offers, so any selection can be sold; the purse is still not taken from. Off gates by the purse alone.
 
 ## Colourable armour and backpacks marked `dont colorise`
 

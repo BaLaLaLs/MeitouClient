@@ -2132,7 +2132,9 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
             Orders = player ? Orders.PlayerDefaults : CharacterOrders.None,
             FootprintRadius = race?.GetFloat("pathfind footprint radius") ?? 0,
         };
-        _assembly.Attach(table.PeekNextId(), cold, ref hot, record, race, world.Seed, plan.IsAnimal ? plan.Age : 1);
+        // Only an ANIMAL_CHARACTER's body reads the age: a template's animal slot, a wild animal or a custom start's animal member (planned as a
+        // start CHARACTER entry, so not IsAnimal); every person's plan carries 1.
+        _assembly.Attach(table.PeekNextId(), cold, ref hot, record, race, world.Seed, plan.Age);
 
         // A new pack animal's bag takes its squad's goods (FUN_14062a130, Verified).
         if (plan.IsAnimal && record is not null && cold.Inventory is { } carried)
@@ -2149,7 +2151,10 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
         // A new character's bounties, the player's start characters too (economy.md 11.2; engine: not the sandbox's idle spawns).
         if (!idle) cold.Bounties = Crime.SpawnBounties.Roll(_data, record, world.Seed, table.PeekNextId(), world.Tick);
         var id = table.Spawn(hot, cold, world.Tick);
-        if (cold.Inventory is { } kit) Items.ItemCreatedObservers.ReportAll(world, Items.ItemCreatedKind.SpawnEquipment, kit.Items, id);
+
+        // A weapon the server's Meitou limit made an Edge Type 3 fights as one (docs/simulation.md "Meitou limit").
+        if (cold.Inventory is { } kit && Items.ItemCreatedObservers.ReportAll(world, Items.ItemCreatedKind.SpawnEquipment, kit.Items, id))
+            _assembly.RefreshEquipment(cold);
 
         // The name's text tokens, once the character exists (FUN_14062b210 end): a mod's "Trader /GENNAME/".
         if (cold.Name.Contains('/') && world.SystemOf<Dialogue.DialogueSystem>() is { } talk) cold.Name = talk.ExpandName(world, id, cold.Name);

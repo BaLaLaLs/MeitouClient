@@ -7914,6 +7914,9 @@ msgstr "사용자 지정 시작"
 msgid "Your own squad, cash, town and gear"
 msgstr "분대, 자금, 마을, 장비를 직접 선택"
 
+msgid "Supplies"
+msgstr "보급품"
+
 msgid "Start setup"
 msgstr "시작 설정"
 
@@ -7926,8 +7929,50 @@ msgstr "시작 마을"
 msgid "Random friendly town"
 msgstr "무작위 우호 마을"
 
+msgid "Click the map to pick where the squad starts. Drag to pan, scroll to zoom."
+msgstr "지도를 클릭해 분대가 시작할 곳을 고르세요. 드래그로 이동, 휠로 확대/축소합니다."
+
+msgid "Use this place"
+msgstr "이 장소 사용"
+
+msgid "No place picked yet."
+msgstr "아직 고른 장소가 없습니다."
+
+msgid "{1}: too near the edge of the world."
+msgstr "{1}: 세계의 가장자리에 너무 가깝습니다."
+
+msgid "{1}: deep water."
+msgstr "{1}: 깊은 물입니다."
+
+msgid "{1}: shut in by cliffs; the squad could not walk out."
+msgstr "{1}: 절벽에 갇혀 분대가 빠져나갈 수 없습니다."
+
+msgid "{1}: open ground."
+msgstr "{1}: 트인 땅입니다."
+
+msgid "Pick the start place on the map."
+msgstr "지도에서 시작 장소를 고릅니다."
+
 msgid "As rolled"
 msgstr "무작위 그대로"
+
+msgid "Left arm"
+msgstr "왼팔"
+
+msgid "Right arm"
+msgstr "오른팔"
+
+msgid "Left leg"
+msgstr "왼다리"
+
+msgid "Right leg"
+msgstr "오른다리"
+
+msgid "Own limb"
+msgstr "원래 팔다리"
+
+msgid "Missing"
+msgstr "결손"
 
 msgid "Search..."
 msgstr "검색..."
@@ -8999,8 +9044,8 @@ msgstr "{1}에 동맹을 제안했습니다."
 msgid "Only me"
 msgstr "나만 보기"
 
-msgid "Only your faction's leaders can end an alliance."
-msgstr "세력 지도자만 동맹을 종료할 수 있습니다."
+msgid "Only your faction's leaders can make or end an alliance."
+msgstr "세력 지도자만 동맹을 맺거나 종료할 수 있습니다."
 
 msgid "Open the shop so visiting players can buy stocked goods and fill your buy orders."
 msgstr "상점을 열어 방문한 플레이어가 재고를 구매하고 구매 주문에 물품을 판매할 수 있게 합니다."
@@ -9959,3 +10004,42 @@ msgstr "게임 중에만"
 
 msgid "not on this server"
 msgstr "이 서버에서는 불가"
+
+msgid "{1} (cannot be used)"
+msgstr "{1} (사용 불가)"
+
+msgid "{1} cannot be used: {2}."
+msgstr "{1}은(는) 사용할 수 없습니다: {2}."
+
+msgid "Slavers pay for slaves"
+msgstr "노예상이 노예 값을 지불함"
+
+msgid "A slaver can pay for every character you offer in the Selling Slaves window. In the game the window checks the slaver's own money, and most slavers carry none, so nobody can be sold."
+msgstr "노예 판매 창에서 내놓은 모든 캐릭터의 값을 노예상이 지불할 수 있습니다. 게임에서는 창이 노예상 자신의 돈을 확인하는데, 대부분의 노예상은 돈이 없어서 아무도 팔 수 없습니다."
+
+msgid "Alliance offer: {1}"
+msgstr "동맹 제안: {1}"
+
+msgid "They offer an alliance."
+msgstr "동맹을 제안합니다."
+
+msgid "Peace offer: {1}"
+msgstr "평화 제안: {1}"
+
+msgid "They offer to end the war."
+msgstr "전쟁을 끝내자고 제안합니다."
+
+msgid "War offer: {1}"
+msgstr "전쟁 선포: {1}"
+
+msgid "The war starts when you declare it too."
+msgstr "이쪽도 선포하면 전쟁이 시작됩니다."
+
+msgid "Age"
+msgstr "나이"
+
+msgid "A server admin returned your Meitou {1} to the pool: it is now {2}."
+msgstr "서버 관리자가 당신의 Meitou {1}을(를) 공용 풀로 되돌렸습니다. 이제 {2}입니다."
+
+msgid "While you were offline, a server admin returned your Meitou {1} to the pool: it is now {2}."
+msgstr "당신이 오프라인인 동안 서버 관리자가 당신의 Meitou {1}을(를) 공용 풀로 되돌렸습니다. 이제 {2}입니다."

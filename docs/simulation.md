@@ -213,7 +213,7 @@ focus viewer and research costs (`ProductionSystem`). The dialogue's camera rang
 *Host:* `NavStreamer` loads the navmesh for `PopulationSystem.ActiveZones` and the building collision follows the requested zones (`HoldZones`), so the zones of every anchor load with no
 second set; a load of a save with `--server` also waits for the navmesh round every human faction's characters (the player's and the clans'), not the first one's.
 *Caps:* a human faction holds at most `SoloCharacterCap` (12) characters, or `ClanCharacterCap` (40) when several seats play it (`SquadManagement.HeadCap`), in place of CONSTANTS
-`max faction size`, at: the recruit dialogue (`DialogueSystem.Recruit`, `IsRecruitable`, `ExtraSquadAtTheCap`), buying animals (`CharacterTrading.BuyAnimals`) and a code mod's
+`max faction size` (the squads screens show it: a client works it out from its faction's seats in `WorldSnapshot.Players`, `SquadPanel.FactionHeadCap`), at: the recruit dialogue (`DialogueSystem.Recruit`, `IsRecruitable`, `ExtraSquadAtTheCap`), buying animals (`CharacterTrading.BuyAnimals`) and a code mod's
 `SpawnIntoPlayerSquad` / `JoinPlayerSquad` (`PlayerSquadFull`, now the squad's own faction's count, and the join goes to the squad's own faction). Not capped: the debug menu's recruit,
 a mod's spawn with `IgnoreCaps`, the start squads of `StartClan` and the characters `FoundClanCommand` moves between factions. *Sleepers:* a human faction no seat plays (a loaded
 clan nobody has taken up again), or whose every seat is `PlayerSeat.Away` (the replication hub sets it when the seat's client disconnects, [replication](replication.md#transport-and-fan-out); no path removes a seat), is put to sleep after `OfflineSleepSeconds` (300 game seconds; 0 turns it off): each squad
@@ -1314,6 +1314,11 @@ saved with the clans ([save](formats/save.md#clans)). UI, both styles, in clans 
 row is tagged New offer while it has an offer open to the viewer's faction, else At war or Allied. Opening the row (the Meitou UI's expanded row under
 its players; the faithful list's line selects it and the information panel shows it) gives its lines (`DiplomacySection`): its treaty and Declare war
 (pressed twice), Offer peace, Withdraw offer, or Accept peace and Decline, and alliance offers between neutral factions (**Engine**).
+Alliances are the leaders' as war is (`Diplomacy.LeadersOnly`): only they offer, accept, withdraw, decline or end one; a member's is refused with
+"Only your faction's leaders can make or end an alliance.", its row and alert show the offer without buttons.
+The Meitou HUD also alerts each open peace, alliance or war offer made to the viewer's faction: a banner under the faction invites (at most
+three, a chime when one first shows) with the row's Accept (Declare war back pressed twice, leaders only), Decline, and a close button that hides it
+until a new offer replaces it (**Engine**).
 
 #### Mutual war
 
@@ -1430,8 +1435,12 @@ building has a sign spot. Picking sends `SetShopSign`; every counter of the fact
 (`data/buildings/signs`), signboards (`misc`) and banners (`furniture/new_furniture01`). **Verified** (base game exterior layouts, 2026-12-14, listing
 every sign of Outpost s-III's layouts): each family is placed at its own angle on the same wall, the signboards turned about 90 degrees from the
 brackets, so a building has one spot per family: the first sign of that family (by layout name) in its exterior layouts whose place, within 30 units,
-no sign of the layout it shows already takes, else the first. The picker offers only signs whose family the building has a spot for (No sign first): a
-grid at the screen's top right in the Meitou UI (hovering a cell hangs that sign meanwhile), a non-modal list window there in the faithful one.
+no sign of the layout it shows already takes, else the first. **Verified** (base game exterior layouts and sign meshes, 2026-12-16, listing every
+layout sign's mesh box and which way its +X points from the building's origin): the wall signs' arms (`data/buildings/signs`) and the banners reach
+out of the wall along their +X, but the police sign (`sign3_police`, a board across X mirrored about its X = 0 plane) is set either way round (4
+placements out, 5 in, Stationhouse's only one in), so a spot taken from a sign that faces both ways like it is turned half round when its +X points
+into the building (#2687). Stationhouse has no other spot of that family, so the sign hangs over its door. The picker offers only signs whose
+family the building has a spot for (No sign first): a grid at the screen's top right in the Meitou UI (hovering a cell hangs that sign meanwhile), a non-modal list window there in the faithful one.
 **Verified** (base game and installed mods, 2026-12-14, by listing `interiors.level`): the player-buildable houses with doors (`Outpost s-I` to `s-V`,
 Old House, Moor Tower, Watchtower and the Swamp ones but Swamp Store) and 28 town house types have signs in their exterior layouts; Broken Watchtower
 and Swamp Store have none. `WorldSnapshot.ShopSigns` publishes each building's spots and sign; the renderer hangs a chosen sign at its family's spot as
@@ -2441,7 +2450,7 @@ which an order's hold refuses. The chain's rows and states are in [AI tasks](gam
   choices: the buying list is every character in slave state 1, not dead, that obeys the slaver's squad (the original's platoon ownership set), and, standing in for the
   building owner hand a caging gives (Meitou's building owner is a faction), one caged in a cage of that squad's home building (a shop's stock: Sho-Battai's is owned by
   the town's faction, not the slavers') or owned by the slaver's faction within 300 units of it; a faction-wide list offered other towns' and caravans' slaves and an enslaved shop guard lying in the street (#425); the selling
-  buyer's money is the slaver's squad purse (`Squad.Money`, a trader's shop money); the confirm re-checks the window's gate (a row ticked, total within the buyer's money) and
+  buyer's money is the slaver's squad purse (`Squad.Money`, a trader's shop money; with Fixes "Slavers pay for slaves" at least the window's whole total, [optional-fixes](optional-fixes.md#slavers-cannot-pay-for-slaves-2615)); the confirm re-checks the window's gate (a row ticked, total within the buyer's money) and
   does nothing otherwise; a slave bought free out of a squad of others leads a new squad of the old one's template with a copy of its memory (`DialogueSystem.Separate`, as DA 28), or a new player
   squad for one of the player's; event 51 fires after it is out of its cage; the window closes when the slaver or the customer is no longer awake. It is neither saved nor hashed.
 - A bought slave stands at its cage's exit spot, ordered 133 with its queue cleared (`Locks.FreedPrisoner`; its leave finds the hold already cleared:
@@ -2637,7 +2646,7 @@ gather jobs while walking home under 43, and a job that waited on that walk reac
   at-location test passing at the job's work or within its reach. Mod-held minds take none; a player-faction mind takes its obeyed master's Slave goals and its own lists' types
   on the chooser's rungs (`Ladder.OnRungs`: an animal's race goals, [animals](#animals)), under the engine's empty board.
 - **Kill** (135; the desire reads the town and creates its timer first, whatever the worker carries; its plan then draws a weapon, `DrawWeapon`: one in a back or hip slot, else a melee weapon of its inventory put in a free slot, else a person's fists (`CharacterCold.FistsDrawn`); refused only when row 6 cannot run: an animal, or a person swimming or with no working arm): when the kill timer of the town the worker stands in (else its squad's: engine reading) has run out or all the faction's cages there are held; the best occupied cage by the cage finder's weights
-  and usable test (`FindCage` in its occupied mode over `CageCandidates`: the worker's town, else its faction's nearest, plus its home's; x100 own faction, x100 home building; another faction's cage only when `CanUse` passes), not a robot. At the cage it holds `chop down static` (`CharacterCold.ActionClip`, which the animation system plays for an idle character) and strikes once per
+  and usable test (`FindCage` in its occupied mode over `CageCandidates`: the worker's status town (a standing nest too), else its faction's nearest, plus its home's; x100 own faction, x100 home building; another faction's cage only when `CanUse` passes), not a robot. At the cage it holds `chop down static` (`CharacterCold.ActionClip`, which the animation system plays for an idle character) and strikes once per
   clip length at 0.55 of it (`CombatSystem.Execute`: the weapon packet landed through armour, no defence, no crime) until the captive dies. Events 10 (on picking) and 11 (each blow).
 - **Eat** (139 always; 282 "Dinner time" at the kill rate): same target, weapon sheathed, `eat` held, `MedicalState.BeingEaten` each tick at lerp(2, 0.4, toughness/100) a second
   (limbs severed unless dismemberment is Never; `DeathCause.Eaten` and "{1} has been eaten alive." when nothing is left). Events 52 and 11 every 10 s (engine throttle).
@@ -3401,7 +3410,8 @@ and stocks a template's special items on a first fill only. Engine rules (`Tradi
   put back with nothing cleared: an artifact for a building drawn among the first ones worth at least as much, by the template each carries
   now, into its first stock container that takes it, strongest lock first (`PutBackArtifact`); a special item into its home's containers, a
   shuffled one first. The containers holding something are locked. A unit no container takes is not made and is found missing again.
-- A unit a player took and still holds is missing all the same, so uniques multiply under this rule, by one set each period at most.
+- A unit a player took and still holds is missing all the same, so uniques multiply under this rule, by one set each period at most; a
+  Meitou-grade weapon among them comes back as an Edge Type 3 ([Meitou limit](#meitou-limit-meitou-only)).
 - Saved: the clock in the town's state ([save keys](formats/save.md)).
 
 **Verified** (2026-12-13, a `--server --no-gpu --new-game` run with unique and nest respawn at 0.05 h, the character outside the building): the
@@ -3412,6 +3422,52 @@ and nothing did over the next four.
 **Verified** for the saved clocks (2026-12-13, the same kind of run with the three options at 3 h): a book taken from that building's opened container
 and an item picked up at the Dust Bandit Camp, saved an hour and a half later (the three keys were in the save's files) and loaded by a new server:
 nothing differed after the load; within four game hours the building held a new roll, a unique book was back and the camp's place had an item.
+
+### Meitou limit (Meitou only)
+
+A dedicated server's rule, on by default (`--no-meitou-limit`, `noMeitouLimit` in [`meitou.server.json`](dedicated-server.md#server-config),
+turns it off; `ServerScaling.NoMeitouLimit`); single player has none. The original makes a weapon at whatever grade its source rolls, so a
+respawned boss, a restocked shop or a [unique respawn](#unique-respawn-meitou-only) makes Meitou weapons again. Engine rules
+(`Trading/MeitouLimit`, serial):
+
+- Each kind of Meitou-grade weapon (grade 5, a level above 80, `ShopQuality.WeaponGrade`) has one living copy: a kind is the record, model and
+  maker (`ItemKind`, as unique respawn counts them).
+- Every new item passes the rule (`MeitouLimit.Admit`), before code mods are told of it (`ItemCreatedObservers`): shop fills and restocks, camp
+  loot and town artifacts, a new character's kit (so a [boss respawn](#boss-respawn-meitou-only) or [vendor respawn](#vendor-respawn-meitou-only)
+  too), crafting, a start's supplies, loose-item slots, the unique respawn's special items, dialogue gifts and the debug and admin commands.
+- A new Meitou-grade weapon whose kind has a living copy is made the `PLAYER_WEAPONS` Edge Type 3 a weaponsmith makes (maker `PLAYER_WEAPONS`,
+  the model of its highest level up to 80, that level). One whose kind has none becomes the living copy. The first of a kind in one fill or kit
+  keeps its grade.
+- Living copies are tracked as the [lost blueprint recovery](game/loot-recovery.md) tracks its blueprints (`CopyRegister`): an id under the item
+  mark `#meitou` and a table of id and kind, saved in `meitou-meitou-limit.json` ([save](formats/save.md#meitou-limit)). A copy that leaves the
+  world for good (its corpse decays or is disposed of, its squad despawns, it is evicted from the ground, a shop's restock clears it) frees its
+  kind (`ItemsGone`, the same notices the recovery hears). A copy sold to a shop lives until that restock.
+- A load tracks every Meitou-grade weapon in the world that has no tracked mark (a save from before the limit, or from a server without it), so
+  an existing server starts counted. At the first new Meitou-grade weapon of a tick the world is also read (`ItemCensus`, the recovery's
+  census): it counts the copies no mark is on (the save's characters not made yet, from their records). An item on a player's mouse is
+  outside the census.
+- The table is authoritative: a tracked copy the census does not find keeps its kind (an NPC platoon kept in the save only, a container of a
+  town not loaded since the load, a player's mouse). A copy lost by a way no notice covers holds its kind until an admin returns it.
+- After a load, a logged-off player's characters are in the character table (made at the load, then out of the world as
+  [logged off](#server-scaling)), so the census reaches their kit. **Observed** (2026-12-16, a clans-mode `--server` with one replica client:
+  two Meitou on the clan's characters, the client gone, `save`, a new server `--load`ing it with no client: `meitous` listed both on their
+  logged-off carriers, a boss of the same kind spawned then carried an Edge Type 3).
+- A worn weapon made an Edge Type 3 in a new character's kit fights as one (the character's equipment is read again).
+- With unique respawn, a town missing its Meitou artifact while the copy is held elsewhere gets an Edge Type 3 back each period, which is not
+  the missing kind.
+- A server admin lists the living copies and where each is (RCON `meitous`) and returns one to the pool (`returnmeitou <copy id>`,
+  `MeitouReturns`, [RCON](dedicated-server.md#rcon)). The copy leaves the table at once, so its kind may be made at Meitou grade again. Its
+  weapon, where the census finds it (a character's kit or bag, a logged-off player's character, a container, a machine, the ground, a shop),
+  is made that Edge Type 3 and loses its mark; a worn one fights as one. A weapon not found now (on a saved character not made yet, in a
+  container not loaded, on a player's mouse) is kept as returned (saved) and made one when next found: by the census reads, after a load
+  and when a player joins.
+- Each player bound to the human faction that held a returned weapon (its character's, or the owner of its container, machine or shop) is
+  told its name and new model: at once when there, with "while you were offline" at their next join when not, or when the weapon was found
+  after its return. A notice waits until the player's client runs the world (its seat interest message), so one shown at login is not
+  lost while the client loads (`SeatJoiner`); the notices owed are saved with the table. **Observed** (2026-12-16, same run: a return
+  while the client was connected showed the plain notice in its log; two returns while it was away showed both "while you were offline"
+  notices once it joined a restarted server; a copy marked returned in a save was an Edge Type 3 after the load, its notice shown, and
+  the next boss of its kind carried a Meitou).
 
 ### No takeovers (Meitou only)
 

@@ -686,6 +686,12 @@ public sealed partial class World : IDisposable
     /// </summary>
     public bool ShopRestockClearFix { get; set; } = true;
     /// <summary>
+    /// The Selling Slaves window (DA 41) counts the slaver as able to pay for every character it offers (<see cref="Dialogue.CharacterTrading"/>; Fixes
+    /// settings, Meitou, #2615); off, the slaver's squad purse gates the sale, as in the game, where base slavers carry none (docs/optional-fixes.md
+    /// "Slavers cannot pay for slaves").
+    /// </summary>
+    public bool SlaveSaleFix { get; set; } = true;
+    /// <summary>
     /// Multiplayer's Learn in place (the server's <c>--learn-in-place</c>, Meitou, off by default; docs/game/loot-recovery.md "Learn in place"): a blueprint or map item is read
     /// where it lies, for the reader's faction, and never moves (<see cref="Trading.BlueprintReading"/>); off, they are taken and read as in the game.
     /// </summary>
@@ -750,6 +756,22 @@ public sealed partial class World : IDisposable
     /// (<see cref="Construction.HouseReclaims"/>) and renting (<see cref="Construction.HouseLeases"/>).
     /// </summary>
     public bool Landlords => Settings.Server?.NoLandlords != true;
+
+    /// <summary>
+    /// Whether the server's Meitou limit is on (Meitou, on for a server unless its <c>--no-meitou-limit</c>, off without one; docs/simulation.md
+    /// "Meitou limit"): a Meitou-grade weapon of a kind with a living copy is made an Edge Type 3 (<see cref="Trading.MeitouLimit"/>).
+    /// </summary>
+    public bool LimitsMeitou => Settings.Server is { NoMeitouLimit: false };
+
+    /// <summary>
+    /// The server's Meitou limit, which every new item passes (<see cref="LimitsMeitou"/>).
+    /// </summary>
+    internal Trading.MeitouLimit MeitouLimit { get; } = new();
+
+    /// <summary>
+    /// The registers of tracked item copies items leaving the world are told to (<see cref="Trading.ItemsGone"/>), made at the first.
+    /// </summary>
+    internal Trading.ICopyRegister[]? CopyRegisters { get; set; }
 
     /// <summary>
     /// The server's house cap (Meitou, <c>--max-houses-per-town</c>; docs/simulation.md "House cap"): the most houses one human faction may own or

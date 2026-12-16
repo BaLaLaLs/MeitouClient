@@ -280,6 +280,10 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   - `.Scaled(stretch)` on any anchor overrides its stretch, in (0, 100]; `.Sized(factor)` multiplies the stretch (the anchor's own, a
     blade's, or `Scaled`'s), in (0, 100], so an effect grows with a level while keeping the blade fit; `.Pulsing(amount, seconds)` swings
     that size by `amount` in [0, 1) either way once every `seconds` in [0.05, 60], from the effect's start.
+  - `.AtFullResolution()` on any anchor keeps its particles out of the low-resolution particle targets (`EffectUnit.FullResolution`: the
+    particles skip `ParticleRenderer`'s divisor choice), so a large burst stays sharp at the cost of its full-size fill. Shared particle code,
+    so both backends; Metal untested. The flag is part of the anchor a kept effect or trail is keyed by, as `Lit()` is: renew or stop it on
+    the same anchor. **Verified** by `ModVfxHooksTests` (the anchor flag); not seen drawn in the game.
   The system's origin is at the anchor, its axes turned to the anchor's frame; the stretch is a uniform system scale, as Particle Universe's
   (`ParticleSimulation.Stretch`: it multiplies the system's `scale` and `scale_velocity`, so every place, shape, particle size, speed and
   affector reach, and the technique's position; 1 changes nothing). A blade system authored along its +Y with its origin at the
@@ -322,6 +326,21 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   caps, rejection logging; the drawn quad's size and facing), not in the game. `CharacterSnapshot.Attacking` (a melee swing of its own in
   progress, the combat system's attack technique playing, from the published tick) lets a mod keep a blade trail only while swinging, e.g.
   `KeepTrail(EffectAnchor.Weapon(id, new(0, 7, 0)), style, 0.2f)` renewed each frame it is set (not yet checked in the game).
+- <a id="terrain-decals"></a>**Terrain decals:** `AddTerrainDecal(type, position, direction, size, abgrColour, lifeSeconds = 99)` on `ModContext`
+  lays a decal on the ground as the blood marks are: one of the blood's textures of that `TerrainDecalType` (a variant picked by a seeded
+  random), turned to `direction` on the ground (zero: +Z), `size` units across in [0.05, 200], in packed ABGR, fading out over
+  `lifeSeconds` of game time in [0.5, 600]. Any thread; at most 64 queued between two frames, handed to the blood's `TerrainDecalStore` once a
+  frame (`GameMods.UpdateModDecals`). Returns false, queuing nothing, for a value that is not finite or out of range or a full queue. They go
+  into the store with the blood's, so they age, stack and are drawn as blood is, and a save writes them into its TERRAIN_DECALS record with the
+  blood's. With the Blood setting off there is no store and the queue is dropped each frame; a new world drops what is queued. Never read by
+  the simulation. Both backends (the store is shared); Metal untested. **Verified** by `ModVfxHooksTests` (rejection, the cap, the drain);
+  not seen drawn in the game.
+- <a id="tracers"></a>**Tracers:** `AddTracer(head, tail, width, colour)` on `ModContext` draws one streak for the next frame as the bolts'
+  tracers are drawn (`ParticleRenderer.Tracers`: after the effects, alpha blended, unlit, at full size; `colour` rgba at the head fading to
+  nothing at the tail), `width` in [0.005, 20] units. Any thread; at most 256 queued between two frames, added after the bolts' tracers each
+  frame, so a mod calls it every frame it wants the streak. Returns false for a value that is not finite or out of range or a full queue;
+  without the particles the queue is dropped; a new world drops what is queued. Both backends (shared particle code); Metal untested.
+  **Verified** by `ModVfxHooksTests` (rejection, the cap, the drain); not seen drawn in the game.
 - **Projectile feed:** `AddProjectileFeed(view)` on `ModContext`: once a frame on the host's thread, `view` gets the bolts' changes
   between the shown snapshots (`ProjectileEvent`: id, `ProjectileChange` `Fired` / `Landed` / `Gone`, shooter, position, direction, speed,
   `live ammo` mesh), in the snapshot's order, then the gone ones by id; a bolt first seen stuck is `Fired` then `Landed`; `Gone` covers a
@@ -330,6 +349,15 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   shown snapshots is never told. A new world (load, new game) is taken as it is, telling nothing of its bolts already there. The list is
   reused: copy what you keep. A throw is logged with the mod id and that feed gets no more. Without a feed the host does not compare
   snapshots. Engine API, not in the original; **Observed** by a scratch program over hand-made snapshot lists.
+- <a id="building-event-feed"></a>**Building event feed:** `AddBuildingEventFeed(view)` on `ModContext`: once a frame on the host's thread, when
+  the shown snapshot's `BuildingsRevision` changed, `view` gets the changes of `WorldSnapshot.Buildings` since the last look
+  (`BuildingLifecycleEvent`: id, record, name, position, `BuildingLifecycleEventKind`): `Placed` for a new id, then for a known one
+  `Destroyed`, `Repaired` (no longer destroyed: a builder's first touch makes it a ruin to rebuild) or `Completed`, the first that applies,
+  in the snapshot's order, then `Removed` for each id gone.
+  Nests and the level's town buildings are not in that list and are not told. A new world (load, new game) is taken as it is, telling nothing.
+  Subscribers run in load order; the list is reused, so copy what you keep; a throw is logged with the mod id and that feed gets no more.
+  Read from the published snapshot, never by the simulation. Engine API, not in the original. **Verified** by `ModEnvironmentAndBuildingTests`
+  (the quiet seed, each kind, a throwing feed) over hand-made snapshot lists; not run in the game.
 - **Glow:** `Glow(GlowTarget target, colour, seconds, strength = 1)` on `ModContext` makes a target give off light of its own (display
   only). Targets (`GlowTarget`): `Character(characterId)`, the whole drawn character (body, worn items, what it holds); `Weapon(characterId)`,
   the blade of the melee weapon it holds drawn (from 0.3 of the weapon mesh to the tip, the gear blood's mapping, docs/game/blood-decals.md
@@ -396,6 +424,33 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   **Observed** in the game (2026-11-27, Windows, Vulkan, a scratch mod in a new game, offscreen): a scene pass tinting the picture before the
   tone map, a picture pass drawing depth outlines and the surfaces' normals under the interface, the normals also with the indirect light
   and the reflections off, and with the sun shadows off as well (the lean lighting programs).
+- <a id="pose-modifiers"></a>**Pose modifiers:** `AddPoseModifier(IPoseModifier)` on `ModContext` lets a mod change how characters are drawn
+  posed (cloth, hair, an active ragdoll), never the simulation. Modifiers run by `Priority` (default 0), lowest first, equal priorities in load
+  and registration order, each given what the one before left. `NeedsRepose(key)` (host thread, while the renderer picks the characters to
+  pose this frame) keeps an unfrozen character posing every frame, on screen or off, while any modifier answers true.
+  `ResolveBonePose(context, current)` runs before the skinning and may return another `BonePose` (null: the animation's own), which the
+  attachments, the gear sway and Big Head Mode then follow. `ModifyPalette(context, palette)` runs after the
+  skinning and the sway, before the upload, on the palette's bone matrices. Both run on the pose workers, in parallel across characters,
+  so they must be thread-safe. `PoseModifierContext`: the character's draw key, rig, world matrix, scale, `IsInterior`, `IsPortrait`
+  (posed for a portrait only, not drawn in the world), `Snap` (a first pose or a snap: no blend from the last) and the renderer's motion clock. A throw is logged
+  with the mod id and turns that modifier off. The game's world renderer gets them on both backends (`CharacterRenderer.PoseModifiers`, set
+  at boot and when the mods load); tools' renderers (icons, the crowd harness) do not. Metal untested. **Verified** by
+  `ModPoseModifierTests` (order, `NeedsRepose`, the chained pose and palette, a throwing modifier); not seen drawn in the game.
+- <a id="camera-modifiers"></a>**Camera modifiers:** `AddCameraModifier(ICameraModifier)` on `ModContext` moves the drawn camera once a frame
+  on the host's thread, after the rig, the free camera or the cinema placed it and before photo mode and the draw (never over the title, nor
+  in photo mode, which owns the lens). Modifiers run by `Priority` (default 0), lowest first, equal ones in load and registration order;
+  one that sets `context.Exclusive` takes the camera for the frame and the later ones are not called (a kill-cam at a low priority, a shake
+  at a high one). `CameraModifierContext`: the `Camera` (`WorldCamera`: target, yaw, pitch, distance, roll, eye, set directly), `DeltaTime`
+  (real seconds), `IsFreeCamera`, `IsCinemaActive` (the cinema holds, plays, records or has its editor open; on Metal a squad tour or
+  flight), `IsPhotoModeActive`; `FieldOfViewOverride` (radians, applied when in (0.05, 3); the camera's own comes back the first frame none
+  asks, unless the free camera or the cinema holds the camera), `FocusDistance` and `Aperture` (start at the camera's; what is left stays on
+  the camera until changed, null gives them back to the automatic focus and the look's aperture) and `CinematicView` (starts at the game's:
+  on in the free camera and the cinema's cameras; on asks for the camera effects, [render-post](render-post.md#camera-effects-order), and
+  takes the near tree fade away). `OnPhotoModeChanged(active)` tells each modifier when photo mode opens and when it ends (left, or
+  abandoned at a load). A throw is logged with the mod id and turns that modifier off. Both backends (`GameLoop.MoveCamera`,
+  `MetalGameLoop.FollowWithCamera`); Metal draws the camera effects in every camera, so there `CinematicView` only lifts the near fade;
+  Metal untested. Engine API, not in the original. **Verified** by `ModCameraModifierTests` (order and `Exclusive`, the lens restored, photo
+  mode, a throwing modifier); not seen in the game.
 - **Graphics overrides:** `context.Graphics` (`ModGraphics`) lays a mod's values over the player's look settings for as long as the mod
   holds them, without changing what the player set: `Override(setting, value)` (clamped to the setting's range, a switch on from 0.5),
   `Release(setting)`, `ReleaseAll()`, `Get(setting)` (the player's value, whatever is laid over it) and `Settings`, the keys: those of
@@ -1168,6 +1223,15 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   put back the stock `fcs.def` and so remove the lines (add them again). The editor keeps a field `fcs.def` does not declare through a load and a
   save, so a record keeps its fields when someone without the lines saves it, unless its Cleanup window's "Remove deprecated fields" is run ([FCS
   data](formats/fcs-mod.md#editor-and-undeclared-fields)). Without the editor, write the records with `FcsWriter` (`src/Meitou.Data/Fcs`).
+- **Limb surgery:** `LimbSurgery` (`Meitou.Simulation.Bodies`) takes limbs off and fits prosthetics on purpose, with everything the game's own cut or
+  fitting does besides (look, closed boots, a lost leg's knock-out, the lost-limb line). A limb is named by its slot (0 left arm, 1 right arm, 2 left
+  leg, 3 right leg). `Amputate(world, context.Population, patient, limbSlot, how)` cuts off an original or crushed limb, of the dead too; `how`
+  (`LimbAmputation`, the game's cut by default) sets `By` (who cuts), `BloodLoss` (default the game's roll, 5 to 30), `Bleeding` (share of the
+  game's wound, 0 none), `TreatedStump` (left bandaged), `DropLimb`, `Experience` (toughness) and `Cause`. `Detach(world, patient, limbSlot, out
+  limb, by)` takes a prosthetic off without blood loss and hands its item over to place; `Fit(world, population, patient, limb)` fits one, taken out
+  of its inventory first, on a stump. False when refused, with nothing changed. Limb observers are told `LimbCause.Surgery` and `By`. Who may
+  operate, where, at what skill and for how long is the mod's. Serial phases only. Engine API, not in the original. **Verified** by
+  `LimbSurgeryTests`.
 - **Character refresh:** `CharacterRefresh.Refresh(context.Population, cold, kind)` (`Meitou.Simulation.Bodies`) makes a character's derived
   state again after a mod changed what it is made from: `CharacterRefreshKind.Equipment` the fighter from the inventory (guard and encumbrance
   kept), the drawn weapon following the new kit, the worn gear's colours and the look, as every engine path that moves worn items does (a
@@ -1549,15 +1613,18 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
     `until` + 1 (`long.MaxValue`: until cleared). A seat's clip; a mod's handiwork, set every tick it works.
   - `CharacterCold.CarriedTurret = new CarriedTurret(key, building) { Position, Yaw }`: the character is the gunner of a turret no building
     site holds, where the mod has it this tick, at efficiency 1, also in a fight.
-  - <a id="shots"></a>`CombatSystem.ModShot(world, new ModBolt(shooter, target, from, direction, speed, range, damage) { Mesh, Turret })`
+  - <a id="shots"></a>`CombatSystem.ModShot(world, new ModBolt(shooter, target, from, direction, speed, range, damage)
+    { Mesh, Turret, TracerLength })`
     fires a bolt in a character's name, for a gun the mod aims and times itself. It is that character's bolt: the game flies it, and its hit,
     friendly fire, XP, crime and relation rules are a crossbow bolt's, through the hit filters and observers (`CombatHitSource.Projectile`).
     The numbers are final (the mod applies its own deviation and height rules; `RangedFormulas` and `TurretFormulas` hold the game's).
     `Turret` makes it a turret's: the Turrets level, a player shooter's Assault and the target's alert, which puts the shooter on the
     target's engaged list until the mod calls `ModShotOver(world, shooter, target)` (it aims elsewhere or left its gun). It returns the
     bolt's number (the projectile snapshot's `Id`, the hit's `Sequence`), -1 when nothing was fired (a shooter or target missing or not
-    alive, no direction or speed). No sound is played unless `ShootSound` names one of the game's turret shots. Serial phases; the bolt
-    flies from the next tick and is not saved, as no bolt is.
+    alive, no direction or speed). No sound is played unless `ShootSound` names one of the game's turret shots. `TracerLength` (units)
+    is the length of its [tracer](game/combat.md#bolt-visuals) instead of the game's 0.2 s of flight (a short streak for a bullet), carried to
+    the projectile snapshot; display only, neither hashed nor saved. Serial phases; the bolt flies from the next tick and is not saved, as
+    no bolt is.
     The rest of a turret's rules are there for such a gun too, each as the game's turret has it: `GunTarget(world, gunner, position, yaw,
     range, current)` chooses the target (the gunner's senses and Shoot At order, the engagement and `Turret` target score filters),
     `GunAim(world, target, muzzle, shotSpeed)` is the led aim point, `GunLineClear(world, gunner, target, from, to, reach)` the fire
@@ -1787,7 +1854,14 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   `UiVisible`, `CameraEye`, `CameraTarget`, `Project(point)` (a world point's screen pixel, null behind the camera), `Held(button)` (a mouse
   button held now), `MovePoint(pixel)` (the floor or terrain point a right click there sends the selection to, null for none), `OpenScreens` and
   `IsOpen(id)` (the game screens' layout ids), `Bindings(action)` (the player's keys for a game or mod action) and `Notify(text, error)` (the
-  interface's notice line). Reads are live; the interior view and camera properties below change view state, not the world. A tick may be in flight, so the callback must not touch the world (commands through
+  interface's notice line). What holds the player's input, so a mod knows when to yield: `TitleOpen`, `BuildModeActive`, `ContextMenuOpen`
+  (the right-click menu), `DialogueOpen` (a conversation shown) and `ActiveDialogue` (its `ConversationView` from the shown snapshot, null
+  without one), `Steering` (the right-button drag steering the selection), `PhotoModeActive`, `ModalOpen` (a modal screen or the console)
+  and `TextInputFocused` (an interface text field or the chat, the console, or photo mode's name entry). The world around a point:
+  `Weather` (the weather now, `WeatherState.Clear` before any), `SurfaceWetness` (the rain's wetness of the surfaces, 0 to 1; 0 without a
+  GPU), `RegionNameAt(point)` (the weather region's name there, null outside any or before the weather loads) and `IsInteriorAt(point)`
+  (`InteriorAt(point)` below is not null). **Verified** by `ModFrameInputStateTests`, `ModEnvironmentAndBuildingTests` and
+  `ModUiStatsDialogueTests` that these are public and read-only; their values not run in the game. Reads are live; the interior view and camera properties below change view state, not the world. A tick may be in flight, so the callback must not touch the world (commands through
   `Enqueue`), must be cheap and must not keep the frame. A throw is logged, drops that mod's frame and graphics holds, and the callback is not called again. A key action's
   `ModKeyContext.Frame` is the same view at the press. Engine API, not in the original.
   - <a id="interior-view-and-camera"></a>**Interior view and camera** (`ModFrame`, an underground place's view; the original has none):
@@ -1819,6 +1893,12 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
     frame or key callback, more than 512 objects a frame. `WorldSnapshot.TheftContainers` names the containers a take by the player's faction
     would steal from ([theft](game/carry-loot.md#theft-and-witnesses)). **Verified** by `ModOutlinesTests` (lifetime, replacement, rejection,
     the masks' grouping, piece ids) and `TheftContainersTests`.
+- <a id="stats-panel-content"></a>**Stats panel content:** `AddStatsContent((character, controls) => ...)` on `ModContext` is called each time
+  the Faithful interface's stats screen (the MyGUI layout, `StatsWindow.AddStatsContent`) builds its controls for a selected character, after
+  the game's stat columns and description: the character's id and the screen's `UiControl` list, to add to or change. Contributors run in
+  load order on the host thread; a throw is logged with the mod id and that contributor is not called again. The Meitou HUD's stats window
+  (`MeitouStatsWindow`) draws no `UiControl`s and does not call it. Display only. **Verified** by `ModUiStatsDialogueTests` (order, a
+  throwing contributor); not run in the game.
 - **Squad AI tab options:** in `Register`, `registration.AddSquadAiOptions(context => options)` adds tick buttons to the squad overview's AI
   tab, after the game's own and above Follow Formation; the tab's lines shrink to fit. The source runs on the host thread on every layout pass
   while the tab is open, so it must be cheap; a tick may be in flight, so it must not touch the world. It gets `UiSquadAiContext` (the
@@ -2777,9 +2857,10 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   `Other`. Not saved. **Verified** by `TaskStartTests` (set free, got out, lifted out, laid in a bed) and `CharacterObserverTests` (the
   notice, and a hold a mod clears). A lost limb's `LimbChange`
   says how the engine cut it off (`Cause`, `LimbCause`): `Blow` (a landed blow, bolt or execution; `By` is the attacker), `Wound` (a wound
-  worsening, at the Frequent dismemberment setting), `Eaten` (an animal eating a downed character), `Rack` (a torture rack); anything else (a
-  mod or script setting the state or calling `MedicalState.Sever`, a prosthetic taken off, a loaded save) is `Other`. Not saved. **Verified** by
-  `CharacterObserverTests` (a blow, the rack and a mod's change). Engine API, not in the original.
+  worsening, at the Frequent dismemberment setting), `Eaten` (an animal eating a downed character), `Rack` (a torture rack),
+  `Surgery` (a mod's `LimbSurgery`, a prosthetic taken off by it too; `By` is who the mod names); anything else (a mod or script setting the state or
+  calling `MedicalState.Sever`, a prosthetic taken off, a loaded save) is `Other`. Not saved. **Verified** by `CharacterObserverTests` (a blow, the
+  rack and a mod's change). Engine API, not in the original.
 - **Dialogue choices** (`IDialogueChoiceFilter`, `IDialogueChoiceObserver`): any `ITickSystem` implementing `IDialogueChoiceFilter` is asked
   serially before `DialogueSystem.Choose` runs a player's reply; returning `true` claims the choice (ending the conversation without running
   vanilla effects or advancing). `IDialogueChoiceObserver.ChoicePicked` runs serially for every non-bail choice. Faulting hooks are disabled for
@@ -2892,7 +2973,8 @@ come back. Last, it runs the game without mods: if that differs too, the fault i
   `MemberAccessException`, `TypeLoadException` or `ReflectionTypeLoadException`, unwrapped from a reflection call, a static constructor or a
   parallel loop's `AggregateException`): at load (its types, its `IMod`, `Initialize`, its data phase), in a system factory, or at the first
   call that uses it: a system phase, a task handler, a registration, `IWorldReady`, a goal, a job contributor, an observer or filter, a combat
-  move, an item use, a dialogue code, a wear rule or look hook, a hit feed, a faction list arranger, a key action, a debug row, a setting, its
+  move, an item use, a dialogue code, a wear rule or look hook, a hit feed, a building event feed, a pose or camera modifier, a stats panel
+  contributor, a faction list arranger, a key action, a debug row, a setting, its
   save data, an interface extension's registration. The mod gets one notice for the session, `Mod <id> was built for another version of the
   game and needs an update; it is stopped and the rest of the game goes on.` (`CodeModFaults.Tell`), in place of the fault's own notice; what
   faulted is refused, stopped, dropped or skipped by its own rule, and the game runs on (**Observed**, by reading `CodeModFaults.Tell` and its

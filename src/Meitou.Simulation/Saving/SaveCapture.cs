@@ -166,6 +166,7 @@ public static partial class SaveCapture
             WriteFactionsAndTowns(builder, world, data, loaded, factionsPopulation);
             var (outposts, buildings, campItems) = WriteBuildings(builder, world, data, options);
             pass.TownHands = TownHands(game, data, outposts);
+            pass.TownOutposts = t => ClanOutpostKeys.InstanceOf(world, data, t);
             var races = new Dictionary<string, RaceData?>(StringComparer.Ordinal);
             var written = WritePlayerSquads(builder, world, data, loaded, options, clock, buildings, races);
             WriteSelection(game, world, written);
@@ -189,6 +190,7 @@ public static partial class SaveCapture
             game.TerrainPatches = world.Terrain.Write();
             game.MapPatches = world.Maps.Write();
             game.LootRecovery = SaveLootRecovery.Write(world.LootRecovery.Write());
+            game.MeitouLimit = world.MeitouLimit.Write() is { } limit ? SaveMeitouLimit.Write(limit) : null;
             HouseMarketSave.Capture(world, data, game);
 
             // Last: what the rest of the capture reads of the world is frozen here, so a worker may finish it while the world ticks on.
@@ -444,6 +446,11 @@ public static partial class SaveCapture
         /// </summary>
         public Func<CampaignTown, Hand>? TownHands { get; set; }
         /// <summary>
+        /// The instance id a clan's outpost is written with beside its null handle (<see cref="ClanOutpostKeys"/>); null for any other town, and until
+        /// the buildings are written.
+        /// </summary>
+        public Func<CampaignTown, string?>? TownOutposts { get; set; }
+        /// <summary>
         /// The platoon records whose squad is in a nest, with the nest's wild site: their <c>currenttown</c> is written once the nests are.
         /// </summary>
         public readonly List<(FcsRecord Record, int Site)> NestTowns = [];
@@ -470,7 +477,7 @@ public static partial class SaveCapture
     {
         if (s_memoryPass is not { TownHands: { } hands } pass) return;
 
-        CurrentTownSave.Write(record, town, since, hands);
+        CurrentTownSave.Write(record, town, since, hands, pass.TownOutposts);
         if (town.Nest > 0) pass.NestTowns.Add((record, town.Nest - 1));
     }
 
@@ -1272,12 +1279,12 @@ public static partial class SaveCapture
 
     /// <summary>
     /// Writes a squad's dialogue-given AI on its platoon record (<see cref="AiSave"/>): its towns as they were written
-    /// (<see cref="MemoryPass.TownHands"/>); the handles of its contract's mission target and employer once every character has one
+    /// (<see cref="MemoryPass.TownHands"/>, a clan's outpost by <see cref="MemoryPass.TownOutposts"/>); the handles of its contract's mission target and employer once every character has one
     /// (<see cref="MemoryPass.JobTargets"/>), one not saved keeps the handle the save named.
     /// </summary>
     static void WriteAi(FcsRecord platoon, AiSave? ai)
     {
-        AiSave.Write(platoon, ai, s_memoryPass?.TownHands);
+        AiSave.Write(platoon, ai, s_memoryPass?.TownHands, s_memoryPass?.TownOutposts);
         if (ai is not { Contract: not null } contract) return;
 
         if (!contract.Target.IsNone) s_memoryPass?.JobTargets.Add((platoon, AiSave.TargetKey, contract.Target));

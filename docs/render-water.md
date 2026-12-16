@@ -6,7 +6,10 @@ gameplay water stays Y100. Evolution follows the game clock and stops paused.
 
 ## Surface and waves
 
-Faithful: flat surface and game shading/reflection rules. Meitou: camera-centred polar grid,
+Faithful: flat surface and game shading/reflection rules. Its quad round the eye (1.5 times the view distance each way) is drawn as a lattice
+whose lines lie at ±2^-k of the half side (k 0 to 20, `FaithfulLattice`), so no cell is wider than its distance from the eye. **Observed** (#2664, an
+AMD integrated GPU at 1280x720, Faithful water, no reflection): drawn as four corners, the water's normal map showed in screen-aligned blocks about
+16 pixels wide from the shore to the horizon. Meitou: camera-centred polar grid,
 default 1024 segments (a vertex every 0.6 % of its distance from the eye, about 8 pixels at 1080p; 256 was 30); `--water-grid 256` reduces geometry with visible quality differences (Graphics > World > Water: "Water grid segments" and "Water wave resolution" (the FFT size), read at start-up). The waves a vertex carries are those its spacing can hold, so their shape at a world point depends on the eye's distance: **Observed** (an open beach, paused, the same moment with 256 and 1024 segments): at 256 the swell 150 to 300 units out was long smooth crests where 1024 draws the choppy waves, and breakers' crests changed shape as the camera moved (the user). The rings are spaced for the eye's height over
 the highest the surface reaches (h, `GridHeight`; 0 within it): grid radius r lies r − h²/4r from the eye's foot (those within h/2 meet there), so
 the spacing is the step times sqrt(radius² + h²), the distance to the eye h above (the vertex stage's `spacing`, which picks the waves a vertex
@@ -172,7 +175,9 @@ sight draws 25 to 33 % of the indices, 0.14 to 0.16 ms; about 0.1 ms of the pass
 
 **Residency** (`WaterRenderer.UpdateResidency`): the water maps, biome scum arrays, polar grid buffers, ocean FFT buffers and shore field
 (`OceanWaves.ReleaseGpu`, `ShoreField.ReleaseGpu`) are made on the first frame that wants water (in view, the eye underwater, or reflections
-off so it can't be told) and released after 60 s without (`WaterIdleMs`); pipelines and CPU sources stay. Water first seen beyond
+off so it can't be told) and released after 60 s without (`WaterIdleMs`); pipelines and CPU sources stay. Remade ocean buffers hold old memory,
+so the spectrum (one built for a wind change while released too) is written into both of its slots before the first pass: a blend from an unwritten
+slot gives the waves whatever amplitudes that memory held, until the next wind change rewrites it. Water first seen beyond
 `WaveFadeEnd` (5500 units, no wave displacement there) draws the flat quad while the polar grid is built off the render thread. **Observed**
 (RTX 4090, 2560x1440): no water memory at The Hub, Sho-Battai and Squin, 189 MB at Shark.
 

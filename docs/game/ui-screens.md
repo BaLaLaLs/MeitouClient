@@ -62,7 +62,7 @@ which are descriptive (RTTI knows `MessageBoxManager::Box`; the constructor of a
 | MapScreen | 140490210 | in Overview | - | world map, markers ([Map](#map)) |
 | ProspectingWindow | 14049c2e0 | Kenshi_ProspectingWindow | Window | resource lines (`Kenshi_ProspectingWindowResourceLine`) |
 | CharacterStatsWindow | 1408ba700 | Kenshi_StatsWindow | Window | Attributes, Skills1..4, Statistics, Description1/2 data panels |
-| Inventory (character) | 1401538e0 | inventory layouts | Window | slots: back, shirt, head, legs, boots, armour, main weapon, hip weapon, belt, backpack_attach, ARRANGE, LIMBS. Meitou adds a per-character corner visibility toggle on each enabled worn armour/clothing/belt/backpack (and mod-added) slot of the viewer's own faction characters (`SetSlotHidden`, saved under `meitou hidden slots`), persisting when empty or swapped without changing stats or appearing on looted characters |
+| Inventory (character) | 1401538e0 | inventory layouts | Window | slots: back, shirt, head, legs, boots, armour, main weapon, hip weapon, belt, backpack_attach, ARRANGE, LIMBS. Meitou adds a per-character corner visibility toggle on each enabled worn armour/clothing/belt/backpack (and mod-added) slot of the viewer's own faction characters, and on each open prosthetic slot of the limbs window (a hidden prosthetic is drawn as the natural limb; a stump stays a stump) (`SetSlotHidden`, saved under `meitou hidden slots`), persisting when empty or swapped without changing stats or appearing on looted characters |
 | Inventory variants | 140154cd0 generic, 140154f80 generic fixed, 140155220 animal, 140155910 research, 140155ee0 trader, 140155f90 building, 1401573d0 limbs ([limbs window](#limbs-window)) | | Window | container contents; which building opens which: [selected building](#selected-building). An animal's inventory and loot use `Kenshi_InventoryAnimalWindow` (main grid, `backpack_attach`, OPEN BAG, data panel; no equipment slots; Meitou swaps the layout by the shown character, #32); a live animal's inventory or loot window (the player's own, or another faction's not down) has no main grid ([animals](animals.md#death-items)) |
 | CharacterTradingWindow / Box | 14072a880 / 14072a070 | Kenshi_CharacterSelectionWindow / Box | Middle | character picker for trade ([economy.md](economy.md#12-slaves-prisoners-animals)) |
 | DialogueWindow | 140725740 | Kenshi_ConversationPanel | Middle | portraits, names, dialog line, money ([dialogue](dialogue.md#ui)) |
@@ -173,15 +173,29 @@ Empire Citizen and The Cannibal Hunters). The "Meitou" sentences are engine choi
 - **Clock**: day 1 (set by the reset), 10:00.
 - **Meitou custom start** (`CustomStart`, the Meitou UI's new-game dialog): the Wanderer start with its squad made of its CHARACTER (the Wanderer squad's
   leader) once per squad member, the chosen cash, optional starting tech level (1 to 6 unlocks all non-blueprint RESEARCH records up to that level), and
-  the chosen TOWN as its town list (none: the fallback draw above). Each member can carry its own `StartKit` (`NewGameStart.MemberKits`, falling back
+  the chosen TOWN as its town list (none: the fallback draw above), or in its place a point picked on the map (`CustomStart.Position`) as its
+  `force start pos`. The map takes a point only on open ground (`OpenGround`, engine choice): inside the map less its outermost zone, less than
+  `DeepWaterDepth` (15) under the water, and joined to ground 1500 units away by steps no steeper than the coarse route's 40° walkable slope
+  (terrain only; rocks and buildings are left to the spawn's walkable search round the point). Each member can carry its own `StartKit`
+  (`NewGameStart.MemberKits`, falling back
   to the shared `Kit`): optional playable RACE override, individual stat levels (1-100, falling back to the shared level or roll), armour grade
   quality (armour, crossbow and `PLAYER_WEAPONS` weapon model), primary weapon (hip if <= 7 x 1 and no sidearm, else back), hip sidearm, crossbow (with
   bolts), armour slots (head, shirt, body, legs, boots) and backpack. Each chosen gear item goes into the character's rolled loadout before the look and
   inventory are made, replacing the rolled item of the same section; an item the race may not wear there (its race lists, a slot the race closes) keeps
   the rolled one. **Observed** (headless run, base game: 1 character, c.5,000, Ancient Samurai Helmet and Armour, Large Backpack, Desert Sabre: worn in
   head, armour, backpack_attach and back, the rolled Rag Loincloth kept on legs). In place of a race a member can be an animal (`StartKit.Animal`, any
-  named ANIMAL_CHARACTER): it is made of that record instead of the CHARACTER, at age 1 with its record's bag empty, and wears only a backpack, which
+  named ANIMAL_CHARACTER): it is made of that record instead of the CHARACTER, at its chosen age (`StartKit.AnimalAge`: Pup 0.2, Teen 0.5
+  or Adult 1, the default; it grows from there, [animals](animals.md#ageing)) with its record's bag empty, and wears only a backpack, which
   replaces that bag after spawning when it lists the animal's race (an animal wears nothing else, [animals](animals.md#pack-animals)).
+  Relations the player sets (`CustomStart.Relations`, -100 to 100 per FACTION) become entries of the start's `faction relations`, replacing the base
+  start's entry for that faction, so they apply, make the faction known and steer the fallback town draw like the data's entries do.
+  Each member can also carry supplies (`StartKit.Supplies`: ITEM records with quantities, any `item function` but blueprint look templates 11,
+  money 14 and severed limbs 17): after spawning (and after an animal's bag) each is added as an auto-add into the inventory (an animal's into its
+  bag only); what finds no room drops at the character's feet.
+  A person's four limbs (`StartKit.Limbs`) each keep their own, go missing or carry a prosthetic (a LIMB_REPLACEMENT of that limb's `slot` with a
+  `material`, which the race may wear): the prosthetic replaces the rolled limb in the loadout and is fitted at the kit's quality as a `robot limbs`
+  roll is ([limb replacements](character-stats.md#limb-replacements-and-robots)); a missing limb drops the rolled one and becomes a treated stump after
+  spawning, as a `starting health` entry below the part's -HP makes it.
 - **The Slaves**: **Observed** (1.0.68 factory/status decompilation): its template's `malnourished` flag gives
   [170 hunger](character-stats.md#hunger-blood-and-parts). CHARACTER `slave` initially sets state 1 and job 187; with no owner assigned, the
   [status update](carry-loot.md#a-slave-far-from-its-owner-escapes) turns it into state 2 and removes the job. Entering a cage gives it the cage's
@@ -1507,7 +1521,7 @@ unless marked; Meitou: `SquadPanel`, commands in `SquadManagement`.
   `Kenshi_SquadsPanel_PortraitCharacter` cell per member: cells keep their size, as many to a row as fit, filled in rows, and a box whose rows
   do not fit gets a scroll bar inside it (**Observed**, 1.0.68 at 1680 x 1050: a squad of 25 showed rows of 9, 9 and 7 with the box's scroll
   bar; Meitou scrolls a row a wheel step). `FactionSizeText`: Meitou shows the faction's count
-  against `max faction size`.
+  against `max faction size`, on a server against the server's cap for the faction ([simulation](../simulation.md), "Caps").
 - The constructors pass the translated captions through a locale transform taken to be upper-casing (the box's "Delete" matches its layout's "DELETE"; not seen in a run): `NewSquadButton` "ADD SQUAD", `lbSquadsDismiss` "DISMISS" (the layout's
   "NEW SQUAD" / "DRAG HERE TO DISMISS" are replaced).
 - ADD SQUAD (`FUN_140491b50`): below `max squads` boxes a new empty platoon of "blank squad" at the player interface's node position (`FUN_1407f4910`; Meitou:

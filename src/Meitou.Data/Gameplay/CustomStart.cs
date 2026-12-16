@@ -1,3 +1,4 @@
+using System.Numerics;
 using Meitou.Data.Fcs;
 using Meitou.Data.Gameplay.Construction;
 
@@ -5,8 +6,9 @@ namespace Meitou.Data.Gameplay;
 
 /// <summary>
 /// Meitou: a new game the player puts together on the Meitou new-game screen (docs/game/ui-screens.md "New game"): squad members (each with their
-/// own race or animal, starting stats and gear), starting cash, tech level and start town. It is a start-off like the data's (<see cref="Build"/>):
-/// the base start's relations, races and character record made once per member, the town drawn as the data's starts draw theirs.
+/// own race or animal, starting stats and gear), starting cash, tech level, start town and faction relations. It is a start-off like the data's
+/// (<see cref="Build"/>): the base start's relations (with the player's changes, <see cref="Relations"/>), races and character record made once per
+/// member, the town drawn as the data's starts draw theirs.
 /// </summary>
 public sealed record CustomStart
 {
@@ -37,6 +39,11 @@ public sealed record CustomStart
     public string? Town { get; init; }
 
     /// <summary>
+    /// The world X/Z the squad starts at, picked on the map (the start's <c>force start pos</c>, so <see cref="Town"/> is not drawn); null: a town.
+    /// </summary>
+    public Vector2? Position { get; init; }
+
+    /// <summary>
     /// Starting tech level (0 keeps the base start's research; 1 to <see cref="MaxTechLevel"/> unlocks all non-blueprint research up to that level).
     /// </summary>
     public int TechLevel { get; init; }
@@ -51,6 +58,12 @@ public sealed record CustomStart
     /// <see cref="Kit"/>.
     /// </summary>
     public IReadOnlyList<StartKit>? MemberKits { get; init; }
+
+    /// <summary>
+    /// Starting relations with the player by FACTION id, each set on top of the base start's <c>faction relations</c> (replacing its entry for that
+    /// faction); null keeps the base start's list.
+    /// </summary>
+    public IReadOnlyDictionary<string, int>? Relations { get; init; }
 
     /// <summary>
     /// The start-off of these choices on top of <paramref name="baseStart"/>: its relations and races; its squad's character record (the first
@@ -73,13 +86,27 @@ public sealed record CustomStart
             BaseName = name,
             Description = description,
             Money = Math.Max(0, Money),
-            ForceStartPos = false,
+            ForceStartPos = Position is not null,
+            StartPosition = Position ?? baseStart.StartPosition,
             Squad = squad,
-            Towns = Town is null ? [] : [new RecordLink(Town, 0, 0, 0)],
+            Towns = Town is null || Position is not null ? [] : [new RecordLink(Town, 0, 0, 0)],
             Research = research,
+            FactionRelations = StartRelations(baseStart),
             Kit = sharedKit,
             MemberKits = memberKits,
         };
+    }
+
+    /// <summary>
+    /// <paramref name="baseStart"/>'s <c>faction relations</c> with each faction of <see cref="Relations"/> set to its value.
+    /// </summary>
+    IReadOnlyList<RecordLink> StartRelations(NewGameStart baseStart)
+    {
+        if (Relations is not { Count: > 0 } set) return baseStart.FactionRelations;
+
+        var links = baseStart.FactionRelations.Where(link => !set.ContainsKey(link.Id)).ToList();
+        links.AddRange(set.Select(pair => new RecordLink(pair.Key, pair.Value, 0, 0)));
+        return links;
     }
 
     /// <summary>
@@ -137,7 +164,7 @@ public sealed record CustomStart
     /// <summary>
     /// The CHARACTER record the base start's squad is made of; null when it lists none.
     /// </summary>
-    static string? MemberRecord(GameDatabase db, NewGameStart baseStart)
+    public static string? MemberRecord(GameDatabase db, NewGameStart baseStart)
     {
         foreach (var link in baseStart.Squad)
         {
