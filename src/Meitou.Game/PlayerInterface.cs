@@ -62,16 +62,43 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     /// <summary>
     /// Whether <paramref name="c"/> is one of the viewer's own characters, as <see cref="Simulation.Player.PlayerFaction.Includes"/> rules it: a player
     /// character of the viewer's faction, or of a faction no player plays while the viewer plays the first (the host's). Another clan's characters are
-    /// player characters too, but not the viewer's.
+    /// player characters too, but not the viewer's. Allocates nothing: every character's HUD and feed asks it every frame.
     /// </summary>
     internal bool IsViewers(Simulation.CharacterSnapshot c)
     {
         if (!c.IsPlayer) return false;
-        if (c.Faction == Viewer.Faction) return true;
 
-        var players = Session.CurrentSnapshot.Players;
-        bool viewerFirst = !players.Any(p => p.Seat == 0 && p.Faction != Viewer.Faction);
-        return viewerFirst && players.All(p => p.Faction != c.Faction);
+        var snapshot = Session.CurrentSnapshot;
+        int viewer = snapshot.Viewer.Faction;
+        if (c.Faction == viewer) return true;
+
+        return PlaysFirst(snapshot.Players, viewer) && !IsPlayed(snapshot.Players, c.Faction);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="faction"/> plays the first seat (the host's): no seat 0 of <paramref name="players"/> is of another faction.
+    /// </summary>
+    static bool PlaysFirst(IReadOnlyList<Simulation.Factions.SeatListing> players, int faction)
+    {
+        for (int i = 0; i < players.Count; i++)
+        {
+            if (players[i].Seat == 0 && players[i].Faction != faction) return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Whether a seat of <paramref name="players"/> plays <paramref name="faction"/>.
+    /// </summary>
+    static bool IsPlayed(IReadOnlyList<Simulation.Factions.SeatListing> players, int faction)
+    {
+        for (int i = 0; i < players.Count; i++)
+        {
+            if (players[i].Faction == faction) return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -1353,8 +1380,9 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     /// </summary>
     bool PressPassesHud(MouseButton button, Vector2 p)
     {
-        if (NativeFrontendDialogActive) return false;
+        if (NativeFrontendDialogActive || HudComposer?.EditOverlay.Active == true) return false;
         if (ContextMenuWindow.OpenMenu is not null) return true;
+        if (button == MouseButton.Left && UiVisible && InventoryWindows.Held is null && TutorialOverlayAt(ArrangeUi(), p) is not null) return true;
 
         return (button == MouseButton.Right || InventoryWindows.Held is not null) && PortraitBar.PortraitMemberAt(p) is not null;
     }
@@ -1404,6 +1432,13 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
         if (button == MouseButton.Right && PriorityRightDown(p)) return true;
         if (button == MouseButton.Middle && UiVisible && WorldMap.MapPointerDown(p, MouseButton.Middle)) return true;
         if (button == MouseButton.Right && !OverHud(p)) return WorldRightDown(p, shift, ctrl, alt);
+        if (button is not (MouseButton.Left or MouseButton.Right) && !UiEditing && !ModalOpen && !TitleOpen && !CharacterEditor.EditorOpen)
+        {
+            var held = InputBindings.Modifiers(ctrl, shift, alt);
+            if (UiVisible && WindowHotkey(button, held)) return true;
+            if (GameHotkeys.Trigger(button, shift, held)) return true;
+        }
+        if (button is MouseButton.Button4 or MouseButton.Button5) return false;
         return OverHud(p);
     }
 

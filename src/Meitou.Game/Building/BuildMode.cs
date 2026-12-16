@@ -6,6 +6,7 @@ using Meitou.Data.World;
 using Meitou.Game.Editor;
 using Meitou.Game.Host.Input;
 using Meitou.Game.Rendering.Objects;
+using Meitou.Game.Rendering.Overlays;
 using Meitou.Game.Ui;
 using Meitou.Simulation;
 using Meitou.Simulation.Construction;
@@ -276,6 +277,10 @@ sealed class BuildMode(PlayerInterface player)
     /// Scratch list for blue snap node marker positions collected each frame while holding a node-snapping ghost.
     /// </summary>
     readonly List<Vector3> _blueNodes = [];
+    /// <summary>
+    /// This frame's facing arrows on the wall ghosts, handed to <see cref="PlayerInterface.Markers"/> with the ghosts.
+    /// </summary>
+    readonly List<MarkerRenderer.GhostArrow> _facingArrows = [];
     /// <summary>
     /// Scratch list of matching <c>is node</c> snap targets collected once per frame for both ghost snapping and blue node markers.
     /// </summary>
@@ -1598,6 +1603,9 @@ sealed class BuildMode(PlayerInterface player)
         {
             var start = _ghostSnap?.Point ?? g.Position;
             WallLine = (wall, start, _ghostSnap, _ghostSnap?.Reverses ?? false);
+
+            // Starting a line tells which way the arrows point (Verified, FUN_140428100; the game's own text).
+            player.Notice("Blue arrows point outwards, towards enemy.");
             return true;
         }
         return false;
@@ -1709,11 +1717,13 @@ sealed class BuildMode(PlayerInterface player)
     {
         if (Services is not { } host) return;
         var draws = new List<WorldObjectRenderer.GhostDraw>();
+        _facingArrows.Clear();
         if (Active)
         {
             for (int i = 0; i < BuildQueue.Count; i++)
             {
                 var queued = BuildQueue[i];
+                AddFacingArrow(queued.Building, queued.Position, queued.Rotation);
                 var state = player.NativeMeitouHud && Gizmo.SelectedQueuedIndex == i
                     ? (Gizmo.Dragging && Gizmo.DragFailure != PlacementFailure.None && !player.LevelEditorPanel.LevelBuild
                         ? WorldObjectRenderer.GhostState.Invalid
@@ -1731,6 +1741,7 @@ sealed class BuildMode(PlayerInterface player)
                 draws.Add(new(host.Parts(g.Building.Id), ghostWorld,
                     g.Failure == PlacementFailure.None ? WorldObjectRenderer.GhostState.Valid : WorldObjectRenderer.GhostState.Invalid));
                 UseNodeMarkers.AddHeld(host, g.Building.Id, ghostWorld, draws);
+                AddFacingArrow(g.Building, g.Position, g.Rotation);
             }
 
             foreach (var (piece, failure, _, _) in WallPieces)
@@ -1739,6 +1750,7 @@ sealed class BuildMode(PlayerInterface player)
                 draws.Add(new(host.Parts(piece.Data.Id), pieceWorld,
                     failure == PlacementFailure.None ? WorldObjectRenderer.GhostState.Valid : WorldObjectRenderer.GhostState.Invalid));
                 UseNodeMarkers.AddHeld(host, piece.Data.Id, pieceWorld, draws);
+                AddFacingArrow(piece.Data, piece.Position, piece.Rotation);
             }
         }
         else
@@ -1749,6 +1761,15 @@ sealed class BuildMode(PlayerInterface player)
         player.LevelEditorPanel.Transform.AppendGhost(host, draws);
         host.DrawGhosts(draws);
         _ghostsDrawn = draws.Count > 0;
+        if (player.Markers is { } markers) markers.GhostArrows = _facingArrows.Count == 0 ? [] : [.. _facingArrows];
+    }
+
+    /// <summary>
+    /// Adds the blue facing arrow of a ghost of <paramref name="building"/> when it links together (walls, gates, towers; <see cref="WallFacingArrows"/>).
+    /// </summary>
+    void AddFacingArrow(BuildingBuildData building, Vector3 position, Quaternion rotation)
+    {
+        if (building.LinksTogether) _facingArrows.Add(WallFacingArrows.Place(position, rotation, building.LinkLength));
     }
 
     /// <summary>
@@ -2633,7 +2654,7 @@ sealed class BuildMode(PlayerInterface player)
             verbs.Add(("Dismantle", () => player.Say(new DismantleOrder(selection, site.Id) { Tick = player.Session.CommandTick })));
         if (own && site.LevelPlacement is null && !site.TownBuilt && !site.Complete && site.Progress <= 0 && site.Materials.All(m => m.Delivered <= 0))
             verbs.Add(("Cancel Construction", () => player.Say(new CancelSite(site.Id) { Tick = player.Session.CommandTick })));
-        AddDoorVerbs(verbs, site);
+        if (own) AddDoorVerbs(verbs, site);
         var target = new UiMenuTarget(UiMenuTargetKind.Building, SiteName(site), site.Position) { Id = site.Id, Record = site.Record };
         verbs.AddRange(player.ModTargetVerbs(target));
         return verbs;
@@ -2647,21 +2668,21 @@ sealed class BuildMode(PlayerInterface player)
     void AddMachineVerbs(List<(string, Action)> verbs, BuildingSnapshot site, IReadOnlyList<CharacterId> selection,
         Simulation.Production.MachineSnapshot machine, bool own)
     {
-        if (machine.IsStorageBuilding)
-            // Order 124: one haul trip, with Shift the Hauling to job (FUN_1407fa650).
+        if (machine.IsStorageBuilding || machine.Furnace is not null)
+            // Order 124: one haul trip, with Shift the Hauling to job (FUN_1407fa650; FurnaceBuilding inherits StorageBuilding so vfunc 0x2f8 holds).
             verbs.Add(("Auto-Haul", () => player.Say(player.SlowModifier
                 ? (SimCommand)new Simulation.Production.AddJob(selection, Data.Gameplay.Ai.TaskType.OperateStorage, site.Id)
                     { Tick = player.Session.CommandTick }
                 : new Simulation.Production.OperateOrder(selection, site.Id) { Tick = player.Session.CommandTick })));
 
-        // With Shift the dispatch turns Inventory (26) on a storage into Hauling to (124) and Man Turret (146) into Turret guard (234)
+        // With Shift the dispatch turns Inventory (26) on a storage or item furnace into Hauling to (124) and Man Turret (146) into Turret guard (234)
         // (FUN_1407fa650, docs/game/ui-input.md "Click").
-        if (machine.IsStorage)
+        if (machine.IsStorage || machine.Furnace is not null)
         {
             verbs.Add(("Inventory", () =>
             {
                 // With Shift on a function 13 storage the dispatch gives no order (FUN_1407fa650 rebuilds the menu).
-                if (player.SlowModifier && machine.IsStorageBuilding)
+                if (player.SlowModifier && (machine.IsStorageBuilding || machine.Furnace is not null))
                     player.Say(new Simulation.Production.AddJob(selection, Data.Gameplay.Ai.TaskType.OperateStorage, site.Id)
                         { Tick = player.Session.CommandTick });
                 else if (!player.SlowModifier)
@@ -2773,9 +2794,10 @@ sealed class BuildMode(PlayerInterface player)
     internal bool SitePress(Vector2 p)
     {
         if (player.SelectedIds().Count == 0 || PickSite(p) is not { } site) return false;
-        // A finished plain building does not take the click when a container, an item, a door or a character is under the cursor (a chest inside
-        // a house).
-        if (!SiteIsObject(site) && SomethingInsideAt(p)) return false;
+        // A finished plain building does not take the click when its interior is open (so holding right-click on its floor steers instead of
+        // opening the building's context menu) or when a container, an item, a door or a character is under the cursor (a chest inside a house).
+        if (!SiteIsObject(site) && (SomethingInsideAt(p) || player.Furniture.FloorHidden?.Invoke(site.Id, int.MinValue, false) == false))
+            return false;
         // With Shift a storage takes a job even without verbs.
         bool shiftStorage = player.SlowModifier && site.Complete && player.Production.Machine(site.Id) is { IsStorage: true };
         if (SiteVerbs(site).Count == 0 && OfferedJobs(site).Count == 0 && !shiftStorage) return false;
@@ -2793,7 +2815,7 @@ sealed class BuildMode(PlayerInterface player)
         if (_sitePending is not { } pending) return;
         _sitePending = null;
         if (player.SlowModifier && pending.Site.Complete && player.Production.Machine(pending.Site.Id) is { } job
-            && (job.Operable || job.IsStorageBuilding
+            && (job.Operable || job.IsStorageBuilding || job.Furnace is not null
                 || job.Function is ObjectRanges.TurretFunction or MachineData.TrainingFunction
                     or TownBuildings.ChairFunction or TownBuildings.ThroneFunction or TownBuildings.CorpseDisposalFunction))
         {

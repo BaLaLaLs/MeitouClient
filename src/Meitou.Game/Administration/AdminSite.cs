@@ -17,7 +17,8 @@ namespace Meitou.Game.Administration;
 /// <summary>
 /// Dedicated server dashboard. Only the frame thread reads the hub or runs operator commands.
 /// </summary>
-sealed class AdminSite(WebApplication app, ReplicationHub hub, AdminMap map, CharacterHistory history) : IDisposable
+sealed class AdminSite(WebApplication app, ReplicationHub hub, AdminMap map, AdminProperty property, CharacterHistory history, ServerLoad load)
+    : IDisposable
 {
     #region Hosting
 
@@ -48,8 +49,10 @@ sealed class AdminSite(WebApplication app, ReplicationHub hub, AdminMap map, Cha
 
         var web = builder.Build();
         var map = new AdminMap(host.Assets.Find("GUI_Map.dds"));
+        var property = new AdminProperty(() => RconCommands.Scope(host));
         var history = new CharacterHistory(host.ActionLogs.Log);
-        var site = new AdminSite(web, hub, map, history);
+        var load = new ServerLoad(hub.Stats, (options.ServerSettings() ?? new Meitou.Simulation.ServerScaling()).SendRate);
+        var site = new AdminSite(web, hub, map, property, history, load);
         var login = new OperatorLogin(password);
         web.Use((context, next) => Authenticate(context, next, login));
         web.MapGet("/", Page);
@@ -57,6 +60,8 @@ sealed class AdminSite(WebApplication app, ReplicationHub hub, AdminMap map, Cha
         web.MapGet("/api/chat", site.Chat);
         web.MapGet("/api/map.png", map.Image);
         web.MapGet("/api/locations", map.Locations);
+        web.MapGet("/api/property", property.Groups);
+        web.MapGet("/api/load", load.Samples);
         web.MapPost("/api/rcon", site.Command);
         web.Start();
 
@@ -174,11 +179,17 @@ sealed class AdminSite(WebApplication app, ReplicationHub hub, AdminMap map, Cha
     internal void Audit(Meitou.Simulation.World world, string line) => history.Admin(world, line);
 
     /// <summary>
+    /// Keeps the load charts' history (<see cref="ServerLoad.Measure"/>); <paramref name="tickMs"/> is the world's average tick time.
+    /// </summary>
+    internal void Measure(double tickMs) => load.Measure(tickMs);
+
+    /// <summary>
     /// Run a bounded batch of the same commands as the TCP listener.
     /// </summary>
     internal void Poll(RconCommands commands)
     {
         map.Update(hub);
+        property.Update();
 
         for (int i = 0; i < 4 && _pending.Reader.TryRead(out var item); i++)
         {

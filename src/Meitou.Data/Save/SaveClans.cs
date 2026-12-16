@@ -65,6 +65,20 @@ public sealed class SaveClans
     public List<SaveBinding> Bindings { get; } = [];
 
     /// <summary>
+    /// Writes each player id in the bindings, then in the roles' owners and leaders, as <paramref name="hide"/> names it, for a save that leaves the
+    /// server (a feedback report): on a server the ids are the players' identities, which only the host and the admins see.
+    /// </summary>
+    public void HideIdentities(Func<string, string> hide)
+    {
+        for (int i = 0; i < Bindings.Count; i++) Bindings[i] = Bindings[i] with { PlayerId = hide(Bindings[i].PlayerId) };
+        for (int i = 0; i < Roles.Count; i++)
+        {
+            var roles = Roles[i];
+            Roles[i] = roles with { Owner = roles.Owner is { } owner ? hide(owner) : null, Leaders = [.. roles.Leaders.Select(hide)] };
+        }
+    }
+
+    /// <summary>
     /// The slaves a clan owns: the original's files cannot name the clan or its characters, so each owner is kept here by the slave's handle.
     /// </summary>
     public List<SaveClanSlave> SlaveOwners { get; } = [];
@@ -170,11 +184,11 @@ public sealed class SaveClans
     public SaveClans Clone()
     {
         var copy = ReadJson(WriteJson())!;
-        var squads = SaveFile.Read(SquadsFile().ToBytes());
+        var squads = SquadsFile().Copy();
         var byId = squads.Records.ToDictionary(r => r.StringId, StringComparer.Ordinal);
         foreach (var platoon in Platoons)
         {
-            var file = platoon.File is { } own ? SaveFile.Read(own.ToBytes()) : null;
+            var file = platoon.File?.Copy();
             var clone = new SavePlatoon(byId[platoon.Record.StringId], file);
             SaveGame.BuildCharacters(clone);
             copy.Platoons.Add(clone);

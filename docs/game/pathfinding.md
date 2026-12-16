@@ -1022,9 +1022,17 @@ upper walkways (y 1271..1301), which ours narrows to 4-unit strips between secti
 4,924 vertices on 36-unit nodes within 1.5 of the sample) and its 40° cut is ours (0 of 7,000 samples over 40° covered in either), so the
 corner-touching triangles are a join question, not a slope one.
 **Polygon heights** (engine choice): a polygon's plane can be ~25 off its surface (Recast polygons span ramps and terrain folds), so each tile samples
-its walkable spans every 2 cells (`HeightGrid`, bilinear); a polygon keeps the grid only when a sample leaves its plane by more than 2, and one
-whose samples all lie within 3 of the heightmap (or the water) keeps just a marker and reads the heightmap. **Observed** (headless probe, 20000 random
-points against the nearest walkable collision or terrain): mesh heights more than 5 off went from 14.4 to 2.1 % (24.27), 11 to 0.7 % (20.32) and
+its walkable spans every 2 cells (`HeightGrid`, bilinear); a polygon keeps the grid only when a sample leaves its plane by more than 2, and one whose
+samples all lie within 3 of the heightmap (or the water) keeps just a marker and reads the heightmap; else one whose samples all lie within 3 of the
+terrain triangles the mesh is built from (`NavTerrainTriangles`: every second sample, the a-d diagonal, corners raised to the water) keeps another
+marker and reads those (swapped in after the build's seed pruning, which reads the samples). The spans come from those triangles, which the 18-unit
+bilinear heightmap leaves by more than 3 on curved ground: **Observed** (233 zones' cache files of format 9, before this marker, every fifth file of a
+local cache, read with the install's `fullmap.tif` by a scratch script; samples inside the polygon): of 244,154 exterior polygons with a grid, 174,233
+lie within 3 of the triangles, holding 84 % of the 1,121 MB of grid floats (interiors' grids included); over all of them the median worst sample is
+1.2 off the triangles and 5.3 off the heightmap. The grids kept are packed into one array of 16-bit codes per built mesh (a zone's exterior, each
+interior; one per zone once loaded from the cache), each grid's codes spread from its lowest to its highest height (NaN its own code): a height comes
+back within its grid's range / 131,068 (0.0035 for the largest range seen, 451) plus float rounding. **Observed** (headless probe, 20000 random points
+against the nearest walkable collision or terrain): mesh heights more than 5 off went from 14.4 to 2.1 % (24.27), 11 to 0.7 % (20.32) and
 9.3 to 0.5 % (18.35), at 1.5..3.3 MB of samples per zone. DotRecast leaves the region 0 on polygons merged across regions (most of the large
 watershed ones); their regions are taken from the spans at their corners, and each sample takes the span of those nearest the plane, however far.
 **Observed** (`HubNavigationTests`, Hub to Squin): sampled only within 25 of the plane, a large slope polygon west of the Hub had no heights and the
@@ -1053,7 +1061,7 @@ path ([shoved into furniture](#shoved-into-furniture)).
 A path walker whose step finds no layer in reach of its height, more than 4 off its path's height there (the leg to its next point), looks for one at the path's height (engine choice, `MovementSystem.CorridorHeight`; **Observed** before the seam check below, Ancient Lab `28.60:2-`: walkers stood at the edge of its stairwell both ways).
 A path point takes the height of the corridor polygon under it; of stacked ones the corridor crosses, the one nearest the point's own height (`NavQuery.OnSurface`;
 **Observed** with `meitou-tools navmesh --town Squin --path`: a route into a Bughouse and up onto its roof beds ended on the floor below, y 372 for 482).
-**Long routes** (engine choice): goals in unloaded zones, or farther than `NavmeshWalkability.LongRouteReach` (8000, about two zones) even when both ends lie on loaded zones (on a server where loaded zones stay pinned, one `NavQuery` across many zones runs to `MaxIterations` and drops the order as unreachable), use `CoarseRoute` (192-unit terrain grid, slope and
+**Long routes** (engine choice): goals in unloaded zones, or farther than `NavmeshWalkability.LongRouteReach` (8000, about two zones) even when both ends lie on loaded zones (on a server, which keeps hundreds of zones loaded, one `NavQuery` across many zones runs to `MaxIterations` and drops the order as unreachable), use `CoarseRoute` (192-unit terrain grid, slope and
 water costs; a step whose centre line crosses a building's footprint hull costs `BuildingCost` 40×, so routes go round
 walls and towns where open ground allows (a 5.5k-unit wall is walked round; 8× crossed it); the player's buildings are a second layer,
 redrawn on the pool when one is added or removed; IGNORE `path mode`, gateways, destroyed buildings and WALKABLE ones that are features or
@@ -1520,7 +1528,9 @@ Character slot 35 `FUN_140792200`: the location building's slot 0x118, a gateway
 is `getGateCode` at its first door's outer marker, or at its position when it has no door, e.g. a ruin (**Verified**, `FUN_140555fd0`; a building
 with a parent takes the parent's). Each interior polygon carries its building's placement key (`ZoneNavMesh.BuildingIds` / `BuildingOf`) and
 each zone the point its buildings read their code at (`ZoneNavMesh.CodePoints`: the outer marker by `GateDoorMarkers.Outer`, else the
-placement), so an interior split by a zone border takes one code (`GateInteriorCodes`). `NavSystem.LabelGates` runs on the pool whenever zone meshes go live or unload; `LockSystem` applies the result
+placement), so an interior split by a zone border takes one code (`GateInteriorCodes`). `NavSystem.LabelGates` runs on the pool whenever zone meshes go live or unload, and takes a connection test's answer from the labelling before
+while the zones that search read are unchanged (`GateConnectionMemo`, [simulation](../simulation.md#server-scaling) "Navmesh on a server": the same codes);
+`LockSystem` applies the result
 (`GateRegionsCommand`, not hashed or saved): door 0's `Fixture.GateCode` takes the first code, the building the second, and Town slot 96 reads both
 from the last labelling that listed the gate. Before the first labelling a
 building's code is -1 (the lock system knows no navmesh face). **Observed** (`NavGateRegions.Label` over Meitou's meshes, 3 x 3 zones around each

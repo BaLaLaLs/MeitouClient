@@ -45,15 +45,29 @@ legacy, data jsonb, summary). A session is one scenario at one tier benchmarked 
 
 The game's FEEDBACK button (top right in both UI modes, title included; shifted left of the character editor's right-hand panel while the editor is open so it stays clear of the Hair tab button; the Interface setting "Feedback button" (`UserConfig.FeedbackButton`,
 default on) hides it during play except with the Esc menu open; `FeedbackPanel`, `FeedbackCapture`,
-`FeedbackSender.cs`) opens a modal form: title (required, 100 chars), text (5000), and ticks for a screenshot, a navmesh screenshot, a save, log.txt (it
-shows folder names; on by default), the action and dialogue logs (log_actions.txt and log_dialogue.txt, [simulation](simulation.md#action-log);
-on by default), and the player's Discord name (64 chars, ticked by default). The ticks and the name are kept in meitou.user.json
-(`feedback`) and saved on each send. The screenshot is the frame after the press, drawn without the game menu and what it opens, the form, the settings
-panel, debug overlays and pointer; PNG (rows filtered), scaled to at most 2560 × 1440 and then by 0.75 until under 4.5 MB: GitHub's image proxy refuses images over 5 MB (**Verified** on a feedback issue: a 7.7 MB screenshot showed "Content length exceeded"; that 1440p frame is 5.6 MB filtered, 3.3 MB at 1080p), so the service links a picture over 5,000,000 bytes (from older games) instead of embedding it. The save is made only when Send is pressed (only
-in a game, not on a multiplayer client, whose world is the server's; the rest of the report sends from a client as from a game), into a temporary folder, zipped and deleted after; over 95 MB zipped it is refused before anything is sent. The logs ticked go as the
+`FeedbackSender.cs`) opens a modal form: title (required, 100 chars), text (5000), the report's kind (Bug, Feature request or Other, one of the
+three required: Send stays off until one is chosen, chosen anew for each report), ticks for a screenshot, a navmesh screenshot and a save, and the
+player's Discord name and GitHub account (64 chars each, each ticked by default). log.txt and the action and dialogue logs (log_actions.txt and
+log_dialogue.txt, [simulation](simulation.md#action-log)) always go along, those that exist. A red note above the status warns when neither a
+Discord name nor a GitHub account will be sent (the report may be closed if the player cannot be asked about it), and when the loaded data
+holds 100 mods or more (`FeedbackPanel.ManyMods`: the data files beside the core ones, `GameDatabase.Files`, read from memory) that the player
+should check none of them causes it. The ticks, the name and the account are kept in meitou.user.json (`feedback`) and saved on each send.
+In multiplayer (host or client) the camera's location and the navmesh screenshot are sent as in singleplayer, and the save is the server's: once the
+report has its upload token and the other attachments are up, the game asks the server with the host request `FeedbackSave` (the token as its
+text; `ReplicaConnection.AskHost`). Any seated player may ask, at most once a minute (`HubSettings.FeedbackSaveInterval`); the server
+(`ServerHostActions.FeedbackSave`, one at a time, refused as `Busy` while a save or load is under way or asked for) writes a feedback save on its
+next loop frame (`GameSaves.FeedbackSaveRequested`), zips it and uploads it to the report itself (`FeedbackSender.SendServerSave`), then answers
+`Ok`, or `Failed`, `TooLarge` (over 95 MB zipped) or `Busy`. A feedback save names no player: every player id in it (the clans' bindings and
+roles, the squads' control lists), which on a server is the player's identity, is written as `player-1`, `player-2` and so on, the same id the
+same name (`SaveIdentities.Hide`). A server started with `--no-feedback-saves`
+answers `Off`, and its world rules say so (`WorldRules.NoFeedbackSaves`), so the form greys the save tick ("not on this server") before sending.
+The form waits for the answer as long as the server's upload may take and a few minutes more, less if the connection ends, and opens the issue
+only after `Ok`; any other answer stops the send with a message to untick the save. The screenshot is the frame after the press, drawn without the game menu and what it opens, the form, the settings
+panel, debug overlays and pointer (the classic screens and Meitou UI's own windows alike ask `FeedbackPanel.HiddenInShot`); PNG (rows filtered), scaled to at most 2560 × 1440 and then by 0.75 until under 4.5 MB: GitHub's image proxy refuses images over 5 MB (**Verified** on a feedback issue: a 7.7 MB screenshot showed "Content length exceeded"; that 1440p frame is 5.6 MB filtered, 3.3 MB at 1080p), so the service links a picture over 5,000,000 bytes (from older games) instead of embedding it. The save is made only when Send is pressed (in multiplayer by the server, above), into a temporary folder, zipped and deleted after; over 95 MB zipped it is refused before anything is sent. The logs go as the
 service's one log attachment, gzipped: a single file as it is, several one after another, each after a `======== <file> ========` line
 (each is kept under 10 MiB, `GameLog`). The logs are written with the player's home folder (`Environment.SpecialFolder.UserProfile`)
-shown with its last part, the user name, as `<username>` (`C:\Users\<username>`, either slash, any case; `UserName`), since players share the
+shown with its last part, the user name, as `<username>` (`C:\Users\<username>`, either slash, any case; `UserName`), and the automatic
+multiplayer name (`player-` and the user name, `MultiplayerSettings.DefaultPlayerName`) as `player-<username>`, since players share the
 files by hand too; lines an older game wrote are rewritten so when the log opens, and the sent copy is hidden the same way.
 Opening the form also asks the service's `GET /latest` for the newest game versions (`LatestRelease.cs`, the answer reused for 15
 minutes; the service reads GitHub's releases at most every 10 minutes, so players never meet GitHub's rate limit); a nightly compares with
@@ -63,7 +77,7 @@ an untagged build, nothing is shown. The navmesh screenshot (off by default, in 
 
 Service side (`Feedback.cs`, table `feedback`): `POST /feedback` (JSON form, which attachments follow) returns a 32-hex token; each
 attachment is `PUT /feedback/{token}/{screenshot|navmesh|save|log|settings}` with the raw body (save at most 95,000,000 bytes, settings 1 MiB, others 16 MiB: Cloudflare
-takes 100 MB a request); `POST /feedback/{token}/send` opens the issue on `GITHUB_REPO` labelled `feedback` (the session mode and Discord name, when sent, in its details table) (@ in the player's text gets a zero-width space) and returns `{number, url}`, again on a repeat. Files live in
+takes 100 MB a request); `POST /feedback/{token}/send` opens the issue on `GITHUB_REPO`, labelled `creator difficult to contact` when neither a Discord name nor a GitHub account was sent, with the issue type of the form's `kind` (`bug` Bug, `feature` Feature, `other` Task; none for an older game's form, and when GitHub refuses the type the issue is opened again without it) (the session mode, Discord name and GitHub account, when sent, in its details table; the account links its profile when it has the form of a GitHub user name, never as an @mention) (@ in the player's text gets a zero-width space) and returns `{number, url}`, again on a repeat. Files live in
 `FEEDBACK_DIR/{token}/` and are public at `GET /feedback/{token}/{screenshot.png|navmesh.png|save.zip|log.txt|meitou.user.json}` (the log stored gzipped, served with
 `Content-Encoding: gzip`), kept forever; admin `DELETE /feedback/{token}` removes one. Limits: 20 forms per reporter (the salted IP hash)
 per day, 60 requests per IP per 10 minutes; forms never sent are deleted after a day. Env: `GITHUB_APP_ID` and
@@ -88,12 +102,17 @@ the reporter's workshop items) to run under the reporter's mods instead of the i
 
 ## GitHub automation
 
-- `.github/labels.json` (kept by hand): `bug`, `parity`, `feedback` and the `area:<id>` labels, each described in one line.
-  `issue-labels.yml` syncs it to GitHub on push (labels missing from the file are left alone, not deleted).
-- New issues: `issue-labels.yml` runs `.github/scripts/label-issue.mjs`, where Claude Haiku 5.5 (`claude-haiku-5-5`, effort low,
-  structured output) reads the title and text and picks one `area:` label from `labels.json`, or none. An issue that already has an
-  area is skipped; a refusal (Haiku has no server-side fallback) leaves it unlabelled. Feedback issues, opened by the GitHub App,
-  are labelled too. Needs the `ANTHROPIC_API_KEY` secret (skipped without it). Run by hand with `issues` (space-separated
-  numbers) to label older issues.
+- `.github/labels.json` (kept by hand): `bug`, `parity`, `multiplayer`, `possible duplicate` and the area labels (marked `area`),
+  each described in one line. `issue-labels.yml` syncs it to GitHub on push (labels missing from the file are left alone, not deleted;
+  a rename is done on GitHub first, or the sync makes a second label). Feedback issues are told apart by their `Feedback:` title.
+- New issues: `issue-labels.yml` runs `.github/scripts/label-issue.mjs` with Claude Haiku 5.5 (`claude-haiku-5-5`, structured output).
+  One call (effort medium) picks the area (none when nothing fits; an issue with an area keeps it) and whether `bug`, `parity` (the reporter
+  says the original differs) and `multiplayer` (playing together, not just sent from a multiplayer session) fit; labels are only added.
+  Then, unless it reports nothing (no area, not a bug: thanks, praise), the repeat check: a shortlist (effort medium) from the titles and the reporter's first words of every open issue and every issue
+  updated in the last 90 days, and a verdict (effort high, told a wrong flag costs more than a missed one) over the shortlisted issues'
+  text; only a shortlisted number counts. A repeat gets `possible duplicate` and
+  one comment, `Possible duplicate of #N.`; an issue already labelled so is not checked again. A refusal (Haiku has no server-side
+  fallback) skips that step. Feedback issues, opened by the GitHub App, are labelled too. Needs the `ANTHROPIC_API_KEY` secret (skipped
+  without it). Run by hand with `issues` (space-separated numbers) to label older issues, `dry_run` to only print the changes.
 - `.github/ISSUE_TEMPLATE/bug.yml`: the bug form (version, platform, copy, mods, what happened, the original, steps, log.txt).
 - `site-check.yml`: builds `site/` on pull requests.

@@ -58,6 +58,11 @@ sealed class GameOptions
     public bool NoPlayerShops { get; set; }
 
     /// <summary>
+    /// Refuse players' feedback saves: the server's world never goes with a feedback report (docs/feedback.md).
+    /// </summary>
+    public bool NoFeedbackSaves { get; set; }
+
+    /// <summary>
     /// Blueprints and map items are read in place for the reader's faction and never move (docs/game/loot-recovery.md "Learn in place").
     /// </summary>
     public bool LearnInPlace { get; set; }
@@ -236,9 +241,9 @@ sealed class GameOptions
     public TransportKind EffectiveTransport =>
         Transport == "tcp" ? TransportKind.Tcp : TransportKind.Udp;
     /// <summary>
-    /// <c>--send-ticks</c>: with <c>--listen</c>, the ticks between the hub's sends (<see cref="Simulation.ServerScaling.SendTicks"/>); null: the default.
+    /// <c>--send-rate</c>: with <c>--listen</c>, the hub's sends a second (<see cref="Simulation.ServerScaling.SendRate"/>); null: the default.
     /// </summary>
-    public int? SendTicks;
+    public int? SendRate;
     /// <summary>
     /// <c>--player-mode</c>: with <c>--listen</c>, the mode the roster is put in before the first remote seat joins; null: as it is.
     /// </summary>
@@ -534,7 +539,7 @@ sealed class GameOptions
           --utf8-names               file and mod names as UTF-8 on Windows too, as on Linux and macOS (multiplayer sessions across systems)
           --server                   the world scales as a dedicated server's for many players (with --no-gpu; docs/simulation.md "Server scaling")
           --listen <port>            with --server --no-gpu: accept replica clients on this port, over UDP unless --transport says otherwise (docs/replication.md "Transport and fan-out")
-          --send-ticks <n>           with --listen: ticks between the sends to the clients (default 2: 15 Hz)
+          --send-rate <n>            with --listen: sends to the clients a second, at every game speed (default 15)
           --freeze-offline           Suspend offline factions and protect their characters and buildings.
           --no-offline-raids         Prevent hostile campaigns against offline factions.
           --offline-cages-open       with --server: an offline clan's locked cages, poles and peelers do not hold other clans' player characters
@@ -542,6 +547,7 @@ sealed class GameOptions
           --force-camera-leash       Keep each client camera but an admin's near its own squads (the default).
           --free-building-moves      with --server: clients may move buildings with the build gizmo past half their size, as their setting says
           --no-player-shops          disable multiplayer shop counters
+          --no-feedback-saves        with --listen: players' feedback reports never carry the server's save
           --mutual-war               with --listen: a war needs both factions to declare it; factions not at war cannot attack or rob each other
           --learn-in-place           Blueprints and maps are read where they lie, for the reader's faction, and never move (docs/game/loot-recovery.md).
           --vendor-respawn           with --server: a town shop whose vendor is dead, held or gone for a game day gets a new one (docs/simulation.md)
@@ -727,8 +733,8 @@ sealed class GameOptions
     static void CheckNetwork(GameOptions g)
     {
         if (g.Listen is not null && !g.Server) throw new ArgumentException("--listen needs --server");
-        if (g.Listen is null && (g.SendTicks is not null || g.PlayerMode is not null))
-            throw new ArgumentException("--send-ticks and --player-mode need --listen <port>");
+        if (g.Listen is null && (g.SendRate is not null || g.PlayerMode is not null))
+            throw new ArgumentException("--send-rate and --player-mode need --listen <port>");
         if (g.StopWithHost && g.Listen is null) throw new ArgumentException("--stop-with-host needs --listen <port>");
         if (g.MutualWar && g.Listen is null) throw new ArgumentException("--mutual-war needs --listen <port>");
         if (g.PvpZone is not null && g.Listen is null) throw new ArgumentException("--pvp-zone needs --listen <port>");
@@ -809,7 +815,7 @@ sealed class GameOptions
     }
 
     /// <summary>
-    /// The replication options (<c>--listen</c>, <c>--send-ticks</c>, <c>--player-mode</c>, <c>--connect</c>, <c>--bots</c>, <c>--bot-order</c>); false
+    /// The replication options (<c>--listen</c>, <c>--send-rate</c>, <c>--player-mode</c>, <c>--connect</c>, <c>--bots</c>, <c>--bot-order</c>); false
     /// when <paramref name="a"/> is none of them.
     /// </summary>
     static bool ParseNetworkOption(GameOptions g, string a, string[] args, ref int index)
@@ -838,6 +844,9 @@ sealed class GameOptions
                 break;
             case "--no-player-shops":
                 g.NoPlayerShops = true;
+                break;
+            case "--no-feedback-saves":
+                g.NoFeedbackSaves = true;
                 break;
             case "--mutual-war":
                 g.MutualWar = true;
@@ -896,8 +905,8 @@ sealed class GameOptions
             case "--listen":
                 g.Listen = int.Parse(Next(), CultureInfo.InvariantCulture);
                 break;
-            case "--send-ticks":
-                g.SendTicks = Math.Max(1, int.Parse(Next(), CultureInfo.InvariantCulture));
+            case "--send-rate":
+                g.SendRate = Math.Max(1, int.Parse(Next(), CultureInfo.InvariantCulture));
                 break;
             case "--player-mode":
                 g.PlayerMode = ParsePlayerMode(Next());
@@ -1079,13 +1088,15 @@ sealed class GameOptions
             ReclaimNoticeHours = ReclaimNotice ?? defaults.ReclaimNoticeHours,
             BlueprintRecoveryDays = BlueprintRecovery,
             NoTakeovers = NoTakeovers,
+            NoFeedbackSaves = NoFeedbackSaves,
             NoLandlords = NoLandlords,
             MaxHousesPerTown = MaxHousesPerTown,
             PvpZone = PvpZone,
             InteractionTime = InteractionTime,
             NavPrebake = NavPrebake ?? defaults.NavPrebake,
             NavPrebakeTownRadius = NavPrebakeRadius ?? defaults.NavPrebakeTownRadius,
-            SendTicks = SendTicks ?? defaults.SendTicks,
+            NavZoneBudget = StopWithHost ? Simulation.ServerScaling.NoNavZoneBudget : defaults.NavZoneBudget,
+            SendRate = SendRate ?? defaults.SendRate,
             RootProxy = RagdollProxy ?? defaults.RootProxy,
         };
     }

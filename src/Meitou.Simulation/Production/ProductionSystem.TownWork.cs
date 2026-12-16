@@ -201,8 +201,13 @@ public sealed partial class ProductionSystem
     /// </summary>
     int? TownSiteOf(string siteId)
     {
-        string key = siteId[TownWorkPrefix.Length..];
-        return TownBuildingOf(key)?.Site ?? TownPieceOf(key)?.Site;
+        // The key is looked up as a span of the id: the power step asks for every town machine each tick.
+        var key = siteId.AsSpan(TownWorkPrefix.Length);
+        if (TownBuildingIndex() is not { } index) return null;
+        if (index.Buildings.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(key, out var building))
+            return building.Site;
+
+        return index.Pieces.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(key, out var piece) ? piece.Site : null;
     }
 
     /// <summary>
@@ -272,6 +277,7 @@ public sealed partial class ProductionSystem
                 Complete = true,
                 Rotation = SimRotation.AroundAxis(Vector3.UnitY, building.Yaw),
             };
+            SiteSourcesChanged();
         }
 
         return Made(world, site, m => RestoreTownMachine?.Invoke(building, m));
@@ -301,6 +307,7 @@ public sealed partial class ProductionSystem
                 Rotation = piece.Rotation,
                 Parent = piece.Outdoors ? null : house.Key,
             };
+            SiteSourcesChanged();
         }
 
         return Made(world, site, m => RestorePiece(piece, m));
@@ -441,6 +448,7 @@ public sealed partial class ProductionSystem
     {
         string key = id[TownWorkPrefix.Length..];
         _townWorkSites.Remove(id);
+        SiteSourcesChanged();
         world.Machines.Remove(id);
         _piecesDestroyed.Add(key);
 

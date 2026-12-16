@@ -148,6 +148,13 @@ public sealed partial class FixtureRegistry
     public Fixture? Find(string id) => _byId.GetValueOrDefault(id);
 
     /// <summary>
+    /// Bumped whenever a fixture or a town seat is added, replaced or removed, so whenever <see cref="Find"/> or <see cref="FindSeat"/> may answer
+    /// otherwise (with every <see cref="DropDerivedLists"/>, which each change of the fixtures by id calls, and each change of the seats): what a
+    /// cache of a lookup by id compares. Never goes down.
+    /// </summary>
+    internal long IdsRevision { get; private set; }
+
+    /// <summary>
     /// The fixtures of a placed building (its doors, own lock, interior cages, containers and beds).
     /// </summary>
     public IReadOnlyList<Fixture> OfBuilding(string buildingInstance) => _byBuilding.TryGetValue(buildingInstance, out var l) ? l : [];
@@ -1300,10 +1307,12 @@ public sealed partial class FixtureRegistry
 
     /// <summary>
     /// Drops every list built from the fixtures and properties, each built again on its next read. Every step that adds, removes or re-owns
-    /// fixtures calls it, so none can leave one list stale (a stale door list once drew new doors shut while people walked through them).
+    /// fixtures calls it, so none can leave one list stale (a stale door list once drew new doors shut while people walked through them); it bumps
+    /// <see cref="IdsRevision"/> for the same reason.
     /// </summary>
     void DropDerivedLists()
     {
+        IdsRevision++;
         DropOwnedLists();
         _containerSpots = null;
         _doorPicks = null;
@@ -1993,7 +2002,16 @@ public sealed partial class FixtureRegistry
     /// <c>FUN_1408d0d90</c> calls it with 0): the occupied cages, the same weights, no reach test.
     /// </summary>
     public Fixture? FindCage(World world, CharacterCold carrier, Vector3 at, string? home = null, Func<Fixture, bool>? skip = null,
-            bool occupied = false)
+            bool occupied = false) =>
+        FindCageAmong(world, carrier, at, home, null, skip, occupied);
+
+    /// <summary>
+    /// <see cref="FindCage"/> over the cages <paramref name="among"/> passes (null: every cage): a cheap read that leaves most cages out, such as
+    /// the carrier's town candidates (<see cref="CageCandidates"/>), asked before a cage's weight, occupants and doors are. The pick is
+    /// <see cref="FindCage"/>'s with <paramref name="among"/>'s failures added to <paramref name="skip"/>, as every test only reads.
+    /// </summary>
+    internal Fixture? FindCageAmong(World world, CharacterCold carrier, Vector3 at, string? home, Func<Fixture, bool>? among,
+            Func<Fixture, bool>? skip, bool occupied = false)
     {
         Fixture? best = null;
         float bestWeight = 0;
@@ -2002,6 +2020,8 @@ public sealed partial class FixtureRegistry
         var here = new Vector2(at.X, at.Z);
         foreach (var f in Cages)
         {
+            if (among?.Invoke(f) == false) continue;
+
             bool own = faction >= 0 && f.Owner == faction;
             float w = CageWeight(here, f, own, home);
 
@@ -2026,11 +2046,18 @@ public sealed partial class FixtureRegistry
     /// Whether <see cref="FindCage"/> (a free cage, <paramref name="skip"/> as there) finds a cage: the first one that passes its tests answers, as the
     /// finder's best has a weight above 0 whatever it is.
     /// </summary>
-    public bool AnyCage(World world, CharacterCold carrier, Func<Fixture, bool>? skip = null)
+    public bool AnyCage(World world, CharacterCold carrier, Func<Fixture, bool>? skip = null) => AnyCageAmong(world, carrier, null, skip);
+
+    /// <summary>
+    /// <see cref="AnyCage"/> over the cages <paramref name="among"/> passes (null: every cage): a cheap read that leaves most cages out, such as
+    /// the carrier's town candidates (<see cref="CageCandidates"/>), asked before a cage's occupants and doors are. The answer is
+    /// <see cref="AnyCage"/>'s with <paramref name="among"/>'s failures added to <paramref name="skip"/>, as every test only reads.
+    /// </summary>
+    internal bool AnyCageAmong(World world, CharacterCold carrier, Func<Fixture, bool>? among, Func<Fixture, bool>? skip)
     {
         foreach (var f in Cages)
         {
-            if (Admits(world, carrier, f, occupied: false, skip)) return true;
+            if (among?.Invoke(f) != false && Admits(world, carrier, f, occupied: false, skip)) return true;
         }
 
         return false;
@@ -2444,8 +2471,10 @@ public sealed partial class FixtureRegistry
         var table = world.Characters;
         foreach (var f in _bedList ??= [.. _all.Where(x => x.Kind == FixtureKind.Bed)])
         {
-            foreach (var sleeper in f.Occupants)
-                HoldSleeper(world, f, sleeper);
+            // By index: a foreach over the read-only list would allocate an enumerator per bed each tick.
+            var sleepers = f.Occupants;
+            for (int i = 0; i < sleepers.Count; i++)
+                HoldSleeper(world, f, sleepers[i]);
         }
     }
 

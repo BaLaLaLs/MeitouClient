@@ -5,7 +5,7 @@ using Meitou.Simulation.Player;
 namespace Meitou.Simulation.Replication.Hub;
 
 /// <summary>
-/// What bounds the replication hub (docs/replication.md "Transport and fan-out"). How often it sends is <see cref="ServerScaling.SendTicks"/>.
+/// What bounds the replication hub (docs/replication.md "Transport and fan-out"). How often it sends is <see cref="ServerScaling.SendRate"/>.
 /// </summary>
 public sealed record HubSettings
 {
@@ -94,6 +94,11 @@ public sealed record HubSettings
     /// Disable player transactions at shop counters.
     /// </summary>
     public bool NoPlayerShops { get; init; }
+
+    /// <summary>
+    /// The least time between two feedback saves of one player (capturing a save holds the world for a moment, for every player).
+    /// </summary>
+    public TimeSpan FeedbackSaveInterval { get; init; } = TimeSpan.FromMinutes(1);
 
     /// <summary>
     /// The mods this server runs (docs/replication.md "Mod parity"): a hello whose mod manifest hash is not this one's is refused with the manifest, so

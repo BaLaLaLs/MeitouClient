@@ -120,6 +120,12 @@ public sealed record ServerScaling
     public bool NoTakeovers { get; init; }
 
     /// <summary>
+    /// The server sends no feedback saves (<c>--no-feedback-saves</c>; docs/feedback.md "Multiplayer"): a player's feedback report goes without the
+    /// world, and the form says so before sending.
+    /// </summary>
+    public bool NoFeedbackSaves { get; init; }
+
+    /// <summary>
     /// No landlords (<c>--no-landlords</c>; docs/simulation.md "Eminent domain"): no house of an outpost is a property of its own (sold, given or
     /// traded apart from its outpost, holding its gates), nobody reclaims a house by eminent domain and nothing is rented out ("Renting"). Off by
     /// default.
@@ -214,9 +220,42 @@ public sealed record ServerScaling
 
     /// <summary>
     /// The zones whose navmesh the server builds or loads in the background from boot, behind the zones the players need (<c>--nav-prebake</c>;
-    /// <see cref="NavPrebakeSet"/>). A zone's mesh is never dropped on a server, whatever this is.
+    /// <see cref="NavPrebakeSet"/>). The pre-bake ends where the loaded zones reach the low-water mark of <see cref="NavZoneBudget"/>.
     /// </summary>
     public NavPrebakeSet NavPrebake { get; init; } = NavPrebakeSet.Towns;
+
+    /// <summary>
+    /// The most zones whose navmesh a server keeps loaded (docs/simulation.md "Navmesh on a server"): past it the zones unwanted the longest are
+    /// dropped. Null, the default: <see cref="NavZoneBudgetFor"/> of the memory the process may use. <see cref="NoNavZoneBudget"/>: a zone loaded
+    /// stays, as on a server the Host game window started.
+    /// </summary>
+    public int? NavZoneBudget { get; init; }
+
+    /// <summary>
+    /// The <see cref="NavZoneBudget"/> under which no zone is ever dropped.
+    /// </summary>
+    public const int NoNavZoneBudget = int.MaxValue;
+
+    /// <summary>
+    /// The managed heap one loaded zone's navmesh is counted as (engine choice: 2.5 MB measured, docs/simulation.md "Navmesh on a
+    /// server", rounded up to 3 MiB).
+    /// </summary>
+    public const long NavZoneBytes = 3L << 20;
+
+    /// <summary>
+    /// The loaded navmesh may take one part in this many of the memory the process may use (engine choice: a third, with which the navmesh and
+    /// the rest of the profiled server's heap come to about half its limit, docs/simulation.md "Navmesh on a server").
+    /// </summary>
+    public const int NavMemoryParts = 3;
+
+    /// <summary>
+    /// The zone budget of a process that may use <paramref name="availableBytes"/> (<c>GCMemoryInfo.TotalAvailableMemoryBytes</c>: the GC's
+    /// heap hard limit where one is in force, as in a container, else the machine's memory): that many
+    /// bytes over <see cref="NavMemoryParts"/>, in zones of <see cref="NavZoneBytes"/>; <see cref="NoNavZoneBudget"/> when the runtime gives no
+    /// figure.
+    /// </summary>
+    public static int NavZoneBudgetFor(long availableBytes) =>
+        availableBytes <= 0 ? NoNavZoneBudget : (int)Math.Min(NoNavZoneBudget, availableBytes / NavMemoryParts / NavZoneBytes);
 
     /// <summary>
     /// With <see cref="NavPrebakeSet.Towns"/> (and for the order of <see cref="NavPrebakeSet.All"/>): how many land zones round a town's zones are
@@ -289,10 +328,15 @@ public sealed record ServerScaling
     #region Replication
 
     /// <summary>
-    /// How often the replication hub sends the clients the world's state: once in this many ticks (2: 15 Hz at the 30 Hz tick; docs/replication.md
-    /// "Transport and fan-out"). At least 1.
+    /// The sends a second of a server that sets no <see cref="SendRate"/>.
     /// </summary>
-    public int SendTicks { get; init; } = 2;
+    public const int DefaultSendRate = 15;
+
+    /// <summary>
+    /// How often the replication hub sends the clients the world's state: this many times a real second at every game speed, so a send spans more
+    /// ticks the faster the world runs (2 ticks at 1x, 10 at 5x; docs/replication.md "Transport and fan-out"). At least 1.
+    /// </summary>
+    public int SendRate { get; init; } = DefaultSendRate;
 
     #endregion
 

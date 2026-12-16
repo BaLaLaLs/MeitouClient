@@ -67,7 +67,8 @@ its faction's and its seat's; a world snapshot is the public views with the fact
 each seat is [replication](replication.md#snapshot-members) (`World.PublishedParts`); the single player's snapshot has the same values as before the split
 (**Verified** by digesting every member of the first player's snapshot every 50 ticks of a headless run from a mid-game save, before and after, with and without
 a founded clan: equal). The per-faction caches of the production views (research, craft options, craft stations, owned towns, the owned buildings) hold one entry
-per human faction. A server's world keeps the machines' view cache for views with no storage shown and builds each seat's shown storages beside it.
+per human faction. A server's world keeps the machines' view cache for views with no storage shown and each shown storage's view in a second cache per
+machine (`Machine.ShownView`), put on top for the seats that show it.
 
 Item grids (**engine choice**, `World.GridShown`): of the selection, the first by slot (the inventory window's default), the lead and the selected
 loot or container opener get a `CharacterSnapshot.ItemGrid`. The open loot's body, the trade's held customer and characters with pinned windows
@@ -130,7 +131,7 @@ slow world's 1.5-4.9 (its physics step 0.4-0.5 ms with one moving ragdoll, its s
 
 **Engine** (not in the original): `WorldSettings.Server` (`ServerScaling`, set by `--server`) is how a dedicated server's world scales to many players.
 It is null in a single player's game, whose state hash and saves it leaves unchanged.
-`SendTicks` (default 2: every second tick, 15 Hz at the 30 Hz tick) is how often the replication hub sends its clients the world ([replication](replication.md#transport-and-fan-out)); nothing else reads it.
+`SendRate` (default 15) is how many times a real second the replication hub sends its clients the world, at every game speed ([replication](replication.md#transport-and-fan-out)); nothing else reads it.
 
 **Path requests** (`PathService`, `PathQueue`; `ServerScaling.PathThreads`, `PathRequestsPerSeatPerTick`): a single player's service is one first-in-first-out queue
 per lane on 2-4 threads. A server's service queues each request under its owner (`MovementSystem.PathOwner`: the seat whose human faction the character
@@ -294,23 +295,55 @@ and re-saved files are unchanged (empty diffs), and one-thread worlds of 4,178 a
 repeatable across processes) captured by the build before and the build after write 899 and 1,899 files with the same SHA each.
 
 
-**Navmesh on a server** (`NavStreamer`, `NavPrebaker`, `NavPrebakeZones`, `ZoneKeptSolver`, `NavTileReuse`; `ServerScaling.NavPrebake`, `NavPrebakeTownRadius`,
-`NavTileReuseZones`; `--nav-prebake`, `--nav-prebake-radius`; **Engine**, not in the original): a single player's game keeps a left zone's mesh `NavCacheSeconds`
-(120), at most `NavCacheZones` (60) zones, and drops the rest in one republish of the whole mesh. With `Settings.Server` set a zone loaded is never dropped
-(`NavStreamer.DropStaleZones`), whatever zones are wanted: the streamer still loads those the population has active and the long routes lead into, and
-nothing here reads the camera. **Pre-bake**: from the first frame `NavPrebaker` asks the builder for the zones of `NavPrebake` three at a time, each from the
+**Navmesh on a server** (`NavStreamer`, `ServerNavBudget`, `NavPrebaker`, `NavPrebakeZones`, `ZoneKeptSolver`, `NavTileReuse`; `ServerScaling.NavPrebake`,
+`NavPrebakeTownRadius`, `NavZoneBudget`, `NavTileReuseZones`; `--nav-prebake`, `--nav-prebake-radius`; **Engine**, not in the original): a single player's game
+keeps a left zone's mesh `NavCacheSeconds` (120), at most `NavCacheZones` (60) zones, and drops the rest in one republish of the whole mesh. With
+`Settings.Server` set those two limits do not apply. The streamer loads the zones the population has active (`PopulationSystem.ActiveZones`, the requested
+ones: NPCs are active only there, `World.MarkDormant`) and those the long routes lead into (`RouteZones`), marks them wanted every frame, reads no camera
+itself, and keeps a left zone until the **zone budget** is passed. **Zone budget** (`ServerNavBudget`): `GCMemoryInfo.TotalAvailableMemoryBytes` / 3 / 3 MiB
+zones (`ServerScaling.NavMemoryParts`, `NavZoneBytes`: the 2.5 MB a zone below, rounded up), logged at the first frame; 2,048 zones for 18 GiB, 2,730 for
+24 GiB. That figure is the GC's heap hard limit where one is in force, else the machine's memory (**Observed**, .NET 11.0.101, a probe process outside a
+container: `DOTNET_GCHeapHardLimit` of 1 GiB reports 1 GiB, `DOTNET_GCHeapHardLimitPercent` 50 half the machine's 34.2 GB, neither set 34.2 GB, each before
+the first collection as after one). No budget, so no drop ever: the runtime gives no figure, or the Host game window started the server (`--stop-with-host`). Every 5 s (`CheckSeconds`),
+unless a batch is still being dropped, the loaded zones nobody wanted yet (the pre-bake's) are entered as last wanted now, and with more zones loaded than the
+budget one batch drops the longest-unwanted down to the low-water mark, an eighth of the budget under it (`Band`: 32 to 128 zones, `MinBatch`, `MaxBatch`).
+Only zones unwanted for 300 s (`UnwantedSeconds`) are dropped: never one wanted now, however far past the budget the wanted ones are (#1646: a wanted zone
+dropped left its characters inactive), and none while fewer than 32 are that old. A batch is one `NavMeshService.Unload` on the pool, under the publish lock:
+the world's slots and links renumbered once (`NavWorld.Without`), one kept-set solve, one republish, then one gate labelling. What a dropped zone leaves
+behind: its cache file stays (reload 54 ms, below); its characters are inactive already, as their zone is not requested; paths handed out stay lists of points,
+and the next path into it is a long route that asks for it again; a gate in it keeps the codes of the last labelling that listed it (`LockSystem`); clients
+build their own mesh (`UpdateReplicaNav`) and are sent none; a zone asked for while its batch runs is loaded again once the batch is done, its characters
+inactive until then as in a zone still building. An old world keeps its meshes alive, so its holders let go with the drop: the goals remembered as unreachable
+are cleared at every world swap (`NavmeshWalkability.SetWorld`; an entry is only ever read for the world it was found on), the gate codes are replaced by the
+labelling that follows. The numbers are engine choices from this **Observed** load (a 24-player server 5.5 h up, heap limit 19.3 GB in a 24 GiB container,
+before the budget): about 1,900 zones loaded and 14 GB of navmesh (7.4 MB a zone with a float height grid per polygon), about 4 GB of everything else, about 4.6 new zones a minute, a 1.1 s full
+collection every minute or two and one save lost to `OutOfMemoryException`. A zone is 2.5 MB of heap with the packed heights (**Observed**, 2026-12-16, Release, a headless server on that server's save with 20 bots and a
+200-zone budget: three batches dropped 311 of 479 zones in 9 to 87 ms each and the live heap, read after a forced full collection before and after,
+fell from 6.03 to 5.26 GB). By those figures the 2,048 zones of an 18 GiB limit are 5.1 GB, with the 4 GB of
+everything else half that limit, and the 128 zones of a batch are 28 minutes of loading. **Pre-bake**: from the first frame `NavPrebaker` asks the builder for the zones of
+`NavPrebake` three at a time, each from the
 cache file or built: `None`; `Towns` (default), the zones of each town (`WorldLevelData.TownZones` and the town's own zone) and, with `NavPrebakeTownRadius`
 (default 0), the land zones that many rings round them; `All`, those first, then every zone with land. The builder takes a zone a player's characters need
-before them (`NavBuildQueue`), so a pre-bake delays one by at most the three in flight; nothing is waited for at boot. A zone is land when any heightmap
+before them (`NavBuildQueue`), so a pre-bake delays one by at most the three in flight; nothing is waited for at boot. It asks for no zone once the loaded
+ones reach the budget's low-water mark, and ends there with the rest of its plan left out (logged). A zone is land when any heightmap
 sample of it is at or above the water surface (`NavPrebakeZones.LandZones`; engine choice). **Observed** (2026-12-10, Ryzen 5600X, install's data): 2,982 land
 zones (the install has navtiles for 3,995, `seeds.def` seeds for 563), 388 town zones, 1,926 with radius 1, 2,772 with radius 2. **Observed** (headless
 `--server --new-game`, Release, `--nav-prebake towns`, 388 zones): from an empty cache 598 s (383 built, 1.5 s a zone) and 6.5 GB resident; again from the cache 21 s
-(54 ms a zone) and 4.6 GB resident, against 1.9 GB with `--nav-prebake none`: 7.1 MB a zone (7.8 MB heap a zone in a probe loading 60 and 210 cached zones;
-a mesh alone 6.0 MB for 3,700 polygons, a cache file 5.5-6.3 MB; a cold build leaves ~1.9 GB more in the gatherer's caches and unreclaimed garbage). So 1,926 zones
-are ~14-15 GB and all land ~21-23 GB; `Towns` with radius 0 is the default and `All` needs a machine with that memory. What a pre-bake covers is never built
-on the hot path. **Gate codes** (`NavStreamer.UpdateGateRegions`) flood every loaded mesh, **Observed** 100 ms
-with 60 zones loaded and 450 ms with 210 on a pool thread; on a server a labelling starts at most every 10 s (`ServerRelabelSeconds`), not after every batch of zones
-gone live or change. **Republish** (`NavMeshService`): a publish holds `_publishLock`, which `KeepAt` (path threads) waits for. It works out the kept sets of the cluster of zones the
+(54 ms a zone) and 4.6 GB resident, against 1.9 GB with `--nav-prebake none` (measured with a float height grid per polygon, 7.1 MB a zone; a cold build leaves ~1.9 GB more in the
+gatherer's caches and unreclaimed garbage). With the packed heights a zone is 2.5 MB of heap (above) and a cache file 1.0 MB on average (538 files,
+543 MB, against 5.8 MB before). So 1,926 zones are ~4.8 GB and all land ~7.5 GB; `Towns` with radius 0 is the default, and a larger set is loaded only as far as the zone budget goes. A pre-baked zone
+has its cache file, so it is never built on the hot path, loaded or dropped. **Gate codes** (`NavStreamer.UpdateGateRegions`, `NavSystem.LabelGates`, `GateConnectionMemo`) are
+labelled on a pool thread after zones went live or were dropped. A labelling's cost is its connection tests, a path search of up to 100,000 iterations for a pair
+of gate sides, as many as the pairs "Interior region test" and "Update codes" compare ([Gate codes](game/pathfinding.md#gate-codes)): **Observed** 100 ms with 60
+zones loaded and 450 ms with 210, and on the 24-player server above, with about 1,900, one labelling after another through a 90 s trace, a pool thread held (all
+with every test searched). A gate's codes depend on the gate list's order (the numbers follow it, so one more gate renumbers the rest), on each test's answer
+and on the floods, which fail at an edge toward a zone with no mesh; the face codes are keyed by zone slot, which a drop renumbers. So every labelling runs the
+numbering, the floods and the interior codes in full on the world as it is, and only the tests' answers are kept between labellings: one is taken again while
+every zone its search read (those it reached a polygon in, and the 3 x 3 block round each of its two points) has the stamp it had then (`NavWorld.StampOf`: new
+when the zone or one of the four next to it is added, replaced or removed), when the search would read the same meshes and links and end the same way; the
+codes are those of a labelling that searches every test. A test no labelling asks for any more is forgotten, and the kept answers hold no mesh. On a server a
+labelling starts at most every 10 s (`ServerRelabelSeconds`) and no sooner than twice the last one's time after that one started, and one of 1 s or more is
+logged with how many of its tests it searched. **Republish** (`NavMeshService`): a publish holds `_publishLock`, which `KeepAt` (path threads) waits for. It works out the kept sets of the cluster of zones the
 change reaches (`ZoneKeptSolver`, see "Navmesh"; before the branch point of this work, of every loaded zone), republishes only the zones whose kept set changed,
 `KeepAt` tries its point on a fork of the solver, and `NavWorld.With` keeps link tables per zone slot and makes only the zone's and its neighbours' (before: every
 link copied). The published world is the same one: **Observed** (210 cached zones, then 30 calls of `KeepAt` and unloading every other zone, base and new code):
@@ -429,7 +462,9 @@ go only to the selected, inspected and pointed character (`PlayerState.Pointed`,
 character publishes again) and the player's (goal text);
 `CanStealthKo` tells the quick order and highlight for everyone. A body's part figures (aggregates, worst part, blood shown) are kept until a part's
 `HealthPart.Version` moves. The research view refreshes at once when the finished, queued or paid lists, the queue's order, the bench level, the
-benches' stock (`BenchStockKey`) or the focus zone change, else at most once a second (progress, the other machines' changes), and at once while paused. Cages and shown doors are new lists only when one changed.
+benches' stock (`BenchStockKey`) or the focus zone change, else at most once a second (progress, the other machines' changes), and at once while paused. It is not
+built again at all while every value it reads is the same (`RecordResearchInputs`, compared value by value as a machine's view is: the research state's version, bench level,
+rate and queue seconds, and the benches' sites and stock), so a faction that researches nothing keeps its view whatever the other machines do. Cages and shown doors are new lists only when one changed.
 A system's `BeforeAct` runs right before its own `Act`, with a barrier between. Combat's body step runs there: the medical tick (`TickMedical`), the arms, getting up,
 and the fight's end on going down. Every fighter's body step therefore finishes before any fighter decides. Otherwise a decision that reads its target's knock-out
 or fight would depend on which partition ran first. A decision reads another fighter's fight as that fighter's body step left it, because a decision's own fight end
@@ -447,7 +482,9 @@ look (`RagdollSystem.PrepareAll`, 32 slots a job: each slot's wanted parts, a ca
 animated pose of a ragdoll keeping its mask), whose builds, budgets, pins and tiles then run serially in slot order; the factions-met look
 (`FactionsMet`: a pass gathering every slot's position and faction, then 32 characters on their turn a job, each listing the factions its side
 does not know yet; the sides meet them serially in character and slot order); the first-aid needs of every character (`FirstAidSystem.BeginSweep`,
-256 slots a job, then the needy listed in slot order); and the flag sweeps that look at one test of every character and work the few that pass
+256 slots a job, then the needy listed in slot order); the status towns of the spotting pass (`ArrestSystem.UpdateStatusTowns`, 256 slots a job: each
+character's town from its own place and held town, `AiSystem.StatusTownAt`, which the parallel think asks too, written to its own record; the nests' and owned
+towns' lists it makes on first use are made before the jobs); and the flag sweeps that look at one test of every character and work the few that pass
 (`SlotFinder`: from 4,096 slots the test runs in blocks of 512 on the workers, and the caller works the slots found serially in slot order; the
 test only reads, and the work is the old loop's body, so the result is the scan's); the same finder serves the serial decision look: the slots a medic's finder cannot place from the grid, and the characters that operate
 a machine a list job tests (`OperatorsOfLook`, not for a parallel phase: the pool is not reentrant). The look itself stays serial ([server scaling](#server-scaling), "Serial decision look").
@@ -1364,7 +1401,7 @@ with its shop's name (`PlayerShops.NameOf`): the building's custom name, which i
 **Engine** (`Trading.PlayerShopListings`, `Ui.TownShopsNotice`; a server's world only, none with `--no-player-shops`). Every building holding a
 complete, standing shop counter its human owner built inside is a player shop, priced or not (`WorldSnapshot.PlayerShops`: building key, name,
 owner, the town `MarketListings.ResolvePlace` puts it in and the faction that owns that town: an outpost's owner, a placed town's faction,
-`TownOwner`). While one of the viewer's living characters is in such a town (its radius; left 150 past it), a top-center banner names the town, its
+`TownOwner`). While both the camera pivot and one of the viewer's living characters are in such a town (its radius; left 150 past it), a top-center banner names the town, its
 owner and how many player shops it has, in both UI styles (`HudBanners`' brass-rimmed card with the shop count in the Meitou UI, a MyGUI banner in
 the faithful one, the owner first in its tooltip); it works the same in a placed town and an outpost players built. Hovering it lists the shops (name
 and owner: opened under the card in the Meitou UI, its tooltip in the faithful one) and outlines their buildings white as a hovered building is
@@ -1957,7 +1994,9 @@ not down; Trade on an own animal too) ends above the grid ([animals](game/animal
   weapon that weighs 42 keeps row 8's pick: the nearest free ground weapon within 100 (in a town only an unowned or enemy-owned one), else a dead body with a weapon,
   else a downed living non-ally with one (player side only with `BanditsLoot`, not one its squad loves). The start picks the ground weapon up (row 3, `PickUps`) or
   loots the body as above (row 42's loot task); the goal is done when the pick-up or loot ends. Engine choices: the body loot takes more than the weapon; the nearest
-  body, not the sensed-list order; accessibility left to the walk.
+  body, not the sensed-list order; accessibility left to the walk. Engine: the look's sweep (`LootGoals.Look`) changes nothing between its characters, so both finders test
+  candidates collected once a pass, in the order a full scan reads them (the lootable characters by slot, `CarrySystem.LootableBodies`; the free ground weapons in the
+  registry's order, `CarrySystem.FreeGroundWeapons`); row 8's finder at the look after an act-out's end and for the 8 FIND_WEAPON order reads every slot and ground item as they are.
 
 ## Ragdolls
 
@@ -2470,7 +2509,10 @@ stands for the asker's.
 The town goals are [engine goals](#engine-goals) of the one chooser (`Kidnap/TownGoals`, act-outs in `Kidnap/TownDutySystem`, serial `SlowWorld` after the kidnapping): an NPC with a
 full mind of its own weighs each one its role, slave or race list holds in the hour by the original's desire, finder, tier and weight against all its other goals; no sweep, free
 test or cap of their own. The finders run in a serial look on the member's slot turn every 15 ticks (every tick for a carrier no goal holds, which chooses at once; again after an
-act-out ends) and keep their picks by slot (hashed while any); the think reads them. An act-out walks or lifts with `TaskSource.Goal` tasks on the goal's row, steps only while
+act-out ends) and keep their picks by slot (hashed while any); the think reads them. The look stays serial, in slot order: its finders write shared state (a town's
+fixtures are registered at the first search in it, `FixtureRegistry.RegisterSite`; the lift finders share the tick's census of downed and reserved bodies,
+`TownDutySystem.CountBodies`, made through a `SlotFinder`, which the workers cannot call). A cage search tests the carrier's town candidates before a cage's
+occupants and doors (`FixtureRegistry.FindCageAmong`). An act-out walks or lifts with `TaskSource.Goal` tasks on the goal's row, steps only while
 its goal holds the member (`DutyGoals.Runs`: a fight, an order, an order on its body or a better goal ends the goal) and ends with `DutyGoals.Done` at the original's end.
 An end never drops a carried body, an order's neither (the carry link persists whatever happens to the task, [carry-loot](game/carry-loot.md#lift-and-put-down-timing)). A carrier thinks with
 all its goals as anyone ([holding](#engine-goals)), so whoever lifted a body (a lift goal, an arrest, a kidnap, a rescue, a save) takes its carried-body goals from its own lists.
@@ -2578,7 +2620,9 @@ goal taken up ends the plan before it ([precedence](game/ai-tasks.md#precedence)
 gather jobs while walking home under 43, and a job that waited on that walk reached its cage only after about 90 of the hold's 110 s.
 - **Look**: every 30 ticks on its slot's turn, and after its job ends, a serial look (`CaptiveGoals.Look`) keeps for each listed goal its desire and its finder's
   target (the job's while the goal holds the member: the original keeps the running goal's finder hand); the think reads only those picks and its own state; hashed
-  while any. While the member is committed (`TierRungs.CommittedTo`) the look keeps only that goal and those of a tier above its priority, and of an obeyed
+  while any. The look stays serial, in slot order: its desires and finders write (the kill timer is made at the first read from a shared roll counter, the fate finder remembers its cage and defers the
+  occupant's event 10). 277's finder tests a kept list of the loose limbs (`GroundItemView`, made again when `GroundItems.Revision` moves), and a gatherer's cage
+  search takes the squads' goal list once (`CaptiveSystem.GatherTarget`). While the member is committed (`TierRungs.CommittedTo`) the look keeps only that goal and those of a tier above its priority, and of an obeyed
   master's Slave list all unless the commitment is above priority 2: committed mode scores no other goal (`FUN_140510ef0`, **Verified**; the urgent job pass
   `FUN_14050e5b0` scores job 187's Slave goals before that return), so no other finder runs: on a fresh pick 139's finder `FUN_1408d0d90` has the occupant say
   event 10 at the picker (**Verified**), which never happens for a seated eater committed to 43. Desires (**Verified**): 135 and 282 1 once the kill timer is due (read first, creating it); 173 and 245 1 while the platoon has at most 3 slaves
@@ -3793,8 +3837,10 @@ Code map:
 - **Capture.** `SaveCapture.PrepareBase` clones the loaded `SaveGame` on a worker (else builds a fresh one with `SaveBuilder`). The frame overlays
   live state and host fields. Characters from the loaded save keep their records and unmodelled keys. The write worker updates slot lists, record
   counters and other derived fields. Synchronous callers use `SaveCapture.Capture`, which updates those fields before returning.
-- **Threads and cost.** The world waits for the capture (frame thread, between ticks): `PrepareBase` is made ahead on a worker, and
-  `UpdateDerived` and the file write run on the write worker, so a save's pause is the capture alone. The capture reads the live tables of every system it
+- **Threads and cost.** The world waits for the capture (frame thread, between ticks): `PrepareBase` is made ahead on a worker once the last
+  save's write is done (a capture waits for one still being made rather than copying the save again), and `UpdateDerived` and the file write
+  run on the write worker, so a save's pause is the capture alone. Each FCS file is written straight into its file in the working folder
+  (`SaveFile.WriteFile`), never whole in memory. The capture reads the live tables of every system it
   saves, so it stays on that thread: a mod's `CaptureModData` is called on it by contract, the weather, decals and level edits it adds are frame-thread
   stores, and the character writers hold live `CharacterCold`, `StoredMember` and `SavedMember` objects until the held-back writes (`ColdHandles` is
   keyed by their identity). `SaveCapture.CaptureState` is `BeginState` then `PendingCapture.Finish`. `BeginState` writes everything up to the last

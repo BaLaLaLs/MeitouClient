@@ -28,7 +28,12 @@ public sealed class NavWorld
     /// <summary>
     /// The empty world.
     /// </summary>
-    public static readonly NavWorld Empty = new([], [], []);
+    public static readonly NavWorld Empty = new([], [], [], []);
+
+    /// <summary>
+    /// The last stamp handed out (<see cref="StampOf"/>), by any world.
+    /// </summary>
+    static long s_lastStamp;
 
     /// <summary>
     /// The meshes by slot.
@@ -43,15 +48,20 @@ public sealed class NavWorld
     /// changed once the world is made, and a world made from this one shares those of the zones the change did not reach.
     /// </summary>
     readonly Dictionary<int, NavLink[]>?[] _links;
+    /// <summary>
+    /// Each slot's stamp (<see cref="StampOf"/>).
+    /// </summary>
+    readonly long[] _stamps;
 
     /// <summary>
-    /// A world of <paramref name="meshes"/> with their slots and links, made by <see cref="Empty"/> and the add and remove snapshots.
+    /// A world of <paramref name="meshes"/> with their slots, links and stamps, made by <see cref="Empty"/> and the add and remove snapshots.
     /// </summary>
-    NavWorld(ZoneNavMesh[] meshes, Dictionary<ZoneCoordinate, int> slots, Dictionary<int, NavLink[]>?[] links)
+    NavWorld(ZoneNavMesh[] meshes, Dictionary<ZoneCoordinate, int> slots, Dictionary<int, NavLink[]>?[] links, long[] stamps)
     {
         this._meshes = meshes;
         this._slots = slots;
         this._links = links;
+        this._stamps = stamps;
     }
 
     /// <summary>
@@ -80,6 +90,19 @@ public sealed class NavWorld
     public bool TryGetSlot(ZoneCoordinate zone, out int slot) => _slots.TryGetValue(zone, out slot);
 
     /// <summary>
+    /// The stamp of <paramref name="zone"/> as it is in this world, 0 when it is not loaded: a number no other state of any zone has, new
+    /// whenever the zone or one of the four zones next to it is added, replaced or removed. While a zone's stamp holds, its mesh, the meshes
+    /// next to it (or their absence) and the links between them are the same, whatever slots they have: all that a search reads while it
+    /// expands the zone's polygons (<see cref="GateConnectionMemo"/>).
+    /// </summary>
+    internal long StampOf(ZoneCoordinate zone) => _slots.TryGetValue(zone, out int slot) ? _stamps[slot] : 0;
+
+    /// <summary>
+    /// A stamp never handed out before.
+    /// </summary>
+    static long NextStamp() => Interlocked.Increment(ref s_lastStamp);
+
+    /// <summary>
     /// The mesh of <paramref name="zone"/>, or null when it is not loaded.
     /// </summary>
     public ZoneNavMesh? Find(ZoneCoordinate zone) => _slots.TryGetValue(zone, out var s) ? _meshes[s] : null;
@@ -102,14 +125,21 @@ public sealed class NavWorld
         var slots = replaced ? _slots : new Dictionary<ZoneCoordinate, int>(_slots) { [zone] = meshes.Length - 1 };
         if (replaced) meshes[slot] = mesh; else slot = meshes.Length - 1;
 
-        // Only the replaced zone's links and its neighbours' are made again; the other zones' tables carry over.
+        // Only the replaced zone's links and its neighbours' are made again, and they get new stamps; the other zones' tables and stamps carry
+        // over.
         var links = new Dictionary<int, NavLink[]>?[meshes.Length];
+        var stamps = new long[meshes.Length];
         Array.Copy(_links, links, _links.Length);
-        var world = new NavWorld(meshes, slots, links);
+        Array.Copy(_stamps, stamps, _stamps.Length);
+        var world = new NavWorld(meshes, slots, links, stamps);
         var neighbours = world.NeighbourSlots(zone);
         links[slot] = null;
+        stamps[slot] = NextStamp();
         foreach (var (_, other) in neighbours)
+        {
             links[other] = WithoutLinksTo(_links[other], slot);
+            stamps[other] = NextStamp();
+        }
 
         foreach (var ((dx, dz), other) in neighbours)
             world.LinkZones(slot, other, dx, dz, maxStep);
@@ -151,33 +181,73 @@ public sealed class NavWorld
     /// <summary>
     /// A new world without the zone.
     /// </summary>
-    public NavWorld Without(ZoneCoordinate zone)
-    {
-        if (!_slots.TryGetValue(zone, out int removed)) return this;
+    public NavWorld Without(ZoneCoordinate zone) => Without([zone]);
 
-        var kept = _slots.Where(kv => kv.Key != zone).OrderBy(kv => kv.Value).ToList();
-        var remap = new Dictionary<int, int>();
-        var newMeshes = new List<ZoneNavMesh>();
-        var newSlots = new Dictionary<ZoneCoordinate, int>();
-        foreach (var (z, old) in kept)
+    /// <summary>
+    /// A new world without <paramref name="zones"/>, the same one that removing them one by one gives: the kept zones keep their order, so their
+    /// slots close up, and the link tables are renumbered once for the whole batch, not once a zone.
+    /// </summary>
+    public NavWorld Without(IReadOnlyCollection<ZoneCoordinate> zones)
+    {
+        var remap = RemapWithout(zones, out int kept);
+        if (kept == _meshes.Length) return this;
+
+        var meshes = new ZoneNavMesh[kept];
+        var slots = new Dictionary<ZoneCoordinate, int>(kept);
+        var links = new Dictionary<int, NavLink[]>?[kept];
+        var stamps = new long[kept];
+        for (int old = 0; old < _meshes.Length; old++)
         {
-            remap[old] = newMeshes.Count;
-            newSlots[z] = newMeshes.Count;
-            newMeshes.Add(_meshes[old]);
+            int slot = remap[old];
+            if (slot < 0) continue;
+
+            var mesh = _meshes[old];
+            meshes[slot] = mesh;
+            slots[new ZoneCoordinate(mesh.ZoneX, mesh.ZoneZ)] = slot;
+            links[slot] = WithRemappedLinks(_links[old], remap);
+            stamps[slot] = _stamps[old];
         }
 
-        var newLinks = new Dictionary<int, NavLink[]>?[newMeshes.Count];
-        foreach (var (_, old) in kept)
-            newLinks[remap[old]] = WithRemappedLinks(_links[old], removed, remap);
-
-        return new NavWorld([.. newMeshes], newSlots, newLinks);
+        var world = new NavWorld(meshes, slots, links, stamps);
+        world.StampNeighboursOf(zones.Where(_slots.ContainsKey));
+        return world;
     }
 
     /// <summary>
-    /// A copy of a zone's link table without the links into slot <paramref name="removed"/>, the others' zone slots renumbered by
+    /// Gives the loaded zones next to each of <paramref name="removed"/> a new stamp: their links into it are gone. Only while the world is
+    /// being made.
+    /// </summary>
+    void StampNeighboursOf(IEnumerable<ZoneCoordinate> removed)
+    {
+        foreach (var zone in removed)
+        {
+            foreach (var (_, neighbour) in NeighbourSlots(zone))
+                _stamps[neighbour] = NextStamp();
+        }
+    }
+
+    /// <summary>
+    /// The new slot of each slot once <paramref name="zones"/> are gone, in the old order; -1 for a removed one. <paramref name="kept"/> is how
+    /// many stay.
+    /// </summary>
+    int[] RemapWithout(IReadOnlyCollection<ZoneCoordinate> zones, out int kept)
+    {
+        var remap = new int[_meshes.Length];
+        foreach (var zone in zones)
+            if (_slots.TryGetValue(zone, out int removed)) remap[removed] = -1;
+
+        kept = 0;
+        for (int old = 0; old < remap.Length; old++)
+            if (remap[old] == 0) remap[old] = kept++;
+
+        return remap;
+    }
+
+    /// <summary>
+    /// A copy of a zone's link table without the links into removed slots (<paramref name="remap"/> -1), the others' zone slots renumbered by
     /// <paramref name="remap"/> (null when none is left).
     /// </summary>
-    static Dictionary<int, NavLink[]>? WithRemappedLinks(Dictionary<int, NavLink[]>? table, int removed, Dictionary<int, int> remap)
+    static Dictionary<int, NavLink[]>? WithRemappedLinks(Dictionary<int, NavLink[]>? table, int[] remap)
     {
         if (table is null) return null;
 
@@ -185,7 +255,7 @@ public sealed class NavWorld
         foreach (var (polygon, value) in table)
         {
             var ls = value
-                .Where(l => l.To.Zone != removed)
+                .Where(l => remap[l.To.Zone] >= 0)
                 .Select(l => l with { To = new NavRef(remap[l.To.Zone], l.To.Polygon) })
                 .ToArray();
             if (ls.Length > 0) copy[polygon] = ls;

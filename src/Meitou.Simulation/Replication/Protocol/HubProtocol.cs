@@ -128,7 +128,8 @@ public enum AdminAnswer : byte
 
 /// <summary>
 /// What the host's connection may ask of the server (<see cref="ClientMessage.HostRequest"/>); the moderation kinds (<see cref="Kick"/>, <see cref="Ban"/>,
-/// <see cref="Unban"/>, <see cref="Mute"/>, <see cref="Unmute"/>) an admin's connection may ask too (docs/replication.md "Moderation"). Keys are append-only.
+/// <see cref="Unban"/>, <see cref="Mute"/>, <see cref="Unmute"/>) an admin's connection may ask too (docs/replication.md "Moderation"), and
+/// <see cref="FeedbackSave"/> any seated player's. Keys are append-only.
 /// </summary>
 public enum HostRequestKind : byte
 {
@@ -189,6 +190,13 @@ public enum HostRequestKind : byte
     /// Turns mutual war on or off (<see cref="MutualWarCommand"/>): the text is <c>on</c> or <c>off</c>.
     /// </summary>
     SetMutualWar = 11,
+
+    /// <summary>
+    /// Saves the world for the asking player's feedback report and uploads the save to it (docs/feedback.md): the text is the report's upload token.
+    /// Any seated player may ask; the answer (<see cref="ServerMessage.HostResult"/>) comes once the save is uploaded or has failed, not when it is
+    /// queued.
+    /// </summary>
+    FeedbackSave = 12,
 }
 
 /// <summary>
@@ -245,6 +253,21 @@ public enum HostResult : byte
     /// The server's moderation file could not be read or written: nothing was changed.
     /// </summary>
     NoModerationFile = 9,
+
+    /// <summary>
+    /// A feedback save could not be written or uploaded (the server's log says why).
+    /// </summary>
+    Failed = 10,
+
+    /// <summary>
+    /// The server does not send its save with feedback reports (<c>--no-feedback-saves</c>).
+    /// </summary>
+    Off = 11,
+
+    /// <summary>
+    /// The feedback save is over the reports service's size limit once zipped.
+    /// </summary>
+    TooLarge = 12,
 }
 
 /// <summary>
@@ -428,8 +451,8 @@ public sealed record ChatLine(ChatChannel Channel, string Sender, string SenderT
 /// <param name="Seat">The seat the connection plays (1 or more).</param>
 /// <param name="Epoch">The epoch of the world the hub last sent from (0 before its first send).</param>
 /// <param name="Tick">The world's tick.</param>
-/// <param name="SendTicks">How many ticks lie between the frames it sends.</param>
-public readonly record struct Welcome(int Seat, int Epoch, long Tick, int SendTicks);
+/// <param name="SendRate">How many frames it sends a real second, at every game speed (<see cref="ServerScaling.SendRate"/>).</param>
+public readonly record struct Welcome(int Seat, int Epoch, long Tick, int SendRate);
 
 /// <summary>
 /// The messages of the hub's protocol other than frames: how each is written and read. Messages are <see cref="WireWriter"/> bytes: a kind byte,
@@ -487,8 +510,11 @@ public static class HubProtocol
     /// Version 43: the building move limit in the world rules (<see cref="Meitou.Simulation.Session.WorldRules.LimitBuildingMoves"/>).
     /// Version 44: a cooperative joiner's own creation squad (<see cref="Player.SeatView.CreationMembers"/>).
     /// Version 45: per-character hidden equipment slots (<see cref="CharacterSnapshot.HiddenSlots"/>, <see cref="Items.SetSlotHidden"/>).
+    /// Version 46: a player's feedback save (<see cref="HostRequestKind.FeedbackSave"/>, <see cref="HostResult.Failed"/>,
+    /// <see cref="HostResult.Off"/>, <see cref="HostResult.TooLarge"/>, <see cref="Meitou.Simulation.Session.WorldRules.NoFeedbackSaves"/>).
+    /// Version 47: the welcome carries the sends a second (<see cref="Welcome.SendRate"/>) where it carried the ticks between sends.
     /// </summary>
-    public const int Version = 45;
+    public const int Version = 47;
 
     /// <summary>
     /// The longest round trip a ping reports (a minute), in milliseconds.
@@ -809,7 +835,7 @@ public static class HubProtocol
         writer.WriteVarUInt((uint)welcome.Seat);
         writer.WriteVarUInt((uint)welcome.Epoch);
         writer.WriteVarUInt((ulong)welcome.Tick);
-        writer.WriteVarUInt((uint)welcome.SendTicks);
+        writer.WriteVarUInt((uint)welcome.SendRate);
     }
 
     /// <summary>

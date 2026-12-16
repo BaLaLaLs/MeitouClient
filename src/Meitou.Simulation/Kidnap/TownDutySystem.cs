@@ -630,12 +630,13 @@ public sealed class TownDutySystem(PopulationData data, PopulationSystem populat
         var table = world.Characters;
         var at = Flat(table.Next[slot].Position);
         float range = AggroSystem.RangeOf(cold, Settings.Sight), best2 = range * range;
+        string homeKey = home.Key;
         int best = -1;
         foreach (int v in _downed)
         {
             var body = table.Cold(v)!;
             if (v == slot || body.InSomething != HeldState.None || _reserved.Contains(table.IdOf(v))) continue;
-            if (world.Sight.BuildingOf(v) != home.Key || carry.Friendly(cold, body)) continue;
+            if (world.Sight.BuildingOf(v) != homeKey || carry.Friendly(cold, body)) continue;
             if (!CharacterFacts.Perceives(world, slot, v)) continue;
 
             float d2 = Vector2.DistanceSquared(at, Flat(table.Next[v].Position));
@@ -1938,9 +1939,10 @@ public sealed class TownDutySystem(PopulationData data, PopulationSystem populat
         if (town.Site >= 0) world.Fixtures.RegisterSite(world, data, town.Site);
 
         var id = world.Characters.IdOf(slot);
+        // The town test first: a carrier's look asks every tick, of every cage in the world.
         var candidate = world.Fixtures.CageCandidates(world, data, carrier, at);
-        return world.Fixtures.FindCage(world, carrier, at, FixtureRegistry.HomeOf(world, carrier),
-            f => !candidate(f) || CageTaken(world, f.Id, id, carrier.SquadId) || Arrests?.CageReserved(world, f.Id, carrier.SquadId) == true);
+        return world.Fixtures.FindCageAmong(world, carrier, at, FixtureRegistry.HomeOf(world, carrier), candidate,
+            f => CageTaken(world, f.Id, id, carrier.SquadId) || Arrests?.CageReserved(world, f.Id, carrier.SquadId) == true);
     }
 
     #endregion

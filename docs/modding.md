@@ -782,8 +782,9 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
 - **Experience:** a registered system implementing `IExperienceFilter` (`Meitou.Simulation.Bodies`) is asked `Gain(World, in ExperienceGain)` for
   every experience gain the game makes to one of a character's own stats in the world (every `XpService` entry: combat, injuries, ranged and
   turrets, moving, sneaking, assassination, thievery, lockpicking, building, machine work, training dummies, first aid, mass combat) and for a
-  direct `CharacterStats.Gain` or an `XpService` call without a source (`ExperienceSource.Other`): the tick, the character, the stat, the amount
-  and its `ExperienceSource`. It returns the amount to add, so a mod scales experience by squad, faction, stat or source, or cancels it (0).
+  direct `CharacterStats.Gain` or an `XpService` call: the tick, the character, the stat, the amount
+  and its `ExperienceSource`. A mod's own gain says what it is with `CharacterStats.Gain(stat, amount, cap, source)` (`ExperienceSource.Work`
+  for a cook at a stove, a trainer at a post); without a source it is `ExperienceSource.Other`. It returns the amount to add, so a mod scales experience by squad, faction, stat or source, or cancels it (0).
   Filters run in system order, each seeing the amount the earlier ones left, until one answers 0. For a gain through the core curve, the amount
   is the one the curve takes, after the XP settings (Squad XP or the skill's own, a mod's skill always Squad XP; Others' XP); only an amount in
   the curve's range (above 0, at most 20) is asked,
@@ -795,8 +796,9 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   thread, concurrently: it must be quick, thread-safe and a pure read of the gain and of world state the tick has settled (its own system's
   serial step, the last finished tick), and must not grant experience itself. The paused interface's commands between ticks (the dialogue
   window's choices, character trades, squad, item and trade commands; in the stock game a theft's or a fence's thievery) ask it on the host's
-  thread, with the coming tick's number. A code mod's skill is never asked about: neither `ModSkill.Gain` nor the combat experience a weapon
-  naming that skill trains into it (`meitou skill`, Weapon types below) passes the filters; only the game's own stats do. A filter that throws,
+  thread, with the coming tick's number. A code mod's skill is asked about as the game's stats are, its `ModSkill.Stat` as the gain's
+  stat and its level as `Level`: `ModSkill.Gain` (as `ExperienceSource.Other`), `CharacterStats.Gain` with its number, and the combat
+  experience a weapon naming that skill trains into it (`meitou skill`, Weapon types below). A filter that throws,
   or answers an amount that is negative or not finite, leaves that gain as it came and is logged once; it is still asked for the rest of that
   tick and not from the next, and the fault (with its tick) enters the state hash. Without a filter nothing is bound or built. Engine API, not in
   the original. The gain also carries `Level` (the stored level before it) and `Cap`: the core curve's top (101, or a training dummy's level;
@@ -1114,7 +1116,8 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   with its whole level. A `Group` (at most 32 characters) lists it under a heading of its own, `-Group-`, after the column's ungrouped skills,
   with the column's other skills of that group from any mod (case-insensitive); the heading takes a line (`ModSkills.Listed`, `Lines`).
   A click on a skill shows the description pane with the mod's lines and the next-level bar. The mod's systems read `skill.Level(stats)`
-  (`Start`, default 1, until set), `Set` it, or `Gain(stats, amount)` on the game's curve (`CharacterStats.CoreGain`, no race multiplier) in
+  (`Start`, default 1, until set), `Set` it, or `Gain(stats, amount)` on the game's curve (`CharacterStats.CoreGain`, no race multiplier;
+  the experience filters are asked, Experience above) in
   the tick: a character's own in its partition of a parallel phase, another's only outside the parallel phases; the
   game's own actions train it only through a weapon that names it (Weapon types, below). Once added it has a stat number
   (`skill.Stat`, `ModSkills.FirstStat` 1000 up in registration order, so it follows the load order: keep the id, never the number), under which
@@ -1546,6 +1549,20 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
     `until` + 1 (`long.MaxValue`: until cleared). A seat's clip; a mod's handiwork, set every tick it works.
   - `CharacterCold.CarriedTurret = new CarriedTurret(key, building) { Position, Yaw }`: the character is the gunner of a turret no building
     site holds, where the mod has it this tick, at efficiency 1, also in a fight.
+  - <a id="shots"></a>`CombatSystem.ModShot(world, new ModBolt(shooter, target, from, direction, speed, range, damage) { Mesh, Turret })`
+    fires a bolt in a character's name, for a gun the mod aims and times itself. It is that character's bolt: the game flies it, and its hit,
+    friendly fire, XP, crime and relation rules are a crossbow bolt's, through the hit filters and observers (`CombatHitSource.Projectile`).
+    The numbers are final (the mod applies its own deviation and height rules; `RangedFormulas` and `TurretFormulas` hold the game's).
+    `Turret` makes it a turret's: the Turrets level, a player shooter's Assault and the target's alert, which puts the shooter on the
+    target's engaged list until the mod calls `ModShotOver(world, shooter, target)` (it aims elsewhere or left its gun). It returns the
+    bolt's number (the projectile snapshot's `Id`, the hit's `Sequence`), -1 when nothing was fired (a shooter or target missing or not
+    alive, no direction or speed). No sound is played unless `ShootSound` names one of the game's turret shots. Serial phases; the bolt
+    flies from the next tick and is not saved, as no bolt is.
+    The rest of a turret's rules are there for such a gun too, each as the game's turret has it: `GunTarget(world, gunner, position, yaw,
+    range, current)` chooses the target (the gunner's senses and Shoot At order, the engagement and `Turret` target score filters),
+    `GunAim(world, target, muzzle, shotSpeed)` is the led aim point, `GunLineClear(world, gunner, target, from, to, reach)` the fire
+    decision's line of fire, and `GunXp(world, gunner, seconds, reloading)` the gunner's XP. `CharacterCold.ModGun` (a key of the mod's own)
+    makes the character a gunner wherever `Gunning` is asked while it mans no turret of the game; the mod sets and clears it.
   - `CharacterCold.Mod<T>()` and `SetMod<T>(state)`: a mod's own state of a character, by its type. It lives and dies with the character; the
     mod hashes and saves it.
   - `CharacterCold.Aboard = new CarrierPlace(carrier) { Walk }`, a class a mod may derive from: the character stands on a carrier's closed
@@ -1600,15 +1617,17 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   (`StorageUse.Put` or `Take`) and the answer so far; null allows, a text refuses and is posted as the game's refusals are, "" refuses
   silently. Every container source is asked in system order about every mod container's sections, each handed the answer before it (return
   `ask.Refusal` to leave it). Asked wherever the player moves an item by hand: a lift (Take), a placement (Put; Take for the item a swap takes
-  out), and each published frame for the preview of the item on the mouse (`Preview`: nothing moves). Occupancy and the footprint are the
-  engine's: the rule decides only whether the item may go in or out. A throw keeps the answer and disables that source's rule for
-  the world (hashed); a preview's throw only keeps the answer. The mover must have an inventory and stand within 60 of the fixture's
-  `Position`, or `Reaches` it ("Out of trading range."); the container need not be open. An item on the mouse goes back when its container or
-  section is gone; one whose place was taken goes to its mover's inventory, else the main grid, else the ground. Dropping on the ground
-  needs the fixture's `Owner` to be the player's faction, as for any container. Item moves have no observer: a mod compares its inventory in
-  its own phase. `ContainerSave.Write(inventory)` keeps each item's section; `ContainerSave.Read(text, inventory, factory, factionOf, sections)`
-  puts the items of the listed sections back into them (the four-argument `Read` puts all into `main`). **Observed** (2026-12-07, macOS Metal,
-  a scratch mod with six sections, Meitou and Faithful interface): drags in and out, swap, both refusals, a drop on the ground.
+  out), and each published frame for the preview of the item on the mouse (`Preview`: nothing moves). The same rule is asked about a mod
+  container's main grid, the ask's section then named `main` with the grid's size (a lift, a placement, the item a swap takes out, a click that
+  moves an item in or out; no preview), so a rule that knows only its own sections returns `ask.Refusal` for any other name. Occupancy and the
+  footprint are the engine's: the rule decides only whether the item may go in or out. A throw keeps the answer and disables that source's rule for
+  the world (hashed); a preview's throw only keeps the answer. The mover must have an inventory and stand within 60 of the fixture's `Position`, or
+  `Reaches` it ("Out of trading range."); the container need not be open. An item on the mouse goes back when its container or section is gone; one
+  whose place was taken goes to its mover's inventory, else the main grid, else the ground. Dropping on the ground needs the fixture's `Owner` to be
+  the player's faction, as for any container. Item moves have no observer: a mod compares its inventory in its own phase.
+  `ContainerSave.Write(inventory)` keeps each item's section; `ContainerSave.Read(text, inventory, factory, factionOf, sections)` puts the items of
+  the listed sections back into them (the four-argument `Read` puts all into `main`). **Observed** (2026-12-07, macOS Metal, a scratch mod with six
+  sections, Meitou and Faithful interface): drags in and out, swap, both refusals, a drop on the ground.
 - <a id="ground-items"></a>**Ground items:** `World.GroundItems.Move(id, position, rotation)` moves a lying world item in place without picking it
   up and dropping it again (keeping its id, stack and ownership, with no fall animation; for moving platforms, conveyor belts, vehicles, carts or
   tidying mods). `World.GroundItems.Move(ReadOnlySpan<GroundItemMove>)` moves many items in one batch, bumping `GroundItems.Revision` once when at
@@ -1630,7 +1649,9 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
 - <a id="moving-meshes"></a>**Moving meshes:** `context.Meshes` (host thread, from the mod's frame) shows meshes drawn this frame.
   `Draw(key, meshes, tint)` takes `ModMesh(file, transform)`. `DrawBuilding(key, record, transform, turret)` draws a building record
   (FCS type BUILDING) whole: its parts and materials as the game builds them. The game's turrets are such records, so a mod can draw one it
-  carries; `turret` (optional) is the simulation's key for that turret, and the barrel is turned to where it aims. A key not drawn in a
+  carries; `turret` (optional) is the simulation's key for that turret, and the barrel is turned to where it aims. `DrawTurret(key,
+  record, transform, angles)` (and with a `carrier`) draws a turret record the mod aims itself: `angles` are its parts' turns in radians
+  in `TurretGun.Parts` order, as `TurretRig.Turn` fills them. A key not drawn in a
   frame is gone. `Lamps(lamps)` shows `WorldLight`s (world space) this frame as moving lamps, in the list the characters' lanterns are
   in: each is lit by its own `Rule` (a `Night` lamp only by night), counts toward the renderer's lamp limit and casts the traced lamp
   shadows; lamps not shown again in a frame are gone, and nothing of them reaches the simulation. The meshes are real objects with
@@ -2884,7 +2905,7 @@ come back. Last, it runs the game without mods: if that differs too, the fault i
   Harmony update that rewords it needs the rule checked. A throwing `Prepare`, `TargetMethod` or transpiler is wrapped the same way but comes
   from the mod (a `TargetInvocationException` over the mod's fault) and keeps its own notice; so does a parameter of a changed type ("The
   boxed value cannot have the requested type").
-- The manifest's `apiVersion` must lie in `ModApi.MinimumVersion` (1) to `ModApi.Version` (9); otherwise the mod is refused at load with a
+- The manifest's `apiVersion` must lie in `ModApi.MinimumVersion` (1) to `ModApi.Version` (10); otherwise the mod is refused at load with a
   message. 2 added `version`, `dependencies`, `loadAfter`, `incompatible`, `gameVersion`, `ModContext.Dependency<T>` and
   `IModDependents`. 3 added the chooser surface ("Chooser goals and jobs", `World.GiveOrder`) and removed `CharacterCold.Engaged`,
   `AiMind.Engine` / `EngineGoals` and `HoldPlatoon`'s in-world hold, so a mod on that surface declares 3 and an older game refuses it at load.
@@ -2893,7 +2914,8 @@ come back. Last, it runs the game without mods: if that differs too, the fault i
   patches](#terrain-patches). 6 added the [map patches](#map-patches). 7 added the native HUD's `ModContext.MeitouUi`
   ([meitou-ui-modding](meitou-ui-modding.md)). 8 added [container sections](#container-sections), [item slots](#item-slots) in mod windows, [item
   picker categories](#item-picker-categories) and the production holds (`IProductionHold`). 9 added [networked commands](#networked-commands) and
-  [networked snapshot extras](#networked-snapshot-extras).
+  [networked snapshot extras](#networked-snapshot-extras). 10 added a mod's [shots](#shots) (`ModShot`, the `Gun*` rules, `ModGun`),
+  `ModMeshes.DrawTurret` and the [container sections](#container-sections)' rule asked about a main grid.
   An API 1 or 2 mod loads unchanged; one that uses a removed member gets the notice above. `gameVersion` ties a mod to the engine releases it was built against. The
   [data phase](#data-phase) (`IModDataPhase`) adds no manifest key; a mod using it names the releases that have it in `gameVersion`.
 - Harmony patches non-public members; compiling against them takes the [reference package](#reference-package)'s publicized set, or a

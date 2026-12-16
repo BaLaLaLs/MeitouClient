@@ -285,6 +285,11 @@ public sealed class Machine : IPowerDraw
     /// </summary>
     public required string Site { get; init; }
     /// <summary>
+    /// The site <see cref="ProductionSystem"/> last resolved for <see cref="Site"/>, with the stamp of the site sources it was resolved at (null:
+    /// not resolved yet, or not kept); replaced whole, so a reader on any thread sees a stamp with its own site. Not saved, not hashed.
+    /// </summary>
+    internal ProductionSystem.ResolvedSite? Resolved { get; set; }
+    /// <summary>
     /// The building's machine data.
     /// </summary>
     public required MachineData Data { get; init; }
@@ -583,6 +588,13 @@ public sealed class Machine : IPowerDraw
     internal MachineViewCache View { get; } = new();
 
     /// <summary>
+    /// The view last made with the storage's items for a seat that shows the machine on a server's world, and the values it was made from
+    /// (<see cref="World.ShownMachines"/>): apart from <see cref="View"/>, which there holds the view with no storage shown. Made on first use;
+    /// not saved, not hashed.
+    /// </summary>
+    internal MachineViewCache ShownView => field ??= new MachineViewCache();
+
+    /// <summary>
     /// Adds the machine's state to the world's state hash.
     /// </summary>
     internal void Hash(ref StateHasher h)
@@ -713,6 +725,11 @@ public sealed class MachineRegistry
     /// smiths, the research) refresh on it as well as on <see cref="Version"/>.
     /// </summary>
     public long Worked { get; private set; }
+    /// <summary>
+    /// Bumped whenever a machine is added, replaced or removed (not by <see cref="Touch"/>): what a cache of the machine set compares. Never goes
+    /// down.
+    /// </summary>
+    internal long Revision { get; private set; }
 
     /// <summary>
     /// Notes a change the host shows: bumps <see cref="Version"/>. The machines' views need no touch (each publish compares them value by value);
@@ -751,6 +768,7 @@ public sealed class MachineRegistry
         _all.Add(machine);
         _bySite[machine.Site] = machine;
         if (machine.Data.IsSeat) _seats.Add(machine);
+        Revision++;
         RecountPriorities();
         Touch();
     }
@@ -765,6 +783,7 @@ public sealed class MachineRegistry
         if (at < 0) _all.Add(machine);
         else _all[at] = machine;
         _bySite[machine.Site] = machine;
+        Revision++;
         CollectSeats();
         RecountPriorities();
         Touch();
@@ -777,6 +796,7 @@ public sealed class MachineRegistry
     {
         if (!_bySite.Remove(site, out var m)) return false;
         _all.Remove(m);
+        Revision++;
         CollectSeats();
         RecountPriorities();
         Touch();
@@ -791,6 +811,7 @@ public sealed class MachineRegistry
         _all.Clear();
         _seats.Clear();
         _bySite.Clear();
+        Revision++;
         AnyStoragePriority = false;
         Touch();
     }
