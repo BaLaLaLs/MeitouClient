@@ -1096,6 +1096,11 @@ sealed class GamePages(SettingsMenu menu)
             + "In the game the window checks the slaver's own money, and most slavers carry none, so nobody can be sold.",
             Toggle: new("Slavers pay for slaves", () => menu.Config.FixSlaveSale,
                 v => menu.SetWorldSwitch(WorldSwitch.SlaveSale, v), Remaster: true, OnOff: true)));
+        result.Add(new("Failed stealth KO provokes retaliation",
+            "An awake, non-friendly NPC you fail to knock out with assassination treats you as a threat and fights back or flees. "
+            + "In the game, neutral NPCs that do not report crimes ignore missed attempts until their speech triggers hostility.",
+            Toggle: new("Failed stealth KO provokes retaliation", () => menu.Config.FixStealthKoRetaliation,
+                v => menu.SetWorldSwitch(WorldSwitch.StealthKoRetaliation, v), Remaster: true, OnOff: true)));
         result.Add(new("Guards spare their own",
             "Slavers and other cage guards leave their own faction's people in their cages alone instead of making them slaves. "
             + "In the game they enslave them too. Arrests that end in slavery are not affected.",
@@ -1372,16 +1377,18 @@ sealed class GamePages(SettingsMenu menu)
             + "Meitou: as much as the storage has room for and the worker can carry.",
             Toggle: new("Haulers carry full loads", () => menu.Config.FullHaulLoads,
                 v => menu.SetWorldSwitch(WorldSwitch.FullHaulLoads, v), Remaster: true)));
-        result.Add(new("Workers carry what no storage takes",
-            "Faithful, as in the game: a worker stops at a full farm, mine or machine when no storage takes its output. "
-            + "Meitou: it carries the output and keeps working until its inventory is full.",
-            Toggle: new("Workers carry what no storage takes", () => menu.Config.CarryUnstoredOutput,
-                v => menu.SetWorldSwitch(WorldSwitch.CarryUnstoredOutput, v), Remaster: true)));
         result.Add(new("Copper drills",
             "Copper Ore Drills I, II and III, built on copper rocks as the Ore Drills are on iron, unlock with the same research and mine copper "
             + "without a pickaxe. In the game copper is only mined by hand. Off, they are no longer offered; drills already built keep working.",
             Toggle: new("Copper drills", () => menu.Config.CopperDrills,
                 v => menu.SetWorldSwitch(WorldSwitch.CopperDrills, v), Remaster: true, OnOff: true)));
+        result.Add(new("Research town buildings",
+            "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, old "
+            + "storage and shop counters, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or "
+            + "use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the "
+            + "game; ones already built stay.",
+            Toggle: new("Research town buildings", () => menu.Config.StockBuildings,
+                v => menu.SetWorldSwitch(WorldSwitch.StockBuildings, v), OnOff: true)));
         result.Add(new("Clothes keep blood stains",
             "With Blood on weapons and gear on, blood soaks into worn clothes and armour slowly, stays when the wound heals, and washes out in "
             + "water and rain or fades with time. Off, the clothes show only the blood of the wound under them.",

@@ -190,7 +190,6 @@ public static partial class SaveCapture
             game.TerrainPatches = world.Terrain.Write();
             game.MapPatches = world.Maps.Write();
             game.LootRecovery = SaveLootRecovery.Write(world.LootRecovery.Write());
-            game.MeitouLimit = world.MeitouLimit.Write() is { } limit ? SaveMeitouLimit.Write(limit) : null;
             HouseMarketSave.Capture(world, data, game);
 
             // Last: what the rest of the capture reads of the world is frozen here, so a worker may finish it while the world ticks on.
@@ -214,7 +213,7 @@ public static partial class SaveCapture
     }
 
     /// <summary>
-    /// The camera's view, the clock, money, mods, the squad AI settings, the dialogue line uses and the saved camera position.
+    /// The camera's view, the clock, money, mods, the squad AI settings, the maps read, the dialogue line uses and the saved camera position.
     /// </summary>
     static void WriteCamera(SaveGame game, World world, PopulationData data, SaveClock clock, SaveCaptureOptions options)
     {
@@ -233,6 +232,10 @@ public static partial class SaveCapture
         SquadAiKeys.Write(camera.Record, world.Player.SquadAi);
         camera.Record.Ints[SquadAiKeys.FormationKey] = SquadAiKeys.FormationOf(world, world.Player.Faction, data.Factions);
         camera.Record.Bools["bl"] = world.Player.BanditsLoot;
+        if (world.Player.Seat.Faction.MapsRead is { Count: > 0 } mapsRead)
+            camera.Record.Strings[SaveLoader.MapsReadKey] = string.Join('|', mapsRead);
+        else
+            camera.Record.Strings.Remove(SaveLoader.MapsReadKey);
         BedSave.Write(camera.Record, world);
         LineUseSave.Write(camera.Record, world, data.Dialogue);
         camera.Record.Strings[SaveLoader.SeedKey] = world.Seed.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -413,6 +416,11 @@ public static partial class SaveCapture
         /// so the clans' sidecar keeps them (<see cref="ClanCaptureExtras.SlaveOwners"/>).
         /// </summary>
         public readonly List<(CharacterCold Slave, CharacterId Owner)> ClanSlaves = [];
+        /// <summary>
+        /// The characters written that hold per-clan dialogue locks (<see cref="CharacterCold.ClanDialogueLocks"/>), which the clans' sidecar keeps
+        /// (<see cref="ClanCaptureExtras.DialogueLocks"/>).
+        /// </summary>
+        public readonly List<CharacterCold> ClanDialogueLocks = [];
         /// <summary>
         /// The handle each character written got, by its cold state (a stored member has no id).
         /// </summary>
@@ -1209,6 +1217,7 @@ public static partial class SaveCapture
         // so the save changes no later roll. A stored character's (no id) keeps the record's.
         int? personality = id.IsNone ? null : Dialogue.Personality.Peek(world, data.Db, id, cold, data.FactionId(cold.Faction));
         DialogueSave.Write(g, cold, personality);
+        if (cold.ClanDialogueLocks is { Count: > 0 }) s_memoryPass?.ClanDialogueLocks.Add(cold);
         CorpseSave.Write(g, cold, clock, world.Tick, world.TickSeconds);
         if (orders) Orders.Write(g, cold);
         // An NPC's job list too, while it has one (the original's records hold NPCs' 57 and 187, docs/game/ai-tasks.md "Perma-jobs").

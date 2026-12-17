@@ -692,6 +692,12 @@ public sealed partial class World : IDisposable
     /// </summary>
     public bool SlaveSaleFix { get; set; } = true;
     /// <summary>
+    /// A failed stealth knock-out provokes an awake, non-friendly NPC victim into treating the attacker as an active threat for 32 Self preservation
+    /// (<see cref="Carrying.CarrySystem"/>, <see cref="Aggro.AggroSystem.Provoke"/>; Fixes settings, Meitou, #2683); off, neutral NPCs that book no
+    /// crimes ignore missed attempts unless their speech triggers hostility, as in the game (docs/optional-fixes.md "Failed stealth KO ignored by neutral NPCs").
+    /// </summary>
+    public bool StealthKoRetaliationFix { get; set; } = true;
+    /// <summary>
     /// Multiplayer's Learn in place (the server's <c>--learn-in-place</c>, Meitou, off by default; docs/game/loot-recovery.md "Learn in place"): a blueprint or map item is read
     /// where it lies, for the reader's faction, and never moves (<see cref="Trading.BlueprintReading"/>); off, they are taken and read as in the game.
     /// </summary>
@@ -758,17 +764,6 @@ public sealed partial class World : IDisposable
     public bool Landlords => Settings.Server?.NoLandlords != true;
 
     /// <summary>
-    /// Whether the server's Meitou limit is on (Meitou, on for a server unless its <c>--no-meitou-limit</c>, off without one; docs/simulation.md
-    /// "Meitou limit"): a Meitou-grade weapon of a kind with a living copy is made an Edge Type 3 (<see cref="Trading.MeitouLimit"/>).
-    /// </summary>
-    public bool LimitsMeitou => Settings.Server is { NoMeitouLimit: false };
-
-    /// <summary>
-    /// The server's Meitou limit, which every new item passes (<see cref="LimitsMeitou"/>).
-    /// </summary>
-    internal Trading.MeitouLimit MeitouLimit { get; } = new();
-
-    /// <summary>
     /// The registers of tracked item copies items leaving the world are told to (<see cref="Trading.ItemsGone"/>), made at the first.
     /// </summary>
     internal Trading.ICopyRegister[]? CopyRegisters { get; set; }
@@ -826,17 +821,18 @@ public sealed partial class World : IDisposable
     /// </summary>
     public bool FullHaulLoads { get; set; } = true;
     /// <summary>
-    /// A player's operator at a full mine, farm or machine whose output no storage takes carries it in its own inventory and works on until that is
-    /// full (Advanced settings, Meitou, on by default; <see cref="Production.ProductionSystem"/>'s unstored take); off, it stands idle at the full
-    /// machine, as the game does (#2428, docs/game/buildings-production.md "Hauling").
-    /// </summary>
-    public bool CarryUnstoredOutput { get; set; } = true;
-    /// <summary>
     /// The build menu offers the copper drills Meitou adds once the Ore Drill research is done, and they can be placed (Advanced settings, Meitou,
     /// on by default; <see cref="Construction.ResearchState.Offered"/>); off, they are not offered, as in the game. Drills already built keep
     /// working, and drills a data mod defines are offered either way (docs/game/buildings-production.md "Copper drills").
     /// </summary>
     public bool CopperDrills { get; set; } = true;
+    /// <summary>
+    /// The build menu offers the stock town buildings Meitou adds (the swamp towns' buildings, the Metal Wallhouse and Warehouse, the Hive Commune
+    /// Hut and its pieces) once their research is done, and they can be placed (Advanced settings, off by default;
+    /// <see cref="Construction.ResearchState.Offered(bool, bool)"/>); off, they are not offered, as in the game. Those already built stay
+    /// (docs/game/buildings-production.md "Stock town buildings").
+    /// </summary>
+    public bool StockBuildings { get; set; }
     /// <summary>
     /// The player: seat 0 of <see cref="Players"/> and its faction (money, selection).
     /// </summary>
@@ -1330,6 +1326,20 @@ public sealed partial class World : IDisposable
     /// A look's period of <paramref name="ticks"/> stretched by <see cref="SpeedSteps"/> (at least 1).
     /// </summary>
     public int Every(int ticks) => Math.Max(1, ticks) * SpeedSteps;
+    /// <summary>
+    /// Meitou (<b>engine choice</b>, docs/simulation.md "Speed steps"): whether this tick ends one of the original's frames at the host's speed, the
+    /// last of each <see cref="SpeedSteps"/> ticks (every tick at 1x). The update budgets run on it (<see cref="Bodies.MedicalTimeBudget"/>), and a
+    /// gain the original pays once a frame pays on it (<see cref="FrameSeconds"/>).
+    /// </summary>
+    public bool FrameTick => Beat(SpeedSteps, SpeedSteps - 1);
+    /// <summary>
+    /// The time a gain the original pays once a frame, over the frame's time x speed, covers this tick: <paramref name="dt"/> x
+    /// <see cref="SpeedSteps"/> on a <see cref="FrameTick"/>, 0 on the other ticks (a gain of 0 changes nothing and asks no mod's filter); a step
+    /// that already covers several ticks (the far cadence, an NPC's body step at speed) pays its own time. So one gain is the original's at 30 fps
+    /// at every speed, and a high stat stops where it stops there (docs/game/character-stats.md "XP below a float step"). The one way to time a
+    /// continuous XP gain; never hand a tick's <c>dt</c> to the XP entries directly.
+    /// </summary>
+    public float FrameSeconds(float dt) => SpeedSteps == 1 || dt > TickSeconds ? dt : FrameTick ? dt * SpeedSteps : 0;
     /// <summary>
     /// Where the player's camera is (null without one: headless runs, tests). For looks only: the ragdoll system dangles a collapsed limb near it
     /// (<see cref="Ragdolls.RagdollSystem.LimbReach"/>). An input like <see cref="GameHours"/>: not hashed, not saved.

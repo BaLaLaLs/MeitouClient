@@ -160,6 +160,12 @@ sealed class WorldSwitch(Func<UserConfig, bool> setting, Action<UserConfig, bool
         w => w.SlaveSaleFix, (w, on) => w.SlaveSaleFix = on);
 
     /// <summary>
+    /// "Failed stealth KO provokes retaliation" (<see cref="UserConfig.FixStealthKoRetaliation"/>, <see cref="World.StealthKoRetaliationFix"/>).
+    /// </summary>
+    internal static readonly WorldSwitch StealthKoRetaliation = new(c => c.FixStealthKoRetaliation, (c, on) => c.FixStealthKoRetaliation = on,
+        w => w.StealthKoRetaliationFix, (w, on) => w.StealthKoRetaliationFix = on);
+
+    /// <summary>
     /// "Talk across shop counters" (<see cref="UserConfig.CounterTalk"/>, <see cref="World.CounterTalk"/>).
     /// </summary>
     internal static readonly WorldSwitch CounterTalk = new(c => c.CounterTalk, (c, on) => c.CounterTalk = on,
@@ -178,16 +184,16 @@ sealed class WorldSwitch(Func<UserConfig, bool> setting, Action<UserConfig, bool
         w => w.FullHaulLoads, (w, on) => w.FullHaulLoads = on);
 
     /// <summary>
-    /// "Workers carry what no storage takes" (<see cref="UserConfig.CarryUnstoredOutput"/>, <see cref="World.CarryUnstoredOutput"/>).
-    /// </summary>
-    internal static readonly WorldSwitch CarryUnstoredOutput = new(c => c.CarryUnstoredOutput, (c, on) => c.CarryUnstoredOutput = on,
-        w => w.CarryUnstoredOutput, (w, on) => w.CarryUnstoredOutput = on);
-
-    /// <summary>
     /// "Copper drills" (<see cref="UserConfig.CopperDrills"/>, <see cref="World.CopperDrills"/>).
     /// </summary>
     internal static readonly WorldSwitch CopperDrills = new(c => c.CopperDrills, (c, on) => c.CopperDrills = on,
         w => w.CopperDrills, (w, on) => w.CopperDrills = on);
+
+    /// <summary>
+    /// "Stock town buildings" (<see cref="UserConfig.StockBuildings"/>, <see cref="World.StockBuildings"/>).
+    /// </summary>
+    internal static readonly WorldSwitch StockBuildings = new(c => c.StockBuildings, (c, on) => c.StockBuildings = on,
+        w => w.StockBuildings, (w, on) => w.StockBuildings = on);
 
     /// <summary>
     /// "Loot into backpack" (<see cref="UserConfig.TakeIntoBackpack"/>, <see cref="World.TakeIntoBackpack"/>).
@@ -209,8 +215,8 @@ sealed class WorldSwitch(Func<UserConfig, bool> setting, Action<UserConfig, bool
         BenchFacing, SeatBeds, BedNodes, WokenCarry, KidnapRescue, FollowerDefence, PrisonPose, CagedAnimals, BagSearch,
         PickUpTheft, MissingMaterials, FetchAll, KeepMaterials, CoveredUpgrade, FreedSlaves,
         SleepersStay, ResearchOrder, AnimalStayClose, AnimalBed, RelaxWithLeader, TalkOverStarter, FreedThanks, HungerFloor, ShopRestockClear,
-        SlaveSale, CounterTalk, AnimalsEatLimbs, TakeIntoBackpack, DropFromLoot, FullHaulLoads,
-        CarryUnstoredOutput, CopperDrills,
+        SlaveSale, StealthKoRetaliation, CounterTalk, AnimalsEatLimbs, TakeIntoBackpack, DropFromLoot, FullHaulLoads,
+        CopperDrills, StockBuildings,
     ];
 
     /// <summary>

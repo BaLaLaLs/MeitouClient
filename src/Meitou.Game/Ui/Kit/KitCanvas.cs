@@ -57,7 +57,8 @@ internal sealed class KitCanvas
     public float Scale { get; set; } = 1f;
 
     /// <summary>
-    /// Creates a kit canvas bound to <paramref name="renderer"/>, <paramref name="tokens"/>, <paramref name="motion"/>, and <paramref name="input"/>.
+    /// Creates a kit canvas bound to <paramref name="renderer"/>, <paramref name="tokens"/>, <paramref name="motion"/>, and <paramref name="input"/>;
+    /// the input hit-tests against the renderer's clip (<see cref="KitInput.VisibleClip"/>).
     /// </summary>
     public KitCanvas(MeitouUiRenderer renderer, UiTokens tokens, KitMotion motion, KitInput input)
     {
@@ -65,6 +66,7 @@ internal sealed class KitCanvas
         Tokens = tokens;
         Motion = motion;
         Input = input;
+        input.VisibleClip = () => renderer.CurrentClip;
     }
 
     #endregion
@@ -83,6 +85,24 @@ internal sealed class KitCanvas
         float centerH = 340f * Scale;
         var centerRect = new UiRect((viewportW - centerW) * 0.5f, viewportH - centerH * 0.58f, centerW, centerH);
         Renderer.RadialGradient(centerRect, v with { W = 0.60f }, clear, 0f, new Vector2(0f, centerH * 0.22f));
+    }
+
+    /// <summary>
+    /// Draws a soft top-center vignette behind the biome banner, mirroring <see cref="Vignette"/> along the top edge and fading cleanly with
+    /// <paramref name="alpha"/>.
+    /// </summary>
+    public void TopVignette(float viewportW, float alpha, float centerX = -1f, float spanW = 0f, float reachY = 0f)
+    {
+        float a = Math.Clamp(alpha, 0f, 1f);
+        if (a <= 0.001f) return;
+
+        var v = Tokens.Vignette;
+        var clear = v with { W = 0f };
+        float cx = centerX < 0f ? viewportW * 0.5f : centerX;
+        float centerW = MathF.Max(MathF.Max(780f * Scale, spanW * 1.95f), viewportW * 0.62f);
+        float centerH = MathF.Max(360f * Scale, reachY * 2.4f);
+        var centerRect = new UiRect(cx - centerW * 0.5f, -centerH * 0.34f, centerW, centerH);
+        Renderer.RadialGradient(centerRect, v with { W = 0.36f * a }, clear, 0f, new Vector2(0f, -centerH * 0.16f));
     }
 
     /// <summary>
@@ -140,7 +160,8 @@ internal sealed class KitCanvas
     /// Draws a 1px horizontal divider rule (<c>.m-rule</c>).
     /// </summary>
     public void Rule(float x, float y, float width, bool soft = false) =>
-        Renderer.Rect(new UiRect(x, y, width, MathF.Max(1f, MathF.Round(Scale))), soft ? Tokens.PlateRimSoft : Tokens.PlateRim);
+        Renderer.Rect(new UiRect(MathF.Round(x), MathF.Round(y), MathF.Round(width), MathF.Max(1f, MathF.Round(Scale))),
+            soft ? Tokens.PlateRimSoft : Tokens.PlateRim);
 
     /// <summary>
     /// Draws a 2px keyboard focus ring around <paramref name="r"/> when <paramref name="id"/> has keyboard focus.
@@ -847,7 +868,7 @@ internal sealed class KitCanvas
         if (valueR.Width > 0 && !string.IsNullOrEmpty(spec.ValueText))
             DrawRightText(spec.ValueText, valueR, fontPx, Tokens.PaperLight);
 
-        if (!string.IsNullOrEmpty(spec.Tooltip) && trackR.Contains(Input.Pointer.X, Input.Pointer.Y))
+        if (!string.IsNullOrEmpty(spec.Tooltip) && Input.PointerIn(trackR))
         {
             Input.HoveredTooltip = spec.Tooltip;
             Input.HoveredRect = trackR;
@@ -869,7 +890,7 @@ internal sealed class KitCanvas
         if (fittedLbl != "...") Renderer.DrawText(fittedLbl, r.X, ty, px, Tokens.Main);
         Renderer.DrawText(fittedVal, r.X + r.Width - valW, ty, px, valueColour ?? Tokens.PaperLight);
 
-        if (!string.IsNullOrEmpty(tooltip) && r.Contains(Input.Pointer.X, Input.Pointer.Y))
+        if (!string.IsNullOrEmpty(tooltip) && Input.PointerIn(r))
         {
             Input.HoveredTooltip = tooltip;
             Input.HoveredRect = r;
@@ -878,15 +899,16 @@ internal sealed class KitCanvas
 
     /// <summary>
     /// Draws a two-lane stat row (uppercase label, right-aligned base value, optional aligned <c>(+N)/(-N)</c> delta lane,
-    /// and an optional 2px fractional XP progress hairline underneath).
+    /// and an optional subtle fractional XP progress hairline underneath).
     /// </summary>
     public void TwoLaneStatRow(UiRect r, string label, string baseValue, string? deltaText, bool deltaGood, bool reserveDeltaLane,
         float xpFraction, string? tooltip = null, bool showHairline = true, bool colourValue = false)
     {
-        float lblPx = 12f * Scale;
-        float valPx = 13f * Scale;
-        float barH = showHairline ? 2f * Scale : 0f;
-        float textH = showHairline ? r.Height - barH - 1f * Scale : r.Height;
+        float lblPx = 11f * Scale;
+        float valPx = 12.5f * Scale;
+        float barH = showHairline ? MathF.Max(1f, MathF.Round(1.25f * Scale)) : 0f;
+        float barGap = showHairline ? 1.25f * Scale : 0f;
+        float textH = r.Height - barH - barGap;
         float deltaLaneW = reserveDeltaLane ? 24f * Scale : 0f;
 
         float ty = r.Y + (textH - Renderer.LineHeight(valPx)) * 0.5f;
@@ -896,13 +918,14 @@ internal sealed class KitCanvas
         float maxLblW = MathF.Max(10f, r.Width - baseW - deltaLaneW - 6f * Scale);
         string fittedLbl = Renderer.FitText(label, maxLblW, lblPx, 0.5f * Scale, uppercase: true);
 
+        bool hovered = Input.PointerIn(r);
         var valueColour = colourValue && !string.IsNullOrEmpty(deltaText) ? (deltaGood ? Tokens.Good : Tokens.BadBright) : Tokens.PaperLight;
-        Renderer.DrawText(fittedLbl, r.X, lTy, lblPx, UiTokens.Hex(0xa89f8a), 0.5f * Scale);
+        Renderer.DrawText(fittedLbl, r.X, lTy, lblPx, hovered ? Tokens.PaperLight : UiTokens.Hex(0xa89f8a), 0.5f * Scale);
         Renderer.DrawText(baseValue, r.X + r.Width - deltaLaneW - baseW, ty, valPx, valueColour);
 
         if (!string.IsNullOrEmpty(deltaText))
         {
-            float dPx = 12f * Scale;
+            float dPx = 11.5f * Scale;
             float dW = Renderer.MeasureText(deltaText, dPx);
             Renderer.DrawText(deltaText, r.X + r.Width - dW, r.Y + (textH - Renderer.LineHeight(dPx)) * 0.5f, dPx,
                 deltaGood ? Tokens.Good : Tokens.BadBright);
@@ -910,14 +933,18 @@ internal sealed class KitCanvas
 
         if (showHairline)
         {
-            var trackR = new UiRect(r.X, r.Y + r.Height - barH, r.Width, barH);
-            Renderer.Rect(trackR, UiTokens.Rgba(8, 6, 5, 0.78f), 1f * Scale);
+            float rad = barH >= 3f ? 1f : 0f;
+            var trackR = new UiRect(MathF.Round(r.X), MathF.Round(r.Y + r.Height - barH), MathF.Round(r.Width), barH);
+            Renderer.Rect(trackR, UiTokens.Rgba(8, 6, 5, 0.38f), rad);
             float clampedXp = Math.Clamp(xpFraction, 0f, 1f);
             if (clampedXp > 0.005f)
-                Renderer.Rect(new UiRect(trackR.X, trackR.Y, trackR.Width * clampedXp, barH), Tokens.Main with { W = 0.50f }, 1f * Scale);
+            {
+                var fillCol = hovered ? Tokens.BrassLight with { W = 0.78f } : Tokens.Main with { W = 0.40f };
+                Renderer.Rect(new UiRect(trackR.X, trackR.Y, trackR.Width * clampedXp, barH), fillCol, rad);
+            }
         }
 
-        if (!string.IsNullOrEmpty(tooltip) && r.Contains(Input.Pointer.X, Input.Pointer.Y))
+        if (!string.IsNullOrEmpty(tooltip) && hovered)
         {
             Input.HoveredTooltip = tooltip;
             Input.HoveredRect = r;
@@ -1082,7 +1109,7 @@ internal sealed class KitCanvas
             var (_, _, _, dbl, _) = Input.Interact(id, r, null, focusable: true, silent: true);
             if (dbl)
                 Input.SelectEditWord(Renderer.HitCharIndex(shown, px, Input.Pointer.X - tx));
-            else if (Input.LeftJustPressed && r.Contains(Input.Pointer.X, Input.Pointer.Y))
+            else if (Input.LeftJustPressed && Input.PointerIn(r))
                 Input.PlaceEditCaret(Renderer.HitCharIndex(shown, px, Input.Pointer.X - tx), Input.ShiftHeld, startDrag: true);
             else if (Input.EditDragging && Input.LeftDown)
                 Input.PlaceEditCaret(Renderer.HitCharIndex(shown, px, Input.Pointer.X - tx), extend: true);

@@ -22,7 +22,12 @@ sealed record ChatEntry(ChatChannel? Channel, string Sender, string SenderTag, s
     public bool IsAdmin { get; init; }
 
     /// <summary>
-    /// Whether the server itself said it (its operator's announcement or its own news), named "Server" and drawn yellow.
+    /// Whether the sender carried a Meitou-grade weapon when they said it (<see cref="ChatLine.HasMeitou"/>).
+    /// </summary>
+    public bool HasMeitou { get; init; }
+
+    /// <summary>
+    /// Whether the server itself said it (its operator's announcement or its own news), named "Server" and drawn orange.
     /// </summary>
     public bool IsServer { get; init; }
 
@@ -37,7 +42,7 @@ sealed record ChatEntry(ChatChannel? Channel, string Sender, string SenderTag, s
     public bool IsNotice => Channel is null;
 
     /// <summary>
-    /// Whether this is a notice of a player joining or leaving (<see cref="SeatPresence"/>), drawn yellow.
+    /// Whether this is a notice of a player joining or leaving (<see cref="SeatPresence"/>), drawn orange.
     /// </summary>
     public bool IsPresence { get; init; }
 
@@ -226,6 +231,7 @@ sealed class ChatLog
         var entry = new ChatEntry(line.Channel, sender, line.SenderTag, line.Text, Stopwatch.GetTimestamp())
         {
             IsAdmin = line.IsAdmin,
+            HasMeitou = line.HasMeitou,
             IsServer = server,
             Mentions = mentions,
         };

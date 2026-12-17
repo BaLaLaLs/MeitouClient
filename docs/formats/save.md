@@ -271,7 +271,6 @@ a loaded record; `bluff`, `climbing`, `doctor` and `tracking` are not written fo
   meitou-terrain.dat         Meitou only: terrain patches      (see Terrain patches)
   meitou-maps.dat            Meitou only: map patches          (see Map patches)
   meitou-loot-recovery.json  Meitou only: lost blueprint recovery ([loot-recovery](../game/loot-recovery.md#recovery))
-  meitou-meitou-limit.json   Meitou only: a server's living Meitou-grade weapons  (see Meitou limit)
   meitou-house-market.json   Meitou only: house market, eminent domain, leases  (see House market)
   meitou-screenshot.png      Meitou only: save preview (<=640x360 PNG, ignored by original)
 ```
@@ -297,19 +296,6 @@ An import (`SaveImport.Filter`) builds a new save without them, so mods start fr
 ### Weapon blood
 
 Meitou only (optional "Blood on weapons and gear", [blood-decals.md](../game/blood-decals.md#on-weapons-and-gear-meitou)): `meitou-weapon-blood.json` at the save folder's root, written with the other files (`SaveWeaponBlood`, `SaveGame.WeaponBlood`), kept by a clone, not a field of any original file. UTF-8 JSON `{ "format": 1, "weapons": [ { "hand": [type, C, CS, I, S], "amount", "wet", "colour": [r, g, b], "back", "worn": [8 levels] } ] }`: `hand` is the character's save handle (the identity that survives a load), `amount` 0..1, `wet` 0..1, `colour` the victim's blood (0..1), `worn` (optional) the stain the character's worn items keep on each of the body's first 8 parts (0..1). An entry with only worn stains has an amount of 0; an entry with neither is dropped. Older files have no `worn` and read as before, and older builds skip it. Missing, unreadable or another format reads as no entries. **Observed** (2026-11-12, a scratch save written and read back, win-x64).
-
-
-### Meitou limit
-
-Meitou only (a server's [Meitou limit](../simulation.md#meitou-limit-meitou-only)): `meitou-meitou-limit.json` at the save folder's root, written
-with the other files (`SaveMeitouLimit`, `SaveGame.MeitouLimit`) once the limit tracked a copy (never in single player or with
-`--no-meitou-limit` from the start); a clone keeps it. UTF-8 JSON `{ "format": 1, "nextCopy", "copies": [ { "id", "record", "model", "maker" } ],
-"returned": [ id ], "notices": [ { "player", "weapon", "model", "offline" } ] }`: ids are 16 hex digits, each the id a living copy carries
-under the item mark `#meitou` (its save key `meitou mod tag #meitou`), with its kind: the weapon record, model and maker. `returned` are the
-copies an admin returned to the pool before their weapons were found (made Edge Type 3 when found); `notices` the returns a player (by
-identity) is still to be told of, with the weapon's name, the model's name it was given and whether to say "while you were offline". A file
-without either key has none.
-Missing, unreadable or another format reads as no copies; the load then tracks the weapons the world holds.
 
 ### Terrain patches
 
@@ -364,21 +350,27 @@ or has a faction whose owner is not the host's seat or that has leaders
   is numbered in): `id`, `name`, `factionName` (only when renamed), `dissolved` (`true` only for a [dissolved clan](../simulation.md#dissolved-clans)), `money`, `squadAi` (the `SquadAi` flags), `banditsLoot`, `known` (ids of the
   factions met, clans too), `towns` (`{ instance, flags }` by placed-town instance id, `TownKnowledge` flags) and `factions`: per game data faction
   `{ id, relation, war, trust, rank }` (that faction's relation towards the clan, the clan's war flag, global trust and rank; coexistence follows from
-  the records). That is what the capture keeps of the player faction (money, name, squad AI, `bl`, towns, factions met), and the optional keys below;
+  the records). That is what the capture keeps of the player faction (money, name, squad AI, `bl`, towns, factions met, maps read), and the optional
+  keys below;
   its home is found again at every load. A treaty is `{ a, b, treaty }`, ids of two human factions (the player faction's id, or a
   clan's), `treaty` the `FactionTreaty` number (1 allied, 2 war; neutral ones are not written). `playerKnown` lists the clans
   the player faction has met (its own `known` list in `quick.save` is the original's and names none).
   Optional keys (a reader that lacks one finds none; the format stays 1), each left out while empty. At the root: `bindings` (`{ player, faction }`:
   an opaque player id, on a server the player's identity (`key_…`, `steam_…`; docs/replication.md "Identity"), and the id of the faction it plays), `slaveOwners` (`{ slave, clan, slaver }`: a clan-owned slave's handle as five ints, the
-  clan's id and the owner character's handle) and `memory` (`{ platoon, clan, time?, long?, short?, tempAlly? }`: what the squad of the platoon
+  clan's id and the owner character's handle), `dialogueLocks` (`{ character, clan, dialogue, locked }`: a character handle, clan id, DIALOGUE string
+  id and lock state set in `FreeClans`), `memory` (`{ platoon, clan, time?, long?, short?, tempAlly? }`: what the squad of the platoon
   record with that string id remembers of the clan, the keys of `SquadMemory`) and `roles` (`{ faction, owner?, leaders }`: a human faction's id, its owner's
-  and its other leaders' member keys; [ownership and leadership](../simulation.md#ownership-and-leadership)). Per clan: `research` (`finished`, `queue` of `{ id, seconds }`,
+  and its other leaders' member keys; [ownership and leadership](../simulation.md#ownership-and-leadership)) and `haulReach` (`{ faction, reach }`: a
+  human faction's id, the player faction's too, and its Haul to storage, `HaulReach` 1 ally or 2 public; Private, the default and what a save without the
+  row loads as, is not written; [public use](../simulation.md#public-use)). Per clan: `research` (`finished`, `queue` of `{ id, seconds }`,
   `paid`, the lists of the original's research record), `formation` (`SquadFormation`), `camps` (`{ site, town, flags }`: the wild site, its TOWN
   record and the `TownKnowledge` flags), `outposts` (`{ instance, target, position, state }`), `sites` (`{ id, target, position, rotation, state, items? }`,
   the buildings the clan built; `items` what its machine holds, each `{ keys, contents? }`: the key bag of the INVENTORY_ITEM_STATE the original's
   writer makes of the player's item, in the "Machine inventory sections", a container item's contents nested), `properties` (`{ building, state }`,
-  level buildings it owns, by building key) and `rocks`. Every `state` and `rocks` is a key bag (`ints`, `floats`, `bools`, `strings`) holding the
-  keys the original's writer gives the player's record of that kind (`GAMESTATE_TOWN` of an outpost, `GAMESTATE_BUILDING` of a site or house with
+  level buildings it owns, by building key), `rocks`, `mapsRead` (the MAP_ITEM ids the clan read under
+  [Learn in place](../game/loot-recovery.md#learn-in-place)) and `lineUses` (map of dialogue node string id to last-used game hour for that clan in
+  `FreeClans`). Every `state` and `rocks` is a key bag (`ints`, `floats`, `bools`, `strings`) holding
+  the keys the original's writer gives the player's record of that kind (`GAMESTATE_TOWN` of an outpost, `GAMESTATE_BUILDING` of a site or house with
   `owner faction ID` the clan's, a site's machine keys, `meitou container` contents and `current shots`, `meitou taken over`, the rebuild site's keys
   and the doors' owners; the `meitou rock<i>` keys of `RockMachineSave`), read back by the same readers: a clan's buildings name their outpost by its
   instance id (`meitou clan town`, never a number), its rocks the same, and a clan's level building is laid over the saved record of
@@ -394,8 +386,9 @@ back first (`SaveGame.AdoptClanPlatoons`), so the loaded records are updated, no
 other side (carry partner, slave owner, order and job target, memory, stolen item's owner, uniques) is written as for a character that is not
 saved: the null handle, `carrying` cleared. A clan-owned slave is written with its state in the original's file as every slave (the `meitou slave owner`
 key is left out for it, as for an owner outside the game data); its owner and owner character are the sidecar's `slaveOwners` row, found by the
-slave's handle and applied when the character is made. A squad's memory of a clan (`memory` rows) is read back with the platoon's own keys when its
-squad is made; the rows of NPC squads and slaves whose platoon is not made are kept from save to save.
+slave's handle and applied when the character is made. A squad's memory of a clan (`memory` rows) and per-clan dialogue locks (`dialogueLocks` rows)
+are read back when their squad or character is made; the rows of NPC squads, slaves and characters whose platoon is not made are kept from save to
+save.
 A handle naming a clan's outpost (which has none in the original's files) is written null, with the outpost's instance id beside it in the string
 `meitou outpost <handle key>` (`ClanOutpostKeys`), which the load reads where the handle names no town: the war states' campaign towns
 ([WAR_SAVESTATE](#war_savestate-type-9-faction-campaigns)) and a platoon's `currenttown`, `mission town` and `target town`
@@ -587,6 +580,7 @@ not predictable (**Verified** by code: `I` from a rotating free-slot cursor `FUN
 | reference list `zones` | one entry per zone **that has a file**, written in grid order (X outer, Y inner; `FUN_140375360` loops 64 x 64): target = the list index in **hexadecimal** ("0".."9", "a", "b", "c" for 13 entries), values `(x, y, 1)` = (zone X, zone Y, has-file flag). **Verified**: the 13 entries equal the 13 files of `zone/` (probe), and the key spelling is seen in the sample |
 | `meitou seed` (string) | Meitou-only: the world seed in decimal, written on every Meitou save and restored before the world's first tick on load (so the nests it did not write roll again where they were, [Nests](#nests-town-list)); a save without it keeps the launch seed. The original's keys are read by name, so it is ignored (as the other Meitou-only keys) |
 | `meitou unique away <CHARACTER id>` (float), `meitou unique own <CHARACTER id>` (bool) | Meitou-only, for a written `usedUniques` entry, the server's [boss respawn](../simulation.md#boss-respawn-meitou-only) clock: the game hour the unique was first found timed away (written while timed), and that it was a human player's character while imprisoned (written while set; dead player uniques respawn). Keyed by the id, not the entry's index. A save without them starts an away unique's clock at the first look after the load. Ignored by the original, as `meitou seed` |
+| `meitou maps read` (string) | Meitou-only, written only when not empty: the MAP_ITEM ids the player faction read under [Learn in place](../game/loot-recovery.md#learn-in-place), joined by `|`. Ignored by the original, as `meitou seed` |
 | `meitou version` (string) | Meitou-only: the Meitou build that wrote the save (its Git tag, as `environment.json`'s `gameVersion`), written on every Meitou save; the load window shows it in place of `version`. Ignored by the original, as `meitou seed` |
 | `meitou play time` (string) | Meitou-only: whole real seconds played in the save's world, in decimal, written on every Meitou save. Counted while a world is up, paused or not (not on the title or main menu, nor under a loading screen), on from the loaded save's value (0 without one; a new game starts at 0). Ignored by the original, as `meitou seed` |
 | reference list `mods` | one entry per loaded data file, target = the file's name without extension for the `.mod` files (`Newwworld`, `Dialogue`, `rebirth`) and `base` for `gamedata.base`, values `(-1, 0, 0)`; **Verified** (probe, `GameDatabase.Files`) that the four entries are in the load order of the base game (`gamedata.base`, `Newwworld.mod`, `Dialogue.mod`, `rebirth.mod`). **Unknown** whether `loadGame` compares it with the current mod list (no such string seen) |

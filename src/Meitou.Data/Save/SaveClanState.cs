@@ -75,6 +75,11 @@ public readonly record struct SaveBinding(string PlayerId, string Faction);
 public sealed record SaveFactionRoles(string Faction, string? Owner, IReadOnlyList<string> Leaders);
 
 /// <summary>
+/// A human faction's Haul to storage (<c>HaulReach</c>: 1 ally, 2 public) by the faction's id; Private, the default, has no row.
+/// </summary>
+public readonly record struct SaveHaulReach(string Faction, int Reach);
+
+/// <summary>
 /// A saved custom map pin: its label, world XZ coordinates, sharing scope (0 = Private, 1 = Faction, 2 = Allies), owning faction id, owner member
 /// key, displayed owner name, and colour index.
 /// </summary>
@@ -91,6 +96,12 @@ public readonly record struct SaveClanSlave(Hand Slave, string Clan, Hand Slaver
 /// entry for the whole clan (null: none) and its TEMP_ALLY flag for it. Times are game hours.
 /// </summary>
 public readonly record struct SaveClanMemory(string Platoon, string Clan, bool HasEntry, double Time, uint Long, uint Short, bool TempAlly);
+
+/// <summary>
+/// One dialogue lock a character holds for a clan in <c>FreeClans</c> mode: the character's handle, the clan's faction id, the DIALOGUE string id
+/// and whether it is locked.
+/// </summary>
+public readonly record struct SaveClanDialogueLock(Hand Character, string Clan, string Dialogue, bool Locked);
 
 /// <summary>
 /// A camp or nest a clan knows: its wild site, TOWN record and the knowledge flags (<c>TownKnowledge</c>).
@@ -316,7 +327,27 @@ static class ClanStateJson
 
         if (clans.Memory.Count > 0) WriteMemory(w, clans.Memory);
         if (clans.Roles.Count > 0) WriteRoles(w, clans.Roles);
+        if (clans.HaulReaches.Count > 0) WriteHaulReaches(w, clans.HaulReaches);
         if (clans.Pins.Count > 0) WritePins(w, clans.Pins);
+        if (clans.DialogueLocks.Count > 0) WriteDialogueLocks(w, clans.DialogueLocks);
+    }
+
+    /// <summary>
+    /// The per-clan dialogue locks held on NPCs.
+    /// </summary>
+    static void WriteDialogueLocks(Utf8JsonWriter w, List<SaveClanDialogueLock> locks)
+    {
+        w.WriteStartArray("dialogueLocks");
+        foreach (var l in locks)
+        {
+            w.WriteStartObject();
+            WriteHand(w, "character", l.Character);
+            w.WriteString("clan", l.Clan);
+            w.WriteString("dialogue", l.Dialogue);
+            w.WriteBoolean("locked", l.Locked);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
     }
 
     /// <summary>
@@ -361,6 +392,22 @@ static class ClanStateJson
     }
 
     /// <summary>
+    /// The human factions' Haul to storage that is not Private.
+    /// </summary>
+    static void WriteHaulReaches(Utf8JsonWriter w, List<SaveHaulReach> reaches)
+    {
+        w.WriteStartArray("haulReach");
+        foreach (var r in reaches)
+        {
+            w.WriteStartObject();
+            w.WriteString("faction", r.Faction);
+            w.WriteNumber("reach", r.Reach);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+    }
+
+    /// <summary>
     /// The squads' memories of the clans.
     /// </summary>
     static void WriteMemory(Utf8JsonWriter w, List<SaveClanMemory> memory)
@@ -396,6 +443,7 @@ static class ClanStateJson
         if (clan.Sites.Count > 0) WriteSites(w, clan.Sites);
         if (clan.Properties.Count > 0) WriteProperties(w, clan.Properties);
         if (clan.Rocks is { IsEmpty: false } rocks) WriteKeys(w, "rocks", rocks);
+        if (clan.LineUses.Count > 0) WriteMap(w, "lineUses", clan.LineUses, (wr, k, v) => wr.WriteNumber(k, v));
     }
 
     /// <summary>
@@ -565,6 +613,12 @@ static class ClanStateJson
             clans.Roles.Add(new SaveFactionRoles(faction, owner, [.. SaveClans.Strings(item, "leaders")]));
         }
 
+        foreach (var item in SaveClans.Items(root, "haulReach"))
+        {
+            if (SaveClans.Text(item, "faction") is { Length: > 0 } faction && SaveClans.Int(item, "reach") is { } reach)
+                clans.HaulReaches.Add(new SaveHaulReach(faction, reach));
+        }
+
         foreach (var item in SaveClans.Items(root, "pins"))
         {
             if (SaveClans.Text(item, "name") is not { Length: > 0 } name
@@ -573,6 +627,16 @@ static class ClanStateJson
 
             clans.Pins.Add(new SaveMapPin(name, SaveClans.Float(item, "x"), SaveClans.Float(item, "z"), SaveClans.Int(item, "scope") ?? 0,
                 faction, ownerKey, SaveClans.Text(item, "ownerName") ?? "", SaveClans.Int(item, "colour") ?? 0));
+        }
+
+        foreach (var item in SaveClans.Items(root, "dialogueLocks"))
+        {
+            if (ReadHand(item, "character") is not { } character
+                || SaveClans.Text(item, "clan") is not { Length: > 0 } clan
+                || SaveClans.Text(item, "dialogue") is not { Length: > 0 } dialogue) continue;
+
+            bool locked = item.TryGetProperty("locked", out var flag) && flag.ValueKind == JsonValueKind.True;
+            clans.DialogueLocks.Add(new SaveClanDialogueLock(character, clan, dialogue, locked));
         }
     }
 
@@ -604,6 +668,12 @@ static class ClanStateJson
         {
             clan.Rocks = new SaveKeys();
             ReadKeys(item, "rocks", clan.Rocks);
+        }
+
+        if (item.TryGetProperty("lineUses", out var lineUses) && lineUses.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var p in lineUses.EnumerateObject())
+                if (p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetSingle(out float hours)) clan.LineUses[p.Name] = hours;
         }
     }
 

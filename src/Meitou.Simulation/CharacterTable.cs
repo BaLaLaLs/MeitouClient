@@ -369,6 +369,12 @@ public sealed class CharacterCold
     public CharacterAnimation? Animation { get; set; }
 
     /// <summary>
+    /// Compact animation intent published when a dedicated server runs the animation proxy (<see cref="ServerScaling.AnimationProxy"/>); null
+    /// otherwise. Runtime-only: not hashed, not saved.
+    /// </summary>
+    public Movement.AnimationIntent? AnimationIntent { get; set; }
+
+    /// <summary>
     /// The backing value of <see cref="DrawnWeapon"/>.
     /// </summary>
     Data.Gameplay.WeaponKinds _drawnWeapon;
@@ -716,8 +722,8 @@ public sealed class CharacterCold
     public float PeriodicSeconds { get; set; }
 
     /// <summary>
-    /// Whether a periodic update turn (<see cref="Bodies.MedicalTimeBudget"/>) has come since the last body step; that step trains the movement XP.
-    /// Derived, not hashed or saved.
+    /// Whether a periodic update turn (<see cref="Bodies.MedicalTimeBudget"/>) has come since the last body step; that step trains the movement XP,
+    /// and a knockout ends or its character gets up only on one (<see cref="Bodies.MedicalContext.PeriodicTurn"/>). Derived, not hashed or saved.
     /// </summary>
     public bool PeriodicDue { get; set; }
 
@@ -1409,6 +1415,12 @@ public sealed class CharacterCold
     /// <see cref="Dialogue.DialogueSystem"/>; hashed only while set.
     /// </summary>
     public SortedDictionary<string, bool>? DialogueLocks { get; set; }
+
+    /// <summary>
+    /// The dialogues this character has locked or unlocked for clans after the first in <see cref="Player.PlayerMode.FreeClans"/>
+    /// ((human faction ordinal, DIALOGUE string id) → locked; saved in the clans' sidecar); null: none changed. Hashed only while set.
+    /// </summary>
+    public SortedDictionary<(int Faction, string Dialogue), bool>? ClanDialogueLocks { get; set; }
 
     /// <summary>
     /// The original's <c>Character+0x2f8</c> (save key <c>in something</c>): in a bed or imprisoned in a cage or restraint, with <see cref="InWhat"/>
@@ -2688,6 +2700,17 @@ public sealed class CharacterTable
             hasher.Add(0x4C6F6B73);
             foreach (var (dialogue, locked) in locks)
             {
+                hasher.Add(Rng.StableHash(dialogue));
+                hasher.Add(locked);
+            }
+        }
+
+        if (k.ClanDialogueLocks is { Count: > 0 } clanLocks)
+        {
+            hasher.Add(0x434C6F6B);
+            foreach (var ((faction, dialogue), locked) in clanLocks)
+            {
+                hasher.Add(faction);
                 hasher.Add(Rng.StableHash(dialogue));
                 hasher.Add(locked);
             }

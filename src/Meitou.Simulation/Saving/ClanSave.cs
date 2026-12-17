@@ -60,7 +60,7 @@ static class ClanSave
     {
         var players = world.Players;
         bool any = data.Relations.ClanCount > 0 || players.Mode != PlayerMode.SharedCoop || players.MutualWar || players.Bindings.Count > 0
-            || RolesOf(world, data).Any() || players.Pins.All.Count > 0;
+            || RolesOf(world, data).Any() || HaulReachesOf(world, data).Any() || players.Pins.All.Count > 0;
         return new Frozen
         {
             ClanIds = ClanIds(data),
@@ -98,6 +98,7 @@ static class ClanSave
             clans.Bindings.Add(new SaveBinding(playerId, data.FactionRecord(faction.Index).Id));
 
         clans.Roles.AddRange(RolesOf(world, data));
+        clans.HaulReaches.AddRange(HaulReachesOf(world, data));
 
         foreach (var ((a, b), treaty) in relations.Treaties.OrderBy(t => t.Key))
             clans.Treaties.Add(new SaveTreaty(relations.Record(a).Id, relations.Record(b).Id, treaty));
@@ -133,13 +134,41 @@ static class ClanSave
     }
 
     /// <summary>
+    /// The Haul to storage of each started human faction whose setting is not the default Private.
+    /// </summary>
+    static IEnumerable<SaveHaulReach> HaulReachesOf(World world, PopulationData data)
+    {
+        foreach (var faction in world.Players.Factions)
+        {
+            if (!faction.Exists || faction.HaulReach == HaulReach.Private) continue;
+
+            yield return new SaveHaulReach(data.FactionRecord(faction.Index).Id, (int)faction.HaulReach);
+        }
+    }
+
+    /// <summary>
     /// The sidecar's rows that come from what the capture wrote: the slaves clans own and what the squads remember of the clans.
     /// </summary>
     static void AddSaveRows(SaveGame game, SaveClans clans, Frozen frozen, ClanCaptureExtras extras)
     {
         clans.SlaveOwners.AddRange(extras.SlaveOwners);
         clans.SlaveOwners.AddRange(KeptSlaveRows(game, extras));
+        clans.DialogueLocks.AddRange(extras.DialogueLocks);
+        clans.DialogueLocks.AddRange(KeptDialogueLockRows(game, extras));
         clans.Memory.AddRange(MemoryRows(game, frozen, extras));
+    }
+
+    /// <summary>
+    /// The dialogue-lock rows the loaded save held for characters this capture did not write (their platoon was never made in the world, so their
+    /// locks stand) that are still in the save.
+    /// </summary>
+    static IEnumerable<SaveClanDialogueLock> KeptDialogueLockRows(SaveGame game, ClanCaptureExtras extras)
+    {
+        if (game.Clans is not { DialogueLocks.Count: > 0 } loaded) return [];
+
+        var present = game.Platoons.SelectMany(p => p.Characters).Select(c => (c.Handle.C, c.Handle.I)).ToHashSet();
+        return loaded.DialogueLocks.Where(r =>
+            !extras.WrittenCharacters.Contains((r.Character.C, r.Character.I)) && present.Contains((r.Character.C, r.Character.I)));
     }
 
     /// <summary>
@@ -184,7 +213,8 @@ static class ClanSave
 
     /// <summary>
     /// One clan: what the capture keeps of the player faction (its money, rename, squad AI options, "Bandits loot the player" option, the factions
-    /// met and the town knowledge; its home is found again at every load) and its row for each game data faction, its research, formation and camps.
+    /// met, the maps read and the town knowledge; its home is found again at every load) and its row for each game data faction, its research,
+    /// formation and camps.
     /// </summary>
     static SaveClan ClanOf(PlayerFaction faction, PopulationData data, World world, SaveClans? loaded)
     {
@@ -207,6 +237,7 @@ static class ClanSave
         clan.Camps.AddRange(faction.Camps.Select(c => new SaveClanCamp(c.Site, c.TownId, (int)c.Known)));
         ClanBuildingSave.Capture(world, data, faction, clan, loaded?.Clans.FirstOrDefault(c => c.Id == record.Id));
         clan.Known.AddRange(faction.KnownFactions.Order().Where(f => relations.FactionOf(f) is not null).Select(f => relations.Record(f).Id));
+        clan.MapsRead.AddRange(faction.MapsRead);
         for (int site = 0; site < faction.Towns.Length && site < data.Sites.Count; site++)
         {
             if (faction.Towns[site] != 0 && data.Sites[site].InstanceId.Length > 0)
@@ -216,6 +247,14 @@ static class ClanSave
         for (int other = 0; other < relations.Count; other++)
         {
             if (!relations.IsHuman(other)) clan.Rows.Add(RowOf(data, faction.Index, other));
+        }
+
+        if (world.Systems.OfType<DialogueSystem>().FirstOrDefault() is { } talk)
+        {
+            foreach (var (id, hours) in talk.ClanLastUses(faction.Ordinal))
+            {
+                if (hours > -1 && data.Dialogue.Node(id) is { CooldownHours: > 0 }) clan.LineUses[id] = (float)hours;
+            }
         }
 
         return clan;
@@ -319,6 +358,15 @@ static class ClanSave
             if (!context.ClanMemory.TryGetValue(row.Platoon, out var rows)) context.ClanMemory[row.Platoon] = rows = [];
             rows.Add(new SquadMemoryData.FactionItem(faction.Ordinal, entry, row.TempAlly));
         }
+
+        foreach (var row in saved.DialogueLocks)
+        {
+            if (row.Character.IsNull || row.Dialogue.Length == 0 || FactionOf(world, data, row.Clan) is not { } faction) continue;
+
+            var key = (row.Character.C, row.Character.I);
+            if (!context.ClanDialogueLocks.TryGetValue(key, out var locks)) context.ClanDialogueLocks[key] = locks = [];
+            locks.Add((faction.Ordinal, row.Dialogue, row.Locked));
+        }
     }
 
     /// <summary>
@@ -329,7 +377,7 @@ static class ClanSave
         data.FactionIndex(clanId) is var index && data.Relations.IsClan(index) ? world.Players.Of(index) : null;
 
     /// <summary>
-    /// The clan's money, rename, dissolution, squad AI options and "Bandits loot the player" option.
+    /// The clan's money, rename, dissolution, squad AI options, "Bandits loot the player" option and maps read.
     /// </summary>
     static void RestoreOptions(SaveClan clan, PlayerFaction faction)
     {
@@ -340,6 +388,7 @@ static class ClanSave
         faction.SquadAi = (SquadAi)clan.SquadAi;
         faction.BanditsLoot = clan.BanditsLoot;
         faction.Formation = clan.Formation;
+        faction.SetMapsRead(clan.MapsRead);
     }
 
     /// <summary>
@@ -421,6 +470,12 @@ static class ClanSave
             if (world.Players.Of(data.FactionIndex(roles.Faction)) is { } faction) faction.Roles.Restore(roles.Owner, roles.Leaders);
         }
 
+        foreach (var (factionId, reach) in saved.HaulReaches)
+        {
+            if (world.Players.Of(data.FactionIndex(factionId)) is { } faction && Enum.IsDefined((HaulReach)reach))
+                faction.HaulReach = (HaulReach)reach;
+        }
+
         foreach (var pin in saved.Pins)
         {
             int factionIdx = data.FactionIndex(pin.Faction);
@@ -428,6 +483,17 @@ static class ClanSave
 
             var scope = Enum.IsDefined((MapPinScope)pin.Scope) ? (MapPinScope)pin.Scope : MapPinScope.Private;
             world.Players.Pins.Restore(pin.Name, pin.X, pin.Z, scope, factionIdx, pin.OwnerKey, pin.OwnerName, pin.ColourIndex);
+        }
+
+        if (world.Systems.OfType<DialogueSystem>().FirstOrDefault() is { } talk)
+        {
+            foreach (var clan in saved.Clans)
+            {
+                if (clan.LineUses.Count == 0 || FactionOf(world, data, clan.Id) is not { } faction) continue;
+
+                foreach (var (id, hours) in clan.LineUses)
+                    if (data.Dialogue.Node(id) is { CooldownHours: > 0 }) talk.SetClanLastUse(faction.Ordinal, id, hours);
+            }
         }
     }
 

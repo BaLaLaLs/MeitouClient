@@ -95,9 +95,19 @@ public sealed class SaveClans
     public List<SaveFactionRoles> Roles { get; } = [];
 
     /// <summary>
+    /// The Haul to storage of each human faction whose setting is not the default Private, by faction id.
+    /// </summary>
+    public List<SaveHaulReach> HaulReaches { get; } = [];
+
+    /// <summary>
     /// Custom player-placed map pins saved with their sharing scope and owning faction/player.
     /// </summary>
     public List<SaveMapPin> Pins { get; } = [];
+
+    /// <summary>
+    /// Per-clan dialogue locks set on NPCs in <c>FreeClans</c> mode (character handle, clan id, DIALOGUE string id and locked flag).
+    /// </summary>
+    public List<SaveClanDialogueLock> DialogueLocks { get; } = [];
 
     #endregion
 
@@ -243,6 +253,7 @@ public sealed class SaveClans
         w.WriteBoolean("banditsLoot", clan.BanditsLoot);
         if (clan.Dissolved) w.WriteBoolean("dissolved", true);
         WriteIds(w, "known", clan.Known);
+        if (clan.MapsRead.Count > 0) WriteIds(w, "mapsRead", clan.MapsRead);
         w.WriteStartArray("towns");
         foreach (var town in clan.Towns) WriteTown(w, town);
         w.WriteEndArray();
@@ -353,6 +364,7 @@ public sealed class SaveClans
             Dissolved = item.TryGetProperty("dissolved", out var dissolved) && dissolved.ValueKind == JsonValueKind.True,
         };
         clan.Known.AddRange(Strings(item, "known"));
+        clan.MapsRead.AddRange(Strings(item, "mapsRead"));
         foreach (var town in Items(item, "towns"))
             if (Text(town, "instance") is { Length: > 0 } instance) clan.Towns.Add(new SaveClanTown(instance, Int(town, "flags") ?? 0));
 
@@ -482,6 +494,11 @@ public sealed class SaveClan
     public List<string> Known { get; } = [];
 
     /// <summary>
+    /// The MAP_ITEM ids the clan read under Learn in place (written only when not empty).
+    /// </summary>
+    public List<string> MapsRead { get; } = [];
+
+    /// <summary>
     /// What the clan knows of the placed towns, by instance id.
     /// </summary>
     public List<SaveClanTown> Towns { get; } = [];
@@ -525,6 +542,11 @@ public sealed class SaveClan
     /// The clan's claimed rocks and their machines, as the rock machine keys (<c>RockMachineSave</c>); null: none.
     /// </summary>
     public SaveKeys? Rocks { get; set; }
+
+    /// <summary>
+    /// The game hour each dialogue node with a repetition limit was last used for this clan in <c>FreeClans</c> mode (written only when not empty).
+    /// </summary>
+    public SortedDictionary<string, float> LineUses { get; } = new(StringComparer.Ordinal);
 }
 
 /// <summary>

@@ -575,6 +575,9 @@ msgstr "建物、岩、キャラクターがランプの光を遮ります。レ
 msgid "Built for Meitou {1} (checked when the game starts)"
 msgstr "Meitou {1} 用（ゲーム起動時に確認）"
 
+msgid "Built for Meitou {1}"
+msgstr "Meitou {1} 用"
+
 msgid "Built in"
 msgstr "組み込み"
 
@@ -664,6 +667,9 @@ msgstr "{2} 人中 {1} 人目のキャラクターが壁の中に出現しよう
 
 msgid "Characters with the medic job will also heal downed characters of factions that are not hostile"
 msgstr "医療の仕事を持つキャラクターは、敵対していない勢力の倒れたキャラクターも治療します"
+
+msgid "Characters with the medic job will also heal downed characters of other players' factions that are not hostile"
+msgstr "医療の仕事を持つキャラクターは、他のプレイヤーの敵対していない勢力の倒れたキャラクターも治療します"
 
 msgid "Characters with the medic job will also heal non-allied characters that your characters are carrying"
 msgstr "医療の仕事を持つキャラクターは、あなたのキャラクターが運んでいる同盟以外のキャラクターも治療します"
@@ -1502,6 +1508,9 @@ msgstr "運ばれている者を治療"
 
 msgid "Heal Neutrals"
 msgstr "中立を治療"
+
+msgid "Heal Players"
+msgstr "プレイヤーを治療"
 
 msgid "Healing far away"
 msgstr "遠くでの回復"
@@ -8881,12 +8890,6 @@ msgstr "ドラッグして色相を調整"
 msgid "Server"
 msgstr "サーバー"
 
-msgid "Workers carry what no storage takes"
-msgstr "倉庫に入らない産出物も作業者が持つ"
-
-msgid "Faithful, as in the game: a worker stops at a full farm, mine or machine when no storage takes its output. Meitou: it carries the output and keeps working until its inventory is full."
-msgstr "Faithful（ゲームと同じ）：産出物を受け入れる倉庫がないと、作業者は満杯の農場・鉱山・機械の前で手を止めます。Meitou：作業者が産出物を自分で持ち、インベントリが一杯になるまで作業を続けます。"
-
 msgid "Race"
 msgstr "種族"
 
@@ -9999,6 +10002,15 @@ msgstr "Discord の名前も GitHub アカウントもないと、このレポ�
 msgid "You have {1} mods: please check that none of them causes this before sending."
 msgstr "Mod が {1} 個あります。送信する前に、どれも原因でないことを確認してください。"
 
+msgid "Mods active"
+msgstr "Mod が有効"
+
+msgid "You have mods active, and a mod may cause this bug. It helps to check whether it also happens without mods before sending."
+msgstr "Mod が有効になっており、Mod がこのバグの原因かもしれません。送信する前に、Mod なしでも起きるか確認していただけると助かります。"
+
+msgid "Go back"
+msgstr "戻る"
+
 msgid "Attach a save ({1})"
 msgstr "セーブを添付（{1}）"
 
@@ -10041,14 +10053,59 @@ msgstr "こちらも宣戦布告すると戦争が始まります。"
 msgid "Age"
 msgstr "年齢"
 
-msgid "A server admin returned your Meitou {1} to the pool: it is now {2}."
-msgstr "サーバー管理者があなたの Meitou {1} を共有プールに戻しました。現在は {2} です。"
-
-msgid "While you were offline, a server admin returned your Meitou {1} to the pool: it is now {2}."
-msgstr "あなたがオフラインの間に、サーバー管理者があなたの Meitou {1} を共有プールに戻しました。現在は {2} です。"
+msgid "This player is carrying a Meitou weapon"
+msgstr "このプレイヤーは Meitou 武器を所持しています"
 
 msgid "Machine volume"
 msgstr "機械の音量"
 
 msgid "Volume of the working machines' hum and grinding: drills, wells, generators, wind generators, batteries, processors, stills, looms, benches and lamps (the game: 100%)."
 msgstr "稼働中の機械のうなりや研削音の音量：ドリル、井戸、発電機、風力発電機、バッテリー、加工機、蒸留器、織機、作業台、ランプ（ゲーム：100%）。"
+
+msgid "Meitou needs a graphics card with Vulkan 1.3 and found none it can use. Update your graphics card's driver; some older cards cannot run Meitou. log.txt lists each graphics device and why it was skipped."
+msgstr "Meitouには Vulkan 1.3 対応のグラフィックカードが必要ですが、使えるものが見つかりませんでした。グラフィックカードのドライバーを更新してください。古いカードでは Meitou を実行できない場合があります。log.txt に各グラフィックデバイスと、それが使われなかった理由が記録されています。"
+
+msgid "Research town buildings"
+msgstr "町の建物を研究可能に"
+
+msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, old storage and shop counters, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
+msgstr "どの研究でも解放されないゲーム本来の建物や家具（沼地やラグーンの家、ハイヴの共同小屋、古い収納や店のカウンター、檻、松明、ティアVの防壁など）が、同じ大きさや用途のプレイヤー建物の研究で、ゲーム本来に沿った価格で解放されます。既にModが解放しているものはそのModに任せます。オフにすると、ゲームと同じく提供されません。建設済みのものは残ります。"
+
+msgid "Swamp High Walkway Long"
+msgstr "沼地の長い高架通路"
+
+msgid "Swamp High Walkway Support"
+msgstr "沼地の高架通路の支柱"
+
+msgid "Swamp Water Tank"
+msgstr "沼地の貯水タンク"
+
+msgid "Hive Doorway Plug {1}"
+msgstr "ハイヴの扉栓 {1}"
+
+msgid "Barrel Table {1}"
+msgstr "樽テーブル {1}"
+
+msgid "Haul to storage"
+msgstr "保管先"
+
+msgid "Which storage your characters pick on their own to put away or fetch items. Private: only your faction's. Ally: also storage allied factions marked public. Public: any storage marked public. Orders and jobs are not limited."
+msgstr "キャラクターが物をしまう・取りに行くときに自分で選ぶ保管庫。非公開：自分の勢力のものだけ。同盟：同盟勢力が公開にした保管庫も。公開：公開されたすべての保管庫。命令と仕事は制限されません。"
+
+msgid "Failed stealth KO provokes retaliation"
+msgstr "暗殺失敗時に反撃を誘発する"
+
+msgid "An awake, non-friendly NPC you fail to knock out with assassination treats you as a threat and fights back or flees. In the game, neutral NPCs that do not report crimes ignore missed attempts until their speech triggers hostility."
+msgstr "起きている非友好的なNPCへの暗殺に失敗すると、相手はあなたを脅威とみなして反撃するか逃走します。原作では、犯罪を通報しない中立NPCは会話で敵対するまで失敗した暗殺を無視します。"
+
+msgid "{1}% (max {2}%)"
+msgstr "{1}% (最大 {2}%)"
+
+msgid "{1} (max {2})"
+msgstr "{1} (最大 {2})"
+
+msgid "Characters per player"
+msgstr "プレイヤーごとのキャラクター数"
+
+msgid "Character and squad limits must be numbers from {1} to {2}."
+msgstr "キャラクター数と部隊の上限は {1} から {2} の数値で指定してください。"

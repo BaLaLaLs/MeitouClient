@@ -134,16 +134,40 @@ sealed class GameOptions
     public bool NoLandlords { get; set; }
 
     /// <summary>
-    /// No Meitou limit: Meitou-grade weapons of one kind may exist more than once (<c>--no-meitou-limit</c>, with <c>--server</c>;
-    /// <see cref="Simulation.ServerScaling.NoMeitouLimit"/>).
+    /// Turn off the yellow chat name highlight for players carrying a Meitou-grade weapon (<c>--no-meitou-chat-highlight</c>, with <c>--listen</c>;
+    /// <see cref="Simulation.Replication.Hub.HubSettings.MeitouChatHighlight"/>).
     /// </summary>
-    public bool NoMeitouLimit { get; set; }
+    public bool NoMeitouChatHighlight { get; set; }
 
     /// <summary>
     /// The most houses one human faction may own or rent in one town (<c>--max-houses-per-town</c>, with <c>--server</c>;
     /// <see cref="Simulation.ServerScaling.MaxHousesPerTown"/>); 0: no cap.
     /// </summary>
     public int MaxHousesPerTown { get; set; }
+
+    /// <summary>
+    /// Characters each player in a faction adds to its character cap in Clans mode (<c>--characters-per-player</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.CharactersPerPlayer"/>); null: the default (10).
+    /// </summary>
+    public int? CharactersPerPlayer { get; set; }
+
+    /// <summary>
+    /// Total character limit of the shared faction in Co-op mode (<c>--coop-faction-size</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.CoopMaxFactionSize"/>); null: the default (30).
+    /// </summary>
+    public int? CoopFactionSize { get; set; }
+
+    /// <summary>
+    /// Maximum members in one squad in Co-op mode (<c>--coop-squad-size</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.CoopMaxSquadSize"/>); null: the default (20).
+    /// </summary>
+    public int? CoopSquadSize { get; set; }
+
+    /// <summary>
+    /// Maximum squads the shared faction may create in Co-op mode (<c>--coop-max-squads</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.CoopMaxSquads"/>); null: the default (10).
+    /// </summary>
+    public int? CoopMaxSquads { get; set; }
 
     /// <summary>
     /// How far a Local chat message carries, in world units (<c>--chat-local-radius</c>, with <c>--listen</c>;
@@ -237,9 +261,18 @@ sealed class GameOptions
     /// </summary>
     public bool? RagdollProxy;
     /// <summary>
+    /// <c>--animation-proxy</c>: with <c>--server</c>, whether the server runs the lightweight animation proxy (<see cref="Simulation.ServerScaling.AnimationProxy"/>);
+    /// null: the server settings' default.
+    /// </summary>
+    public bool? AnimationProxy;
+    /// <summary>
     /// <c>--listen</c>: with <c>--server</c>, the port the replication hub accepts clients on (docs/replication.md "Transport and fan-out"); null: none.
     /// </summary>
     public int? Listen;
+    /// <summary>
+    /// <c>--listen-bind</c>: with <c>--listen</c> over UDP or TCP, the IP address the hub's listener binds to; null: every address.
+    /// </summary>
+    public string? ListenBind;
     /// <summary>
     /// The kind of socket link a hub listens on and a client connects over (docs/launch-options.md <c>--transport</c>): TCP for <c>tcp</c>, else UDP (the
     /// default; <c>steam</c> has links of its own). A <c>--connect</c> address with a scheme names its own.
@@ -567,8 +600,12 @@ sealed class GameOptions
           --blueprint-recovery <days> with --server: a lost one-time-loot blueprint comes back once, 1-60 game days after its last copy went (default 0: never)
           --no-takeovers             with --server: no town changes to its override version, whatever the world states say (docs/simulation.md)
           --no-landlords             with --server: no selling houses of outposts on their own, no eminent domain, no renting (docs/simulation.md)
-          --no-meitou-limit          with --server: Meitou-grade weapons of one kind may exist more than once (default: a second is Edge Type 3)
+          --no-meitou-chat-highlight with --listen: do not highlight chat names of players carrying a Meitou weapon in yellow (default: on)
           --max-houses-per-town <n>  with --server: the most houses one clan may own or rent in one town, 0-1000 (default 0: no cap)
+          --characters-per-player <n> with --server: characters per player in a faction in Clans mode, 1-256 (default 10)
+          --coop-faction-size <n>    with --server: total character limit of the shared faction in Co-op mode, 1-256 (default 30)
+          --coop-squad-size <n>      with --server: maximum members in one squad in Co-op mode, 1-256 (default 20)
+          --coop-max-squads <n>      with --server: maximum squads in Co-op mode, 1-256 (default 10)
           --chat-local-radius <units> with --listen: how far Local chat carries from the speaker, 1-100000 world units (default 2250, the camera leash)
           --pvp-zone <names>         with --listen: biome groups (comma-separated names or ids) where factions fight without a war (default Bast; off: none)
           --interaction-time <x>     with --server: picking a lock and cutting one or shackles with a tool take x times as long (default 1; 0.5: half)
@@ -592,6 +629,7 @@ sealed class GameOptions
           --nav-prebake <set>        with --server: build or load the navmesh of none, towns (the towns' zones) or all zones with land at boot (default towns)
           --nav-prebake-radius <n>   with --nav-prebake towns: also the land zones within n zones of a town's (default 0)
           --ragdoll-proxy <on|off>   with --server: a whole-body ragdoll is one root body on the server, limbs and carried bodies are the replicas' own (default on)
+          --animation-proxy <on|off> with --server: lightweight animation proxy on the server, multi-layer blending on replicas (default on)
           --ui <faithful|meitou>      UI mode, independent of graphics; also available in the settings (default meitou; --low-end: faithful)
           --ui-showcase              with --screenshot: capture HUD, inventory, stats, map, menus, a trade with the nearest trader and a conversation in either UI mode
           --ui-panel <name>          with --screenshot: open one HUD/panel for the picture (hud, hud-expanded, inventory, stats, overview, menu, title, ...)
@@ -762,10 +800,39 @@ sealed class GameOptions
     /// </summary>
     static void CheckListeners(GameOptions g)
     {
+        CheckListenBind(g);
         CheckListener(g, "rcon", g.RconPort, g.RconBind);
         CheckListener(g, "admin", g.AdminPort, g.AdminBind);
 
         if (g.AdminPort is not null && g.StopWithHost) throw new ArgumentException("--admin-port requires a dedicated server");
+    }
+
+    /// <summary>
+    /// <c>--listen-bind</c> needs <c>--listen</c> over a socket (Steam's links have no address) and an IP address; over UDP an IPv4 one, or
+    /// <c>::</c> for every address (the UDP library binds IPv4 only when bound).
+    /// </summary>
+    static void CheckListenBind(GameOptions g)
+    {
+        if (g.ListenBind is not { } text) return;
+
+        if (g.Listen is null) throw new ArgumentException("--listen-bind needs --listen <port>");
+        if (Steamworks.SteamTransports.Wanted(g)) throw new ArgumentException("--listen-bind binds a udp or tcp listener: drop --transport steam");
+
+        var bind = Transports.SpecificBind(BindAddress("--listen-bind", text));
+        if (bind is { AddressFamily: System.Net.Sockets.AddressFamily.InterNetworkV6 } && g.EffectiveTransport == TransportKind.Udp)
+            throw new ArgumentException($"--listen-bind over udp takes an IPv4 address: {text}");
+    }
+
+    /// <summary>
+    /// The address a <paramref name="option"/> bind value names; an <see cref="ArgumentException"/> unless it is a full IPv4 address (four numbers)
+    /// or an IPv6 one, so a port typed in its place ("27015", which IPAddress would read as 0.0.105.143) is refused.
+    /// </summary>
+    static System.Net.IPAddress BindAddress(string option, string text)
+    {
+        bool full = text.Contains(':') || text.Count(c => c == '.') == 3;
+        if (full && System.Net.IPAddress.TryParse(text, out var address)) return address;
+
+        throw new ArgumentException($"{option} must be an IP address: {text}");
     }
 
     /// <summary>
@@ -777,8 +844,7 @@ sealed class GameOptions
         if (port is null) throw new ArgumentException($"--{name}-bind needs --{name}-port <port>");
         if (g.Listen is null) throw new ArgumentException($"--{name}-port needs --listen <port>");
         if (port is < 1 or > 65535) throw new ArgumentException($"--{name}-port must be 1 to 65535");
-        if (bind is not null && !System.Net.IPAddress.TryParse(bind, out _))
-            throw new ArgumentException($"--{name}-bind must be an IP address: {bind}");
+        if (bind is not null) BindAddress($"--{name}-bind", bind);
     }
 
     /// <summary>
@@ -891,11 +957,23 @@ sealed class GameOptions
             case "--no-landlords":
                 g.NoLandlords = true;
                 break;
-            case "--no-meitou-limit":
-                g.NoMeitouLimit = true;
+            case "--no-meitou-chat-highlight":
+                g.NoMeitouChatHighlight = true;
                 break;
             case "--max-houses-per-town":
                 g.MaxHousesPerTown = ParseHouseCap(Next());
+                break;
+            case "--characters-per-player":
+                g.CharactersPerPlayer = ParseCharacterCap("--characters-per-player", Next());
+                break;
+            case "--coop-faction-size":
+                g.CoopFactionSize = ParseCharacterCap("--coop-faction-size", Next());
+                break;
+            case "--coop-squad-size":
+                g.CoopSquadSize = ParseCharacterCap("--coop-squad-size", Next());
+                break;
+            case "--coop-max-squads":
+                g.CoopMaxSquads = ParseCharacterCap("--coop-max-squads", Next());
                 break;
             case "--chat-local-radius":
                 g.ChatLocalRadius = ParseChatLocalRadius(Next());
@@ -914,6 +992,9 @@ sealed class GameOptions
                 break;
             case "--listen":
                 g.Listen = int.Parse(Next(), CultureInfo.InvariantCulture);
+                break;
+            case "--listen-bind":
+                g.ListenBind = Next();
                 break;
             case "--send-rate":
                 g.SendRate = Math.Max(1, int.Parse(Next(), CultureInfo.InvariantCulture));
@@ -1040,6 +1121,18 @@ sealed class GameOptions
     }
 
     /// <summary>
+    /// A server character or squad cap (<paramref name="option"/>): from <see cref="Simulation.ServerScaling.MinCharacterCap"/> to
+    /// <see cref="Simulation.ServerScaling.MaxCharacterCap"/>.
+    /// </summary>
+    static int ParseCharacterCap(string option, string value)
+    {
+        int cap = int.Parse(value, CultureInfo.InvariantCulture);
+        if (cap is >= Simulation.ServerScaling.MinCharacterCap and <= Simulation.ServerScaling.MaxCharacterCap) return cap;
+
+        throw new ArgumentException($"{option} must be from {Simulation.ServerScaling.MinCharacterCap} to {Simulation.ServerScaling.MaxCharacterCap}");
+    }
+
+    /// <summary>
     /// The radius of <c>--chat-local-radius</c> <paramref name="value"/>: from 1 to <see cref="Simulation.Replication.Hub.HubSettings.MostChatLocalRadius"/>.
     /// </summary>
     static float ParseChatLocalRadius(string value)
@@ -1100,8 +1193,11 @@ sealed class GameOptions
             NoTakeovers = NoTakeovers,
             NoFeedbackSaves = NoFeedbackSaves,
             NoLandlords = NoLandlords,
-            NoMeitouLimit = NoMeitouLimit,
             MaxHousesPerTown = MaxHousesPerTown,
+            CharactersPerPlayer = CharactersPerPlayer ?? defaults.CharactersPerPlayer,
+            CoopMaxFactionSize = CoopFactionSize ?? defaults.CoopMaxFactionSize,
+            CoopMaxSquadSize = CoopSquadSize ?? defaults.CoopMaxSquadSize,
+            CoopMaxSquads = CoopMaxSquads ?? defaults.CoopMaxSquads,
             PvpZone = PvpZone,
             InteractionTime = InteractionTime,
             NavPrebake = NavPrebake ?? defaults.NavPrebake,
@@ -1109,6 +1205,7 @@ sealed class GameOptions
             NavZoneBudget = StopWithHost ? Simulation.ServerScaling.NoNavZoneBudget : defaults.NavZoneBudget,
             SendRate = SendRate ?? defaults.SendRate,
             RootProxy = RagdollProxy ?? defaults.RootProxy,
+            AnimationProxy = AnimationProxy ?? defaults.AnimationProxy,
         };
     }
 
@@ -1232,6 +1329,9 @@ sealed class GameOptions
                 break;
             case "--ragdoll-proxy":
                 g.RagdollProxy = ParseOnOff(Next(), "--ragdoll-proxy");
+                break;
+            case "--animation-proxy":
+                g.AnimationProxy = ParseOnOff(Next(), "--animation-proxy");
                 break;
             default:
                 return false;

@@ -212,7 +212,7 @@ public sealed partial class World
     static bool IsInterfaceCommand(SimCommand c) =>
         c is OrderCommand or StopCommand or UnstuckCommand or SelectCommand or SetTimeScale or OrdersCommand or RunSpeedCommand
             or StandUpCommand or ManoeuvreCommand or SquadCommand or SquadAiCommand
-            or SquadFormationCommand or RenameFactionCommand or SeenDiscoveriesCommand
+            or SquadFormationCommand or HaulReachCommand or RenameFactionCommand or SetFactionColourCommand or SeenDiscoveriesCommand
             or Production.AddJob or Production.AddOrderJob or Production.RemoveJob or Production.MoveJob
             or Production.QueueCraft or Production.CancelCraft or Production.MoveCraft or Production.RepeatCrafts or Production.QueueResearch or Production.CancelResearch
             or Production.MoveResearch
@@ -300,12 +300,14 @@ public sealed partial class World
         var holders = _storageHolders ??= new(this);
         Production.MachineSnapshot[]? views = null;
 
-        for (int i = 0; i < all.Count && i < neutral.Count; i++)
+        for (int s = 0; s < shown.Count; s++)
         {
-            if (!shown.Contains(all[i].Site)) continue;
+            if (Machines.Find(shown[s]) is not { } m) continue;
+            int i = m.ListIndex;
+            if ((uint)i >= (uint)all.Count || (uint)i >= (uint)neutral.Count) continue;
 
             views ??= [.. neutral];
-            views[i] = all[i].ShownView.ViewOf(all[i], _production.Items, true, holders);
+            views[i] = m.ShownView.ViewOf(m, _production.Items, true, holders);
         }
 
         return views ?? neutral;

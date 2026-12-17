@@ -130,6 +130,12 @@ internal sealed class OverviewTechTreeTab
     Vector2? _panLast;
 
     /// <summary>
+    /// Where the left button went down on the canvas away from every node, while it has not moved past the drag threshold (null otherwise): a
+    /// release there clears the selection (<see cref="DeselectOnEmptyClick"/>).
+    /// </summary>
+    Vector2? _emptyPressAt;
+
+    /// <summary>
     /// Active queue reorder drag index (-1 when not dragging).
     /// </summary>
     int _dragQueueIndex = -1;
@@ -465,7 +471,7 @@ internal sealed class OverviewTechTreeTab
 
         float effScale = _zoom * s;
         var ptr = canvas.Input.Pointer;
-        bool ptrInView = !canvas.Input.BlockedByWindow && viewR.Contains(ptr.X, ptr.Y);
+        bool ptrInView = canvas.Input.Hovers(viewR);
 
         // Pre-pass: detect hovered node before drawing edges so edges highlight the hovered node's full lineage on the same frame!
         int hoveredLayoutIdx = -1;
@@ -482,6 +488,8 @@ internal sealed class OverviewTechTreeTab
                 }
             }
         }
+
+        DeselectOnEmptyClick(canvas.Input, ptr, ptrInView && hoveredLayoutIdx < 0);
 
         int highlightIdx = hoveredLayoutIdx >= 0
             ? hoveredLayoutIdx
@@ -514,6 +522,28 @@ internal sealed class OverviewTechTreeTab
 
         DrawCanvasLegendOverlay(canvas, viewR, s);
         canvas.Renderer.PopClip();
+    }
+
+    /// <summary>
+    /// A click on the canvas away from every node (pressed and released there, never moving <see cref="PlayerInterface.DragThreshold"/> from the
+    /// press, so not a pan, and with no widget holding the press) clears the selection, and the tree goes back to its idle look with no lineage
+    /// highlighted (#2818). The dossier keeps showing the research focus. A press whose release the canvas did not see is dropped.
+    /// </summary>
+    void DeselectOnEmptyClick(KitInput input, Vector2 ptr, bool onEmpty)
+    {
+        if (input.LeftJustPressed) _emptyPressAt = onEmpty ? ptr : null;
+        if (_emptyPressAt is not { } at) return;
+
+        if ((!input.LeftDown && !input.LeftJustReleased) || Vector2.Distance(at, ptr) >= PlayerInterface.DragThreshold)
+        {
+            _emptyPressAt = null;
+            return;
+        }
+
+        if (!input.LeftJustReleased) return;
+
+        _emptyPressAt = null;
+        if (onEmpty && input.ActiveId == 0) _selectedId = null;
     }
 
     /// <summary>
@@ -1028,13 +1058,11 @@ internal sealed class OverviewTechTreeTab
                     canvas.Renderer.Rect(barR, canvas.Tokens.Good, 1f * s);
                 }
 
-                var hitR = new UiRect(rowR.X, rowR.Y, rowR.Width - 42f * s, rowR.Height).Intersect(innerR);
-                var (_, pressed, clicked, _, _) = hitR.Width > 0f && hitR.Height > 0f
-                    ? canvas.Input.Interact(KitMotion.Id(0x78D0u, i), hitR, silent: true)
-                    : (false, false, false, false, false);
+                var hitR = new UiRect(rowR.X, rowR.Y, rowR.Width - 42f * s, rowR.Height);
+                var (_, pressed, clicked, _, _) = canvas.Input.Interact(KitMotion.Id(0x78D0u, i), hitR, silent: true);
                 if (pressed && _dragQueueIndex < 0) _dragQueueIndex = i;
                 if (clicked) JumpToNode(research.Tree, qid);
-                if (_dragQueueIndex >= 0 && rowR.Contains(canvas.Input.Pointer.X, canvas.Input.Pointer.Y)) dropTarget = i;
+                if (_dragQueueIndex >= 0 && canvas.Input.PointerIn(rowR)) dropTarget = i;
 
                 float px = 11.5f * s;
                 float ty = rowR.Y + (rowR.Height - canvas.Renderer.LineHeight(px)) * 0.5f;
@@ -1821,7 +1849,7 @@ internal sealed class OverviewTechTreeTab
     {
         var input = canvas.Input;
         var ptr = input.Pointer;
-        bool inside = !input.BlockedByWindow && viewR.Contains(ptr.X, ptr.Y);
+        bool inside = input.Hovers(viewR);
 
         float wheel = input.ConsumeWheel(viewR);
         if (MathF.Abs(wheel) > 0.001f)

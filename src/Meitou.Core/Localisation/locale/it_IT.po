@@ -575,6 +575,9 @@ msgstr "Edifici, rocce e personaggi bloccano la luce delle lampade. Richiede il 
 msgid "Built for Meitou {1} (checked when the game starts)"
 msgstr "Creata per Meitou {1} (verificato all'avvio del gioco)"
 
+msgid "Built for Meitou {1}"
+msgstr "Creata per Meitou {1}"
+
 msgid "Built in"
 msgstr "Integrato"
 
@@ -664,6 +667,9 @@ msgstr "Il personaggio {1} di {2} ha tentato di comparire dentro i muri!"
 
 msgid "Characters with the medic job will also heal downed characters of factions that are not hostile"
 msgstr "I personaggi con il lavoro di medico curano anche i personaggi a terra di fazioni non ostili"
+
+msgid "Characters with the medic job will also heal downed characters of other players' factions that are not hostile"
+msgstr "I personaggi con il lavoro di medico curano anche i personaggi a terra delle fazioni non ostili di altri giocatori"
 
 msgid "Characters with the medic job will also heal non-allied characters that your characters are carrying"
 msgstr "I personaggi con il lavoro di medico cureranno anche i personaggi non alleati che i tuoi personaggi stanno trasportando"
@@ -1502,6 +1508,9 @@ msgstr "Cura i trasportati"
 
 msgid "Heal Neutrals"
 msgstr "Cura i neutrali"
+
+msgid "Heal Players"
+msgstr "Cura i giocatori"
 
 msgid "Healing far away"
 msgstr "Guarigione a distanza"
@@ -8884,12 +8893,6 @@ msgstr "Trascina per regolare la tonalità"
 msgid "Server"
 msgstr "Server"
 
-msgid "Workers carry what no storage takes"
-msgstr "I lavoratori portano ciò che nessun magazzino accetta"
-
-msgid "Faithful, as in the game: a worker stops at a full farm, mine or machine when no storage takes its output. Meitou: it carries the output and keeps working until its inventory is full."
-msgstr "Faithful, come nel gioco: un lavoratore si ferma davanti a una fattoria, miniera o macchina piena quando nessun magazzino ne accetta la produzione. Meitou: porta con sé la produzione e continua a lavorare finché il suo inventario non è pieno."
-
 msgid "Race"
 msgstr "Razza"
 
@@ -10003,6 +10006,15 @@ msgstr "Senza un nome Discord o un account GitHub non possiamo farti domande su 
 msgid "You have {1} mods: please check that none of them causes this before sending."
 msgstr "Hai {1} mod: prima di inviare, controlla che nessuna di esse ne sia la causa."
 
+msgid "Mods active"
+msgstr "Mod attive"
+
+msgid "You have mods active, and a mod may cause this bug. It helps to check whether it also happens without mods before sending."
+msgstr "Hai delle mod attive e una mod potrebbe causare questo bug. È utile controllare, prima di inviare, se succede anche senza mod."
+
+msgid "Go back"
+msgstr "Indietro"
+
 msgid "Attach a save ({1})"
 msgstr "Allega un salvataggio ({1})"
 
@@ -10045,14 +10057,59 @@ msgstr "La guerra inizia quando la dichiari anche tu."
 msgid "Age"
 msgstr "Età"
 
-msgid "A server admin returned your Meitou {1} to the pool: it is now {2}."
-msgstr "Un amministratore del server ha restituito il tuo Meitou {1} alla riserva comune: ora è {2}."
-
-msgid "While you were offline, a server admin returned your Meitou {1} to the pool: it is now {2}."
-msgstr "Mentre eri offline, un amministratore del server ha restituito il tuo Meitou {1} alla riserva comune: ora è {2}."
+msgid "This player is carrying a Meitou weapon"
+msgstr "Questo giocatore trasporta un'arma Meitou"
 
 msgid "Machine volume"
 msgstr "Volume dei macchinari"
 
 msgid "Volume of the working machines' hum and grinding: drills, wells, generators, wind generators, batteries, processors, stills, looms, benches and lamps (the game: 100%)."
 msgstr "Volume del ronzio e della macinatura dei macchinari in funzione: trivelle, pozzi, generatori, generatori eolici, batterie, lavoratrici, distillatori, telai, banchi da lavoro e lampade (il gioco: 100%)."
+
+msgid "Meitou needs a graphics card with Vulkan 1.3 and found none it can use. Update your graphics card's driver; some older cards cannot run Meitou. log.txt lists each graphics device and why it was skipped."
+msgstr "Meitou ha bisogno di una scheda grafica con Vulkan 1.3 e non ne ha trovata nessuna utilizzabile. Aggiorna il driver della scheda grafica; alcune schede più vecchie non possono eseguire Meitou. log.txt elenca ogni dispositivo grafico e il motivo per cui è stato scartato."
+
+msgid "Research town buildings"
+msgstr "Edifici di città ricercabili"
+
+msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, old storage and shop counters, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
+msgstr "Gli edifici e i mobili del gioco stesso che nessuna ricerca sblocca, come le case della palude e della laguna, la capanna comune dell'alveare, i vecchi depositi e banconi, le gabbie, le torce e le mura di livello V, si sbloccano con la ricerca per gli edifici del giocatore della loro dimensione o funzione, a prezzi in linea con quelli del gioco. Uno che una mod sblocca già resta a quella mod. Disattivato, non vengono offerti, come nel gioco; quelli già costruiti restano."
+
+msgid "Swamp High Walkway Long"
+msgstr "Passerella alta lunga della palude"
+
+msgid "Swamp High Walkway Support"
+msgstr "Sostegno della passerella alta della palude"
+
+msgid "Swamp Water Tank"
+msgstr "Serbatoio d'acqua della palude"
+
+msgid "Hive Doorway Plug {1}"
+msgstr "Tappo di porta dell'alveare {1}"
+
+msgid "Barrel Table {1}"
+msgstr "Tavolo a botte {1}"
+
+msgid "Haul to storage"
+msgstr "Deposita in"
+
+msgid "Which storage your characters pick on their own to put away or fetch items. Private: only your faction's. Ally: also storage allied factions marked public. Public: any storage marked public. Orders and jobs are not limited."
+msgstr "Quale magazzino scelgono da soli i tuoi personaggi per riporre o prendere oggetti. Privato: solo quelli della tua fazione. Alleato: anche i magazzini che le fazioni alleate hanno reso pubblici. Pubblico: qualsiasi magazzino pubblico. Ordini e lavori non sono limitati."
+
+msgid "Failed stealth KO provokes retaliation"
+msgstr "Un KO furtivo fallito provoca reazione"
+
+msgid "An awake, non-friendly NPC you fail to knock out with assassination treats you as a threat and fights back or flees. In the game, neutral NPCs that do not report crimes ignore missed attempts until their speech triggers hostility."
+msgstr "Un PNG sveglio e non alleato che non riesci a stordire con l'assassinio ti considera una minaccia e reagisce o fugge. Nel gioco, i PNG neutrali che non segnalano crimini ignorano i tentativi falliti finché il loro dialogo non scatena l'ostilità."
+
+msgid "{1}% (max {2}%)"
+msgstr "{1}% (max {2}%)"
+
+msgid "{1} (max {2})"
+msgstr "{1} (max {2})"
+
+msgid "Characters per player"
+msgstr "Personaggi per giocatore"
+
+msgid "Character and squad limits must be numbers from {1} to {2}."
+msgstr "I limiti di personaggi e squadre devono essere numeri da {1} a {2}."

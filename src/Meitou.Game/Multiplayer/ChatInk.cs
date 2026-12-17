@@ -32,10 +32,21 @@ static class ChatInk
     public const string AdminTag = "0.38 0.62 1";
 
     /// <summary>
-    /// The colour of the name of <paramref name="entry"/>'s sender: yellow (a join's) for the server, <see cref="AdminTag"/> for an admin, else
-    /// <see cref="Name"/>.
+    /// The server's own name on announcements (orange).
     /// </summary>
-    public static string NameOf(ChatEntry entry) => entry.IsServer ? Presence
+    public const string ServerName = "0.96 0.55 0.22";
+
+    /// <summary>
+    /// The name of a player carrying a Meitou-grade weapon (yellow).
+    /// </summary>
+    public const string MeitouHolder = "0.95 0.82 0.3";
+
+    /// <summary>
+    /// The colour of the name of <paramref name="entry"/>'s sender: orange for the server (<see cref="ServerName"/>), yellow for a player carrying a
+    /// Meitou-grade weapon (<see cref="MeitouHolder"/>), <see cref="AdminTag"/> for an admin, else <see cref="Name"/>.
+    /// </summary>
+    public static string NameOf(ChatEntry entry) => entry.IsServer ? ServerName
+        : entry.HasMeitou ? MeitouHolder
         : entry.IsAdmin ? AdminTag
         : Name;
 
@@ -85,12 +96,12 @@ static class ChatInk
     const string FactionTag = "0.776 0.675 0.416";
 
     /// <summary>
-    /// A player joining or leaving (yellow).
+    /// A player joining or leaving (orange, matching <see cref="ServerName"/>).
     /// </summary>
-    const string Presence = "0.95 0.82 0.3";
+    const string Presence = ServerName;
 
     /// <summary>
-    /// The colour of a notice: yellow for a player joining or leaving, the names' for the guide, else the palette's BadBright (<see cref="Tag"/>).
+    /// The colour of a notice: orange for a player joining or leaving, the names' for the guide, else the palette's BadBright (<see cref="Tag"/>).
     /// </summary>
     public static string Notice(ChatEntry entry) => entry.IsPresence ? Presence
         : entry.IsGuide ? Name

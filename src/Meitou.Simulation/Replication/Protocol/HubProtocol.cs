@@ -14,7 +14,7 @@ public enum ClientMessage : byte
     Hello = 1,
 
     /// <summary>
-    /// A command: <see cref="CommandWire"/>'s bytes, then optional <see cref="MoveRoutes"/> for a move.
+    /// A command: <see cref="CommandWire"/>'s bytes, then optional <see cref="MoveRoutes"/> for an order.
     /// </summary>
     Command = 2,
 
@@ -443,6 +443,12 @@ public sealed record ChatLine(ChatChannel Channel, string Sender, string SenderT
     /// Whether the sender's connection is an admin's (the host's is) when the hub delivered the line; the chat shows the name in blue.
     /// </summary>
     public bool IsAdmin { get; init; }
+
+    /// <summary>
+    /// Whether the sender had a Meitou-grade weapon in any of their characters' inventories when the hub delivered the line (when the server's
+    /// Meitou chat highlight is on); the chat shows the name in yellow with a tooltip explaining why.
+    /// </summary>
+    public bool HasMeitou { get; init; }
 }
 
 /// <summary>
@@ -516,8 +522,20 @@ public static class HubProtocol
     /// Version 48: a mod bolt's own tracer length (<see cref="ProjectileSnapshot.TracerLength"/>).
     /// Version 49: the debug "1s build", "1s craft" and "Discover all towns" (<see cref="DebugFastBuild"/>, <see cref="DebugFastCraft"/>,
     /// <see cref="DebugDiscoverTowns"/>, <see cref="Player.SeatView.FastBuild"/>, <see cref="Player.SeatView.FastCraft"/>).
+    /// Version 50: the maps a faction has read under Learn in place (<see cref="Player.SeatView.MapsRead"/>).
+    /// Version 51: a trade row's and term's item (<see cref="Trading.ExchangeRow.Item"/>, <see cref="Trading.ExchangeTerm.Item"/>).
+    /// Version 52: optional <see cref="MoveRoutes"/> trailers on any <see cref="Player.OrderCommand"/>.
+    /// Version 53: the world rules without the switch "Workers carry what no storage takes" (#2764).
+    /// Version 53: <see cref="CharacterSnapshot.FightsPlayer"/> is a faction member (the faction overlay's flags), true only for the faction whose
+    /// character the NPC fights.
+    /// Version 53: a faction's Haul to storage (<see cref="WorldSnapshot.HaulReach"/>, <see cref="Player.HaulReachCommand"/>).
+    /// Version 54: whether a chat line's sender carries a Meitou-grade weapon (<see cref="ChatLine.HasMeitou"/>, bit 1 of the chat flags byte).
+    /// Version 55: server character and squad limits in the world rules (<see cref="Meitou.Simulation.Session.WorldRules.CharactersPerPlayer"/>,
+    /// <see cref="Meitou.Simulation.Session.WorldRules.CoopMaxFactionSize"/>, <see cref="Meitou.Simulation.Session.WorldRules.CoopMaxSquadSize"/>,
+    /// <see cref="Meitou.Simulation.Session.WorldRules.CoopMaxSquads"/>).
+    /// Version 56: an animation clip's record id (<see cref="AnimationLayer.RecordId"/>), so a replica picks the same record's clip and masks.
     /// </summary>
-    public const int Version = 49;
+    public const int Version = 56;
 
     /// <summary>
     /// The longest round trip a ping reports (a minute), in milliseconds.
@@ -657,7 +675,7 @@ public static class HubProtocol
         writer.WriteByte((byte)ClientMessage.Command);
         wire.Encode(writer, command);
 
-        if (command is MoveOrder { Routes: { Count: > 0 } routes }) MoveRoutes.Write(writer, routes);
+        if (command is Player.OrderCommand { Routes: { Count: > 0 } routes }) MoveRoutes.Write(writer, routes);
     }
 
     /// <summary>
@@ -786,7 +804,7 @@ public static class HubProtocol
         writer.WriteString(line.Sender);
         writer.WriteString(line.SenderTag);
         writer.WriteString(line.Text);
-        writer.WriteByte(line.IsAdmin ? (byte)1 : (byte)0);
+        writer.WriteByte((byte)((line.IsAdmin ? 1 : 0) | (line.HasMeitou ? 2 : 0)));
         writer.WriteCharacterId(line.Speaker);
     }
 
@@ -797,7 +815,8 @@ public static class HubProtocol
     {
         var channel = (ChatChannel)reader.ReadByte();
         var line = new ChatLine(channel, reader.ReadString() ?? "", reader.ReadString() ?? "", reader.ReadString() ?? "");
-        line = line with { IsAdmin = reader.ReadByte() != 0 };
+        byte flags = reader.ReadByte();
+        line = line with { IsAdmin = (flags & 1) != 0, HasMeitou = (flags & 2) != 0 };
 
         return line with { Speaker = reader.ReadCharacterId() };
     }

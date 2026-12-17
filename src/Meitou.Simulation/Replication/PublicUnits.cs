@@ -143,7 +143,6 @@ internal static class PublicUnits
         new("Threatened", static c => c.Threatened, static (c, v) => c.Threatened = v),
         new("Attacking", static c => c.Attacking, static (c, v) => c.Attacking = v),
         new("CombatMode", static c => c.CombatMode, static (c, v) => c.CombatMode = v),
-        new("FightsPlayer", static c => c.FightsPlayer, static (c, v) => c.FightsPlayer = v),
         new("NoLootGuilt", static c => c.NoLootGuilt, static (c, v) => c.NoLootGuilt = v),
         new("Shackled", static c => c.Shackled, static (c, v) => c.Shackled = v),
         new("Asleep", static c => c.Asleep, static (c, v) => c.Asleep = v),
@@ -257,6 +256,7 @@ internal static class PublicUnits
         CharacterUnit.Value("Watchers", static c => c.Watchers, static (c, v) => c.Watchers = v),
         CharacterUnit.Reference("Ragdoll", static c => c.Ragdoll, static (c, v) => c.Ragdoll = v),
         CharacterUnit.Reference("RagdollInfo", static c => c.RagdollInfo, static (c, v) => c.RagdollInfo = v),
+        CharacterUnit.Reference("AnimationIntent", static c => c.AnimationIntent, static (c, v) => c.AnimationIntent = v),
         CharacterUnit.Value("Activity", static c => c.IsPlayer ? c.Activity : null, static (c, v) => c.Activity = v),
     ];
 

@@ -133,13 +133,6 @@ public sealed record ServerScaling
     public bool NoLandlords { get; init; }
 
     /// <summary>
-    /// No Meitou limit (<c>--no-meitou-limit</c>; docs/simulation.md "Meitou limit"): Meitou-grade weapons of one kind may exist more than once, as in
-    /// the game. Off by default: a Meitou-grade weapon the world makes while another of its kind exists is made an Edge Type 3
-    /// (<see cref="Trading.MeitouLimit"/>).
-    /// </summary>
-    public bool NoMeitouLimit { get; init; }
-
-    /// <summary>
     /// The most houses one human faction may own or rent in one town (<c>--max-houses-per-town</c>; docs/simulation.md "House cap"); 0, the
     /// default: no cap. From 0 to <see cref="MaxHouseCap"/>.
     /// </summary>
@@ -332,6 +325,17 @@ public sealed record ServerScaling
 
     #endregion
 
+    #region Animation
+
+    /// <summary>
+    /// The server runs a lightweight animation proxy (facing, strafing, stumbles, get-up, posture timers, root motion and compact
+    /// <see cref="Movement.AnimationIntent"/>), leaving multi-layer blending to replicas (<see cref="Replication.ReplicaAnimations"/>). Off: the server
+    /// runs the full animation system as a single player's game does.
+    /// </summary>
+    public bool AnimationProxy { get; init; } = true;
+
+    #endregion
+
     #region Replication
 
     /// <summary>
@@ -357,13 +361,59 @@ public sealed record ServerScaling
     public float CameraLeash { get; init; } = 2250;
 
     /// <summary>
-    /// The most characters a human faction played by one seat (or by none) holds; recruiting, hiring and joining past it are refused. It replaces the
-    /// game's <c>max faction size</c> on a server.
+    /// The lowest and highest value a server's character or squad limit may hold (1 to 256, matching the game's Advanced sliders).
+    /// </summary>
+    public const int MinCharacterCap = 1, MaxCharacterCap = 256;
+
+    /// <summary>
+    /// Default characters per player in a faction in Clans mode (<see cref="CharactersPerPlayer"/>).
+    /// </summary>
+    public const int DefaultCharactersPerPlayer = 10;
+
+    /// <summary>
+    /// Default total faction character limit in Co-op mode (<see cref="CoopMaxFactionSize"/>), matching Kenshi's base <c>max faction size</c>.
+    /// </summary>
+    public const int DefaultCoopMaxFactionSize = 30;
+
+    /// <summary>
+    /// Default squad member limit in Co-op mode (<see cref="CoopMaxSquadSize"/>), matching Kenshi's base <c>max squad size</c>.
+    /// </summary>
+    public const int DefaultCoopMaxSquadSize = 20;
+
+    /// <summary>
+    /// Default squad count limit in Co-op mode (<see cref="CoopMaxSquads"/>), matching Kenshi's base <c>max squads</c>.
+    /// </summary>
+    public const int DefaultCoopMaxSquads = 10;
+
+    /// <summary>
+    /// Characters each player in a faction adds to that faction's character cap in Clans mode (<c>--characters-per-player</c>; default 10).
+    /// </summary>
+    public int CharactersPerPlayer { get; init; } = DefaultCharactersPerPlayer;
+
+    /// <summary>
+    /// Total character limit of the shared faction in Co-op mode (<c>--coop-faction-size</c>; default 30).
+    /// </summary>
+    public int CoopMaxFactionSize { get; init; } = DefaultCoopMaxFactionSize;
+
+    /// <summary>
+    /// Maximum members in one squad in Co-op mode (<c>--coop-squad-size</c>; default 20).
+    /// </summary>
+    public int CoopMaxSquadSize { get; init; } = DefaultCoopMaxSquadSize;
+
+    /// <summary>
+    /// Maximum squads the shared faction may create in Co-op mode (<c>--coop-max-squads</c>; default 10).
+    /// </summary>
+    public int CoopMaxSquads { get; init; } = DefaultCoopMaxSquads;
+
+    /// <summary>
+    /// Legacy solo character cap kept for binary compatibility; Clans mode uses <see cref="CharactersPerPlayer"/> and Co-op uses
+    /// <see cref="CoopMaxFactionSize"/>.
     /// </summary>
     public int SoloCharacterCap { get; init; } = 12;
 
     /// <summary>
-    /// The most characters a human faction played by several seats (a clan) holds, as <see cref="SoloCharacterCap"/>.
+    /// Legacy clan character cap kept for binary compatibility; Clans mode uses <see cref="CharactersPerPlayer"/> and Co-op uses
+    /// <see cref="CoopMaxFactionSize"/>.
     /// </summary>
     public int ClanCharacterCap { get; init; } = 40;
 
@@ -380,9 +430,17 @@ public sealed record ServerScaling
     public float LogoutSeconds { get; init; } = 60;
 
     /// <summary>
-    /// The character cap of a human faction played by <paramref name="seats"/> seats: the clan's with more than one, else the solo cap.
+    /// The character cap of a human faction played by <paramref name="seats"/> human seats in Clans mode (<see cref="CharactersPerPlayer"/> each,
+    /// at least one seat).
     /// </summary>
-    public int CharacterCap(int seats) => seats > 1 ? ClanCharacterCap : SoloCharacterCap;
+    public int CharacterCap(int seats) => Math.Max(1, seats) * CharactersPerPlayer;
+
+    /// <summary>
+    /// The character cap of a human faction under <paramref name="mode"/> with <paramref name="humanSeats"/> human players:
+    /// <see cref="CoopMaxFactionSize"/> in Co-op, or <paramref name="humanSeats"/> (at least 1) times <see cref="CharactersPerPlayer"/> in Clans.
+    /// </summary>
+    public int CharacterCap(Player.PlayerMode mode, int humanSeats) =>
+        mode == Player.PlayerMode.SharedCoop ? CoopMaxFactionSize : Math.Max(1, humanSeats) * CharactersPerPlayer;
 
     #endregion
 }

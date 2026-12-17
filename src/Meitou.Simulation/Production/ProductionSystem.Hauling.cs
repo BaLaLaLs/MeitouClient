@@ -70,18 +70,15 @@ public sealed partial class ProductionSystem
 
     /// <summary>
     /// An operator's take of its machine's output (row 92): a full one (with <paramref name="autoHaul"/> any) only when some storage or machine
-    /// takes it, and only as much as that target wants (<see cref="TakeCount"/>); without one the machine stays full, unless the operator carries
-    /// it (<see cref="CarriesUnstored"/>: all of it that fits, and it works on). True when any moved.
+    /// takes it, and only as much as that target wants (<see cref="TakeCount"/>); without one the machine stays full. True when any moved.
     /// </summary>
     bool TakeFullOutput(World world, CharacterCold cold, Inventory inv, Vector3 at, BuildSite site, Machine m, bool autoHaul)
     {
         if (m.Output is not { Count: > 0 } output || !(output.Full || autoHaul)) return false;
-        if (_items.Create(output.Recipe.Item, 1) is not { } unit) return false;
+        if (_items.Create(output.Recipe.Item, 1) is not { } unit || StorageFor(world, site, unit, cold, at) is not { } target) return false;
 
         int before = output.Count;
-        var target = StorageFor(world, site, unit, cold, at);
-        if (target is not null) TakeOutput(m, unit.Record, TakeCount(world, cold, at, m, unit, target, before), inv);
-        else if (!autoHaul && CarriesUnstored(world, cold, unit)) TakeOutput(m, unit.Record, before, inv);
+        TakeOutput(m, unit.Record, TakeCount(world, cold, at, m, unit, target, before), inv);
 
         return output.Count != before;
     }
@@ -594,16 +591,19 @@ public sealed partial class ProductionSystem
     /// The finder measures from the character, who stands at the machine when it fetches (#963: a well 3000 or more away was missed). A producer
     /// counts with any of the item in its output, the one the fetcher operates too (the finder has no operator test: a miner with a processor job
     /// above the mine's takes its first stone over, #1652). A storage is taken only when the storage filters let <paramref name="fetcher"/> take the item from it (<see cref="IStorageFilter"/>); of those, the one
-    /// of the highest take priority (<see cref="IStoragePriority"/>, engine API), the nearest among equals.
+    /// of the highest take priority (<see cref="IStoragePriority"/>, engine API), the nearest among equals. Another faction's public storage or
+    /// producer only as the fetcher's faction's Haul to storage takes it (<see cref="Player.PlayerRoster.StoreReachOf"/>).
     /// </summary>
     string? NearestSource(World world, BuildSite from, string record, CharacterCold fetcher)
     {
         string? own = world.Machines.Find(from.Id)?.Data.Id;
+        var reach = world.Players.StoreReachOf(world, fetcher);
         bool Fetchable(BuildSite s, Machine m) => s.Id != from.Id && m.Data.Id != own && InSourceRange(s.Position, from.Position);
         StoragePriority Stored(BuildSite s, Machine m) => m.Data.IsStorageBuilding && Fetchable(s, m) && m.Storage is { } st && StorageHolds(st, record)
             ? world.StorageRank(fetcher, s.Id, StorageUse.Take, record)
             : StoragePriority.Forbidden;
-        bool Made(BuildSite s, Machine m) => !m.Data.IsStorage && Fetchable(s, m) && (OutputHolds(m, record) || BenchOffers(m, record));
+        bool Made(BuildSite s, Machine m) =>
+            !m.Data.IsStorage && Fetchable(s, m) && (OutputHolds(m, record) || BenchOffers(m, record)) && world.Players.MayPick(fetcher, s, reach);
 
         return BestStore(world, fetcher, from.Position, IsStore, Stored) ?? NearestSite(world, fetcher, from.Position, float.MaxValue, IsMaker, Made);
     }
@@ -611,8 +611,13 @@ public sealed partial class ProductionSystem
     /// <summary>
     /// A storage's inventory holding <paramref name="record"/> in its main grid.
     /// </summary>
-    internal static bool StorageHolds(Inventory storage, string record) =>
-        storage.Items.Any(i => i.Record == record && i.Quantity > 0 && i.Section == "main");
+    internal static bool StorageHolds(Inventory storage, string record)
+    {
+        foreach (var i in storage.Items)
+            if (i.Record == record && i.Quantity > 0 && i.Section == "main") return true;
+
+        return false;
+    }
 
     /// <summary>
     /// A producer whose output holds <paramref name="record"/>.
@@ -631,9 +636,10 @@ public sealed partial class ProductionSystem
         string? best = null;
         float bestGap = float.MaxValue;
         var bestRank = StoragePriority.Forbidden;
+        var reach = world.Players.StoreReachOf(world, by);
         foreach (var s in world.Machines.All)
         {
-            if (s.Site == from.Id || Site(world, s) is not { Complete: true } site || !StoresFor(world, by, site)) continue;
+            if (s.Site == from.Id || Site(world, s) is not { Complete: true } site || !StoresFor(world, by, site, reach)) continue;
 
             float gap = Gap(site.Position, at);
             bool nearer = gap < bestGap || gap == bestGap && string.CompareOrdinal(s.Site, best) < 0;
@@ -651,11 +657,11 @@ public sealed partial class ProductionSystem
 
     /// <summary>
     /// The storage finder's owner test (<c>FUN_14059acd0</c>, <b>Verified</b>): a storage of the character's own faction, or, for one with a human
-    /// faction (<c>FUN_140856bc0</c>, <see cref="Player.PlayerRoster.WithWhom"/>), of that faction. <b>Engine</b>: also any storage marked for
-    /// public use (<see cref="BuildSite.PublicUse"/>).
+    /// faction (<c>FUN_140856bc0</c>, <see cref="Player.PlayerRoster.WithWhom"/>), of that faction. <b>Engine</b>: also a storage marked for public
+    /// use that <paramref name="reach"/> (the faction's Haul to storage, <see cref="Player.PlayerRoster.StoreReachOf"/>) takes.
     /// </summary>
-    static bool StoresFor(World world, CharacterCold by, BuildSite storage) =>
-        storage.PublicUse
+    static bool StoresFor(World world, CharacterCold by, BuildSite storage, Player.StoreReach reach) =>
+        reach.TakesPublic(storage)
         || storage.Owner == by.Faction
         || world.Players.IsHuman(storage.Owner) && world.Players.WithWhom(world, by)?.Index == storage.Owner;
 

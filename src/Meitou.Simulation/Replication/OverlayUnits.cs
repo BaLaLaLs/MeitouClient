@@ -10,7 +10,7 @@ namespace Meitou.Simulation.Replication;
 internal static class OverlayUnits
 {
     /// <summary>
-    /// The faction's units: the two members only a faction's players differ in.
+    /// The faction's units: the three members only a faction's players differ in.
     /// </summary>
     public static readonly UnitTable Faction = new([FactionFlags()]);
 
@@ -27,12 +27,13 @@ internal static class OverlayUnits
     public static readonly UnitTable Details = new([DetailFlags(), .. DetailMembers(), .. HudUnits.All()]);
 
     /// <summary>
-    /// The trader flag of a faction shop's human trader and the sleeper in the faction's building.
+    /// The trader flag of a faction shop's human trader, the sleeper in the faction's building and the NPC fighting one of the faction's characters.
     /// </summary>
     static CharacterUnit FactionFlags() => CharacterUnit.Flags("FactionFlags",
     [
         new("IsTrader", static c => c.IsTrader, static (c, v) => c.IsTrader = v),
         new("InPlayerBuilding", static c => c.InPlayerBuilding, static (c, v) => c.InPlayerBuilding = v),
+        new("FightsPlayer", static c => c.FightsPlayer, static (c, v) => c.FightsPlayer = v),
     ]);
 
     /// <summary>
@@ -86,7 +87,6 @@ internal static class OverlayUnits
         ElementUnits.Of("Bounties", static c => c.Bounties, static (c, v) => c.Bounties = v),
         CharacterUnit.Value("Disguise", static c => c.Disguise, static (c, v) => c.Disguise = v),
         CharacterUnit.Value("Status", static c => c.Status, static (c, v) => c.Status = v),
-        CharacterUnit.Value("Skills", static c => c.Skills, static (c, v) => c.Skills = v),
         ElementUnits.Of("AllSkills", static c => c.AllSkills, static (c, v) => c.AllSkills = v),
         ElementUnits.Of("StoredSkills", static c => c.StoredSkills, static (c, v) => c.StoredSkills = v),
         CharacterUnit.Value("SkillXpMultipliers", static c => c.SkillXpMultipliers, static (c, v) => c.SkillXpMultipliers = v),

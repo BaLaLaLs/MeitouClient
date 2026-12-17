@@ -43,7 +43,7 @@ Havok paths, local steering and unloaded-platoon movement are distinct code path
 ## Speed and orders
 
 **Observed** S=max(11,(V-11)*leg*hunger*replacement*encumbrance*statScale+11),
-V=lerp(speedMin,speedMax,athletics/100)*(0.5+0.5*slot115). In stealth mode (`Character::isStealthMode` `FUN_1405c9750`: the stealth flag and not `isInCombatMode(1, 1)`, melee or ranged; **Verified**, disassembly) the product X is capped before the +11: X=min(X,lerp(12,X,max((s-0.1)/0.8,0))), s the stealth term (**Verified**, `FUN_140886460` and its constants 0.1, 0.9, 12); in 1.0.68 a stealth-1 character's Run speed went from 16 to "5 (-11) mph" with Sneak on, and a squad mate not sneaking kept beside it in Group speed, **Observed**). The walk mode's cap and the water states start from that S, and a fighter sneaks at full speed. The mover's top speed (CharMovement `+0xb4` `maxSpeed`, which `SpeedGroup::getSpeed` reads) gets S through the animation (**Verified**, decompile; names KenshiLib): `Character::threadedUpdatePeriodic` (`FUN_1405d00b0`) runs the medical periodic update, whose `FUN_140646860` sets the animation's max speed (`+0x19c`, `FUN_14051c960`) to CharStats `+0x17c`; then CharStats `periodicUpdate` (`FUN_140883b70`, skipped while unconscious or dead) recomputes S (`FUN_1408866b0` → `FUN_140886460`); then `CharMovement::periodicUpdate` (`FUN_140660dc0`) copies the animation's value to `+0xb4`. S is also recomputed on each medical turn of a character in view (`+0x1a9`, `FUN_1405c7d40`). So a sneaker slows its speed group, and any change of S (injuries, hunger, encumbrance, gear, sneaking, crawling, the water state) reaches the mover on the second periodic update after it (tier A, 8 characters a frame round the list, [game loop](game-loop.md#the-character-update-budget)), or on the first when a medical turn in view came between; the panel's run speed (S) changes at the first recompute. Only the stats' init (`FUN_14064cb30`) and a load (`Character::loadFromSerialise` `FUN_140626f50` → `CharStats::updateStats` `FUN_14064b6a0`) recompute S at once; a race change (`setRace` `FUN_1405c93d0`, from the character editor `FUN_140538360`) or a stat's growth waits for the chain. A new mover's top speed is 70 until its first periodic update (CharMovement constructor `FUN_140664ec0`). Meitou: the body step works out S as a recompute would now (`BodySystem.TopSpeedNow`: `Speed.Run`, `Orders.TopSpeed` with `Speed.SneakCap`, `Speed.InWater` at the last movement step's water state, the crawl speeds over all); `MedicalTimeBudget` runs the periodic round beside the medical ones (a tick per frame) and `TopSpeedDelay` keeps the stats' S and the mover's; `CharacterHot.MaxSpeed` is the mover's (70 before its first periodic turn, again for a character coming back into the world), which the walk modes and speed groups read, and the panel and its tooltips read the stats'. The crawl speeds reach the mover the same way: movement adds no crawl override of its own. After the water states `FUN_140886460` overrides S: 7 while
+V=lerp(speedMin,speedMax,athletics/100)*(0.5+0.5*slot115). In stealth mode (`Character::isStealthMode` `FUN_1405c9750`: the stealth flag and not `isInCombatMode(1, 1)`, melee or ranged; **Verified**, disassembly) the product X is capped before the +11: X=min(X,lerp(12,X,max((s-0.1)/0.8,0))), s the stealth term (**Verified**, `FUN_140886460` and its constants 0.1, 0.9, 12); in 1.0.68 a stealth-1 character's Run speed went from 16 to "5 (-11) mph" with Sneak on, and a squad mate not sneaking kept beside it in Group speed, **Observed**). The walk mode's cap and the water states start from that S, and a fighter sneaks at full speed. The mover's top speed (CharMovement `+0xb4` `maxSpeed`, which `SpeedGroup::getSpeed` reads) gets S through the animation (**Verified**, decompile; names KenshiLib): `Character::threadedUpdatePeriodic` (`FUN_1405d00b0`) runs the medical periodic update, whose `FUN_140646860` sets the animation's max speed (`+0x19c`, `FUN_14051c960`) to CharStats `+0x17c`; then CharStats `periodicUpdate` (`FUN_140883b70`, skipped while unconscious or dead) recomputes S (`FUN_1408866b0` → `FUN_140886460`); then `CharMovement::periodicUpdate` (`FUN_140660dc0`) copies the animation's value to `+0xb4`. S is also recomputed on each medical turn of a character in view (`+0x1a9`, `FUN_1405c7d40`). So a sneaker slows its speed group, and any change of S (injuries, hunger, encumbrance, gear, sneaking, crawling, the water state) reaches the mover on the second periodic update after it (tier A, 8 characters a frame round the list, [game loop](game-loop.md#the-character-update-budget)), or on the first when a medical turn in view came between; the panel's run speed (S) changes at the first recompute. Only the stats' init (`FUN_14064cb30`) and a load (`Character::loadFromSerialise` `FUN_140626f50` → `CharStats::updateStats` `FUN_14064b6a0`) recompute S at once; a race change (`setRace` `FUN_1405c93d0`, from the character editor `FUN_140538360`) or a stat's growth waits for the chain. A new mover's top speed is 70 until its first periodic update (CharMovement constructor `FUN_140664ec0`). Meitou: the body step works out S as a recompute would now (`BodySystem.TopSpeedNow`: `Speed.Run`, `Orders.TopSpeed` with `Speed.SneakCap`, `Speed.InWater` at the last movement step's water state, the crawl speeds over all); `MedicalTimeBudget` runs the periodic round beside the medical ones (once a `World.FrameTick`, every tick at 1x) and `TopSpeedDelay` keeps the stats' S and the mover's; `CharacterHot.MaxSpeed` is the mover's (70 before its first periodic turn, again for a character coming back into the world), which the walk modes and speed groups read, and the panel and its tooltips read the stats'. The crawl speeds reach the mover the same way: movement adds no crawl override of its own. A knockout's end recomputes S at once, so a crawler gets up with the crawl's ([staying low](ragdolls.md#staying-low)). After the water states `FUN_140886460` overrides S: 7 while
 the posture is 1 (staying low), then 5 when medical `+0x160` (a leg down) is set (**Observed** literals; Meitou `Speed.Run`).
 **Verified** (nav agent `FUN_140147ca0` / `FUN_140147fd0`, `FUN_140144440`): the agent's velocity moves toward the wanted one by at most
 a × dt, a = RACE `pathfind acceleration` (Havok units, ×10 in world units; 24 for people, so about 0.2 s to full speed; 3 Murloc, 200 wasps),
@@ -690,8 +690,9 @@ House `45.33:606-rebirth-INGAME` was sealed: its seed on the stair foot (907) ke
 8.9 portal, only by claiming it (`--compare-interiors towns`). An earlier
 fallback to the terrain under a door seeded the ground inside a walkable foundation (Defensive Gate IV `2934-Walls2.mod`, zone 24.27: foundation
 Y 65..157 over ground at 138); that ground is now removed as inside a solid (below).
-**Solids** (engine choice): Recast rasterises surfaces, so ground inside a closed solid survives as floor. Every convex shape (box, capsule, hull), walkable
+**Solids** (engine choice): Recast rasterises surfaces, so ground inside a closed solid survives as floor. Every box and convex hull, walkable
 or obstacle, becomes a `NavSolid`; a walkable span whose floor, at its cell's middle, is inside every face plane (1 below the upward ones) is removed.
+A capsule is not one: it is the original's open tube, which keeps the ground inside it (#2769 under "Map features").
 In an interior the building's own obstacle shapes (unwalkable roofs) do not; its furniture's do (`InteriorGatherer.AddInteriorShape`). **Verified**
 (#2240, Tengu's Vault, Ancient Citadel `38.22:11-rebirth-INGAME`, its `Prison` layout's 49 `Prisoner Cage`s on floor 2; the original's interior
 group in `tile38.22` read with `OriginalNavTiles.LoadInteriors`, five points inside each cage's box and in the aisles): the original has no face
@@ -748,11 +749,18 @@ on them ([simulation](../simulation.md)).
 pipeline `Tarsand_Pipeline01` (a 1,436-unit triangle mesh placed in 33.31; 380 of 1,085 top samples, ours 384) and of the fallen
 `FloodedForest_Rotten-Stem02` (three convex boxes; 1,567 of 1,766 within 8, the rest under the original's faces 8..10 lower) as Meitou does
 (`--probe 6791,-5404,200,8`, ground samples: 1,975 both, 1 original only, 255 ours only).
-**Observed** (#2769, `tile37.16.hkt` over `Vast_Centipede_Wreckage`, two capsules, `--probe` every 20 units): over the upper capsule the tile follows
-Meitou's prism within ~20; over the tail capsule its top is three exact planes that touch the prism at the hump and the sides and lie up to 115 under
-it in the middle. The largest runs from the hump down to the sand ~360 along the tail, where Meitou's prism top stays 112 up and walkable for ~300
-more, and under it the tile keeps the sand inside the prism as a second layer, which Meitou removes (Solids, above). The input is the same
-([collision](../formats/collision.md#shape-to-triangles-observed-fun_1403c1cf0)).
+**Observed** (#2769, `Vast_Centipede_Wreckage`, two capsules, its four placements in `tile37.16.hkt`, `tile37.15.hkt` (two) and `tile38.16.hkt`; the
+tiles' faces read as `OriginalNavTiles` does and compared with the gathered geometry, end fans left out, every 8 units): the input is the open tube
+([collision](../formats/collision.md#shape-to-triangles-observed-fun_1403c1cf0)). Inside it the tiles keep the sand wherever the tube lies 25 or more
+over it (96..100 % of the samples; 18..25: 71..93 %) and have none where a side lies less than 18 over it (0..1 %); under a walkable top less than
+18 over the sand they have one layer, under one 18 or more over it two (89..100 %). The inside joins the outside sand under the open end that stands
+over the sand. Meitou's navmesh takes the same tube with no solid (Solids, above), so its 18 of headroom decides the same. In 37.16 the tile's faces
+over the walkable top have their vertices only on the prism's edges at the end rim and where the walkable strips' outer edges (45° round the axis) go into the sand, about 50..100 along the tail from the capsule's centre; faces span
+between them, so over the hump's lower half they lie up to ~110 under the prism (median 33..71), and past the line joining those two points the top's
+faces lie at the sand, where Meitou's prism top stands 80..21 over it and Meitou's walkers stand on it ("Heights", below). **Observed** (harness, the original 1.0.65, a character placed by the
+wreckage and given move orders, its height read every frame): inside the tube it walked 12..21 over the sand, 0..6 under 20 over the tile's face
+under it, and from there to the open sand it went out under the open end; up the hump 2..11 under 20 over the face until that lies above the capsule,
+from there on the capsule's rounded top (204..208 over the sand where the prism stands 252..267).
 **Foliage meshes**: the same inside test applies to the triangle meshes of walkable foliage (FOLIAGE_MESH `walkable`), not to obstacle foliage (engine choice
 from the tiles). **Observed** (`--compare`): in 18.39 (Swamp Village; 371 of 383 foliage shapes are meshes, open below) the water and ground under walkable
 foliage domes (e.g. -60348,34444: water 100 under a face at 205) are ours only; with the test ours-only falls 6.6 → 5.0 %, floors under floors 395 → 286,
@@ -798,7 +806,15 @@ doc names (13.23, 14.23, 18.35, 18.39, 19.29, 20.32, 21.42, 38.29, 47.16) that i
 When neither joins, the interior polygons connected to the door polygons within 32 units of them join the exterior polygons their open
 edges face: a raised sill reached by steps that cross the hull, the lower part the exterior's and the upper part the interior's. A
 Watchtower's door stair (18.35 `27-`/`29-`, 47.16 `2425-`) lies under its mask's underside, so it is the exterior's up to the doorway
-(Carvers) and the door joins door polygons directly, as every door in 18.35 and 47.16 does (**Observed**, `navmesh --verbose`).
+(Carvers) and the door joins door polygons directly, as every door in 18.35 and 47.16 does (**Observed**, `navmesh --verbose`). **Observed**
+(18.35 `29-`, `--probe` up the stair): the original's exterior stair reaches 375 at the doorway; ours hands over to the interior's door polygons
+about two steps lower (373).
+<a id="welded-joins"></a>**Welded joins** (engine choice, `InteriorSeamWeld`): each corner of an interior edge linked to an exterior polygon
+moves onto that polygon's facing edge (its nearer end within `HullJoinDistance` in plan, else the nearest point of it), when within the climb in
+height and every interior polygon at the corner stays convex; exterior corners never move (tiles and zones share them). The two meshes are
+cut at one surface but outlined apart: on that stair the exterior's last edge and the interior's first stood 1..2 apart in plan and 3.9 apart in
+height at one end. The original cuts both with the same planes. **Observed** (`navmesh --base`, 18.35, 20.32, 47.16): 132 of 136 corners
+offered moved, by 4.2 at most.
 A step ends the search only when it links one of the door's polygons that the interior's own seed pruning kept (any of them when it kept none of that
 door's, for example in an interior no seed reaches); links from the others are still made. An obstacle across a doorway can cut a piece of the door's
 polygons off the rest: that piece is pruned, can face the ground while the kept door polygons face only the obstacle's cut, and its link alone left
@@ -938,6 +954,19 @@ at x -63936, -63990,17000 → -63900,17000: 577 → 90 (#392, #585: -63923,17015
 17330,115450: 676 → 100 (#415); 41.58 at z 120384: 659 → 90 (#416); 51.55 at x 90432: 841 → 74 (#419); 51.56 at z 114048: 1019 → 85 (#420);
 Flats Lagoon's deck stair on the border of 35.42 and 36.42, 18445,48200 → 18380,48160 at y 401: 414 → 76 (#408). There the stair's strip in
 35.42 now also joins the stair in 36.42 along its side.
+<a id="tile-seams"></a>**Tile seams** (engine choices): a tile's border edge keeps the raw outline points where its height leaves the straight
+edge by more than the climb, farthest first (`NavContourJoints.KeepBorderHeights`), and every tile keeps the corners Recast drops on its edge
+(RC_BORDER_VERTEX, `NavContourJoints.KeepBorderVertices`). The original builds a zone as one mesh, so it has no seams inside a zone (its
+border simplification also bounds height, `maxBorderHeightError`, "Generator"). **Observed** (Squin's Watchtower `18.35:29-rebirth-INGAME`,
+tile line x -61632, z 16128..16340, `navmesh --path`): the west edge ran straight from 341.6 to 345.1 over ground dipping to 324, and the east
+tile dropped its corner at the dip, so the surfaces parted by over 5 at the stair foot, `BorderSurfacesMeet` refused the whole 124-unit edge
+pair and a walker from the west went round (-61700,16300 → -61580,16300: path 203 → 112; to the Watchtower's ground floor 351 → 160).
+Recast's ear-clipper (`BuildPolyMesh`) fans collinear vertices along a tile edge to a notch a few cells in, which leaves long near-vertical
+slivers on curved ground. So each tile is triangulated (`nvp = 3`), its internal diagonals within one region and area are flipped to
+constrained 2D Delaunay (exact integer in-circle test in cell x/z) and adjacent triangles of one region are merged back greedily into convex
+polygons of up to 6 vertices (`NavDelaunayMesh.Build`). **Observed** (`meitou-tools navmesh`, zones 18.35, 20.32, 14.23, 21.42): long
+near-vertical polygons (normal.y < 0.34, an edge of 30 or more) 34 → 14, 52 → 20, 47 → 8 and 40 → 11, polygons 2.6 to 3.2 % fewer;
+`--base --compare-interiors` over 7 zones still reaches 82 of 82 interiors.
 <a id="zone-borders"></a>**Zone borders** (engine choice): each zone is pruned by its own seeds and cached that way; when the loaded set changes, every loaded zone's kept set is
 resolved again (`ZoneKeptClosure.Resolve`): its own, plus every region with an open edge on the zone's border line at ground level (edge middle within
 `SeedPruner.BorderGroundSlack` 30 of the terrain, or the water height over it; roofs and walkways crossing the border stay pruned) toward a side whose
@@ -980,7 +1009,7 @@ seed keeps nothing (no largest-region fallback) and is kept through the closure 
 19.29/20.29, scratch NavSystem probe): the Y-House `2-Newwworld-INGAME` (x−55338, border x−55296) and Old Storm House `14-` have their
 doors in 20.29; built only in 19.29 they had no door join and their 20.29 half was invisible to point queries. Now a path from the
 street reaches the door and the far end of the Y-House. Doorless interiors on a border (20.32/21.32 `20-`, `26-Newwworld`) lose their
-fallback island. Such a part keeps the contour vertices Recast drops on the tile's edge (RC_BORDER_VERTEX; `NavBuildSettings.KeepBorderVertices`):
+fallback island. Such a part, like every tile ([tile seams](#tile-seams)), keeps the contour vertices Recast drops on the tile's edge (RC_BORDER_VERTEX; `NavContourJoints.KeepBorderVertices`):
 where two regions met on the border line, the dropped vertex ran the neighbouring region's edge off the line to its next vertex, so the two parts
 touched at one point, which neither the closure's border seeds nor the border links take. **Observed** (#1720, Ancient Lab `28.43:2-rebirth-INGAME`
 over 28.43/28.42, `meitou-tools navmesh --compare-interiors 28,43 --around 1`): its stair rises in 28.42 and its top met floor 1 in 28.43 at a
@@ -1248,6 +1277,15 @@ lose the collision too once a destroyed one was made; Meitou clears it per place
     ± 100 units (10 Havok) vertically (FUN_1406cd7f0 collects them as (x, y, z, r × scale), the scale read from the TreeLoader3D
     entry, `FUN_140a48c00`). Square, not round. **Observed** (issue #1657, zone 18.39, `--probe -61573,32572,250,25`): Newwworld's
     `Foliage_GungeTree` (cutter 20) at scale 5.3 leaves the original's tile without ground over ±106 round the trunk; with the scale, `--compare` ours-only falls 3.5 → 1.0 % (18.39), 4.4 → 4.3 % (18.35), 2.3 → 2.2 % (21.42), original-only 0.5 → 0.4 % or unchanged.
+    The box's half extents, (r × 0.1, 10, r × 0.1) Havok, are **Verified** (disassembly of `kenshi_x64.exe`: FUN_1403bfa10 builds each box
+    from the collected point and radius with the constants 0.1 and 10.0). Meitou keeps its foot and width but ends it at the higher of the
+    object's top (its mesh's bounds as placed) and the open ground under the square (terrain at its centre and corners, or the water over
+    it), plus 18 (a walker's height) and r × √2 × tan 40° (the most walkable ground rises between those samples), never over the 100
+    (`ZoneGeometryGatherer.CarverTop`, engine choice): the original's exterior tiles ship prebuilt with the base game's foliage and are rebuilt
+    only at player towns (above), so a mod's foliage never cuts them, where Meitou builds from the installed foliage; a mod's low object under a
+    raised walkway took the walkway out. The cutter meshes are in the cache's content hash. **Observed** (`meitou-tools navmesh`, old box against new): the same polygons in 16 zones of the base game (20.32, 18.39, 42.22,
+    21.42, 27.22, 28.60, 47.16, 35.42, 43.11, 18.35, 37.35, 54.59, 28.43, 14.48, 49.9, 34.30); with `FASTR.mod`, whose rocks and robot bird
+    wrecks lie in the Deadland Workshop's yard, zone 34.30 keeps the Metal Warehouse's walkway (5,714 kept polygons for 5,679; #2791).
   - **Seeds** (`regionSeedPoints`, Havok space). Exterior jobs:
     - doors (exterior jobs of both types): for each building in the zone with a door whose outer marker point (door
       building +0x3bc) is inside the box and not below the water level, that point. `door navmesh axis` (FUN_14029cc90) selects a local axis used to
@@ -1365,7 +1403,7 @@ lose the collision too once a destroyed one was made; Meitou clears it per place
   | +0x14c | characterWidthUsage | 1 BLOCK_EDGES | 1 | narrow passages are marked blocked; the mesh is not shrunk (2 = SHRINK_NAV_MESH not used) |
   | +0x14d | enableSimplification | true | true | |
   | +0x150 | simplification.maxBorderSimplifyArea | 1.0 | | |
-  | +0x16c | simplification.maxBorderHeightError | (0.1 in job type 1) | | |
+  | +0x16c | simplification.maxBorderHeightError | 1.5 (15 units); 0.1 in job type 1 | 1.5 | the constructor `FUN_140de2fa0` sets 1.5 (**Verified**, decompile) |
   | +0x170 | simplification.maxBorderDistanceError | 1.0 | | ~`maxSimplificationError` |
   | +0x178 | simplification.useHeightPartitioning | false | | |
   | +0x17c | simplification.maxPartitionHeightError | 4.0 | | |

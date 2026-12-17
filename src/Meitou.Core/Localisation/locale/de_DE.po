@@ -575,6 +575,9 @@ msgstr "Gebäude, Felsen und Figuren blockieren das Licht der Lampen. Benötigt 
 msgid "Built for Meitou {1} (checked when the game starts)"
 msgstr "Für Meitou {1} gebaut (beim Spielstart geprüft)"
 
+msgid "Built for Meitou {1}"
+msgstr "Für Meitou {1} gebaut"
+
 msgid "Built in"
 msgstr "Eingebaut"
 
@@ -664,6 +667,9 @@ msgstr "Figur {1} von {2} wollte in Wänden erscheinen!"
 
 msgid "Characters with the medic job will also heal downed characters of factions that are not hostile"
 msgstr "Figuren mit dem Sanitäterjob heilen auch niedergestreckte Figuren nicht feindlicher Fraktionen"
+
+msgid "Characters with the medic job will also heal downed characters of other players' factions that are not hostile"
+msgstr "Figuren mit dem Sanitäterjob heilen auch niedergestreckte Figuren nicht feindlicher Fraktionen anderer Spieler"
 
 msgid "Characters with the medic job will also heal non-allied characters that your characters are carrying"
 msgstr "Charaktere mit dem Sanitäter-Job heilen auch nicht verbündete Charaktere, die deine Charaktere tragen"
@@ -1502,6 +1508,9 @@ msgstr "Getragene heilen"
 
 msgid "Heal Neutrals"
 msgstr "Neutrale heilen"
+
+msgid "Heal Players"
+msgstr "Spieler heilen"
 
 msgid "Healing far away"
 msgstr "Heilung in der Ferne"
@@ -8884,12 +8893,6 @@ msgstr "Ziehen, um den Farbton anzupassen"
 msgid "Server"
 msgstr "Server"
 
-msgid "Workers carry what no storage takes"
-msgstr "Arbeiter tragen, was kein Lager nimmt"
-
-msgid "Faithful, as in the game: a worker stops at a full farm, mine or machine when no storage takes its output. Meitou: it carries the output and keeps working until its inventory is full."
-msgstr "Faithful, wie im Spiel: Ein Arbeiter hört an einer vollen Farm, Mine oder Maschine auf, wenn kein Lager ihre Ausbeute nimmt. Meitou: Er trägt die Ausbeute selbst und arbeitet weiter, bis sein Inventar voll ist."
-
 msgid "Race"
 msgstr "Volk"
 
@@ -10003,6 +10006,15 @@ msgstr "Ohne Discord-Namen oder GitHub-Konto können wir dich nichts zu dieser M
 msgid "You have {1} mods: please check that none of them causes this before sending."
 msgstr "Du hast {1} Mods: Bitte prüfe vor dem Senden, dass keine davon die Ursache ist."
 
+msgid "Mods active"
+msgstr "Mods aktiv"
+
+msgid "You have mods active, and a mod may cause this bug. It helps to check whether it also happens without mods before sending."
+msgstr "Du hast Mods aktiv, und eine Mod könnte diesen Fehler verursachen. Es hilft, vor dem Senden zu prüfen, ob er auch ohne Mods auftritt."
+
+msgid "Go back"
+msgstr "Zurück"
+
 msgid "Attach a save ({1})"
 msgstr "Spielstand anhängen ({1})"
 
@@ -10045,14 +10057,59 @@ msgstr "Der Krieg beginnt, wenn ihr ihn ebenfalls erklärt."
 msgid "Age"
 msgstr "Alter"
 
-msgid "A server admin returned your Meitou {1} to the pool: it is now {2}."
-msgstr "Ein Server-Admin hat dein Meitou {1} in den Pool zurückgegeben: Es ist jetzt {2}."
-
-msgid "While you were offline, a server admin returned your Meitou {1} to the pool: it is now {2}."
-msgstr "Während du offline warst, hat ein Server-Admin dein Meitou {1} in den Pool zurückgegeben: Es ist jetzt {2}."
+msgid "This player is carrying a Meitou weapon"
+msgstr "Dieser Spieler trägt eine Meitou-Waffe"
 
 msgid "Machine volume"
 msgstr "Maschinenlautstärke"
 
 msgid "Volume of the working machines' hum and grinding: drills, wells, generators, wind generators, batteries, processors, stills, looms, benches and lamps (the game: 100%)."
 msgstr "Lautstärke des Summens und Mahlens arbeitender Maschinen: Bohrer, Brunnen, Generatoren, Windgeneratoren, Batterien, Verarbeiter, Destillen, Webstühle, Werkbänke und Lampen (das Spiel: 100 %)."
+
+msgid "Meitou needs a graphics card with Vulkan 1.3 and found none it can use. Update your graphics card's driver; some older cards cannot run Meitou. log.txt lists each graphics device and why it was skipped."
+msgstr "Meitou braucht eine Grafikkarte mit Vulkan 1.3 und hat keine gefunden, die es nutzen kann. Aktualisiere den Treiber deiner Grafikkarte; manche älteren Karten können Meitou nicht ausführen. log.txt listet jedes Grafikgerät auf und warum es übersprungen wurde."
+
+msgid "Research town buildings"
+msgstr "Stadtgebäude erforschbar"
+
+msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, old storage and shop counters, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
+msgstr "Gebäude und Möbel aus dem Spiel selbst, die keine Forschung freischaltet, etwa die Sumpf- und Lagunenhäuser, die Gemeinschaftshütte des Schwarms, alte Lager und Ladentheken, Käfige, Fackeln und Mauern der Stufe V, werden mit der Forschung für die Gebäude des Spielers ihrer Größe oder ihres Zwecks freigeschaltet, zu Preisen im Rahmen der spieleigenen. Eines, das eine Mod bereits freischaltet, bleibt dieser Mod überlassen. Aus werden sie nicht angeboten, wie im Spiel; bereits gebaute bleiben."
+
+msgid "Swamp High Walkway Long"
+msgstr "Langer hoher Sumpfsteg"
+
+msgid "Swamp High Walkway Support"
+msgstr "Stütze für hohen Sumpfsteg"
+
+msgid "Swamp Water Tank"
+msgstr "Sumpf-Wassertank"
+
+msgid "Hive Doorway Plug {1}"
+msgstr "Türverschluss des Schwarms {1}"
+
+msgid "Barrel Table {1}"
+msgstr "Fasstisch {1}"
+
+msgid "Haul to storage"
+msgstr "Einlagern in"
+
+msgid "Which storage your characters pick on their own to put away or fetch items. Private: only your faction's. Ally: also storage allied factions marked public. Public: any storage marked public. Orders and jobs are not limited."
+msgstr "Welches Lager deine Charaktere von sich aus wählen, um Gegenstände wegzuräumen oder zu holen. Privat: nur die deiner Fraktion. Verbündet: auch Lager, die verbündete Fraktionen öffentlich gemacht haben. Öffentlich: jedes öffentliche Lager. Befehle und Jobs sind nicht eingeschränkt."
+
+msgid "Failed stealth KO provokes retaliation"
+msgstr "Fehlgeschlagener heimlicher K.O. provoziert Gegenwehr"
+
+msgid "An awake, non-friendly NPC you fail to knock out with assassination treats you as a threat and fights back or flees. In the game, neutral NPCs that do not report crimes ignore missed attempts until their speech triggers hostility."
+msgstr "Ein wacher, nicht verbündeter NSC, den du beim Meucheln nicht ausschalten kannst, behandelt dich als Bedrohung und kämpft zurück oder flieht. Im Spiel ignorieren neutrale NSCs, die keine Verbrechen melden, fehlgeschlagene Versuche, bis ihr Dialog Feindseligkeit auslöst."
+
+msgid "{1}% (max {2}%)"
+msgstr "{1}% (max. {2}%)"
+
+msgid "{1} (max {2})"
+msgstr "{1} (max. {2})"
+
+msgid "Characters per player"
+msgstr "Charaktere pro Spieler"
+
+msgid "Character and squad limits must be numbers from {1} to {2}."
+msgstr "Charakter- und Trupplimits müssen Zahlen von {1} bis {2} sein."
