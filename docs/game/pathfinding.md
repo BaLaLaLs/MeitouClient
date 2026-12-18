@@ -803,6 +803,13 @@ a closed door). A door painter that stops short of the hull leaves such a strip 
 (`13.23:973-zone13.23-INGAME`, Storm_House_09) has a 13-long strip between its door polygon and the outer step, which met the door polygon itself
 over only 2.2 and 5.1, so no walker got in or out; now paths from all four floors reach the street, and none with the doors closed. In 9 zones this
 doc names (13.23, 14.23, 18.35, 18.39, 19.29, 20.32, 21.42, 38.29, 47.16) that is the only new link; `--compare-interiors towns` is unchanged.
+When the kept exterior polygons the doorway edge joins overlap it by less than a portal (9) in all, the exterior polygons in the same box that the
+pruning cut off beside kept ground (not kept, with a kept neighbour) join it too, and the carry keeps them, as the door's own cut-off polygons do
+above (`InteriorJoin.JoinDoor`). **Observed** (#2884, `meitou-tools navmesh --zone 18,35 --path`, and the reporter's save in the game): the
+Squin bar, L-House `18.35:13-rebirth-INGAME`, whose door leaf is set back, has a 16.6-long doorway edge; the triangulation before the convex merge
+cut the ground outside it into a kept piece meeting it over 7.2 and two pieces behind edges of 8.2 and 4.5, so no walker of radius 4 got out of
+the bar and paths from its floor to the street found none; now the path from the floor to the street is 238 long (straight 209), as before that
+triangulation. Over the 282 zones of `--compare-interiors towns` it is the only door that gains such links.
 When neither joins, the interior polygons connected to the door polygons within 32 units of them join the exterior polygons their open
 edges face: a raised sill reached by steps that cross the hull, the lower part the exterior's and the upper part the interior's. A
 Watchtower's door stair (18.35 `27-`/`29-`, 47.16 `2425-`) lies under its mask's underside, so it is the exterior's up to the doorway
@@ -1088,9 +1095,9 @@ on every step north and dropped each order. With the fill it reads 1248 and the 
 heights snap to walkable collision (`NavSurfaces`, also its edge within `EdgeReach`: the mesh overhangs raised floors, e.g. the Hub bar landing) or zone terrain (water-surface polygons keep their height); the layer is picked by mesh or real height within
 `StandRise` of the character wins. A layer more than `StandDrop` (12) below the character is not stepped onto (engine choice: the
 ground 22..28 under the Storm House floor, Observed, showed through furniture holes and walkers fell to it). A snap more than `StandRise` off the
-character takes the collision surface at the character's own height instead when that is within `TerrainSnapRange` (30) of the mesh (engine choice;
+character takes the collision surface at the character's own height instead when that lies nearer the mesh than the snap, or at or over the mesh within `TerrainSnapRange` (30) of it (engine choice;
 **Observed** at the rock by the Hub's gate, -51686, 2740: our polygon spans its top (1595) and slope, sags to ~1580 and lies nearer a face inside the
-rock (~1567), stranding a walker on the top; the original's cached tile has a polygon flat at 1594.8 there). A snap that took only a surface's
+rock (~1567), stranding a walker on the top; the original's cached tile has a polygon flat at 1594.8 there). Not a floor under the mesh: **Observed** (Lost Armoury, a large storage box under the interior stair ramp), the ramp's polygon lies 29 over the floor, which has no polygon under the ramp, and a walk to the box stood its goal there and ended on the ramp (#2912). A snap that took only a surface's
 edge beside the spot, more than `StandRise` off a character within `StandRise` of the terrain, takes the terrain when the mesh is within `TerrainSnapRange`
 of it (engine choice; **Observed**, zone 33.28, scratch probe: by the foot of a walkable top at ~560 west of Black Desert City, ground 537, polygons
 at ~550, walkers at 7245, -13968 stopped and dropped their order). A polygon under the terrain, more than `StandRise` off a character standing on the terrain with no

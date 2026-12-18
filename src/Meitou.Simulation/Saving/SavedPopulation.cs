@@ -222,6 +222,11 @@ public sealed class SavedPlatoon
     /// </summary>
     bool _savedAiRead;
     /// <summary>
+    /// The clans' characters its contract names as mission target and employer, from the clans' sidecar, set when it is registered
+    /// (<see cref="SavedPopulation.Register"/>): the original's files cannot name a clan's character, so the record holds the null handle.
+    /// </summary>
+    internal (Hand Target, Hand Employer) ClanContract { get; set; } = (Hand.Null, Hand.Null);
+    /// <summary>
     /// What its squad remembered when it last left the world (<see cref="MemorySet"/>; else the record's keys are the memory, read when its squad is
     /// made).
     /// </summary>
@@ -239,7 +244,7 @@ public sealed class SavedPlatoon
     {
         if (Volatile.Read(ref _savedAiRead)) return _savedAi;
 
-        var read = AiSave.Read(Source.Record);
+        var read = AiSave.WithClanContract(AiSave.Read(Source.Record), ClanContract);
         _savedAi = read;
         Volatile.Write(ref _savedAiRead, true);
         return read;
@@ -319,6 +324,28 @@ public sealed class SavedPopulation
     /// Per-clan dialogue locks held on NPCs, by character handle (container and slot), from the clans' sidecar.
     /// </summary>
     public Dictionary<(int C, int I), List<(int Ordinal, string Dialogue, bool Locked)>> ClanDialogueLocks { get; } = [];
+    /// <summary>
+    /// The contracts' mission targets and employers that are clans' characters, by platoon record id, from the clans' sidecar (the record's keys
+    /// hold the null handle).
+    /// </summary>
+    public Dictionary<string, (Hand Target, Hand Employer)> ClanContracts { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The clans' characters a platoon record's contract names as its mission target and employer (<see cref="ClanContracts"/>; null handles when
+    /// none).
+    /// </summary>
+    public (Hand Target, Hand Employer) ClanContractOf(FcsRecord platoon) =>
+        ClanContracts.GetValueOrDefault(platoon.StringId, (Hand.Null, Hand.Null));
+
+    /// <summary>
+    /// Keeps a save's NPC platoon the world made (<see cref="Platoons"/>, <see cref="ByName"/>), with the clans' characters its contract names.
+    /// </summary>
+    internal void Register(SavedPlatoon sp)
+    {
+        sp.ClanContract = ClanContractOf(sp.Source.Record);
+        Platoons.Add(sp);
+        ByName[sp.Name] = sp;
+    }
 
     /// <summary>
     /// The character a handle of the save names, when it is in the world (null otherwise).
@@ -417,10 +444,23 @@ public sealed class SavedPopulation
     /// </summary>
     public Dictionary<(int C, int CS), int> TownSites { get; } = [];
     /// <summary>
-    /// Platoon handles (container and serial) to the world's platoon made for them, for the war states' <c>p&lt;i&gt;</c> and <c>leader
-    /// c&lt;i&gt;</c>.
+    /// Platoon handles (container and serial) to the world's platoon made for them, town and wild alike (<c>SaveLoader.AddPlatoon</c>); read
+    /// through <see cref="PlatoonOf(World, ValueTuple{int, int}, bool)"/>.
     /// </summary>
     public Dictionary<(int C, int CS), int> PlatoonIds { get; } = [];
+
+    /// <summary>
+    /// The world's platoon a save's platoon handle (container and serial) names; null when the load made none for it, or when it is a wild stand-in
+    /// and <paramref name="wild"/> is false (for what the live rules never let be wild: a campaign's member, a split's parent, a slave squad's
+    /// master). The one way to read a saved platoon handle; never index <see cref="PlatoonIds"/> directly.
+    /// </summary>
+    public Platoon? PlatoonOf(World world, (int C, int CS) key, bool wild = true) =>
+        PlatoonIds.TryGetValue(key, out int id) && world.Platoons.Find(id) is { } p && (wild || !p.Wild) ? p : null;
+
+    /// <summary>
+    /// <see cref="PlatoonOf(World, ValueTuple{int, int}, bool)"/> for a handle; null for a null handle.
+    /// </summary>
+    public Platoon? PlatoonOf(World world, Data.Save.Hand hand, bool wild = true) => hand.IsNull ? null : PlatoonOf(world, (hand.C, hand.Cs), wild);
     /// <summary>
     /// The player platoons' handles (container and serial) to the squad each was loaded as.
     /// </summary>

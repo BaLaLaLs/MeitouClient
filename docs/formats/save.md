@@ -359,7 +359,9 @@ or has a faction whose owner is not the host's seat or that has leaders
   an opaque player id, on a server the player's identity (`key_…`, `steam_…`; docs/replication.md "Identity"), and the id of the faction it plays), `slaveOwners` (`{ slave, clan, slaver }`: a clan-owned slave's handle as five ints, the
   clan's id and the owner character's handle), `dialogueLocks` (`{ character, clan, dialogue, locked }`: a character handle, clan id, DIALOGUE string
   id and lock state set in `FreeClans`), `memory` (`{ platoon, clan, time?, long?, short?, tempAlly? }`: what the squad of the platoon
-  record with that string id remembers of the clan, the keys of `SquadMemory`) and `roles` (`{ faction, owner?, leaders }`: a human faction's id, its owner's
+  record with that string id remembers of the clan, the keys of `SquadMemory`), `contracts` (`{ platoon, key, character }`: a contract's
+  `mission target` or `mission employer`, by its key, that is a clan's character, by the platoon record's string id and the character's handle;
+  [platoon blackboard](#platoon-blackboard)) and `roles` (`{ faction, owner?, leaders }`: a human faction's id, its owner's
   and its other leaders' member keys; [ownership and leadership](../simulation.md#ownership-and-leadership)) and `haulReach` (`{ faction, reach }`: a
   human faction's id, the player faction's too, and its Haul to storage, `HaulReach` 1 ally or 2 public; Private, the default and what a save without the
   row loads as, is not written; [public use](../simulation.md#public-use)). Per clan: `research` (`finished`, `queue` of `{ id, seconds }`,
@@ -386,9 +388,12 @@ back first (`SaveGame.AdoptClanPlatoons`), so the loaded records are updated, no
 other side (carry partner, slave owner, order and job target, memory, stolen item's owner, uniques) is written as for a character that is not
 saved: the null handle, `carrying` cleared. A clan-owned slave is written with its state in the original's file as every slave (the `meitou slave owner`
 key is left out for it, as for an owner outside the game data); its owner and owner character are the sidecar's `slaveOwners` row, found by the
-slave's handle and applied when the character is made. A squad's memory of a clan (`memory` rows) and per-clan dialogue locks (`dialogueLocks` rows)
-are read back when their squad or character is made; the rows of NPC squads, slaves and characters whose platoon is not made are kept from save to
-save.
+slave's handle and applied when the character is made. A contract's mission target or employer of the other side (an NPC squad a clan's
+character hired, an autonomous squad's contract) is a `contracts` row, laid over the record's null handle when the save's contract is read; a
+platoon the capture leaves as loaded gets its row again, with the character's handle of that capture.
+A squad's memory of a clan (`memory` rows) and per-clan
+dialogue locks (`dialogueLocks` rows) are read back when their squad or character is made; the rows of NPC squads, slaves and characters whose
+platoon is not made are kept from save to save.
 A handle naming a clan's outpost (which has none in the original's files) is written null, with the outpost's instance id beside it in the string
 `meitou outpost <handle key>` (`ClanOutpostKeys`), which the load reads where the handle names no town: the war states' campaign towns
 ([WAR_SAVESTATE](#war_savestate-type-9-faction-campaigns)) and a platoon's `currenttown`, `mission town` and `target town`
@@ -398,8 +403,9 @@ Saves written before these keys kept a `currenttown` the record held before (the
 Load (`ClanSave`): after the relation table dropped the previous game's clans and before any faction id is resolved, the mode and each clan are
 restored in order through the entry founding uses (`Clans.Add`: the relation table and the roster together), then its options, rows, the
 treaties, the factions met, town knowledge, research, camps and formation; the clans' squads are made as the player's are, of their clan, and
-the saved population gets the slave and memory rows (`ClanSave.ReadExtras`). The clans' outposts, buildings and rocks are made once the player's are
-read (`ClanBuildingSave`), their level buildings laid over the building states the fixtures take when their towns register (`Overlay`), through the
+the saved population gets the slave, memory, dialogue lock and contract rows (`ClanSave.ReadExtras`). The clans' outposts, buildings and rocks
+are made once the player's are read (`ClanBuildingSave`), their level buildings laid over the building states the fixtures take when their towns
+register (`Overlay`), through the
 same readers as the player's; a site's machine takes its keys and items as the player's (`MachineSave.Restore`, `PutItems`). A capture patches a site's
 state over the one it was loaded with, as the player's zone record is: a key no writer sets now keeps its loaded value (a turret nobody manned, containers
 whose fixtures have not registered yet). A level building a clan owns is a fixtures' property only once its town registers: one whose town has not since
@@ -610,6 +616,10 @@ Meitou (`Data/Save/SaveWeather`, the host's `WorldWeather.Restore`): reads every
 (heading = −angle; the fog fade is not saved, so a restored weather starts faded in) and writes them back at save time, with `_w_wi_time` as
 (now − start) × 20/11 and a new region's `_nestcount` from its BIOME_GROUP. Effect-group keys, `_w_fog_a` and the `E<n>` effect instances are carried as read.
 The CAMERA's sky transition is written as finished (`sky updating` false, both times 30, the current sky multiplier and cloud density); the loader snaps the sky.
+**Meitou:** every load and new game starts the weather over (`WorldWeather.ForNewWorld`): a scheduler made afresh from day 0, the save's regions set
+on top and the others replayed, so nothing of the world played before carries over. A region starts at the minute it is rolled, so start ≤ now < end;
+saves written by builds that carried the last world's weather over can hold one starting after the save's time, and a region starting over a minute
+after it is replayed as if the save lacked it (`WorldWeather.FilterFutureStartTimes`).
 
 ### Saved, derived and regenerated
 
@@ -673,7 +683,8 @@ character that changed squads is written anew in its new platoon and leaves the 
 A squad's member order is its platoon file's INSTANCE_COLLECTION order: Meitou reads the members in that order (the first leads) and, when saving,
 rewrites the collection in the squad's current order, slots and handles unchanged, so a reorder on the squads screen survives a reload.
 Meitou-only, for an [autonomous squad](../simulation.md#autonomous-player-squads) (`Saving/AutonomySave`): `meitou autonomous` (bool), its packages in the
-NPC platoons' `replacementAI` / `contractjob` / `jobhr`; `meitou independent` (bool) for one the player does not lead; `meitou home` (string: a town building key or a player building id) while a home is
+NPC platoons' `replacementAI` / `contractjob` / `jobhr`, a contract's `mission target` and `mission employer` as an NPC platoon's;
+`meitou independent` (bool) for one the player does not lead; `meitou home` (string: a town building key or a player building id) while a home is
 assigned; `meitou work` (string: a workplace key) while a work building is assigned and `meitou conduct` (int: `SquadConduct` bits) while
 set, on any player platoon; `meitou autonomy owner` (string: the manifest id of the code mod that switched it on) while it names one. Other player platoons' AI keys stay as read.
 A squad a code mod keeps out of the faction size count (`Saving/ModSquadSave`, [modding](../modding.md#registration-surface)): `meitou uncounted` (bool) and
@@ -822,6 +833,9 @@ placed `basetown` makes it homeless (in the samples `basetown` is the nest's TOW
 at its saved place that never travels and is made as its saved characters when its zone is active: a nest's counts its living members against the nest's pool (as the
 original), a homeless one counts as one of the squads of the sector it stands in (the original files a platoon in the sector of its position, **Verified** by code
 `FUN_1408f6c80`, but a loaded one starts in the sector at the origin and is moved later, so for a while its real sector may spawn beside it; engine choice: bound at once).
+Its handle is known to the load as a town platoon's is (`SaveLoader.AddPlatoon`, read through `SavedPopulation.PlatoonOf`), so a slave's `slaver` or a platoon's slave list naming it
+waits for its squad while it is a stand-in instead of reading it as gone (a slave held by a homeless slaver caravan stays its slave across a load, #2895). A war's member or leader,
+a split's parent and a slave squad's master never resolve to a wild one, as the live rules never let those be wild.
 A nest squad is bound to its nest however far it stands (saves hold nest squads kilometres away), so its town goals walk it back, as the original's town hand (the nest, [town goals](../game/ai-tasks.md#town-goals)). On save the wild squads the
 population made are written as new platoons: a nest's with `basetown` = its TOWN and `hometown` = the nest's handle, a homeless one with neither, `sqt` 2, `map area sid` / `map area name` its patrol's
 BIOME_GROUP (else its cell's; [patrol task](../game/factions-squads-towns.md#off-screen-world)), which a load reads back as that group.
