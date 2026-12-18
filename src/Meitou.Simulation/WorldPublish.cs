@@ -816,7 +816,7 @@ public sealed partial class World
         var talk = f.Talk;
 
         s.Id = id;
-        s.Appearance = cold?.DrawnAppearance(ModFaults);
+        s.Appearance = LocalHiddenSlots ? cold?.DrawnAppearance(ModFaults) : cold?.DrawnOwnAppearance(ModFaults);
         s.Lean = cold is { InSomething: Locks.HeldState.Bed, InWhat: { } lainIn } && Fixtures.Find(lainIn) is { } bed
             ? Locks.FixtureRegistry.LeanOf(bed)
             : cold?.ModHold?.Lean;
@@ -900,6 +900,7 @@ public sealed partial class World
             ? ShapedBuild(cold, Data.Characters.CharacterShape.BuildFromStats(look.Female, buildStats, static (stats, s) => stats.Stored(s), fed.Hunger))
             : null;
         s.CarriedBy = cold?.CarriedBy ?? CharacterId.None;
+        s.CarriedByConsent = cold?.CarriedByConsent ?? false;
         s.HeldBy = cold?.ModHold?.By ?? default;
         s.Carry = cold is { CarriedBy.IsNone: false } ? cold.CarryAttach ?? Carrying.CarryPose.Fallback : null;
         s.Anchor = cold?.DrawAnchor;
@@ -1032,6 +1033,9 @@ public sealed partial class World
             && CharacterFacts.HostileToPlayer(this, faction.Index, f.Talk?.Memory, relations, f.Aggro?.SensesOf(i), i, cold, s.FightsPlayer);
         s.InPlayerBuilding = IsDownedNpc(i) && cold!.Faction != faction.Index
             && _production?.InPlayerBuilding(this, state[i].Position, faction.Index) == true;
+        s.OwnAppearance = LocalHiddenSlots && cold is { OwnAppearance: not null } && cold.Faction == faction.Index
+            ? cold.DrawnOwnAppearance(ModFaults)
+            : null;
     }
 
     /// <summary>

@@ -42,6 +42,12 @@ sealed class GameOptions
     public bool FreeBuildingMoves { get; set; }
 
     /// <summary>
+    /// Hidden equipment slots hide gear for all players instead of only the owning player's own view (<c>--shared-hidden-slots</c>; without it
+    /// <see cref="Simulation.ServerScaling.LocalHiddenSlots"/> is on).
+    /// </summary>
+    public bool SharedHiddenSlots { get; set; }
+
+    /// <summary>
     /// Human factions harm each other only at a war both declared (<c>--mutual-war</c>, with --listen; docs/simulation.md "Mutual war").
     /// </summary>
     public bool MutualWar { get; set; }
@@ -174,6 +180,23 @@ sealed class GameOptions
     /// <see cref="Simulation.Replication.Hub.HubSettings.ChatLocalRadius"/>).
     /// </summary>
     public float ChatLocalRadius { get; set; } = Data.World.KenshiCamera.LeashRadius;
+
+    /// <summary>
+    /// Disables proximity voice chat on this server (<c>--no-voice</c>, with <c>--listen</c>;
+    /// <see cref="Simulation.ServerScaling.VoiceChat"/>).
+    /// </summary>
+    public bool NoVoice { get; set; }
+
+    /// <summary>
+    /// How far proximity voice chat carries from the speaker, in world units (<c>--voice-radius</c>, with <c>--listen</c>;
+    /// null: same as <see cref="ChatLocalRadius"/>).
+    /// </summary>
+    public float? VoiceRadius { get; set; }
+
+    /// <summary>
+    /// Effective proximity voice radius: <see cref="VoiceRadius"/> when explicitly given, else <see cref="ChatLocalRadius"/>.
+    /// </summary>
+    public float EffectiveVoiceRadius => VoiceRadius ?? ChatLocalRadius;
 
     /// <summary>
     /// How long picking a lock and cutting a lock or shackles with a tool take, as a multiple of the game's time (<c>--interaction-time</c>, with
@@ -585,6 +608,7 @@ sealed class GameOptions
           --no-camera-leash          Let clients' cameras leave their squads (by default only admins' may).
           --force-camera-leash       Keep each client camera but an admin's near its own squads (the default).
           --free-building-moves      with --server: clients may move buildings with the build gizmo past half their size, as their setting says
+          --shared-hidden-slots      with --server: hiding an equipment slot hides it for other players too (default: own view only)
           --no-player-shops          disable multiplayer shop counters
           --no-feedback-saves        with --listen: players' feedback reports never carry the server's save
           --mutual-war               with --listen: a war needs both factions to declare it; factions not at war cannot attack or rob each other
@@ -607,6 +631,8 @@ sealed class GameOptions
           --coop-squad-size <n>      with --server: maximum members in one squad in Co-op mode, 1-256 (default 20)
           --coop-max-squads <n>      with --server: maximum squads in Co-op mode, 1-256 (default 10)
           --chat-local-radius <units> with --listen: how far Local chat carries from the speaker, 1-100000 world units (default 2250, the camera leash)
+          --no-voice                 with --listen: disable proximity voice chat on this server (default: on)
+          --voice-radius <units>     with --listen: how far proximity voice chat carries from the speaker, 1-100000 world units (default: same as --chat-local-radius, 2250)
           --pvp-zone <names>         with --listen: biome groups (comma-separated names or ids) where factions fight without a war (default Bast; off: none)
           --interaction-time <x>     with --server: picking a lock and cutting one or shackles with a tool take x times as long (default 1; 0.5: half)
           --motd <text>              The greeting each joining player gets in a message box.
@@ -915,6 +941,9 @@ sealed class GameOptions
             case "--free-building-moves":
                 g.FreeBuildingMoves = true;
                 break;
+            case "--shared-hidden-slots":
+                g.SharedHiddenSlots = true;
+                break;
             case "--no-player-shops":
                 g.NoPlayerShops = true;
                 break;
@@ -977,6 +1006,12 @@ sealed class GameOptions
                 break;
             case "--chat-local-radius":
                 g.ChatLocalRadius = ParseChatLocalRadius(Next());
+                break;
+            case "--no-voice":
+                g.NoVoice = true;
+                break;
+            case "--voice-radius":
+                g.VoiceRadius = ParseVoiceRadius(Next());
                 break;
             case "--no-takeovers":
                 g.NoTakeovers = true;
@@ -1144,6 +1179,18 @@ sealed class GameOptions
     }
 
     /// <summary>
+    /// The radius of <c>--voice-radius</c> <paramref name="value"/>: from <see cref="Simulation.ServerScaling.MinVoiceRadius"/> to
+    /// <see cref="Simulation.ServerScaling.MaxVoiceRadius"/>.
+    /// </summary>
+    static float ParseVoiceRadius(string value)
+    {
+        float radius = float.Parse(value, CultureInfo.InvariantCulture);
+        if (radius is >= Simulation.ServerScaling.MinVoiceRadius and <= Simulation.ServerScaling.MaxVoiceRadius) return radius;
+
+        throw new ArgumentException("--voice-radius must be from 1 to 100000");
+    }
+
+    /// <summary>
     /// The game days of <c>--blueprint-recovery</c> <paramref name="value"/>: 0 (never) or from
     /// <see cref="Simulation.Trading.LootRecovery.MinDelayDays"/> to <see cref="Simulation.Trading.LootRecovery.MaxDelayDays"/>.
     /// </summary>
@@ -1180,6 +1227,7 @@ sealed class GameOptions
             OfflineCagesOpen = OfflineCagesOpen,
             ForceCameraLeash = ForceCameraLeash,
             LimitBuildingMoves = !FreeBuildingMoves && !StopWithHost,
+            LocalHiddenSlots = !SharedHiddenSlots,
             LearnInPlace = LearnInPlace,
             VendorRespawn = VendorRespawn,
             DailyRestock = DailyRestock,
@@ -1192,6 +1240,8 @@ sealed class GameOptions
             BlueprintRecoveryDays = BlueprintRecovery,
             NoTakeovers = NoTakeovers,
             NoFeedbackSaves = NoFeedbackSaves,
+            VoiceChat = !NoVoice,
+            VoiceRadius = EffectiveVoiceRadius,
             NoLandlords = NoLandlords,
             MaxHousesPerTown = MaxHousesPerTown,
             CharactersPerPlayer = CharactersPerPlayer ?? defaults.CharactersPerPlayer,

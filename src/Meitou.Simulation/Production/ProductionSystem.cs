@@ -453,7 +453,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
         }
 
         (m.PowerOn, m.GetsBattery, m.Charge, m.Broken) = (old.PowerOn, old.GetsBattery, old.Charge, old.Broken);
-        if (m.Data.IsStorage) (m.PutPriority, m.TakePriority) = (old.PutPriority, old.TakePriority);
+        if (m.Data.IsStorage) (m.PutPriority, m.TakePriority, m.ShopStock) = (old.PutPriority, old.TakePriority, old.ShopStock);
         world.Machines.Replace(m);
         _sweep = true;
     }
@@ -593,6 +593,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
                 case DisposeCorpseOrder dispose: GiveDisposal(world, dispose); break;
                 case RemoveJob remove: RemoveJobAt(world, remove); break;
                 case MoveJob move: MoveJobTo(world, move); break;
+                case SetJobHaulReach reach: SetJobHaulReachAt(world, reach); break;
                 case PutInMachine put: Put(world, put); break;
                 case TakeFromMachine take: Take(world, take); break;
                 case ArrangeMachine arrange when world.Machines.Find(arrange.Site) is { Storage: { } grid, Closed: false }:
@@ -636,6 +637,9 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
                     break;
                 case SetStoragePriority set:
                     SetStoragePriority(world, set);
+                    break;
+                case SetStorageShopStock set:
+                    SetStorageShopStock(world, set);
                     break;
                 case IncinerateFurnace burn when world.Machines.Find(burn.Site) is { Data.IsFurnace: true } furnace
                     && Site(world, burn.Site) is { Complete: true } lit && lit.Owner == world.Players.FactionIndexOf(burn):
@@ -726,8 +730,8 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     /// and it neither carries the item nor, with AutoHaul, can fetch it (<see cref="Supplied"/>, the engine reading of the plan's 93 Filling
     /// machine). The plan step ends a running 87 when its list B fails (row 87 has no <c>+0x16</c>; docs/game/buildings-production.md "Blocked output").
     /// </summary>
-    bool EmptyUnfilled(World world, BuildSite site, Machine m, CharacterCold cold) =>
-        m.Farm is null && m.HasEmptyInputs && !Supplied(world, site, m, cold);
+    bool EmptyUnfilled(World world, BuildSite site, Machine m, CharacterCold cold, Player.HaulReach? reach = null) =>
+        m.Farm is null && m.HasEmptyInputs && !Supplied(world, site, m, cold, reach);
 
     /// <summary>
     /// Whether the order operates or mans a machine (rows 87 and 146, which need state 93) that has no power (<see cref="Powered"/>).
@@ -1227,7 +1231,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
         // Row 152's plan is 93 (Task_FillMachine) into the target storage or machine: when the hauler already carries output that a target takes
         // (state 67 already met), go straight there instead of walking back to the automatic machine to take more (#1812).
         bool autoHaul = cold.Running is { Row: TaskType.OperateAutomaticMachinery } && !AutoHaulDropped(cold, site.Id);
-        if (autoHaul && OutputStorage(world, site, m, cold, n.Position) is { } carryInto) Go(cold, carryInto, null);
+        if (autoHaul && OutputStorage(world, site, m, cold, n.Position, RunningJobReach(cold)) is { } carryInto) Go(cold, carryInto, null);
         else if (!AtSite(world, n, site, m)) WalkToSite(ref n, cold, site, GoalOf(world, site, m, n.Position));
 
         _sweep = true;
@@ -1689,7 +1693,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
         if (Settings.AutoHaul && StartHaul(world, cold, n.Position, site, m)) return;
 
         // An empty input nobody can fill ends the operating (the plan step on 87's !62): the order leaves, a job is blocked (#2084).
-        if (FarmNeedsNoWork(m) || EmptyUnfilled(world, site, m, cold))
+        if (FarmNeedsNoWork(m) || EmptyUnfilled(world, site, m, cold, RunningJobReach(cold)))
         {
             End(world, i);
             return;
@@ -3259,10 +3263,9 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
 
         var root = cold.Inventory!;
         var storage = container.Contents!;
-        var item = root.All().ElementAtOrDefault(put.Item.Index);
         var token = put.Item;
-        if (item is null || item.Record != token.Record || item.Section != token.Section || item.X != token.X || item.Y != token.Y
-            || item.Quantity != token.Quantity || item.LockedOn ||
+        var item = Player.HeldItems.Find(root.All(), token, checkQuality: false);
+        if (item is null || item.LockedOn ||
             !InventoryCommands.IsMovableSection(item.Section) || item.Contents is not null && item.Section == "backpack_attach") return;
         var owner = root.Items.Contains(item) ? root : root.Backpack?.Contents;
         if (owner is null || Trading.BlueprintReading.Refuses(world, item, put)) return;
@@ -3413,11 +3416,9 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
             return;
 
         var root = cold.Inventory!;
-        var item = root.All().ElementAtOrDefault(put.Item.Index);
         var token = put.Item;
-        if (item is null || item.Record != token.Record || item.Section != token.Section || item.X != token.X || item.Y != token.Y
-            || item.Quantity != token.Quantity || item.LockedOn ||
-            !InventoryCommands.IsMovableSection(item.Section)) return;
+        var item = Player.HeldItems.Find(root.All(), token, checkQuality: false);
+        if (item is null || item.LockedOn || !InventoryCommands.IsMovableSection(item.Section)) return;
         var owner = root.Items.Contains(item) ? root : root.Backpack?.Contents;
         if (owner is null || Trading.BlueprintReading.Refuses(world, item, put)) return;
 

@@ -168,7 +168,8 @@ static class MultiplayerLayouts
         Button("GiveNext", 0.64, 0.67, 0.06, 0.055), Button("GiveButton", 0.76, 0.67, 0.2, 0.055),
         Label("lbSearch", 0.04, 0.16, 0.2, 0.055), Edit(PlayersWindow.SearchBox, 0.26, 0.16, 0.7, 0.055, 64),
         List("BansList", 0.04, 0.23, 0.92, 0.43), Button("UnbanButton", 0.04, 0.68, 0.22, 0.055),
-        Label("StatusText", 0.04, 0.75, 0.92, 0.1), Button("CancelButton", 0.76, 0.875, 0.2, 0.08))));
+        Label("StatusText", 0.04, 0.75, 0.92, 0.1), Button("MuteVoiceButton", 0.04, 0.875, 0.28, 0.08),
+        Button("CancelButton", 0.76, 0.875, 0.2, 0.08))));
 
     /// <summary>
     /// The chat panel (<see cref="FaithfulChatPanel"/>): a floating panel in the top-left corner of the screen with channel filter buttons along the
@@ -194,6 +195,21 @@ static class MultiplayerLayouts
               </Widget>
               <Widget type="Widget" skin="Kenshi_FloatingPanelSkin" position_real="0.015 0.292 0.14 0.15" layer="Middle" name="{FaithfulChatPanel.SuggestionsRoot}">
                 {suggestions}
+              </Widget>
+            </MyGUI>
+            """);
+    }
+
+    /// <summary>
+    /// The compact proximity voice indicator panel for the Faithful UI (<see cref="FaithfulVoiceHud"/>).
+    /// </summary>
+    public static MyGuiLayout VoiceHud()
+    {
+        string text = Widget("TextBox", "Kenshi_TextboxStandardText", FaithfulVoiceHud.TextBoxName, 0.05, 0.1, 0.9, 0.8, "TextAlign", "Left Top");
+        return MyGuiReader.ParseLayout($"""
+            <MyGUI type="Layout">
+              <Widget type="Widget" skin="Kenshi_FloatingPanelSkin" position_real="0.006 0.296 0.18 0.06" layer="Middle" name="{FaithfulVoiceHud.RootName}">
+                {text}
               </Widget>
             </MyGUI>
             """);
@@ -247,6 +263,24 @@ static class MultiplayerLayouts
             <Widget type="TextBox" skin="Kenshi_TextboxStandardText" position_real="0.04 0.1 0.92 0.8" name="TownShopsTitle">
               <Property key="TextAlign" value="Center"/>
             </Widget>
+          </Widget>
+        </MyGUI>
+        """);
+
+    /// <summary>
+    /// The Faithful HUD notification widget for incoming player pick-up offers (<see cref="Ui.CarryOfferBanner"/>), below the town shops banner.
+    /// </summary>
+    public static MyGuiLayout CarryOfferBanner() => MyGuiReader.ParseLayout("""
+        <MyGUI type="Layout">
+          <Widget type="Widget" skin="Kenshi_FloatingPanelSkin" position_real="0.31 0.136 0.38 0.072" layer="Middle" name="CarryOfferBanner">
+            <Widget type="TextBox" skin="Kenshi_TextboxStandardText" position_real="0.03 0.08 0.56 0.42" name="CarryOfferTitle">
+              <Property key="TextAlign" value="Left VCenter"/>
+            </Widget>
+            <Widget type="TextBox" skin="Kenshi_TextboxStandardText" position_real="0.03 0.50 0.56 0.42" name="CarryOfferDetail">
+              <Property key="TextAlign" value="Left VCenter"/>
+            </Widget>
+            <Widget type="Button" skin="Kenshi_Button1" position_real="0.61 0.16 0.18 0.68" name="CarryOfferAcceptButton"/>
+            <Widget type="Button" skin="Kenshi_Button1" position_real="0.80 0.16 0.18 0.68" name="CarryOfferDeclineButton"/>
           </Widget>
         </MyGUI>
         """);

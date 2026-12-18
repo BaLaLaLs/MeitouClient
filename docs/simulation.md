@@ -1434,17 +1434,23 @@ anyone's to use, whatever the faction (`PlayerRoster.MayUse`):
   the owner's reach (`ProductionSystem.Near`).
 - Where a human faction's characters pick a storage or source on their own (the operator's output storage and its fetch from a storage or producer,
   Ditch items' 242 trip and the trip it keeps, a builder making room, a Hauling to job's machine source), another faction's public one counts only
-  as the faction's **Haul to storage** takes it (`HaulReach`, `PlayerRoster.StoreReachOf`, one test for `MayPick` and `StoresFor`): Private, the
-  default, none; Ally, those of human factions allied by treaty; Public, any. The AI tab sets it for the whole faction, any of its seats
-  (`HaulReachCommand`), both UI styles, shown only while the world has more than one human faction; with one, it reads as Public. A rented building
-  stays its tenant's alone. Under Private an operate job on another clan's public machine finds no output storage or input source of that clan.
-  Saved in the clans' sidecar (`haulReach`, [save](formats/save.md#clans)).
+  as the **Haul to storage** reach takes it (`HaulReach`, `PlayerRoster.StoreReachOf`, one test for `MayPick` and `StoresFor`): Private, the
+  default, none; Ally, those of human factions allied by treaty; Public, any. The AI tab sets the faction default, any of its seats
+  (`HaulReachCommand`), and individual production and hauling job rows (`PermaJobs.HasHaulReach`: 87, 152, 124) override it per job
+  (`PermaJob.HaulReach`, `SetJobHaulReach`; null inherits the faction default), both UI styles, shown only while the world has more than one human
+  faction; with one, it reads as Public. A rented building stays its tenant's alone. Under Private an operate job on another clan's public machine
+  finds no output storage or input source of that clan. The faction default is saved in the clans' sidecar (`haulReach`, [save](formats/save.md#clans)),
+  and per-job overrides on the job (`meitou pjobReach<i>`, [save](formats/save.md)).
 - Every seat may queue, cancel, reorder and repeat its crafts and arrange its inventory (`CommandGuards.UsableSite`); its machine is in every
   faction's machine views and crafting stations. Power, storage priorities, pause, rename, dismantle and the toggle stay the owner's.
 - NPC haulers and builders, and every builder's material search, take it as a storage they may use (`StoresFor`, `FixtureRegistry.CanUse` for a
   site, `ConstructionSystem.OwnSource`), even of a hostile faction; the material search and row 94's fill finder (`FixtureRegistry.CanUse`) do so
   whatever the Haul to storage. Selecting it opens its window for every viewer.
 - Mutual war does not refuse a loot order on it (`ClanShield.SiteHarm`).
+
+#### Shop stock storages
+
+**Engine** (not in the original; single player and servers). A complete player storage's panel offers a `Shop stock:` toggle (`On` / `Off`, off by default, both UI styles; `SetStorageShopStock`, `Machine.ShopStock`, saved as [`meitou shop stock`](formats/save.md)). When on, the storage's inventory is available to the owner's shop alongside its shop counters in the same building or, for an outpost shop, the same player outpost (`PlayerShops.ByBuilding`, `InBuiltBuildings`, `Counters`, `StockOf`): NPC shoppers (`NpcTrade`) buy from the counters first then linked storages, and multiplayer player-to-player counters (`Exchange`, `MarketListings`) price, list and sell from them (buy-order deliveries spill into a linked storage that accepts the item if the counter is full).
 
 #### Shop signs
 
@@ -1978,7 +1984,7 @@ looting. Carried bodies follow the carrier and affect load. A lift or loot walks
 the nearest floor point within 12 round it, asked at the body's height and then lower) and reaches it within 14 on that floor; a walk to a loose item (a pick-up, the walk-only order on another faction's item, a builder's fetch) goes to the floor it lies on or over, the highest floor point at most 10 above and 30 below it (`MovementSystem.ItemApproach`: a top-shelf item 22.7 over its floor and 20.3 under the next level is reached from its own floor, #2802); a body or item on a counter, table or shelf, over the hole its furniture
 cuts in the floor, is reached from the floor beside it, not from the storey above (engine choice). The player's Pick Up also lifts an awake own character that carries no one (`CarrySystem.CanBeLifted(World, …)`);
 a Pick Up (Ctrl + right click) on a prisoner in a locked cage lifts no one and posts "The cage is locked." (engine choice; the original's menu offers no pick-up then);
-lifted by a friendly carrier it leaves its fight and task and rides (`CharacterCold.CarriedAwake`) until put down. A body carried awake (lifted so, or come round on the
+lifted by a friendly carrier it leaves its fight and task and rides (`CharacterCold.CarriedAwake`) until put down. **Pick-up offers** (**Engine**, multiplayer): right-clicking another human faction's non-down, non-hostile, uncaged character that neither carries nor is carried offers "Offer to Pick Up" (`OfferPickUpCommand`, wire key 248; "Cancel Pick Up Offer" while open), opening a `CarryOffer` (`PlayerRoster.CarryOffers`, runtime only, 120 game s, max 8 per target faction, published in `SeatView.CarryOffers`). The target's faction sees a HUD offer banner (Meitou `HudBanners`, Faithful `CarryOfferBanner`) with Accept (`AcceptPickUpOfferCommand`, 249) and Decline (`DeclinePickUpOfferCommand`, 250). Accepting orders the offering carrier to pick up the target awake without snatching and sets `CharacterCold.CarriedByConsent` (`CharacterSnapshot.CarriedByConsent`, protocol 61): put-down does not knock the character out, and the carried player may release itself at any time with Get dropped (`ReleaseCarriedCommand`, on its right-click menu and the Faction tab). A body carried awake (lifted so, or come round on the
 shoulder) neither fights nor treats anyone, itself included (engine choices; `FirstAidSystem.FindPatient` / `FindSplint` skip a carried medic); a body lifted down that comes
 round rides on until the player puts it down, or an NPC carrier's goals do (169 Putting down, or one that needs empty hands). Loot can raise witnessed theft and
 stolen ownership marks. [carry-loot.md](game/carry-loot.md). Loot window (engine choice):
@@ -3350,11 +3356,13 @@ after the unique states are refreshed):
   (`UniqueEntry.AwaySince`) starts at the look that first finds it away and ends when it is alive again; a death while imprisoned does not
   restart an NPC's clock, while a player's imprisoned recruit starts its clock only once dead.
 - Never timed while imprisoned: a unique belonging to a human player (`PlayersOwn`: the body in the world is a played faction's) and the uniques
-  of the templates' `prisoners` (imprisoned by the data); once dead, both are timed too (including recruited uniques). Never timed at all: an
-  ANIMAL_CHARACTER, and a unique whose `unique replacement spawn` is itself.
+  of the templates' `prisoners` (imprisoned by the data); once dead, both are timed too (including recruited uniques). Never timed at all: a
+  unique whose `unique replacement spawn` is itself. Both `CHARACTER` and `ANIMAL_CHARACTER` uniques (such as Great White Gorillo, King Gorillo
+  and Southern Hive's King) return, with animal age rolled from the template's `animals` / `animals2` entry.
 - Due (away for the option's hours), in this order:
   - a town's own NPC squad in the world whose template names it (`leader` as leader, `choosefrom` as leader when it names none, else as member,
-    `squad`, `squad2`; not a campaign's, a mod's guest or a captive's split-off squad): it is made there as the vendor respawn makes a vendor
+    `squad`, `squad2`, `animals` as leader when nothing precedes them else as member, `animals2`; not a campaign's, a mod's guest or a captive's
+    split-off squad): it is made there as the vendor respawn makes a vendor
     (`AdoptSaved`, `SpawnResident` at a node of the home), leading the squad when its post is the leader's; a home with someone alive comes
     first, and with no one alive in any (their dead lying) it waits for the squad to be made afresh with it instead of coming back alone;
   - else such a squad out of the world (an unloaded pinned platoon): it waits for the squad to come in, as a loose-item slot waits for its zone
@@ -3364,6 +3372,10 @@ after the unique states are refreshed):
     only unloaded started towns match;
   - else (roaming and campaign squads only, unvisited towns, or a town taken over): its entry is erased, so the next squad made from a template
     naming it makes it through the create gate.
+- When a boss returns to a squad with a home building (`MakeAt`, `MakeInTown`, or a regenerating platoon via `BeforeRegenerate`), that building's
+  placed loot (`ItemSlots.ResetBuilding`: existing slot items despawned and slots refilled) and stock containers (`TradeSystem.ResetBossHome`:
+  every item including uniques cleared, any `HomeRefill` clock ended, regular stock and special items refilled, and missing town artifacts
+  restored via `UniqueRespawn.RestoreForBoss`) are reset, skipping player-owned, emptied, ruined, active shop or player-occupied buildings.
 - It counts as alive from its return (made, or its entry erased), not from the hour it is due: while it waits for its squad it is still dead
   or held for world states, campaigns and dialogue. A town replaced meanwhile stays replaced, and a town's load checks its `override town`
   list before its residents come in, so a unique whose absence replaces its own town loses its home unless the server also runs

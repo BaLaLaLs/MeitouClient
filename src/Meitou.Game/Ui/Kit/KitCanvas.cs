@@ -427,6 +427,30 @@ internal sealed class KitCanvas
     public ColorPickerResult ColorPicker(ulong id, UiRect r, int rgb, bool showPresets = true) =>
         KitColorPicker.Draw(this, id, r, rgb, showPresets);
 
+    /// <summary>
+    /// Draws one clickable table column header in <paramref name="r"/> at layout scale <paramref name="s"/>: brass with a direction mark
+    /// (<c>^</c> ascending, <c>v</c> descending) when it is the <paramref name="active"/> sort column, else <paramref name="restInk"/> (grey by
+    /// default) that lightens on hover. Returns whether it was clicked; the caller flips or moves its sort.
+    /// </summary>
+    public bool SortHeader(ulong id, UiRect r, string label, bool active, bool ascending, float s, bool rightAlign = false,
+        Vector4? restInk = null)
+    {
+        var (hov, _, click, _, _) = Input.Interact(id, r, null, focusable: false);
+        string shown = active ? label + (ascending ? " ^" : " v") : label;
+        float px = 11f * s;
+        var ink = active ? Tokens.BrassLight : hov ? Tokens.PaperLight : restInk ?? Tokens.GreyedBright;
+
+        if (rightAlign)
+        {
+            DrawRightText(shown, new UiRect(r.X, r.Y, MathF.Max(10f, r.Width - 6f * s), r.Height), px, ink, 0.4f * s, uppercase: true);
+            return click;
+        }
+
+        float ty = r.Y + (r.Height - Renderer.LineHeight(px)) * 0.5f;
+        Renderer.DrawText(shown, r.X + 4f * s, ty, px, ink, 0.4f * s, uppercase: true);
+        return click;
+    }
+
     #endregion
 
     #region Sliders
@@ -952,13 +976,14 @@ internal sealed class KitCanvas
     }
 
     /// <summary>
-    /// Draws a live squad portrait tile with hover lift, selection scale/rim, and status pip.
-    /// Returns interaction results for selection, camera focus, and context menu.
+    /// Draws a live squad portrait tile with hover lift, selection scale/bar, combat/hurt crimson glow, hit flash, floating status icons (cross, zzz),
+    /// and pulsing under-attack name. Returns interaction results for selection, camera focus, and context menu.
     /// </summary>
     public (bool Clicked, bool DoubleClicked, bool RightClicked) PortraitTile(
         ulong id, UiRect tileR, float frameH, SampledTexture? portraitTex, Vector4 portraitUv, bool flipV,
         string name, bool selected, bool solidDock, bool isHurt, bool isCombat, bool isDowned,
-        string portraitEdgeMode = "fade", string? tooltip = null, bool isIdle = false)
+        string portraitEdgeMode = "fade", string? tooltip = null, bool isIdle = false, bool isUnderAttack = false, float hitFlash = 0f,
+        bool isUnconscious = false, bool needsHealing = false)
     {
         var (hovered, _, clicked, dbl, right) = Input.Interact(id, tileR, tooltip, focusable: true);
         float hoverT = Motion.Approach(id, hovered ? 1f : 0f, KitMotion.HoverTau);
@@ -968,21 +993,26 @@ internal sealed class KitCanvas
         float rad = Tokens.RadiusPortrait * Scale;
         bool isOverflow = portraitEdgeMode.Equals("overflow", StringComparison.OrdinalIgnoreCase);
         bool isClip = portraitEdgeMode.Equals("clip", StringComparison.OrdinalIgnoreCase);
+        bool alert = isHurt || isCombat || isUnderAttack;
+        float alertPulse = Motion.Pulse(isHurt ? 2.8f : 2.2f);
+        float clampedFlash = Math.Clamp(hitFlash, 0f, 1f);
 
         Vector4? rimCol = !solidDock
             ? null
-            : selected
-                ? UiTokens.Hex(0xe8d5a8, 0.96f)
-                : isCombat
-                    ? UiTokens.Rgba(239, 90, 66, 0.72f + 0.28f * Motion.Pulse(2.0f))
-                    : isHurt
-                        ? Tokens.BadBright with { W = 0.65f }
-                        : isIdle
-                            ? UiTokens.Hex(0xe8a838, 0.92f)
-                            : hovered
-                                ? Tokens.PaperLight with { W = 0.45f }
-                                : Tokens.Main with { W = 0.20f };
-        float rimWidth = selected ? 2.2f * Scale : isIdle && !isCombat && !isHurt ? 1.8f * Scale : 1f;
+            : clampedFlash > 0.1f
+                ? UiTokens.Rgba(255, 76, 62, 0.78f + 0.22f * clampedFlash)
+                : isHurt
+                    ? UiTokens.Rgba(235, 62, 48, 0.72f + 0.28f * alertPulse)
+                    : isCombat || isUnderAttack
+                        ? UiTokens.Rgba(239, 90, 66, 0.72f + 0.28f * alertPulse)
+                        : selected
+                            ? UiTokens.Hex(0xe8d5a8, 0.96f)
+                            : isIdle
+                                ? UiTokens.Hex(0xe8a838, 0.92f)
+                                : hovered
+                                    ? Tokens.PaperLight with { W = 0.45f }
+                                    : Tokens.Main with { W = 0.20f };
+        float rimWidth = selected || isHurt || clampedFlash > 0.1f ? 2.2f * Scale : isIdle && !alert ? 1.8f * Scale : 1f;
 
         var atlas = Renderer.Atlas;
         if (solidDock)
@@ -993,13 +1023,28 @@ internal sealed class KitCanvas
             else
                 Renderer.RadialGradient(frameR, UiTokens.Rgba(68, 58, 48, 0.94f), UiTokens.Rgba(38, 32, 26, 0.96f), rad);
 
-            if (isIdle && !isCombat && !isHurt)
+            if (alert || clampedFlash > 0.01f)
+            {
+                float alpha = MathF.Max(clampedFlash * 0.65f, isHurt ? 0.34f + 0.26f * alertPulse : 0.22f + 0.20f * alertPulse);
+                Renderer.RadialGradient(frameR, UiTokens.Rgba(225, 38, 32, alpha), UiTokens.Rgba(225, 38, 32, 0f), rad);
+            }
+            else if (isIdle)
+            {
                 Renderer.RadialGradient(frameR, UiTokens.Rgba(232, 168, 56, 0.22f), UiTokens.Rgba(232, 168, 56, 0f), rad);
+            }
         }
-        else if (isCombat)
+        else if (alert || clampedFlash > 0.01f)
         {
-            float pulse = 0.28f + 0.28f * Motion.Pulse(2.0f);
-            Renderer.RadialGradient(frameR, UiTokens.Rgba(239, 90, 66, pulse), UiTokens.Rgba(239, 90, 66, 0f));
+            // Expand the crimson halo slightly beyond frameR so it clearly outlines the portrait silhouette over bright terrain
+            float padX = frameR.Width * 0.18f;
+            float padY = frameR.Height * 0.16f;
+            var glowR = new UiRect(frameR.X - padX, frameR.Y - padY, frameR.Width + padX * 2f, frameR.Height + padY * 2f);
+            float baseAlpha = isHurt ? 0.50f + 0.24f * alertPulse : 0.38f + 0.24f * alertPulse;
+            float alpha = MathF.Min(0.80f, MathF.Max(baseAlpha, 0.44f + 0.34f * clampedFlash));
+            var glowCol = isHurt || clampedFlash > 0.15f
+                ? UiTokens.Rgba(228, 36, 30, alpha)
+                : UiTokens.Rgba(239, 68, 46, alpha);
+            Renderer.RadialGradient(glowR, glowCol, glowCol with { W = 0f });
         }
         else if (selected)
         {
@@ -1040,7 +1085,10 @@ internal sealed class KitCanvas
             float sideFade = isClip || isOverflow ? 0f : (solidDock ? 0.09f : 0.16f);
             float topFade = isClip || isOverflow ? 0f : (solidDock ? 0.05f : 0.08f);
 
-            var tint = isDowned ? new Vector4(0.55f, 0.52f, 0.50f, 0.85f) : Vector4.One;
+            var baseTint = isDowned ? new Vector4(0.55f, 0.52f, 0.50f, 0.85f) : Vector4.One;
+            var tint = clampedFlash > 0.01f
+                ? Vector4.Lerp(baseTint, new Vector4(1.0f, 0.45f, 0.40f, baseTint.W), clampedFlash * 0.72f)
+                : baseTint;
             Renderer.Texture(tex, drawR, uv, tint, solidDock && !isOverflow ? rad : 0f, flipV,
                 solidDock && !isOverflow ? rimCol : null,
                 solidDock && !isOverflow ? rimWidth : 0f,
@@ -1050,6 +1098,9 @@ internal sealed class KitCanvas
         {
             Renderer.Rect(frameR, UiTokens.Rgba(44, 38, 32, 0.90f), rad, rimCol, rimWidth);
         }
+
+        // Compact floating status icons in the top-right corner of the portrait (zzz, red cross)
+        DrawPortraitStatusIcons(frameR, isUnconscious, needsHealing);
 
         // Clear selection indicator bar beneath portrait
         if (selected)
@@ -1061,32 +1112,103 @@ internal sealed class KitCanvas
             Renderer.Rect(new UiRect(barX, barY, barW, barH), UiTokens.Hex(0xe8d5a8, 0.94f), 1.25f * Scale);
         }
 
-        // Caption below portrait with optional hurt / combat / idle pip
-        float capY = frameR.Y + frameR.Height + (solidDock ? 3f : 3f) * Scale;
+        // Caption below portrait; pulses with warm red when under attack or freshly hit
+        float capY = frameR.Y + frameR.Height + 3f * Scale;
         float fontPx = tileR.Width >= 90f * Scale ? 13f * Scale : 12f * Scale;
-        bool showPip = isCombat || isHurt || isIdle;
-        float pipSize = 5f * Scale;
-        float pipSpace = showPip ? pipSize + 4f * Scale : 0f;
-        string fitted = Renderer.FitText(name, MathF.Max(12f, tileR.Width - pipSpace), fontPx);
+        string fitted = Renderer.FitText(name, MathF.Max(12f, tileR.Width), fontPx);
         float textW = Renderer.MeasureText(fitted, fontPx);
-        float totalW = pipSpace + textW;
-        float startX = tileR.X + (tileR.Width - totalW) * 0.5f;
+        float startX = tileR.X + (tileR.Width - textW) * 0.5f;
 
-        if (showPip)
+        var baseNameCol = selected ? UiTokens.Hex(0xfff5e0) : UiTokens.Hex(0xf2cf85);
+        Vector4 nameCol;
+        if (alert || clampedFlash > 0.01f)
         {
-            float py = capY + (Renderer.LineHeight(fontPx) - pipSize) * 0.5f;
-            var pipCol = isCombat ? UiTokens.Hex(0xef5a42) : isHurt ? Tokens.BadBright : UiTokens.Hex(0xe8a838);
-            if (isCombat)
-                Renderer.RadialGradient(new UiRect(startX - 3f * Scale, py - 3f * Scale, pipSize + 6f * Scale, pipSize + 6f * Scale),
-                    pipCol with { W = 0.7f }, pipCol with { W = 0f }, pipSize);
-            Renderer.Rect(new UiRect(startX, py, pipSize, pipSize), pipCol, pipSize * 0.5f);
-            startX += pipSpace;
+            float redMix = MathF.Max(clampedFlash, 0.30f + 0.58f * alertPulse);
+            nameCol = Vector4.Lerp(baseNameCol, UiTokens.Hex(0xff5242), redMix);
+        }
+        else
+        {
+            nameCol = baseNameCol;
         }
 
-        var nameCol = selected ? UiTokens.Hex(0xfff5e0) : isHurt ? UiTokens.Hex(0xf2a291) : isIdle ? UiTokens.Hex(0xf2cf85) : Tokens.Main;
         Renderer.DrawText(fitted, startX, capY, fontPx, nameCol);
         FocusRingIfFocused(id, frameR, rad);
         return (clicked, dbl, right);
+    }
+
+    /// <summary>
+    /// Draws a single compact floating status icon in the top-right corner of a portrait without a background box: a small white healing cross
+    /// when healing is required (overriding sleep), otherwise gently bobbing <c>zZz</c> when unconscious, comatose, or resting.
+    /// </summary>
+    void DrawPortraitStatusIcons(UiRect frameR, bool isUnconscious, bool needsHealing)
+    {
+        if (!needsHealing && !isUnconscious) return;
+
+        float inset = 2f * Scale;
+        if (needsHealing)
+        {
+            float crossSize = (frameR.Width < 70f * Scale ? 14f : 17f) * Scale;
+            float cx = frameR.X + frameR.Width - crossSize - inset;
+            DrawCrossIcon(new UiRect(cx, frameR.Y + inset, crossSize, crossSize));
+            return;
+        }
+
+        float sleepSize = (frameR.Width < 70f * Scale ? 19f : 22f) * Scale;
+        float sx = frameR.X + frameR.Width - sleepSize - inset - 2f * Scale;
+        DrawSleepIcon(new UiRect(sx, frameR.Y + inset, sleepSize + 2f * Scale, sleepSize));
+    }
+
+    /// <summary>
+    /// Draws gently bobbing stepped <c>zZz</c> letters with a subtle dark drop shadow for unconscious, comatose, or resting characters.
+    /// </summary>
+    void DrawSleepIcon(UiRect r)
+    {
+        float bob = (Motion.Pulse(0.85f) - 0.5f) * 1.4f * Scale;
+        var shadow = UiTokens.Rgba(10, 10, 14, 0.85f);
+        var col = UiTokens.Hex(0xe6eefc);
+        float sh = MathF.Max(0.8f, 1.0f * Scale);
+        float s1 = r.Height * 0.46f;
+        float s2 = r.Height * 0.56f;
+        float s3 = r.Height * 0.68f;
+
+        float x1 = r.X + r.Width * 0.04f;
+        float y1 = r.Y + r.Height * 0.42f + bob * 0.5f;
+        float x2 = r.X + r.Width * 0.32f;
+        float y2 = r.Y + r.Height * 0.22f - bob * 0.3f;
+        float x3 = r.X + r.Width * 0.56f;
+        float y3 = r.Y + r.Height * 0.02f + bob;
+
+        Renderer.DrawText("z", x1 + sh, y1 + sh, s1, shadow);
+        Renderer.DrawText("z", x1, y1, s1, col with { W = 0.80f });
+        Renderer.DrawText("z", x2 + sh, y2 + sh, s2, shadow);
+        Renderer.DrawText("z", x2, y2, s2, col with { W = 0.92f });
+        Renderer.DrawText("Z", x3 + sh, y3 + sh, s3, shadow);
+        Renderer.DrawText("Z", x3, y3, s3, col);
+    }
+
+    /// <summary>
+    /// Draws a small floating pixel-snapped white medical cross with a 1px dark shadow for injured or bleeding characters that need healing.
+    /// </summary>
+    void DrawCrossIcon(UiRect r)
+    {
+        // Same integer unit for arm thickness and each arm's length (3*u x u) at integer pixels so all 4 arms are strictly equal.
+        int u = Math.Max(2, (int)MathF.Round(r.Width * 0.27f));
+        int len = u * 3;
+        float ox = MathF.Round(r.X + (r.Width - len) * 0.5f);
+        float oy = MathF.Round(r.Y + (r.Height - len) * 0.5f);
+        int sh = Math.Max(1, (int)MathF.Round(Scale));
+
+        DrawCrossShape(ox + sh, oy + sh, u, len, UiTokens.Rgba(10, 8, 7, 0.85f));
+        DrawCrossShape(ox, oy, u, len, UiTokens.Hex(0xf8f4ec));
+    }
+
+    /// <summary>
+    /// Draws a pixel-exact symmetric cross of size <paramref name="len"/>x<paramref name="len"/> with arm thickness <paramref name="u"/>.
+    /// </summary>
+    void DrawCrossShape(float ox, float oy, int u, int len, Vector4 colour)
+    {
+        Renderer.Rect(new UiRect(ox, oy + u, len, u), colour);
+        Renderer.Rect(new UiRect(ox + u, oy, u, len), colour);
     }
 
     /// <summary>

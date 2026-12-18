@@ -44,6 +44,7 @@ Parsed in `src/Meitou.Game/Host/GameOptions.cs` and `Program.cs`. Any flags not 
 | `--no-camera-leash` | | off | Let clients' cameras leave their own faction; without it only admins' may ([server rules](replication.md#server-rules)). |
 | `--force-camera-leash` | | on | Keep clients' cameras but admins' near their own faction regardless of local settings; turns a `--no-camera-leash` before it off. |
 | `--free-building-moves` | | off | With `--server`: each client's build gizmo follows its own *Limit building move distance* setting; without it a dedicated server holds every client's gizmo moves to half the building's size ([server rules](replication.md#server-rules)). |
+| `--shared-hidden-slots` | | off | With `--server`: hiding an equipment slot hides it for other players too; without it (`ServerScaling.LocalHiddenSlots`, the default) hiding a slot only applies to the owning faction's own view while other players see the worn gear normally. |
 | `--no-player-shops` | | off | Disable multiplayer counter purchases and orders. Faction barter remains available. |
 | `--no-feedback-saves` | | off | With `--listen`: refuse players' [feedback saves](feedback.md), so a feedback report sent from this server never carries its save. |
 | `--mutual-war` | | off | With `--listen`: each world starts with [mutual war](simulation.md#mutual-war) on (a war needs both factions to declare it; factions not at war cannot attack or rob each other); the host menu can turn it off. |
@@ -66,6 +67,8 @@ Parsed in `src/Meitou.Game/Host/GameOptions.cs` and `Program.cs`. Any flags not 
 | `--coop-squad-size <n>` | 1-256 | `20` | With `--server`: in Co-op mode, maximum members in one squad ([server rules](replication.md#server-rules)). |
 | `--coop-max-squads <n>` | 1-256 | `10` | With `--server`: in Co-op mode, maximum squads the shared faction may create ([server rules](replication.md#server-rules)). |
 | `--chat-local-radius <units>` | 1-100000 | `2250` | With `--listen`: how far a Local chat message carries from the speaker, X/Z world units ([chat](replication.md#chat)); the default is the camera leash's radius. |
+| `--no-voice` | | off | With `--listen`: disables proximity voice chat on this server ([proximity voice chat](replication.md#proximity-voice-chat)); on by default. |
+| `--voice-radius <units>` | 1-100000 | same as `--chat-local-radius` (`2250`) | With `--listen`: how far proximity voice chat carries from the speaker, in world units ([proximity voice chat](replication.md#proximity-voice-chat)). |
 | `--no-landlords` | | off | With `--server`: no landlords: houses of outposts are not sold, given or traded on their own and nobody reclaims a house by [eminent domain](simulation.md#eminent-domain) (pending reclaims are called off), and nothing is [rented out](simulation.md#renting) (leases end). Town-house sales stay. |
 | `--interaction-time <x>` | 0.01-100 | `1` | With `--server`: picking a lock and cutting a lock or shackles with a tool take x times the game's time (0.5: half as long; [server rules](replication.md#server-rules)). |
 | `--motd <text>` | text | empty | Greet the joining player in a message box they close with Ok. |

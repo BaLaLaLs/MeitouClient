@@ -36,6 +36,12 @@ public sealed record ServerScaling
     public bool LimitBuildingMoves { get; init; }
 
     /// <summary>
+    /// Equipment slot visibility toggles (<see cref="Items.SetSlotHidden"/>) hide gear only for the owning faction's own view, while other players
+    /// see the worn gear normally (on by default on a server, off with <c>--shared-hidden-slots</c>).
+    /// </summary>
+    public bool LocalHiddenSlots { get; init; } = true;
+
+    /// <summary>
     /// Blueprints and map items are read in place for the reader's faction and never move (docs/game/loot-recovery.md "Learn in place").
     /// </summary>
     public bool LearnInPlace { get; init; }
@@ -124,6 +130,26 @@ public sealed record ServerScaling
     /// world, and the form says so before sending.
     /// </summary>
     public bool NoFeedbackSaves { get; init; }
+
+    /// <summary>
+    /// Proximity voice chat is enabled on this server (on by default, off with <c>--no-voice</c>; docs/replication.md "Proximity voice chat").
+    /// </summary>
+    public bool VoiceChat { get; init; } = true;
+
+    /// <summary>
+    /// Default proximity voice falloff radius in world units (<c>--voice-radius</c>): matches Local chat (<see cref="Data.World.KenshiCamera.LeashRadius"/>).
+    /// </summary>
+    public const float DefaultVoiceRadius = Data.World.KenshiCamera.LeashRadius;
+
+    /// <summary>
+    /// Bounds of <see cref="VoiceRadius"/> in world units (matching <c>--chat-local-radius</c>).
+    /// </summary>
+    public const float MinVoiceRadius = 1, MaxVoiceRadius = Replication.Hub.HubSettings.MostChatLocalRadius;
+
+    /// <summary>
+    /// How far proximity voice chat carries from the speaker, in world units (<c>--voice-radius</c>; default <see cref="DefaultVoiceRadius"/>).
+    /// </summary>
+    public float VoiceRadius { get; init; } = DefaultVoiceRadius;
 
     /// <summary>
     /// No landlords (<c>--no-landlords</c>; docs/simulation.md "Eminent domain"): no house of an outpost is a property of its own (sold, given or
