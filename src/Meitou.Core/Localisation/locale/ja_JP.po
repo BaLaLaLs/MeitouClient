@@ -266,8 +266,8 @@ msgstr ""
 msgid "Add airglow to the night haze."
 msgstr "夜のもやに大気光を加えます。"
 
-msgid "Add animated waves and shoreline surf."
-msgstr "アニメーションする波と海岸の打ち寄せる波を加えます。"
+msgid "Add animated waves and shoreline surf. WaveWorks integration by deseven."
+msgstr "アニメーションする波と海岸の打ち寄せる波を加えます。WaveWorks統合：deseven。"
 
 msgid "Add contact shading around nearby surfaces and creases."
 msgstr "近くの面やくぼみの周りに接触陰影を加えます。"
@@ -944,6 +944,9 @@ msgstr "GPU、CPU、非表示のプロファイラー表示を切り替えます
 
 msgid "DLSS preset"
 msgstr "DLSS プリセット"
+
+msgid "FSR version"
+msgstr "FSR のバージョン"
 
 msgid "Damage floaters"
 msgstr "ダメージ表示"
@@ -3252,8 +3255,8 @@ msgstr "シミュレーション"
 msgid "Size of the squads made from now on: townspeople, roaming squads and raids (the game: 1). Affects performance."
 msgstr "今後作られる部隊の規模：町の住人、放浪部隊、襲撃（ゲーム：1）。パフォーマンスに影響します。"
 
-msgid "Size of the wave simulation: smaller is cheaper and coarser."
-msgstr "波のシミュレーションのサイズ：小さいほど軽く、粗くなります。"
+msgid "Detail of the wave simulation: 128 is cheaper and coarser, 256 finer."
+msgstr "波のシミュレーションの細かさ：128は軽く粗く、256は細かくなります。"
 
 msgid "Skin"
 msgstr "肌"
@@ -3506,6 +3509,9 @@ msgstr "そのキーは予約されています。別のキーを選ぶか、Esc
 
 msgid "The DLSS model. Default picks by render scale; L and M ghost less than K and cost more."
 msgstr "DLSS のモデル。デフォルトは描画スケールに応じて選びます。L と M は K より残像が少ない代わりに負荷が高くなります。"
+
+msgid "Which FSR runs. Auto picks FSR 4 on AMD graphics cards that run it, else FSR 3.1."
+msgstr "使う FSR。自動では、FSR 4 を実行できる AMD のグラフィックカードなら FSR 4、それ以外は FSR 3.1 を選びます。"
 
 msgid "The FEEDBACK button at the top right during play. Off, it still shows on the title screen and in the Esc menu."
 msgstr "プレイ中に右上に表示されるフィードバックボタン。オフでも、タイトル画面と Esc メニューには表示されます。"
@@ -4018,8 +4024,14 @@ msgstr "水中の見通し距離（Meitou、ゲーム 4000）"
 msgid "Water wave resolution"
 msgstr "波の解像度"
 
-msgid "Water wave resolution (FFT size)"
-msgstr "波の解像度（FFT サイズ）"
+msgid "Water wave scale multiplier"
+msgstr "波の大きさの倍率"
+
+msgid "Water wave scale x (Meitou)"
+msgstr "波の大きさ x（Meitou）"
+
+msgid "How rough the sea is: 0 still water, 1 as the weather makes it, 10 a storm everywhere."
+msgstr "海の荒れ具合：0で静かな水面、1で天候どおり、10でどこも嵐になります。"
 
 msgid "Weak punch reach"
 msgstr "弱いパンチの届く距離"
@@ -6251,6 +6263,12 @@ msgstr "建物内への射撃"
 #. machine-translated
 msgid "Turrets and crossbowmen do not shoot at someone inside another building that they cannot see; a crossbowman walks closer instead. In the game many buildings' walls only stop shots near the floor, so turrets outside keep hitting people indoors through the walls."
 msgstr "タレットとクロスボウ兵は、見えていない別の建物内の相手を撃ちません。クロスボウ兵は代わりに近づきます。本来のゲームでは多くの建物の壁が床付近の射撃しか防がないため、外のタレットが壁越しに屋内の人に当て続けます。"
+
+msgid "Gates stop shots"
+msgstr "門が射撃を防ぐ"
+
+msgid "A closed gate stops crossbow bolts and turret harpoons, so crossbowmen and turrets do not shoot through it; a crossbowman walks closer instead. In the game shots pass through closed gates."
+msgstr "閉じた門はクロスボウの矢とタレットの銛を防ぐため、クロスボウ兵とタレットは門越しに撃ちません。クロスボウ兵は代わりに近づきます。本来のゲームでは射撃が閉じた門を通り抜けます。"
 
 #. machine-translated
 msgid "Freed slaves stay free"
@@ -11256,6 +11274,15 @@ msgstr "プレイヤーの店なし"
 msgid "Turns off buying from other players' shop counters and their orders."
 msgstr "他のプレイヤーの店のカウンターでの購入と注文をオフにします。"
 
+msgid "Hide gear for own clan only"
+msgstr "自クランにのみ装備を非表示"
+
+msgid "Other clans always see your gear. With both options off, they see it in PvP zones or when hostile."
+msgstr "他のクランには常に装備が表示されます。両方の設定がオフの場合は、PvPエリア内か敵対時に表示されます。"
+
+msgid "Hostile clans see this gear. In PvP zones all other clans see it."
+msgstr "敵対クランにはこの装備が見えます。PvPエリアでは他のすべてのクランに見えます。"
+
 msgid "Hidden gear hides for all"
 msgstr "非表示の装備を全員に非表示"
 
@@ -11468,3 +11495,18 @@ msgstr "手合わせを無効化"
 
 msgid "Disable one-on-one sparring between clans."
 msgstr "異なるクランのメンバー同士の一対一の手合わせを無効にします。"
+
+msgid "Kenshi game files differ"
+msgstr "Kenshi のゲームファイルが異なります"
+
+msgid "Kenshi's base files differ from the server's. Verify game files in Steam or reinstall Kenshi."
+msgstr "Kenshi の基本ファイルがサーバーと異なります。Steam でゲームファイルの整合性を確認するか、Kenshi を再インストールしてください。"
+
+msgid "Importing the save: the players join the imported world."
+msgstr "セーブをインポート中: プレイヤーはインポート後のワールドに参加します。"
+
+msgid "Starts a fresh world for every player, keeping all player factions and the selected data. Unsaved progress will be lost."
+msgstr "全プレイヤー向けに新しいワールドを開始し、すべてのプレイヤー勢力と選択したデータを引き継ぎます。未保存の進行状況は失われます。"
+
+msgid "Moves every faction's squads to the reset point near The Hub. Helpful if squads are stuck or mods changed terrain."
+msgstr "全勢力の部隊をハブ付近のリセット地点へ移動します。部隊がスタックした場合やMODで地形が変わった場合に便利です。"

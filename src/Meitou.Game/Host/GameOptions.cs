@@ -42,8 +42,12 @@ sealed class GameOptions
     public bool FreeBuildingMoves { get; set; }
 
     /// <summary>
-    /// Hidden equipment slots hide gear for all players instead of only the owning player's own view (<c>--shared-hidden-slots</c>; without it
-    /// <see cref="Simulation.ServerScaling.LocalHiddenSlots"/> is on).
+    /// Keep hidden equipment private to its owner's faction (<c>--local-hidden-slots</c>).
+    /// </summary>
+    public bool LocalHiddenSlots { get; set; }
+
+    /// <summary>
+    /// Honour hidden equipment even in PvP (<c>--shared-hidden-slots</c>).
     /// </summary>
     public bool SharedHiddenSlots { get; set; }
 
@@ -131,7 +135,7 @@ sealed class GameOptions
     /// A living non-player town's depleted generic bar recruit squads are replenished after this many game hours
     /// (<c>--bar-recruit-respawn</c>, with <c>--server</c>; <see cref="Simulation.ServerScaling.BarRecruitRespawnHours"/>); 0: never.
     /// </summary>
-    public float BarRecruitRespawn { get; set; }
+    public float BarRecruitRespawn { get; set; } = Simulation.ServerScaling.Default.BarRecruitRespawnHours;
 
     /// <summary>
     /// The notice a reclaim by eminent domain gives a house's holder, in game hours (<c>--reclaim-notice</c>, with <c>--server</c>;
@@ -676,7 +680,8 @@ sealed class GameOptions
           --no-camera-leash          Let clients' cameras leave their squads (by default only admins' may).
           --force-camera-leash       Keep each client camera but an admin's near its own squads (the default).
           --free-building-moves      with --server: clients may move buildings with the build gizmo past half their size, as their setting says
-          --shared-hidden-slots      with --server: hiding an equipment slot hides it for other players too (default: own view only)
+          --local-hidden-slots       only your faction sees slots as hidden (default: reveal gear to enemies and in PvP zones)
+          --shared-hidden-slots      hide slots for everyone even in PvP
           --no-player-shops          disable multiplayer shop counters
           --no-feedback-saves        with --listen: players' feedback reports never carry the server's save
           --mutual-war               with --listen: a war needs both factions to declare it; factions not at war cannot attack or rob each other
@@ -801,7 +806,7 @@ sealed class GameOptions
           numpad 0..8 Block, Hold, Passive, Ranged, Sneak, Taunt, run speed, Medic (also H), Rescue (also J), L rest, K put down, I/C/M/T/Y windows, Tab next squad (all rebindable),
           ; free camera (R/F up/down), Space pause, F2/F3/F4 speed 1x/2x/5x, F8 or PrintScreen screenshot, Ctrl+/ Metal GPU capture (MTL_CAPTURE_ENABLED=1),
           F5 quicksave, F9 quickload (Meitou's own slot in the data folder's save), Shift+F9 fps counter, F10 debug menu (teleport, spawn, give and drop items, money, heal, edit characters, damage, bounties; the debug tools; Metal: F10 is the settings panel and Ctrl+F10 the debug menu), F11 statistics, F12 profiler (gpu, cpu, off), Shift+F12 level editor, Ctrl+F12 VRAM pie, Esc game menu (save, load, exit). Shift+F1 Meitou on / off, Shift+F2 skin scattering on / off, Alt+Enter full screen,
-          F6 cinematic camera editor (numpad keys as in the viewer; game-shots.json; Home the lens also in the free camera), F7 hide the interface,
+          F6 cinematic camera editor (game-shots.json), free camera only for numpad camera shortcuts, Home resets the free camera lens, F7 hide the interface,
           Backspace restarts the --duel lap or the --battle, PageUp/PageDown narrow/widen its lens, Home resets it.
         Settings (frame limit, vsync, full screen (--windowed for one run), tick rate (tickRate), simulation threads (simThreads), the settings sliders, key bindings) are kept in meitou.user.json.
         """;
@@ -1031,7 +1036,12 @@ sealed class GameOptions
             case "--free-building-moves":
                 g.FreeBuildingMoves = true;
                 break;
+            case "--local-hidden-slots":
+                g.LocalHiddenSlots = true;
+                g.SharedHiddenSlots = false;
+                break;
             case "--shared-hidden-slots":
+                g.LocalHiddenSlots = false;
                 g.SharedHiddenSlots = true;
                 break;
             case "--no-player-shops":
@@ -1380,7 +1390,8 @@ sealed class GameOptions
             OfflineCagesOpen = OfflineCagesOpen,
             ForceCameraLeash = ForceCameraLeash,
             LimitBuildingMoves = !FreeBuildingMoves && !StopWithHost,
-            LocalHiddenSlots = !SharedHiddenSlots,
+            LocalHiddenSlots = LocalHiddenSlots,
+            SharedHiddenSlots = SharedHiddenSlots,
             LearnInPlace = LearnInPlace,
             VendorRespawn = VendorRespawn,
             DailyRestock = DailyRestock,

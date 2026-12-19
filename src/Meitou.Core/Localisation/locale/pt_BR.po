@@ -661,6 +661,9 @@ msgstr "Aumenta a nitidez da imagem após a reconstrução da resolução."
 msgid "DLSS preset"
 msgstr "Predefinição do DLSS"
 
+msgid "FSR version"
+msgstr "Versão do FSR"
+
 msgid "Which DLSS model runs. Default picks one per render scale; L and M ghost less than K, L at the highest cost."
 msgstr "Qual modelo do DLSS é usado. O padrão escolhe um por escala de renderização; L e M deixam menos rastros que K, L com o maior custo."
 
@@ -1052,8 +1055,8 @@ msgstr "Sombras"
 msgid "Use soft shadows and include distant terrain."
 msgstr "Usa sombras suaves e inclui terrenos distantes."
 
-msgid "Add animated waves and shoreline surf."
-msgstr "Adiciona ondas animadas e arrebentação junto à costa."
+msgid "Add animated waves and shoreline surf. WaveWorks integration by deseven."
+msgstr "Adiciona ondas animadas e arrebentação junto à costa. Integração do WaveWorks por deseven."
 
 msgid "Render weather at an adaptive lower resolution."
 msgstr "Renderiza os efeitos climáticos em uma resolução inferior adaptável."
@@ -3241,9 +3244,6 @@ msgstr "Qualidade das texturas 0-4 (jogo)"
 msgid "Water grid segments"
 msgstr "Segmentos da grade da água"
 
-msgid "Water wave resolution (FFT size)"
-msgstr "Resolução das ondas (tamanho da FFT)"
-
 msgid "Reflection samples"
 msgstr "Amostras de reflexo"
 
@@ -3967,6 +3967,15 @@ msgstr "Também mantém carregados os arredores dos membros dos seus outros esqu
 msgid "Water wave resolution"
 msgstr "Resolução das ondas"
 
+msgid "Water wave scale multiplier"
+msgstr "Multiplicador da escala das ondas"
+
+msgid "Water wave scale x (Meitou)"
+msgstr "Escala das ondas x (Meitou)"
+
+msgid "How rough the sea is: 0 still water, 1 as the weather makes it, 10 a storm everywhere."
+msgstr "O quanto o mar está agitado: 0 água parada, 1 como o clima o deixa, 10 tempestade em toda parte."
+
 msgid "Faithful cascades"
 msgstr "Cascatas Faithful"
 
@@ -4209,6 +4218,9 @@ msgstr "Resolução de renderização como parte dos pixels da janela, sob o ups
 msgid "The DLSS model. Default picks by render scale; L and M ghost less than K and cost more."
 msgstr "O modelo do DLSS. Padrão escolhe pela escala de renderização; L e M deixam menos rastros que K e custam mais."
 
+msgid "Which FSR runs. Auto picks FSR 4 on AMD graphics cards that run it, else FSR 3.1."
+msgstr "Qual modelo do FSR é usado. Modo automático escolhe o FSR 4 em placas que o suportam; senão, FSR 3.1."
+
 msgid "How far away characters are drawn (the game's NPC View Range)."
 msgstr "A que distância os personagens são desenhados (o NPC View Range do jogo)."
 
@@ -4233,8 +4245,8 @@ msgstr "Amostras por pixel do reflexo da água: bordas mais suaves, mais memóri
 msgid "Segments of the water mesh: fewer is cheaper, far waves lose shape."
 msgstr "Segmentos da malha da água: menos é mais barato, ondas distantes perdem forma."
 
-msgid "Size of the wave simulation: smaller is cheaper and coarser."
-msgstr "Tamanho da simulação de ondas: menor é mais barato e mais grosseiro."
+msgid "Detail of the wave simulation: 128 is cheaper and coarser, 256 finer."
+msgstr "Detalhe da simulação de ondas: 128 é mais barato e mais grosseiro, 256 mais fino."
 
 msgid "The game's cascades, Meitou's soft cascades to the horizon, or ray-traced shadows (need ray tracing)."
 msgstr "As cascatas do jogo, as cascatas suaves do Meitou até o horizonte, ou sombras com ray tracing (requerem ray tracing)."
@@ -6681,6 +6693,12 @@ msgstr "Disparos dentro de construções"
 #. machine-translated
 msgid "Turrets and crossbowmen do not shoot at someone inside another building that they cannot see; a crossbowman walks closer instead. In the game many buildings' walls only stop shots near the floor, so turrets outside keep hitting people indoors through the walls."
 msgstr "Torretas e besteiros não atiram em alguém dentro de outra construção que não conseguem ver; em vez disso, o besteiro se aproxima. No jogo, as paredes de muitas construções só bloqueiam disparos perto do chão, então torretas do lado de fora continuam acertando pessoas lá dentro através das paredes."
+
+msgid "Gates stop shots"
+msgstr "Portões bloqueiam disparos"
+
+msgid "A closed gate stops crossbow bolts and turret harpoons, so crossbowmen and turrets do not shoot through it; a crossbowman walks closer instead. In the game shots pass through closed gates."
+msgstr "Um portão fechado bloqueia virotes de besta e arpões de torretas, então besteiros e torretas não atiram através dele; em vez disso, o besteiro se aproxima. No jogo, os disparos atravessam portões fechados."
 
 #. machine-translated
 msgid "Freed slaves stay free"
@@ -11676,6 +11694,15 @@ msgstr "Sem lojas de jogadores"
 msgid "Turns off buying from other players' shop counters and their orders."
 msgstr "Desliga a compra nos balcões de outros jogadores e as encomendas deles."
 
+msgid "Hide gear for own clan only"
+msgstr "Ocultar equipamento só para seu clã"
+
+msgid "Other clans always see your gear. With both options off, they see it in PvP zones or when hostile."
+msgstr "Os outros clãs sempre veem seu equipamento. Com ambas as opções desativadas, eles o veem em zonas PvP ou se forem hostis."
+
+msgid "Hostile clans see this gear. In PvP zones all other clans see it."
+msgstr "Clãs hostis veem este equipamento. Em zonas PvP, todos os outros clãs o veem."
+
 msgid "Hidden gear hides for all"
 msgstr "Equipamento oculto some para todos"
 
@@ -11888,3 +11915,18 @@ msgstr "Desativar duelos de treino"
 
 msgid "Disable one-on-one sparring between clans."
 msgstr "Desativa os duelos de treino entre clãs."
+
+msgid "Kenshi game files differ"
+msgstr "Arquivos do Kenshi diferentes"
+
+msgid "Kenshi's base files differ from the server's. Verify game files in Steam or reinstall Kenshi."
+msgstr "Os arquivos básicos do Kenshi diferem dos do servidor. Verifique os arquivos do jogo no Steam ou reinstale o Kenshi."
+
+msgid "Importing the save: the players join the imported world."
+msgstr "Importando o jogo salvo: os jogadores entram no mundo importado."
+
+msgid "Starts a fresh world for every player, keeping all player factions and the selected data. Unsaved progress will be lost."
+msgstr "Inicia um novo mundo para todos os jogadores, mantendo todas as facções dos jogadores e os dados selecionados. O progresso não salvo será perdido."
+
+msgid "Moves every faction's squads to the reset point near The Hub. Helpful if squads are stuck or mods changed terrain."
+msgstr "Move os esquadrões de todas as facções para o ponto de reinício perto de The Hub. Útil se esquadrões estiverem presos ou mods alterarem o terreno."

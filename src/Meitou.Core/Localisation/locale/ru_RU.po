@@ -266,8 +266,8 @@ msgstr ""
 msgid "Add airglow to the night haze."
 msgstr "Добавить ночное свечение неба в дымку."
 
-msgid "Add animated waves and shoreline surf."
-msgstr "Добавить анимированные волны и прибой у берега."
+msgid "Add animated waves and shoreline surf. WaveWorks integration by deseven."
+msgstr "Добавить анимированные волны и прибой у берега. Интеграция WaveWorks от deseven."
 
 msgid "Add contact shading around nearby surfaces and creases."
 msgstr "Добавить контактное затенение вокруг близких поверхностей и в складках."
@@ -944,6 +944,9 @@ msgstr "Переключить профилировщик GPU, CPU или скр
 
 msgid "DLSS preset"
 msgstr "Пресет DLSS"
+
+msgid "FSR version"
+msgstr "Версия FSR"
 
 msgid "Damage floaters"
 msgstr "Всплывающие цифры урона"
@@ -3252,8 +3255,8 @@ msgstr "Симуляция"
 msgid "Size of the squads made from now on: townspeople, roaming squads and raids (the game: 1). Affects performance."
 msgstr "Размер отрядов, создаваемых с этого момента: горожане, бродячие отряды и набеги (в игре: 1). Влияет на производительность."
 
-msgid "Size of the wave simulation: smaller is cheaper and coarser."
-msgstr "Размер симуляции волн: меньше — дешевле и грубее."
+msgid "Detail of the wave simulation: 128 is cheaper and coarser, 256 finer."
+msgstr "Детализация симуляции волн: 128 — дешевле и грубее, 256 — тоньше."
 
 msgid "Skin"
 msgstr "Кожа"
@@ -3506,6 +3509,9 @@ msgstr "Эта клавиша зарезервирована. Выберите �
 
 msgid "The DLSS model. Default picks by render scale; L and M ghost less than K and cost more."
 msgstr "Модель DLSS. «По умолчанию» выбирает по масштабу рендера; L и M дают меньше шлейфов, чем K, и дороже."
+
+msgid "Which FSR runs. Auto picks FSR 4 on AMD graphics cards that run it, else FSR 3.1."
+msgstr "Какой FSR используется. «Авто» выбирает FSR 4 на видеокартах AMD, которые его поддерживают, иначе FSR 3.1."
 
 msgid "The FEEDBACK button at the top right during play. Off, it still shows on the title screen and in the Esc menu."
 msgstr "Кнопка ОТЗЫВ справа вверху во время игры. Если выключить, она всё равно показывается на титульном экране и в меню Esc."
@@ -4018,8 +4024,14 @@ msgstr "Видимость сквозь воду (Meitou, в игре 4000)"
 msgid "Water wave resolution"
 msgstr "Разрешение волн воды"
 
-msgid "Water wave resolution (FFT size)"
-msgstr "Разрешение волн воды (размер FFT)"
+msgid "Water wave scale multiplier"
+msgstr "Множитель масштаба волн"
+
+msgid "Water wave scale x (Meitou)"
+msgstr "Множитель масштаба волн (Meitou)"
+
+msgid "How rough the sea is: 0 still water, 1 as the weather makes it, 10 a storm everywhere."
+msgstr "Насколько неспокойно море: 0 — гладкая вода, 1 — как задаёт погода, 10 — шторм повсюду."
 
 msgid "Weak punch reach"
 msgstr "Дальность слабого удара"
@@ -6257,6 +6269,12 @@ msgstr "Стрельба в здания"
 #. machine-translated
 msgid "Turrets and crossbowmen do not shoot at someone inside another building that they cannot see; a crossbowman walks closer instead. In the game many buildings' walls only stop shots near the floor, so turrets outside keep hitting people indoors through the walls."
 msgstr "Турели и арбалетчики не стреляют в того, кто находится в другом здании и кого они не видят; арбалетчик вместо этого подходит ближе. В игре стены многих зданий задерживают выстрелы только у самого пола, поэтому турели снаружи продолжают попадать сквозь стены в тех, кто внутри."
+
+msgid "Gates stop shots"
+msgstr "Ворота задерживают выстрелы"
+
+msgid "A closed gate stops crossbow bolts and turret harpoons, so crossbowmen and turrets do not shoot through it; a crossbowman walks closer instead. In the game shots pass through closed gates."
+msgstr "Закрытые ворота задерживают арбалетные болты и гарпуны турелей, поэтому арбалетчики и турели не стреляют сквозь них; арбалетчик вместо этого подходит ближе. В игре выстрелы проходят сквозь закрытые ворота."
 
 #. machine-translated
 msgid "Freed slaves stay free"
@@ -11264,6 +11282,15 @@ msgstr "Без лавок игроков"
 msgid "Turns off buying from other players' shop counters and their orders."
 msgstr "Отключает покупки с прилавков других игроков и их заказы."
 
+msgid "Hide gear for own clan only"
+msgstr "Скрывать снаряжение только для своего клана"
+
+msgid "Other clans always see your gear. With both options off, they see it in PvP zones or when hostile."
+msgstr "Другие кланы всегда видят ваше снаряжение. Если обе настройки выключены, его видно в зонах PvP или при вражде."
+
+msgid "Hostile clans see this gear. In PvP zones all other clans see it."
+msgstr "Враждебные кланы видят это снаряжение. В зонах PvP его видят все остальные кланы."
+
 msgid "Hidden gear hides for all"
 msgstr "Скрытое снаряжение скрыто для всех"
 
@@ -11476,3 +11503,18 @@ msgstr "Отключить спарринги"
 
 msgid "Disable one-on-one sparring between clans."
 msgstr "Отключить спарринги один на один между кланами."
+
+msgid "Kenshi game files differ"
+msgstr "Файлы Kenshi отличаются"
+
+msgid "Kenshi's base files differ from the server's. Verify game files in Steam or reinstall Kenshi."
+msgstr "Основные файлы Kenshi отличаются от файлов на сервере. Проверьте целостность файлов игры в Steam или переустановите Kenshi."
+
+msgid "Importing the save: the players join the imported world."
+msgstr "Импорт сохранения: игроки подключаются к импортированному миру."
+
+msgid "Starts a fresh world for every player, keeping all player factions and the selected data. Unsaved progress will be lost."
+msgstr "Создаёт новый мир для всех игроков, сохраняя все фракции игроков и выбранные данные. Несохранённый прогресс будет потерян."
+
+msgid "Moves every faction's squads to the reset point near The Hub. Helpful if squads are stuck or mods changed terrain."
+msgstr "Перемещает отряды всех фракций в точку сброса рядом с Хабом. Полезно, если отряды застряли или моды изменили ландшафт."

@@ -485,6 +485,9 @@ taken and answered with a message posted to the seat's faction ("Clans are only 
 ("The host's seat keeps its faction.": it may invite), and Accept without an invitation, a name another faction has, no character to found with and Leave alone in a faction are answered likewise.
 A seat that moves is put on a faction the hub's `Refresh` notices (the client's overlays start over: `NeedsResync`).
 
+**Gear visibility** (protocol 71). With [viewer-dependent visibility](launch-options.md), the public look shows all gear.
+The faction overlay supplies the cosmetic look when allowed, evaluated each publish against the wearer's position and hostility to the viewer.
+
 **Sparring** (protocol 70, seat command 275). In Clans, a challenge identifies both fighters. Replies must also match its expiry.
 Both HUDs use the pick-up banner with a sparring flag. Acceptance starts two focused melee attacks until knockout or interruption.
 Normal wounds and XP apply. The pair bypasses mutual war without changing treaties or alerting allies.
@@ -964,6 +967,7 @@ Version 65 adds display-only mod clip drawn poses (`CharacterSnapshot.DrawnPose`
 Version 66 adds `WorldRules.CarryUnstoredOutput` back.
 Version 67 adds a coalition's sent invitations (`SeatView.CoalitionInvitesSent`) and `CoalitionWithdrawInviteCommand` (271).
 Version 68 adds the seat flag of a boss kept from assassination (`CharacterSnapshot.BossImmune`).
+Version 72 adds host save import (`HostRequestKind.Import`).
 The version is the hello's first field after the magic, so a hub reads it from a hello of any version and rejects another with which side is older ("the game is older than the server's
 (protocol 11, the server's 12): update the game to the server's version"). A hello of another schema, or with no valid name, or (where the hub checks mods) with another mod hash, or with
 no key, is rejected. The frame header's flags byte (`FrameFlags`) has one bit, `Reset`: the frame is made of
@@ -1515,7 +1519,7 @@ Whatever the rules, the characters of players who are not there leave the world 
 - `uniqueRespawn` (`--unique-respawn <hours>`, 0-2400, default 0 = never) puts a town's artifacts and its homes' special items back into its
   containers that many game hours after one was first missed ([unique respawn](simulation.md#unique-respawn-meitou-only)); server only, not in
   `WorldRules`.
-- `barRecruitRespawn` (`--bar-recruit-respawn <hours>`, 0-2400, default 0 = never) replenishes depleted non-unique bar recruit squads in living
+- `barRecruitRespawn` (`--bar-recruit-respawn <hours>`, 0-2400, default 24, 0 = never) replenishes depleted non-unique bar recruit squads in living
   non-player towns that many game hours after first found short ([bar recruit respawn](simulation.md#bar-recruit-respawn-meitou-only)); server only,
   not in `WorldRules`.
 - `blueprintRecovery` (`--blueprint-recovery <days>`, 0 or 1-60, default 0 = never) brings a lost one-time-loot blueprint back once that many
@@ -1570,7 +1574,7 @@ default). The keys older builds kept directly under `multiplayer` (`freezeOfflin
   `noMeitouChatHighlight`, `noFeedbackSaves`.
 - **Clans only** (they act between factions of different players, of which co-op has one): `freezeOffline`, `noOfflineRaids`, `offlineCagesOpen`,
   `mutualWar`, `pvpZone`, `warOpenReinforcements`, `maxCoalitionFactions`, `bossLootClaimSeconds`, `perPlayerVendorCats`, `noLandlords`,
-  `reclaimNotice`, `maxHousesPerTown`, `noPlayerShops`, `sharedHiddenSlots`, `chatLocalRadius`, `learnInPlace`. While the Host page's mode is
+  `reclaimNotice`, `maxHousesPerTown`, `noPlayerShops`, `localHiddenSlots`, `sharedHiddenSlots`, `chatLocalRadius`, `learnInPlace`. While the Host page's mode is
   Co-op these are greyed, read "Clans only", keep their values and are not passed to the server. With a clans game's save selected (its clans
   file's mode, `MultiplayerDialog.SaveIsClans`) the Host page's mode is Clans and Co-op is greyed, as the game stays in clans.
 - **Not on the page**: the port, transport, mode, admin password and the character caps (the Host page has them), `pauseWhenEmpty`,
@@ -1783,11 +1787,11 @@ name, the channel tooltip and Metal have not run against a live server; the cont
   (a new game, an original Kenshi save, which is never written) a new save there, "Hosted game <date time>"; it stops when the write ended, after 60 s without it, and at
   once when there is nothing to save. The Exit and Main menu confirmations of a hosting game say so (`PlayerInterface.HostsServer`).
 - **Host menu** (`HostMenuWindow`; the game menu's **Host menu**, shown to the host only; the Meitou UI draws it as `MeitouHostMenuWindow`): the mode, the server's saves
-  with Save (a name or the quicksave) and Load, Mutual war, and Players (the players window, "Moderation"). Each button is a `HostRequest` (`Save`, `Load`, `SetMode`, `SetMutualWar` and a text)
+  with Save (a name or the quicksave), Load and Import (opening the five carry-over checkboxes), Mutual war, and Players (the players window, "Moderation"). Each button is a `HostRequest` (`Save`, `Load`, `Import`, `SetMode`, `SetMutualWar` and a text; `Import` sends `<name>\n<ImportOptions flags>` via `HubProtocol.ImportRequestText`)
   answered by a `HostResult` (`Ok`, `NotHost`, `BadText`, `NoSuchSave`, `Busy`, `ModeKept`); the saves are the `Query` kind `HostSaves`, answered to the host only. A save name is a
-  save folder's name under Meitou's save folder, never a path (`SaveCatalog.SlotFolder`). The server queues saves and loads for its next loop frame. A save is
+  save folder's name under Meitou's save folder, never a path (`SaveCatalog.SlotFolder`). The server queues saves, loads and imports for its next loop frame. A save is
   answered once its write ended (`Ok`, `Failed`; `IHubHostActions.Save` with its callback), as a feedback save is, so the status line says "Saving the game."
-  from the click until then and "Saved" after; a refusal is answered at once. A load is answered when queued and keeps the clients ("Joining"). Local Save and Load, including F5 and F9, work only in single player. `SetMode` is the host's seat-0 mode command.
+  from the click until then and "Saved" after; a refusal is answered at once. A load or import is answered when queued and keeps the clients ("Joining"). Local Save and Load, including F5 and F9, work only in single player. `SetMode` is the host's seat-0 mode command.
   A clans game never goes back to co-op (docs/simulation.md "Players", `PlayerModes.MayBecome`): the hub answers `ModeKept`, and the menu greys Co-op
   while the game is in clans, and Mutual war (a clans rule) while it is in co-op.
 - **Feedback save** (`HostRequestKind.FeedbackSave`, [feedback](feedback.md)): any seated player's game asks it with its report's upload token; the server
@@ -1920,9 +1924,9 @@ worker), `Replication/Transport/UdpHost.cs` and `QueryBudget.cs`, `Meitou.Game/H
   outcome (`ReplicationHub.TellHost`), that it is listed and where, or that its port is not open to the internet. Turning *List publicly* on
   puts "Your address becomes public" in the window's status line (the Meitou toggle's tooltip too).
 - **Browsers** (`ServerScan`): the game's Join page and the launcher's Servers page read the list, then ask every server themselves, 24 at
-  once, so players and ping are the server's own and a server that does not answer shows a dash. Pinned servers stay at the top; clicking
+  once, so players and ping are the server's own and a server that does not answer shows a dash. In-game pins stay at the top; clicking
   any column header sorts by that column (reversing direction on repeat click), and the default order puts favorites and joinable servers
-  first, then by players, ping and name. Both browsers show pin/favorite toggles, a *Favorites* filter and relative last-joined time (all
+  first, then by players, ping and name. Both browsers show favorite toggles, a *Favorites* filter and relative last-joined time (all
   shared in `meitou.user.json`). The game compares the protocol version and the build, greys other builds, and shows *Same as yours* where
   the mods hash equals its own (its manifest is made once on a worker when the page first opens); the launcher compares the version Play
   starts ([launcher](launcher.md#servers)).

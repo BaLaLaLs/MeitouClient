@@ -266,8 +266,8 @@ msgstr ""
 msgid "Add airglow to the night haze."
 msgstr "Fügt dem Nachtdunst Nachthimmelsleuchten hinzu."
 
-msgid "Add animated waves and shoreline surf."
-msgstr "Fügt animierte Wellen und Brandung an der Küste hinzu."
+msgid "Add animated waves and shoreline surf. WaveWorks integration by deseven."
+msgstr "Fügt animierte Wellen und Brandung an der Küste hinzu. WaveWorks-Integration von deseven."
 
 msgid "Add contact shading around nearby surfaces and creases."
 msgstr "Fügt Kontaktschattierung an nahen Flächen und in Falten hinzu."
@@ -944,6 +944,9 @@ msgstr "Zwischen GPU-, CPU- und verborgenen Profiler-Ansichten wechseln."
 
 msgid "DLSS preset"
 msgstr "DLSS-Voreinstellung"
+
+msgid "FSR version"
+msgstr "FSR-Version"
 
 msgid "Damage floaters"
 msgstr "Schadenszahlen"
@@ -3252,8 +3255,8 @@ msgstr "Simulation"
 msgid "Size of the squads made from now on: townspeople, roaming squads and raids (the game: 1). Affects performance."
 msgstr "Größe der ab jetzt erzeugten Trupps: Stadtbewohner, umherziehende Trupps und Überfälle (im Spiel: 1). Beeinflusst die Leistung."
 
-msgid "Size of the wave simulation: smaller is cheaper and coarser."
-msgstr "Größe der Wellensimulation: kleiner ist günstiger und gröber."
+msgid "Detail of the wave simulation: 128 is cheaper and coarser, 256 finer."
+msgstr "Detail der Wellensimulation: 128 ist günstiger und gröber, 256 feiner."
 
 msgid "Skin"
 msgstr "Haut"
@@ -3506,6 +3509,9 @@ msgstr "Diese Taste ist reserviert. Wähle eine andere Taste oder Esc zum Abbrec
 
 msgid "The DLSS model. Default picks by render scale; L and M ghost less than K and cost more."
 msgstr "Das DLSS-Modell. Standard wählt nach Renderskalierung; L und M ziehen weniger Schlieren als K und kosten mehr."
+
+msgid "Which FSR runs. Auto picks FSR 4 on AMD graphics cards that run it, else FSR 3.1."
+msgstr "Welches FSR läuft. Auto wählt FSR 4 auf AMD-Grafikkarten, die es ausführen, sonst FSR 3.1."
 
 msgid "The FEEDBACK button at the top right during play. Off, it still shows on the title screen and in the Esc menu."
 msgstr "Die FEEDBACK-Schaltfläche oben rechts während des Spiels. Aus erscheint sie weiterhin auf dem Titelbildschirm und im Esc-Menü."
@@ -4018,8 +4024,14 @@ msgstr "Sichtweite unter Wasser (Meitou, Spiel 4000)"
 msgid "Water wave resolution"
 msgstr "Auflösung der Wasserwellen"
 
-msgid "Water wave resolution (FFT size)"
-msgstr "Auflösung der Wasserwellen (FFT-Größe)"
+msgid "Water wave scale multiplier"
+msgstr "Multiplikator der Wellenstärke"
+
+msgid "Water wave scale x (Meitou)"
+msgstr "Wellenstärke x (Meitou)"
+
+msgid "How rough the sea is: 0 still water, 1 as the weather makes it, 10 a storm everywhere."
+msgstr "Wie rau die See ist: 0 ruhiges Wasser, 1 wie das Wetter sie macht, 10 überall Sturm."
 
 msgid "Weak punch reach"
 msgstr "Reichweite schwacher Schläge"
@@ -6254,6 +6266,12 @@ msgstr "Schüsse in Gebäude"
 #. machine-translated
 msgid "Turrets and crossbowmen do not shoot at someone inside another building that they cannot see; a crossbowman walks closer instead. In the game many buildings' walls only stop shots near the floor, so turrets outside keep hitting people indoors through the walls."
 msgstr "Geschütztürme und Armbrustschützen schießen nicht auf jemanden in einem anderen Gebäude, den sie nicht sehen können; ein Armbrustschütze geht stattdessen näher heran. Im Spiel halten die Wände vieler Gebäude Schüsse nur in Bodennähe auf, sodass Geschütztürme draußen Personen drinnen weiterhin durch die Wände treffen."
+
+msgid "Gates stop shots"
+msgstr "Tore halten Schüsse auf"
+
+msgid "A closed gate stops crossbow bolts and turret harpoons, so crossbowmen and turrets do not shoot through it; a crossbowman walks closer instead. In the game shots pass through closed gates."
+msgstr "Ein geschlossenes Tor hält Armbrustbolzen und die Harpunen von Geschütztürmen auf, daher schießen Armbrustschützen und Geschütztürme nicht hindurch; ein Armbrustschütze geht stattdessen näher heran. Im Spiel gehen Schüsse durch geschlossene Tore hindurch."
 
 #. machine-translated
 msgid "Freed slaves stay free"
@@ -11260,6 +11278,15 @@ msgstr "Keine Spielerläden"
 msgid "Turns off buying from other players' shop counters and their orders."
 msgstr "Schaltet das Kaufen an den Ladentheken anderer Spieler und deren Bestellungen aus."
 
+msgid "Hide gear for own clan only"
+msgstr "Ausrüstung nur für eigenen Clan ausblenden"
+
+msgid "Other clans always see your gear. With both options off, they see it in PvP zones or when hostile."
+msgstr "Andere Clans sehen deine Ausrüstung immer. Sind beide Optionen aus, sehen sie sie in PvP-Zonen oder bei Feindschaft."
+
+msgid "Hostile clans see this gear. In PvP zones all other clans see it."
+msgstr "Feindliche Clans sehen diese Ausrüstung. In PvP-Zonen sehen sie alle anderen Clans."
+
 msgid "Hidden gear hides for all"
 msgstr "Verborgene Ausrüstung für alle verborgen"
 
@@ -11472,3 +11499,18 @@ msgstr "Sparring deaktivieren"
 
 msgid "Disable one-on-one sparring between clans."
 msgstr "Sparring zwischen zwei Mitgliedern verschiedener Clans deaktivieren."
+
+msgid "Kenshi game files differ"
+msgstr "Kenshi-Spieldateien weichen ab"
+
+msgid "Kenshi's base files differ from the server's. Verify game files in Steam or reinstall Kenshi."
+msgstr "Die Grunddateien von Kenshi weichen von denen des Servers ab. Überprüfe die Spieldateien in Steam oder installiere Kenshi neu."
+
+msgid "Importing the save: the players join the imported world."
+msgstr "Spielstand wird importiert: Die Spieler treten der importierten Welt bei."
+
+msgid "Starts a fresh world for every player, keeping all player factions and the selected data. Unsaved progress will be lost."
+msgstr "Startet eine neue Welt für alle Spieler und behält alle Spielerfraktionen sowie die gewählten Daten. Ungespeicherter Fortschritt geht verloren."
+
+msgid "Moves every faction's squads to the reset point near The Hub. Helpful if squads are stuck or mods changed terrain."
+msgstr "Versetzt die Trupps jeder Fraktion zum Rücksetzpunkt nahe dem Hub. Hilfreich bei feststeckenden Trupps oder Terrain-Mods."
