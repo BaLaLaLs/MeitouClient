@@ -148,6 +148,16 @@ public sealed record SeatView
     public bool FreeBuild { get; init; }
 
     /// <summary>
+    /// Debug: admin seat hides its player name from overhead nametags and co-selector labels (<see cref="PlayerSeat.HideName"/>).
+    /// </summary>
+    public bool HideName { get; init; }
+
+    /// <summary>
+    /// Debug: admin seat may select and order non-player characters (<see cref="PlayerSeat.ControlNpcs"/>).
+    /// </summary>
+    public bool ControlNpcs { get; init; }
+
+    /// <summary>
     /// Debug: guard mode (<see cref="PlayerFaction.Guard"/>), its radius and whether it guards animals.
     /// </summary>
     public bool Guard { get; init; }
@@ -176,6 +186,11 @@ public sealed record SeatView
     /// Pending coalition invitations addressed to the viewer's faction.
     /// </summary>
     public IReadOnlyList<Factions.CoalitionInviteView> CoalitionInvites { get; init; } = [];
+
+    /// <summary>
+    /// Pending coalition invitations the viewer's faction's coalition has sent.
+    /// </summary>
+    public IReadOnlyList<Factions.CoalitionInviteView> CoalitionInvitesSent { get; init; } = [];
 
     /// <summary>
     /// Pending N-to-N war proposals involving the viewer's faction.
@@ -213,6 +228,7 @@ public sealed record SeatView
             PeaceOffers = roster.Peace.Involving(faction.Index),
             CarryOffers = roster.CarryOffers.Involving(faction.Index),
             CoalitionInvites = roster.Coalitions.InvitesFor(faction.Index, tick),
+            CoalitionInvitesSent = roster.Coalitions.InvitesSentBy(faction.Index, tick),
             WarProposals = roster.Wars.ProposalsFor(faction.Index, tick),
             WarPeaceOffers = roster.Wars.PeaceOffersFor(faction.Index, tick),
             WarJoinRequests = roster.Wars.JoinRequestsFor(faction.Index, tick),
@@ -231,6 +247,8 @@ public sealed record SeatView
             FastBuild = faction.FastBuild,
             FastCraft = faction.FastCraft,
             FreeBuild = faction.FreeBuild,
+            HideName = seat.HideName,
+            ControlNpcs = seat.ControlNpcs,
             Guard = faction.Guard,
             GuardRadius = faction.GuardRadius,
             GuardAnimals = faction.GuardAnimals,

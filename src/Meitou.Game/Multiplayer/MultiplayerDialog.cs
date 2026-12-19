@@ -3,13 +3,36 @@ using Meitou.Data.Save;
 using Meitou.Data.Ui;
 using Meitou.Game.Title;
 using Meitou.Game.Ui;
+using Meitou.Simulation.Player;
 using Meitou.Simulation.Replication.Protocol;
 
 namespace Meitou.Game.Multiplayer;
 
 /// <summary>
+/// The pages of the Multiplayer window.
+/// </summary>
+enum MultiplayerPage
+{
+    /// <summary>
+    /// The game to host and the server's own boxes.
+    /// </summary>
+    Host,
+
+    /// <summary>
+    /// The hosted server's rules (<see cref="ServerRulesPage"/>); Host starts the game from here too.
+    /// </summary>
+    Rules,
+
+    /// <summary>
+    /// The server to join.
+    /// </summary>
+    Join,
+}
+
+/// <summary>
 /// The Multiplayer window of the title (docs/replication.md "Host and join"): a Host page (a save or a new game, the port, how the players share the
-/// world, the transport) and a Join page (an address, an invite or a recent server), and the player's name on both. Host starts a server of this game's
+/// world, the transport), a Server rules page (<see cref="ServerRulesPage"/>) and a Join page (an address, an invite or a recent server), and the
+/// player's name on all. Host starts a server of this game's
 /// own executable (<see cref="HostLauncher"/>) and, once it listens, joins it in this game as its host; Join connects in this game
 /// (<see cref="Joins"/>), a Steam lobby too.
 /// The Faithful UI shows it in the original's own widgets (<see cref="MultiplayerLayouts.Dialog"/>); the Meitou UI draws the same state and actions
@@ -55,14 +78,27 @@ sealed class MultiplayerDialog(PlayerInterface player)
     static readonly string[] StartWidgets = ["lbStart", "StartPrev", "StartName", "StartNext"];
 
     /// <summary>
-    /// The page shown: true for Host.
+    /// The tab buttons, by their page.
     /// </summary>
-    bool _hostPage = true;
+    static readonly (string Button, MultiplayerPage Page)[] Tabs =
+    [
+        ("HostTabButton", MultiplayerPage.Host), ("RulesTabButton", MultiplayerPage.Rules), ("JoinTabButton", MultiplayerPage.Join),
+    ];
+
+    /// <summary>
+    /// The page shown.
+    /// </summary>
+    MultiplayerPage _page = MultiplayerPage.Host;
 
     /// <summary>
     /// The Host page's selected row: <see cref="NewGameRow"/> or a save's folder.
     /// </summary>
     string _selection = NewGameRow;
+
+    /// <summary>
+    /// The selection last asked whether it is a clans game's save, with the answer (the save's clans file is read once per selection).
+    /// </summary>
+    (string Selection, bool Clans) _savedMode = (NewGameRow, false);
 
     /// <summary>
     /// The line under the pages, and whether it is an error.
@@ -100,14 +136,43 @@ sealed class MultiplayerDialog(PlayerInterface player)
     public bool IsOpen => player.FaithfulScreens.IsOpen(MultiplayerLayouts.DialogScreen);
 
     /// <summary>
-    /// Whether the Host page is shown (else the Join page).
+    /// The page shown.
     /// </summary>
-    internal bool HostPage => _hostPage;
+    internal MultiplayerPage Page => _page;
+
+    /// <summary>
+    /// Whether the window is about to host (the Host or the Server rules page) and not to join: what the action button does.
+    /// </summary>
+    internal bool Hosting => _page != MultiplayerPage.Join;
+
+    /// <summary>
+    /// The Server rules page.
+    /// </summary>
+    internal ServerRulesPage Rules => field ??= new(this, player);
 
     /// <summary>
     /// The Host page's selected row: <see cref="NewGameRow"/> or a save's folder.
     /// </summary>
     internal string Selection => _selection;
+
+    /// <summary>
+    /// Whether the selected save is a clans game's, which stays one however it is hosted (<see cref="PlayerModes.MayBecome"/>): the Co-op choice
+    /// is then off.
+    /// </summary>
+    internal bool SaveIsClans
+    {
+        get
+        {
+            if (_savedMode.Selection != _selection) _savedMode = (_selection, _selection != NewGameRow && SavedAsClans(_selection));
+
+            return _savedMode.Clans;
+        }
+    }
+
+    /// <summary>
+    /// The mode the hosted game plays in (<c>coop</c> or <c>clans</c>): the Host page's choice, or clans for a clans game's save.
+    /// </summary>
+    internal string HostedMode => SaveIsClans ? "clans" : Settings.Mode;
 
     /// <summary>
     /// Whether a server is starting or a join connecting (the pages and the action wait for it).
@@ -143,6 +208,8 @@ sealed class MultiplayerDialog(PlayerInterface player)
         SetText(CoopMaxSquadsBox, NormalizedCap(Settings.CoopMaxSquads, Simulation.ServerScaling.DefaultCoopMaxSquads).ToString(CultureInfo.InvariantCulture));
         SetText(NameBox, Settings.PlayerId);
         SetText(AddressBox, Settings.Address);
+        ServerRules.AdoptOlderSettings(Settings);
+        Rules.Open();
         player.UpdateMenuPause();
         PromptUsernameIfDefault();
     }
@@ -214,7 +281,7 @@ sealed class MultiplayerDialog(PlayerInterface player)
         Open();
         if (!IsOpen) return;
 
-        _hostPage = false;
+        _page = MultiplayerPage.Join;
         SetStatus(Loc.Tr("Connecting to {1}...", display), false);
     }
 
@@ -252,7 +319,8 @@ sealed class MultiplayerDialog(PlayerInterface player)
         Step();
         BindCaptions(b);
         BindPages(b);
-        if (_hostPage) BindHostPage(b);
+        if (_page == MultiplayerPage.Host) BindHostPage(b);
+        else if (_page == MultiplayerPage.Rules) Rules.Bind(b);
         else BindJoinPage(b);
 
         BindStatus(b);
@@ -266,25 +334,35 @@ sealed class MultiplayerDialog(PlayerInterface player)
     {
         b.Text["lbTitle"] = FrontendScreens.UpperCaption("Multiplayer");
         b.Text["HostTabButton"] = FrontendScreens.UpperCaption("Host game");
+        b.Text["RulesTabButton"] = FrontendScreens.UpperCaption("Server rules");
         b.Text["JoinTabButton"] = FrontendScreens.UpperCaption("Join game");
         b.Text["lbName"] = Loc.Tr("Your name");
         b.Text["CancelButton"] = FrontendScreens.UpperCaption("Cancel");
     }
 
     /// <summary>
-    /// The tab buttons (the page's is down) and the widgets of the page that is not shown, hidden.
+    /// The tab buttons (the page's is down) and the widgets of the pages that are not shown, hidden.
     /// </summary>
     void BindPages(UiBindings b)
     {
-        foreach (string tab in new[] { "HostTabButton", "JoinTabButton" })
+        foreach (var (tab, page) in Tabs)
         {
             b.Actions[tab] = tab;
             b.Disabled.Remove(tab);
+            Selected(b, tab, _page == page);
         }
 
-        Selected(b, "HostTabButton", _hostPage);
-        Selected(b, "JoinTabButton", !_hostPage);
-        foreach (string name in _hostPage ? JoinWidgets : HostWidgets) b.Hidden.Add(name);
+        if (_page != MultiplayerPage.Host) Hide(b, HostWidgets);
+        if (_page != MultiplayerPage.Rules) Hide(b, ServerRulesPage.Widgets);
+        if (_page != MultiplayerPage.Join) Hide(b, JoinWidgets);
+    }
+
+    /// <summary>
+    /// Hides the widgets <paramref name="names"/>.
+    /// </summary>
+    static void Hide(UiBindings b, string[] names)
+    {
+        foreach (string name in names) b.Hidden.Add(name);
     }
 
     /// <summary>
@@ -361,9 +439,10 @@ sealed class MultiplayerDialog(PlayerInterface player)
     /// </summary>
     void BindMode(UiBindings b)
     {
-        Enable(b, "ModeCoop", "ModeClans");
-        Selected(b, "ModeCoop", Settings.Mode != "clans");
-        Selected(b, "ModeClans", Settings.Mode == "clans");
+        Enable(b, "ModeClans");
+        if (!SaveIsClans) Enable(b, "ModeCoop");
+        Selected(b, "ModeCoop", HostedMode != "clans");
+        Selected(b, "ModeClans", HostedMode == "clans");
     }
 
     /// <summary>
@@ -371,7 +450,7 @@ sealed class MultiplayerDialog(PlayerInterface player)
     /// </summary>
     void BindCaps(UiBindings b)
     {
-        foreach (string name in Settings.Mode == "clans" ? CoopCapWidgets : ClansCapWidgets) b.Hidden.Add(name);
+        foreach (string name in HostedMode == "clans" ? CoopCapWidgets : ClansCapWidgets) b.Hidden.Add(name);
     }
 
     /// <summary>
@@ -436,7 +515,7 @@ sealed class MultiplayerDialog(PlayerInterface player)
     /// </summary>
     void BindButtons(UiBindings b)
     {
-        b.Text["ActionButton"] = _hostPage ? FrontendScreens.UpperCaption("Host") : FrontendScreens.UpperCaption("Join");
+        b.Text["ActionButton"] = Hosting ? FrontendScreens.UpperCaption("Host") : FrontendScreens.UpperCaption("Join");
         Enable(b, "CancelButton");
         if (_launcher.State == HostLaunchState.Starting) return;
 
@@ -466,11 +545,12 @@ sealed class MultiplayerDialog(PlayerInterface player)
     public void Action(MyGuiEvent e)
     {
         if (e.Action != "text") player.InterfaceSounds.Sound("General_Click");
+        if (_page == MultiplayerPage.Rules && Rules.Action(e)) return;
 
         switch (e.Widget)
         {
             case "CancelButton": Close(); break;
-            case "HostTabButton" or "JoinTabButton": ChoosePage(e.Widget == "HostTabButton"); break;
+            case "HostTabButton" or "RulesTabButton" or "JoinTabButton": ChoosePage(Tabs.First(t => t.Button == e.Widget).Page); break;
             case "HostSaves" when e.Action == "select": Select(e.Text); break;
             case "RecentList" when e.Action == "select": SetText(AddressBox, e.Text); break;
             case "StartPrev" or "StartNext": StepStart(e.Widget == "StartNext" ? 1 : -1); break;
@@ -489,13 +569,13 @@ sealed class MultiplayerDialog(PlayerInterface player)
     }
 
     /// <summary>
-    /// Shows the Host or the Join page.
+    /// Shows <paramref name="page"/> (not while a server starts).
     /// </summary>
-    internal void ChoosePage(bool host)
+    internal void ChoosePage(MultiplayerPage page)
     {
         if (_launcher.State == HostLaunchState.Starting) return;
 
-        (_hostPage, _statusError) = (host, false);
+        _page = page;
         SetStatus("", false);
     }
 
@@ -524,7 +604,7 @@ sealed class MultiplayerDialog(PlayerInterface player)
     {
         if (Starting) return;
 
-        if (_hostPage) StartHosting();
+        if (Hosting) StartHosting();
         else StartJoining();
     }
 
@@ -537,7 +617,7 @@ sealed class MultiplayerDialog(PlayerInterface player)
     /// </summary>
     void StartHosting()
     {
-        if (!TakeName(out string name) || !TakeMaxPlayers() || !TakeCharacterCaps()) return;
+        if (!TakeName(out string name) || !TakeMaxPlayers() || !TakeCharacterCaps() || !CheckRules()) return;
 
         if (!int.TryParse(Text(PortBox).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int port) || port is < 1 or > 65535)
         {
@@ -552,7 +632,7 @@ sealed class MultiplayerDialog(PlayerInterface player)
             ? player.Frontend.Starts[Math.Clamp(player.Frontend.StartIndex, 0, player.Frontend.Starts.Count - 1)].Id : null;
         string? saveFolder = _selection == NewGameRow ? null : _selection;
         string adminPassword = Text(AdminPasswordBox);
-        var request = new HostGameRequest(saveFolder, startId, port, Settings.Mode, Settings.Transport, name)
+        var request = new HostGameRequest(saveFolder, startId, port, HostedMode, Settings.Transport, name)
         {
             AdminPassword = adminPassword,
             MaxPlayers = Settings.MaxPlayers,
@@ -560,13 +640,7 @@ sealed class MultiplayerDialog(PlayerInterface player)
             CoopFactionSize = Settings.CoopFactionSize,
             CoopSquadSize = Settings.CoopSquadSize,
             CoopMaxSquads = Settings.CoopMaxSquads,
-            FreezeOffline = Settings.FreezeOffline,
-            NoOfflineRaids = Settings.NoOfflineRaids,
-            FreeCamera = Settings.FreeCamera,
-            MutualWar = Settings.MutualWar,
-            LearnInPlace = Settings.LearnInPlace,
-            InteractionTime = Settings.InteractionTime,
-            Motd = Settings.Motd,
+            RuleArguments = ServerRules.Arguments(Settings, HostedMode),
         };
         _launcher.Start(request);
         SetStatus("", false);
@@ -613,6 +687,40 @@ sealed class MultiplayerDialog(PlayerInterface player)
 
         Settings.MaxPlayers = max;
         return true;
+    }
+
+    /// <summary>
+    /// Whether the save in <paramref name="folder"/> is a clans game's (its clans file's mode, docs/formats/save.md "Clans"); false for a save
+    /// without the file or one that cannot be read.
+    /// </summary>
+    static bool SavedAsClans(string folder)
+    {
+        try
+        {
+            var save = SaveFolder.Open(folder);
+            if (!save.Exists(SaveFolder.ClansName)) return false;
+
+            return SaveClans.ReadJson(save.ReadAllBytes(SaveFolder.ClansName))?.Mode == (int)PlayerMode.FreeClans;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether the server takes every rule of the Server rules page; false, with the rule and its range shown, for a number it would refuse (the
+    /// server would only stop with an exit code).
+    /// </summary>
+    bool CheckRules()
+    {
+        if (ServerRules.Invalid(Settings, HostedMode) is not { } rule) return true;
+
+        string min = rule.Min.ToString("0.##", CultureInfo.InvariantCulture), max = rule.Max.ToString("0.##", CultureInfo.InvariantCulture);
+        Rules.Select(rule.Key);
+        _page = MultiplayerPage.Rules;
+        SetStatus(Loc.Tr("{1} is a number from {2} to {3}.", Loc.Tr(rule.Caption), min, max), true);
+        return false;
     }
 
     /// <summary>

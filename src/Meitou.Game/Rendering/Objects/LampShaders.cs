@@ -124,13 +124,13 @@ static class LampShaders
             float lit = 0.0;
             if (spread < 2.5)
             {
-                // A narrow edge: a few filtered lookups keep it smooth.
-                for (int k = 0; k < 4; k++)
+                // A narrow edge: a 12-tap Vogel spiral keeps close-up diagonal edges smooth without sawtooth steps (constant count so trig folds).
+                for (int k = 0; k < 12; k++)
                 {
-                    float a = float(k) * 1.57079633 + 0.6, r = 0.75 * spread;
+                    float a = float(k) * 2.39996323, r = sqrt((float(k) + 0.5) / 12.0) * spread;
                     lit += lampTileLit(corner, side, st + vec2(cos(a), sin(a)) * r, (d - margin - r * texel * slope) / reach);
                 }
-                return lit / 4.0;
+                return lit / 12.0;
             }
             // A wide one: a spiral of filtered lookups (a single texel per lookup steps along the texels' grid, in plates at a close view).
             // Two loops of constant counts, not one whose count follows the spread: the spiral's cosines and sines fold at compile time only then.
@@ -281,10 +281,11 @@ static class LampShaders
                 vec3 radiance = (linear ? lightDecode(c.rgb * 3.14159265358979) / 3.14159265358979 : c.rgb) * shape;
                 if (tuned) radiance *= pow(max(lampNl * shape, 1e-6), lampModel.z - 1.0);
                 float seen = LAMP_VISIBILITY(world, n, toLamp, edges, uint(s2.w));
-                radiance *= tuned ? pow(seen, lampModel.z) : seen;
+                if (seen <= 0.0) continue;
+                if (seen < 1.0) radiance *= tuned ? pow(seen, lampModel.z) : seen;
                 diffuse += 3.14159265358979 * diffuseNl * radiance * fresnelDiffuse;
                 #ifndef LAMP_DIFFUSE_ONLY
-                vec3 glint = nl * lampGlint(n, v, l, a, a2, specColour);
+                vec3 glint = nl > 0.0 ? nl * lampGlint(n, v, l, a, a2, specColour) : vec3(0.0);
                 specular += radiance * glint;
                 #endif
             }

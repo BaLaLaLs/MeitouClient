@@ -437,7 +437,7 @@ is `[WireIgnore]`); `TryDecode(reader, seat, out command, out error)` reads one 
 the reason for anything that is not a command (no exception escapes). A key of 0 is a mod's command: a length and the bytes `ModCommands.Encode` makes, read by `ModCommands.TryDecode`
 with the same seat rule. Every built-in codec, and the codecs the hand-written ones use, is built when `CommandWire` first loads (a type that cannot be built fails there, naming the member), so none is built on an I/O thread. A command goes through `CommandWire`, not `WireCodecs.For<SimCommand>()` (the base is not registered).
 
-**Keys** (`CommandTable`, written out so a key never moves): built-in command keys are append-only (through key 267, including coalition, N-to-N war, tactical ping, and 4-tier site access commands on keys 252-267). The hot commands are 1 to 8 (`MoveOrder`, `AttackOrder`,
+**Keys** (`CommandTable`, written out so a key never moves): built-in command keys are append-only (through key 271, including coalition, N-to-N war, tactical ping, and 4-tier site access commands on keys 252-267 and the coalition invite withdrawal on 271). The hot commands are 1 to 8 (`MoveOrder`, `AttackOrder`,
 `SelectCommand`, `StopCommand`, `FocusCommand`, `FollowOrder`, `InspectCommand`, `DialogueChoice`); the other commands a seat sends are 9 to 127 (1 byte), the rest 128 on (2 bytes).
 
 **Who may send what** (`CommandAccess`; a remote seat is only taken for `Seat`; every type is encodable whatever its access):
@@ -949,6 +949,8 @@ Version 60 adds a storage's shop stock toggle (`MachineSnapshot.ShopStock`, `Set
 Version 63 adds per-job Haul to storage reach (`PermaJob.HaulReach`, `SetJobHaulReach` 251).
 Version 64 adds coalitions, N-to-N wars, four-tier access, coalition chat, live ally/coalition map pins, and tactical pings.
 Version 65 adds display-only mod clip drawn poses (`CharacterSnapshot.DrawnPose`).
+Version 66 adds `WorldRules.CarryUnstoredOutput` back.
+Version 67 adds a coalition's sent invitations (`SeatView.CoalitionInvitesSent`) and `CoalitionWithdrawInviteCommand` (271).
 The version is the hello's first field after the magic, so a hub reads it from a hello of any version and rejects another with which side is older ("the game is older than the server's
 (protocol 11, the server's 12): update the game to the server's version"). A hello of another schema, or with no valid name, or (where the hub checks mods) with another mod hash, or with
 no key, is rejected. The frame header's flags byte (`FrameFlags`) has one bit, `Reset`: the frame is made of
@@ -1457,8 +1459,8 @@ ban; after the host loaded an earlier autosave, a restart of the server and a re
 
 ## Server rules
 
-**Engine**. [Launch options](launch-options.md) or [`meitou.server.json`](dedicated-server.md#server-config); for a game hosted from the title, keys
-under `multiplayer` in `meitou.user.json`.
+**Engine**. [Launch options](launch-options.md) or [`meitou.server.json`](dedicated-server.md#server-config); for a game hosted from the title, the
+Multiplayer window's Server rules page ("Hosted rules" below).
 All are opt-in. The server checks presence at tick start. A faction is offline when no connected player holds a seat in it.
 Seat 0 belongs to the server and never counts. One connected teammate keeps a shared faction active.
 Whatever the rules, the characters of players who are not there leave the world (docs/simulation.md "Logging off").
@@ -1478,7 +1480,7 @@ Whatever the rules, the characters of players who are not there leave the world 
 - `mutualWar` (`--mutual-war`) turns [mutual war](simulation.md#mutual-war) on at each world the server starts (`HubSettings.MutualWar`, a
   `MutualWarCommand` once per world); the host menu's Mutual war (`HostRequestKind.SetMutualWar`, `on` or `off`) switches it while playing.
 - `pvpZone` (`--pvp-zone <names>`, needs `--listen`; default Bast, `off` for none) names the biome groups of the [PvP zone](simulation.md#pvp-zone)
-  (`ServerScaling.PvpZone`), where human factions harm each other without a war and start none; the Host game dialog does not set it.
+  (`ServerScaling.PvpZone`), where human factions harm each other without a war and start none.
 - `learnInPlace` reads blueprints and map items where they lie and keeps them from moving (`ReadBlueprint`, key 211; protocol 19;
   [Learn in place](game/loot-recovery.md#learn-in-place)).
 - `vendorRespawn` (`--vendor-respawn`) gives a town shop a new vendor a game day after its own went ([vendor respawn](simulation.md#vendor-respawn-meitou-only));
@@ -1519,9 +1521,39 @@ Whatever the rules, the characters of players who are not there leave the world 
 - `interactionTime` (`--interaction-time <x>`, 0.01-100, default 1) scales how long picking a lock and cutting a lock or shackles with a tool take:
   each update works the lock for its time over x (`ServerScaling.InteractionTime`, `Lockpicking.Worked`). The bar fills at the new pace; a pick
   still rolls and trains once per roll, so a faster pick also trains faster. Server only: clients see the published bar.
-- `motd` sends the new seat the greeting after its welcome on every join (`ServerMessage.Motd`, at most 4000 characters, protocol 22). The
-  client shows it in an Ok message box once the world shows and no other box is open; a lost link joined again shows it only when its text
-  changed (`MotdPrompt`).
+- `bedHealRate`, `bedrollHealRate` (`--bed-heal-rate`, `--bedroll-heal-rate <x>`, 0.25-10, default 2) multiply a raised bed's and a bedroll's
+  healing bonus ([beds](game/character-stats.md#beds-fun_140652000-verified-decompile)). Server only, not in `WorldRules`: a sleeper's
+  "Recovery rate" tooltip shows the scaled rate, a bed's panel its data's `Healing bonus`.
+- `motd` sends the new seat the greeting after its welcome on every join (`ServerMessage.Motd`, at most 4000 characters, protocol 22). On a
+  Co-op server the client shows it in an Ok message box once the world shows and no other box is open; a lost link joined again shows it only
+  when its text changed (`MotdPrompt`). On a Clans server (`PlayerMode.FreeClans`) it opens a larger two-column modal (`"motd"`,
+  `MeitouMotdWindow` in Meitou UI, `MultiplayerLayouts.Motd` in Faithful UI) with the MOTD and active server rules on the left and a 12-slide
+  Clans onboarding guide (`ClansGuideSlides`, embedded screenshots with forward/backward navigation and arrow keys) on the right; on the player's
+  first join to a Clans server (`MultiplayerSettings.ClansGuideSeen` false) it opens even when the server set no MOTD, and `/motd` in chat
+  reopens it on demand.
+
+### Hosted rules
+
+**Engine.** Code: `src/Meitou.Game/Multiplayer/ServerRules.cs` (the table), `ServerRulesPage.cs`.
+
+`ServerRules.All` is the one table of the rules a game hosted from the title can set: each with its launch flag, kind (switch, number, text),
+range, the server's default and its scope. The Server rules page lists it, `ServerRules.Invalid` checks the numbers when Host is pressed (the
+page opens on the first bad one) and `ServerRules.Arguments` turns the set rules into the server's launch flags. Values are kept by the rule's
+`meitou.server.json` key under `multiplayer.rules` in `meitou.user.json` (a switch `"true"`, a number or text as typed; unset: the server's
+default). The keys older builds kept directly under `multiplayer` (`freezeOffline`, `noOfflineRaids`, `freeCamera`, `mutualWar`, `learnInPlace`,
+`interactionTime`, `motd`) are moved there the first time the window opens (`ServerRules.AdoptOlderSettings`).
+
+- **Both modes**: `motd`, `noCameraLeash` ("Free camera"), `interactionTime`, `bedHealRate`, `bedrollHealRate`, `vendorRespawn`, `dailyRestock`,
+  `bossRespawn`, `nestRespawn`, `lootRespawn`, `uniqueRespawn`, `blueprintRecovery`, `noTakeovers`, `releaseNormalSpeed`, `noVoice`, `voiceRadius`,
+  `noMeitouChatHighlight`, `noFeedbackSaves`.
+- **Clans only** (they act between factions of different players, of which co-op has one): `freezeOffline`, `noOfflineRaids`, `offlineCagesOpen`,
+  `mutualWar`, `pvpZone`, `warOpenReinforcements`, `maxCoalitionFactions`, `bossLootClaimSeconds`, `perPlayerVendorCats`, `noLandlords`,
+  `reclaimNotice`, `maxHousesPerTown`, `noPlayerShops`, `sharedHiddenSlots`, `chatLocalRadius`, `learnInPlace`. While the Host page's mode is
+  Co-op these are greyed, read "Clans only", keep their values and are not passed to the server. With a clans game's save selected (its clans
+  file's mode, `MultiplayerDialog.SaveIsClans`) the Host page's mode is Clans and Co-op is greyed, as the game stays in clans.
+- **Not on the page**: the port, transport, mode, admin password and the character caps (the Host page has them), `pauseWhenEmpty`,
+  `freeBuildingMoves` and `forceCameraLeash` (a hosted server stops with its host, never limits building moves and forces the leash unless
+  Free camera is on), and the network and prebake options.
 
 ## Chat
 
@@ -1589,7 +1621,8 @@ Whatever the rules, the characters of players who are not there leave the world 
   human faction's messages (the on-screen feed, shown where the chat panel is hidden). It has no rate. No player's line has an empty tag: a client names
   such a line itself ("Server", translated), shows it whatever the player ignores, and `/ignore` does not collect it.
 - **Ignores and local commands** (this player's own, never sent as chat): `/help` lists the `@` words and commands (`ChatHelp`; `/announce` and `/say`
-  only for an admin, `ReplicaConnection.IsAdmin`), `/players` opens the roster, `/unstuck` triggers [Unstuck](#unstuck) for the
+  only for an admin, `ReplicaConnection.IsAdmin`), `/players` opens the roster, `/motd` reopens the server's MOTD (and Clans guide on a Clans
+  server), `/unstuck` triggers [Unstuck](#unstuck) for the
   selected character(s), `/ignore <name>` ignores the senders of that name (any case) among the lines kept, by tag, and drops their
   lines; `/unignore <name>`; `/ignored` lists them. Any other text starting with `/` is sent as a message. A server restart gives new tags.
 - **Drawing**: in the screen's top-left corner by default, with compact channel filter buttons along the top (`All` by default, plus `Global`, `Local`,
@@ -1643,9 +1676,11 @@ name, the channel tooltip and Metal have not run against a live server; the cont
   `VoiceRadius` from the camera pivot (with gentle high-zoom attenuation) or the selected character's ears when `HearFromSelected` is on.
 - **Controls, settings and UI**: Audio settings configure enablement, input mode (`Push to talk`, default `V` / `InputAction.PushToTalk` with 200 ms
   holdover, or `Voice activation` with threshold and 350 ms holdover), input device, voice volume, microphone gain, and `InputAction.ToggleVoiceMute`.
-  `/ignore <name>` mutes both text and voice via the shared `SenderTag`, and the Players window (Meitou and Faithful) offers per-player local
-  `Mute voice` / `Unmute voice` to all players. Speaking indicators show on overhead tags (`StealthView`) and in HUD overlays (`MeitouVoiceHud` on
-  Vulkan and Metal, `FaithfulVoiceHud` in Faithful UI). Metal runtime is untested beyond compilation (`-p:MeitouMetal=true`).
+  `/ignore <name>` mutes both text and voice via the shared `SenderTag`, the Players window (Meitou and Faithful) offers per-player local
+  `Mute voice` / `Unmute voice` to all players, and the chat panel's top bar (`MeitouChatPanel` and `FaithfulChatPanel`) includes a `Mute voice`
+  checkbox that toggles and persists `VoiceChatEnabled` while on a voice-enabled server. Speaking indicators show a vector speaker icon on overhead
+  tags (`StealthView` via `UiPainter.SpeakerIconType`) and in HUD overlays (`MeitouVoiceHud` on Vulkan and Metal, `FaithfulVoiceHud` in Faithful UI).
+  Metal runtime is untested beyond compilation (`-p:MeitouMetal=true`).
 
 ## Unstuck
 
@@ -1671,7 +1706,8 @@ name, the channel tooltip and Metal have not run against a live server; the cont
   (`Multiplayer.DisclaimerAccepted`), a large message box warning that multiplayer is in development opens instead. The first time the window opens while
   the name is still the automatic `player-<user name>` (`Multiplayer.NamePrompted`, `UsesDefaultName`), a text-input prompt asks the player to choose a
   username. Then a Host page (the saves and **New game**, the port, default 27015, the players' mode, `coop` or `clans`, the
-  transport, UDP by default, TCP, or Steam, and the admin password, typed as stars and not kept) and a Join page (an address box and the ten servers joined last), and the
+  transport, UDP by default, TCP, or Steam, and the admin password, typed as stars and not kept), a Server rules page (the rules list with each value, and under it the
+  selected rule's hint and its switch or box: "Hosted rules" under "Server rules") and a Join page (an address box and the ten servers joined last), and the
   player's name on both, which the other players see (the player's key, not the name, decides the seat: "Identity"). The choices are kept in `meitou.user.json` (`Multiplayer`). Both pages play in this process ("Same process"):
   the status line says "Connecting to <server>..." and then why a join failed; Cancel or closing the window gives the attempt up. A lobby join starts the
   connection to the Steam client first (`SteamSession.StartOnlineLate`) and resolves the lobby on the worker (`ReplicaStart.ResolveLobby`, as a cold `+connect` does).
@@ -1682,7 +1718,7 @@ name, the channel tooltip and Metal have not run against a live server; the cont
 - **Join**: the box takes an invite link, a `+connect` text or a connect value (`JoinParser`: a Steam lobby or `ip:host:port`), or an address: `host`, `host:port`, `[ipv6]:port`,
   a bare IPv6 address, each with an optional `udp://` or `tcp://` (the default port 27015 and UDP where none is given). Every join connects in this process.
 - **Host** (`HostLauncher`): starts the game's own executable as a server (`--server --no-gpu --listen <port> --player-mode <mode> --stop-with-host`, `--transport tcp`
-  for TCP or `--transport steam` for Steam, `--load <save>` or `--new-game`, and this run's `--low-end`, `--utf8-names`, `--texture-quality` and `--mods-cfg`), with a host token (24 random bytes, hex) in
+  for TCP or `--transport steam` for Steam, `--load <save>` or `--new-game`, the Server rules page's flags, and this run's `--low-end`, `--utf8-names`, `--texture-quality` and `--mods-cfg`), with a host token (24 random bytes, hex) in
   `MEITOU_HOST_TOKEN`, the Host page's admin password in `MEITOU_ADMIN_PASSWORD` (left empty: the server inherits this game's), and its log in `server.log` next to the
   executable (`MEITOU_LOG_NAME`). It waits up to 15 minutes for the server to log `hub       listening on` (a server that exits first fails with its exit code), then
   hands the server over (`HandOver`): this game joins `127.0.0.1:<port>` (`tcp://` for TCP and Steam) with the name and the same token, and the server is this game's ("Same
@@ -1723,10 +1759,12 @@ name, the channel tooltip and Metal have not run against a live server; the cont
   once when there is nothing to save. The Exit and Main menu confirmations of a hosting game say so (`PlayerInterface.HostsServer`).
 - **Host menu** (`HostMenuWindow`; the game menu's **Host menu**, shown to the host only; the Meitou UI draws it as `MeitouHostMenuWindow`): the mode, the server's saves
   with Save (a name or the quicksave) and Load, Mutual war, and Players (the players window, "Moderation"). Each button is a `HostRequest` (`Save`, `Load`, `SetMode`, `SetMutualWar` and a text)
-  answered by a `HostResult` (`Ok`, `NotHost`, `BadText`, `NoSuchSave`, `Busy`); the saves are the `Query` kind `HostSaves`, answered to the host only. A save name is a
+  answered by a `HostResult` (`Ok`, `NotHost`, `BadText`, `NoSuchSave`, `Busy`, `ModeKept`); the saves are the `Query` kind `HostSaves`, answered to the host only. A save name is a
   save folder's name under Meitou's save folder, never a path (`SaveCatalog.SlotFolder`). The server queues saves and loads for its next loop frame. A save is
   answered once its write ended (`Ok`, `Failed`; `IHubHostActions.Save` with its callback), as a feedback save is, so the status line says "Saving the game."
   from the click until then and "Saved" after; a refusal is answered at once. A load is answered when queued and keeps the clients ("Joining"). Local Save and Load, including F5 and F9, work only in single player. `SetMode` is the host's seat-0 mode command.
+  A clans game never goes back to co-op (docs/simulation.md "Players", `PlayerModes.MayBecome`): the hub answers `ModeKept`, and the menu greys Co-op
+  while the game is in clans, and Mutual war (a clans rule) while it is in co-op.
 - **Feedback save** (`HostRequestKind.FeedbackSave`, [feedback](feedback.md)): any seated player's game asks it with its report's upload token; the server
   writes a feedback save with the players' identities hidden, uploads it to that report itself and answers only then (`Ok`, `Failed`, `TooLarge`); `Off`
   with `--no-feedback-saves` (`ServerScaling.NoFeedbackSaves`, sent in the world rules) or on a server with no world to save, `Busy` within a minute of

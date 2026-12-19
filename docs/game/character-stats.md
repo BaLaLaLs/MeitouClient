@@ -198,7 +198,9 @@ one not at all (UWE's Prototype Skeleton Repair Bed has `output rate` 0.13, `pow
 state 1; hunger takes `bed hunger rate` in state 1 or KO or dead. State 2 (held in a cage) doubles the organic rate; a
 third x2 (both rates) needs a character slot 0x248 that returns 0 for `Character` and `CharacterHuman`.
 Meitou: `BodySystem.BedOf`, the bed fixture a character is held in (`BedSystem`) or an AI sleeps at; `RepairShare` the bed machine's
-`Health` x `Power` (1 for a town's placed bed, which has no machine).
+`Health` x `Power` (1 for a town's placed bed, which has no machine). A multiplayer server (not the original's) multiplies a BF_BED's value by
+`--bedroll-heal-rate` when its clip is `sleeponfloor`, else by `--bed-heal-rate` (both 2 by default; `World.BedHealRate`), so the organic rate and the
+"Recovery rate" tooltip; it stacks with the Healing rate setting. Repair beds and blood recovery keep their rates.
 
 ### Blood and KO
 
@@ -946,6 +948,9 @@ Part HP is `HP` to `HP 1` by quality (level x 0.01), rounded to the nearest 5, h
 A race switched in the character creator (`setRace` -> `FUN_14064dd10`, **Verified** by decompile) rebuilds the parts fresh from the new race's
 `combat anatomy` and keeps the 4-slot limb table: a stump or crushed limb stays so, a fitted prosthetic is fitted again; `starting health` is not
 applied again. Meitou: `CharacterEditing.CarryLimbs` (#360, #1491: Rock Bottom's left-arm stump had come back as a healing arm on a skeleton).
+The stats are left as they were: `setRace` (`FUN_1405c93d0`, Character vtable +0x3b8, the editor's only call on a race change) sets the race and
+rebuilds the anatomy, and neither touches the stats object, so no new roll and no new race multipliers (**Verified** by decompile). Meitou keeps
+`cold.Stats` in `CharacterEditing.Remake`, so a custom start's levels survive a race change (#2969).
 
 ### Races
 

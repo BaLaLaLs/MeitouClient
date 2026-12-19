@@ -793,6 +793,13 @@ public sealed partial class World : IDisposable
     /// game's time (<see cref="Locks.Lockpicking"/>); 1 without a server.
     /// </summary>
     public float InteractionTime => Settings.Server?.InteractionTime ?? 1;
+
+    /// <summary>
+    /// The server's <see cref="ServerScaling.BedrollHealRate"/> for a <paramref name="bedroll"/>, else its <see cref="ServerScaling.BedHealRate"/>
+    /// (Meitou, <c>--bedroll-heal-rate</c>, <c>--bed-heal-rate</c>): what a BF_BED's healing bonus is multiplied by; 1 without a server.
+    /// </summary>
+    public float BedHealRate(bool bedroll) => (bedroll ? Settings.Server?.BedrollHealRate : Settings.Server?.BedHealRate) ?? 1;
+
     /// <summary>
     /// The server's PvP zone (<see cref="ServerScaling.PvpZone"/>, Meitou, <c>--pvp-zone</c>; docs/simulation.md "PvP zone"); null without one.
     /// </summary>
@@ -834,6 +841,13 @@ public sealed partial class World : IDisposable
     /// (docs/game/buildings-production.md "NPC town machines").
     /// </summary>
     public bool FullHaulLoads { get; set; } = true;
+    /// <summary>
+    /// A player's operator at a full mine, farm or machine whose output no storage takes carries it in its own inventory and works on until that is
+    /// full (Advanced settings, Meitou, on by default there; <see cref="Production.ProductionSystem"/>'s unstored take); off, it stands idle at the
+    /// full machine, as the game does (#2428, docs/game/buildings-production.md "Hauling"). A world starts with the game's rule until the host sets
+    /// the switch from the settings.
+    /// </summary>
+    public bool CarryUnstoredOutput { get; set; }
     /// <summary>
     /// The build menu offers the copper drills Meitou adds once the Ore Drill research is done, and they can be placed (Advanced settings, Meitou,
     /// on by default; <see cref="Construction.ResearchState.Offered"/>); off, they are not offered, as in the game. Drills already built keep

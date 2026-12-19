@@ -330,8 +330,7 @@ static class PostProcessShaders
             vec3 offset = p.x * uRight + p.y * uUp + p.z * uBack;
             if (apart)
             {
-                vec3 hazeMul, hazeAdd;
-                atmoApplyCoefficients(uSsaoEye, uSsaoEye + offset, hazeMul, hazeAdd);
+                vec3 hazeMul = atmoTransmittance(uSsaoEye, uSsaoEye + offset);
                 fragColour = vec4(texelFetch(uTerm, c, 0).rgb * (1.0 - hit) * hazeMul, 0.0);
                 return;
             }
@@ -475,7 +474,7 @@ static class PostProcessShaders
             vec3 add;
             float trans;
             fogVolumesAccumulate(uFogVolumeEye.xyz, dir, dist, add, trans);
-            fragColour = vec4(fogAddLit - add, 1.0);
+            fragColour = vec4(fogAddLit - add, min(dist, 65000.0));
         }
         """;
 
@@ -534,6 +533,31 @@ static class PostProcessShaders
         uniform sampler2D uLateHistory;
         uniform sampler2D uLateMotion;   // the motion target (rg: this frame's place minus last frame's, in 0..1 units)
 
+        // Upsamples FogShadowHalf using the half-res distance cached in its alpha channel (avoids 4 sceneDistance() calls per render pixel).
+        vec4 lateHalfUpsample(ivec2 p, float dist)
+        {
+            ivec2 size = textureSize(uLayerHalf, 0);
+            ivec2 base = p / 2;
+            vec2 f = vec2(p - base * 2) * 0.5;
+            float d = min(dist, 65000.0);
+            vec3 sum = vec3(0.0);
+            float weights = 0.0;
+            for (int j = 0; j < 2; j++)
+                for (int i = 0; i < 2; i++)
+                {
+                    float b = (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y);
+                    if (b <= 0.0) continue;
+                    ivec2 t = min(base + ivec2(i, j), size - 1);
+                    vec4 v = texelFetch(uLayerHalf, t, 0);
+                    float tDist = v.a;
+                    float r = abs(tDist - d) / max(min(tDist, d), 1.0);
+                    float w = b * exp(-20.0 * r);
+                    sum += v.rgb * w;
+                    weights += w;
+                }
+            return vec4(sum / max(weights, 1e-6), 1.0);
+        }
+
         void main()
         {
             vec2 rp = gl_FragCoord.xy * uLate.xy - 0.5 + uLate.zw;
@@ -549,8 +573,7 @@ static class PostProcessShaders
                 bool sky;
                 float waterWeight;
                 float dist = sceneDistance(q, dir, sky, waterWeight);
-                vec4 v;
-                halfUpsampled(q, dist, v);
+                vec4 v = lateHalfUpsample(q, dist);
                 sum += v * (((i & 1) == 0 ? 1.0 - f.x : f.x) * ((i >> 1) == 0 ? 1.0 - f.y : f.y));
                 lo = min(lo, v);
                 hi = max(hi, v);
@@ -877,16 +900,37 @@ static class PostProcessShaders
                     d0 = depthNearer(i == 0 ? DEPTH_SKY : d0, texelFetch(uDepth, clamp(r0 + ivec2(i & 1, i >> 1), ivec2(0), rhi), 0).r);
             }
             float z0 = linearZ(d0);
+            float zn[4], zf[4], bil[4];
+            float nearCut = uNearPlanes.x * 1.01, minZn = 1e30, maxZn = 0.0;
+            bool anyFar = false;
+            for (int i = 0; i < 4; i++)
+            {
+                zn[i] = linearZ(texelFetch(uLowDepth, q[i], 0).r);
+                zf[i] = linearZ(texelFetch(uLowDepthFar, q[i], 0).r);
+                bil[i] = ((i & 1) == 0 ? 1.0 - f.x : f.x) * ((i >> 1) == 0 ? 1.0 - f.y : f.y);
+                minZn = min(minZn, zn[i]);
+                maxZn = max(maxZn, zn[i]);
+                if (zf[i] > nearCut) anyFar = true;
+            }
+            // On a continuous surface (no far layer and gentle depth slope across the 2x2 low block), pure bilinear avoids 4x4 grid/streak banding.
+            if (!anyFar && maxZn < minZn * 1.15 && z0 >= minZn * 0.85 && z0 <= maxZn * 1.15)
+                return an[0] * bil[0] + an[1] * bil[1] + an[2] * bil[2] + an[3] * bil[3];
             vec4 sum = vec4(0.0);
             float weights = 0.0;
             for (int i = 0; i < 4; i++)
             {
-                float bw = ((i & 1) == 0 ? 1.0 - f.x : f.x) * ((i >> 1) == 0 ? 1.0 - f.y : f.y) + 0.05;
-                float en = 0.02 + abs(linearZ(texelFetch(uLowDepth, q[i], 0).r) - z0) / z0;
-                float ef = 0.02 + abs(linearZ(texelFetch(uLowDepthFar, q[i], 0).r) - z0) / z0;
-                float wn = bw / (en * en), wf = bw / (ef * ef);
-                sum += an[i] * wn + af[i] * wf;
-                weights += wn + wf;
+                float bw = bil[i] + 0.005;
+                float en = 0.02 + abs(zn[i] - z0) / z0;
+                float wn = bw / (en * en);
+                sum += an[i] * wn;
+                weights += wn;
+                if (zf[i] > nearCut)
+                {
+                    float ef = 0.02 + abs(zf[i] - z0) / z0;
+                    float wf = bw / (ef * ef);
+                    sum += af[i] * wf;
+                    weights += wf;
+                }
             }
             return sum / weights;
         }
@@ -928,8 +972,9 @@ static class PostProcessShaders
             ivec2 i0 = ivec2(floor(lp));
             ivec2 hi = ivec2(lowSize) - 1;
             vec4 an[4], af[4];
-            float zn[4], zf[4], bw[4];
-            float total = 0.0;
+            float zn[4], zf[4], bil[4];
+            float total = 0.0, nearCut = uNearPlanes.x * 1.01, minZn = 1e30, maxZn = 0.0;
+            bool anyFar = false;
             for (int k = 0; k < 4; k++)
             {
                 ivec2 q = clamp(i0 + ivec2(k & 1, k >> 1), ivec2(0), hi);
@@ -938,10 +983,20 @@ static class PostProcessShaders
                 total += dot(an[k], vec4(1.0)) + dot(af[k], vec4(1.0));
                 zn[k] = linearZ(texelFetch(lowDepth, q, 0).r);
                 zf[k] = linearZ(texelFetch(lowDepthFar, q, 0).r);
-                bw[k] = ((k & 1) == 0 ? 1.0 - f.x : f.x) * ((k >> 1) == 0 ? 1.0 - f.y : f.y) + 0.05;
+                bil[k] = ((k & 1) == 0 ? 1.0 - f.x : f.x) * ((k >> 1) == 0 ? 1.0 - f.y : f.y);
+                minZn = min(minZn, zn[k]);
+                maxZn = max(maxZn, zn[k]);
+                if (zf[k] > nearCut) anyFar = true;
             }
             for (int i = 0; i < 4; i++) v[i] = vec4(0.0);
             if (total <= 0.0) return false;
+            // On a continuous surface with no depth split across the 2x2 low block, pure bilinear eliminates the 4x4 grid/streak discontinuity on dunes.
+            if (one && !anyFar && maxZn < minZn * 1.15 && z[0] >= minZn * 0.85 && z[0] <= maxZn * 1.15)
+            {
+                vec4 b = an[0] * bil[0] + an[1] * bil[1] + an[2] * bil[2] + an[3] * bil[3];
+                for (int i = 0; i < 4; i++) v[i] = b;
+                return true;
+            }
             for (int i = 0; i < 4; i++)
             {
                 if (one && i > 0) { v[i] = v[0]; continue; }
@@ -949,10 +1004,18 @@ static class PostProcessShaders
                 float weights = 0.0;
                 for (int k = 0; k < 4; k++)
                 {
-                    float en = 0.02 + abs(zn[k] - z[i]) / z[i], ef = 0.02 + abs(zf[k] - z[i]) / z[i];
-                    float wn = bw[k] / (en * en), wf = bw[k] / (ef * ef);
-                    sum += an[k] * wn + af[k] * wf;
-                    weights += wn + wf;
+                    float bw = bil[k] + 0.005;
+                    float en = 0.02 + abs(zn[k] - z[i]) / z[i];
+                    float wn = bw / (en * en);
+                    sum += an[k] * wn;
+                    weights += wn;
+                    if (zf[k] > nearCut)
+                    {
+                        float ef = 0.02 + abs(zf[k] - z[i]) / z[i];
+                        float wf = bw / (ef * ef);
+                        sum += af[k] * wf;
+                        weights += wf;
+                    }
                 }
                 v[i] = sum / weights;
             }

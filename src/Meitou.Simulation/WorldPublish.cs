@@ -576,7 +576,7 @@ public sealed partial class World
         List<SeatSelection>? selections = null;
         foreach (var seat in Players.Seats)
         {
-            if (seat.Faction != faction || seat.Away || seat.Selection.Count == 0) continue;
+            if (seat.Faction != faction || seat.Away || seat.HideName || seat.Selection.Count == 0) continue;
             if (seat.Id == 0 && Settings.Server is not null) continue;
 
             selections ??= [];
@@ -820,8 +820,10 @@ public sealed partial class World
     {
         var viewer = vf.Viewer;
 
-        // The details only the selection shows: asked once per character, the selection is a list.
-        bool selected = v.Cold is { IsPlayer: true } && viewer.Selection.Contains(v.Id), inspected = !selected && v.Id == viewer.Inspected;
+        // The details only the selection shows: asked once per character, the selection is a list. An NPC is shown selected only while the seat's
+        // admin "Control NPCs" is on, which alone lets one into the selection (PlayerSeat.ControlNpcs).
+        bool selectable = v.Cold is { IsPlayer: true } || viewer.Seat.ControlNpcs;
+        bool selected = selectable && viewer.Selection.Contains(v.Id), inspected = !selected && v.Id == viewer.Inspected;
         bool detailed = selected || inspected;
         var seen = new ViewedCharacter(selected, inspected, detailed, detailed || v.Id == vf.Pointed, false);
 

@@ -159,7 +159,7 @@ sealed unsafe class GroundSidePass : IDisposable
     /// <summary>
     /// A group of 8x8 pixels as four 4x4 blocks of sixteen consecutive invocations, which share their points and hits through shared memory.
     /// </summary>
-    static readonly string Trace = $$"""
+    internal static readonly string Trace = $$"""
         #version 460
         #extension GL_EXT_ray_query : require
         layout(local_size_x = 64) in;
@@ -216,15 +216,18 @@ sealed unsafe class GroundSidePass : IDisposable
             if (inside)
             {
                 ivec2 fullPx = min(px * 2, ivec2(p.fullSize.xy) - 1);
-                float depth = texelFetch(uDepth, fullPx, 0).r;
                 float drawn = texelFetch(uTerrain, fullPx, 0).w;
-                if (drawn != 0.0 && depth == drawn && !depthIsSky(depth))
+                if (drawn != 0.0)
                 {
-                    vec3 at = pointAt(fullPx, depth);
-                    if (dot(at, at) < p.fullSize.z)
+                    float depth = texelFetch(uDepth, fullPx, 0).r;
+                    if (depth == drawn && !depthIsSky(depth))
                     {
-                        ground = 1.0;
-                        from = p.eye.xyz + at + vec3(0.0, p.size.w, 0.0);
+                        vec3 at = pointAt(fullPx, depth);
+                        if (dot(at, at) < p.fullSize.z)
+                        {
+                            ground = 1.0;
+                            from = p.eye.xyz + at + vec3(0.0, p.size.w, 0.0);
+                        }
                     }
                 }
             }

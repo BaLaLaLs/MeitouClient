@@ -288,13 +288,15 @@ sealed unsafe class LampShadowPass : IDisposable
     }
 
     /// <summary>
-    /// Clears every layer of <paramref name="target"/> (in the general layout) to <paramref name="red"/>, <paramref name="green"/>, 0 and
-    /// <paramref name="alpha"/>.
+    /// Clears the first <paramref name="layers"/> (0: all) layers of <paramref name="target"/> (in the general layout) to
+    /// <paramref name="red"/>, <paramref name="green"/>, 0 and <paramref name="alpha"/>.
     /// </summary>
-    void Clear(CommandList cmd, GpuTexture target, float red, float green = 0, float alpha = 0)
+    void Clear(CommandList cmd, GpuTexture target, float red, float green = 0, float alpha = 0, int layers = 0)
     {
+        int total = Math.Max(target.Desc.Layers, 1);
+        uint count = (uint)(layers > 0 ? Math.Min(layers, total) : total);
         var clear = new ClearColorValue(red, green, 0f, alpha);
-        var range = new ImageSubresourceRange(ImageAspectFlags.ColorBit, 0, 1, 0, (uint)Math.Max(target.Desc.Layers, 1));
+        var range = new ImageSubresourceRange(ImageAspectFlags.ColorBit, 0, 1, 0, count);
         _ctx.Device.Vk.CmdClearColorImage(cmd.Handle, _ctx.Device.NativeImage(target), ImageLayout.General, &clear, 1, &range);
     }
 
@@ -551,7 +553,7 @@ sealed unsafe class LampShadowPass : IDisposable
     public int RoundsLast { get; private set; }
 
     /// <summary>
-    /// The lamps' rays see the grass (the scene's traced grass, <c>PostOptions.TracedGrass</c>), as far from the eye as it is traced.
+    /// The lamps' rays see the grass (the scene's traced grass, <c>PostOptions.TracedGrass</c>): those of a lamp near the eye (<see cref="SeesGrass"/>).
     /// </summary>
     bool _grass;
 
@@ -562,8 +564,8 @@ sealed unsafe class LampShadowPass : IDisposable
 
     /// <summary>
     /// How far from the eye the grass is traced this frame (<see cref="GiScene.GrassRange"/>). Not the traced sun's reach
-    /// (<see cref="GiScene.GrassReach"/>): that is 0 at night and without the traced sun, where a lamp's grass would then cast only in the cells of
-    /// the characters in its light (their rays see the grass) unless the eye stood inside its reach.
+    /// (<see cref="GiScene.GrassReach"/>): that is 0 at night and without the traced sun, where a lamp's grass would then cast nothing unless the eye
+    /// stood inside its reach (<see cref="SeesGrass"/>).
     /// </summary>
     float _grassReach;
 
@@ -782,7 +784,9 @@ sealed unsafe class LampShadowPass : IDisposable
     {
         int rays = layout.Rays + round * layout.Slices * layout.Cells, cells = layout.CellLists + round * layout.Cells;
         int map = layout.Map + round * layout.Slices * layout.Cells;
-        var size = new Vector4(view.Size, TracedSunShaders.LampMovers | (_grass ? TracedSunShaders.Grass : 0), 0);
+
+        // The round's mask holds the grass for all its lamps; the rays of a lamp further off than GrassLampReach pass it (lostAt's lampGrass).
+        var size = new Vector4(view.Size, TracedSunShaders.LampMovers | (_grass ? TracedSunShaders.Grass : 0), GrassLampReach);
         var parameters = TraceParams(lamps, view, new Vector4(scene.Origin, scene.SkinTable), size);
         (parameters.Cells[0], parameters.Cells[1]) = ((uint)layout.Slices, (uint)layout.Cells);
         (parameters.Cells[2], parameters.Cells[3]) = ((uint)(12 * layout.Rounds + 4 * round), (uint)layout.Own);
@@ -794,10 +798,11 @@ sealed unsafe class LampShadowPass : IDisposable
 
         // Outside a lamp's cells its slice holds no receiver (green -1), not what the last round left there: the filter reads round a pixel, and
         // took another lamp's shadow in at a cell's edge (darker 64-pixel blocks beside a shadow). At half the size the result too: the light
-        // kernel reads the flags round a pixel, past its cell's edge.
-        Clear(cmd, targets.Raw, 0, -1);
-        Clear(cmd, targets.Scratch, 0, -1);
-        if (half) Clear(cmd, targets.Filtered, 0, -1);
+        // kernel reads the flags round a pixel, past its cell's edge. Only clear the slices actually used by this round.
+        int usedSlices = Math.Min(layout.Slices, Math.Max(_layers.Count - round * layout.Slices, 1));
+        Clear(cmd, targets.Raw, 0, -1, layers: usedSlices);
+        Clear(cmd, targets.Scratch, 0, -1, layers: usedSlices);
+        if (half) Clear(cmd, targets.Filtered, 0, -1, layers: usedSlices);
         cmd.Barrier(BarrierBatch.Full);
 
         // The rays over the round's list, the filter on their flags, then the lamps' light where the filtered flags are.
@@ -1025,8 +1030,7 @@ sealed unsafe class LampShadowPass : IDisposable
         // Only near the eye: a blade's shadow from a lamp is under a pixel wide past GrassLampRange, and every such lamp costs its own passes.
         // And only with a traced page that holds blades in the lamp's reach: with no grass about, every lamp round the eye asked every pixel it
         // reaches for nothing.
-        if (_grass && Vector3.Distance(l.Position, view.Eye) < MathF.Min(_grassReach, GrassLampRange) + l.Radius
-            && (_grassScene is not { } traced || traced.GrassWithin(l.Position, l.Radius)))
+        if (SeesGrass(l, view.Eye) && (_grassScene is not { } traced || traced.GrassWithin(l.Position, l.Radius)))
         {
             Vector4 own = new(float.MaxValue, float.MaxValue, float.MinValue, float.MinValue);
             Grow(l.Position, l.Radius, view, toClip, ref own);
@@ -1061,6 +1065,18 @@ sealed unsafe class LampShadowPass : IDisposable
         _areas.Add((row, area, cells!, Grown(cells!, view.Size), movers, grass));
         _areaGrass.Add(grassLamp);
     }
+
+    /// <summary>
+    /// How far from the eye, beyond its own reach, a lamp's rays see the grass: <see cref="GrassLampRange"/> within how far the grass is traced.
+    /// </summary>
+    float GrassLampReach => MathF.Min(_grassReach, GrassLampRange);
+
+    /// <summary>
+    /// Whether the rays of <paramref name="l"/> see the grass, with the eye at <paramref name="eye"/>. A lamp further off casts no grass shadow at
+    /// all: with the grass in its rays it cast it only in its movers' cells, cut off along them (#2913). Two copies of one rule: this plans a
+    /// lamp's grass cells, <c>lampGrass</c> in <see cref="LampShadowShaders"/>' <c>lostAt</c> (over <see cref="GrassLampReach"/>) masks its rays.
+    /// </summary>
+    bool SeesGrass(WorldLight l, Vector3 eye) => _grass && Vector3.Distance(l.Position, eye) < GrassLampReach + l.Radius;
 
     /// <summary>
     /// Whether the pixel box <paramref name="own"/> lies wholly off a screen of <paramref name="size"/>.

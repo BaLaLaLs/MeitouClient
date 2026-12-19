@@ -6567,6 +6567,12 @@ msgstr "Les porteurs prennent des charges pleines"
 msgid "Faithful, as in the game: a worker takes 5 of a full farm's, mine's or machine's output to a storage per trip. Meitou: as much as the storage has room for and the worker can carry."
 msgstr "Faithful, comme dans le jeu : un ouvrier porte 5 unités de la production pleine d'une ferme, d'une mine ou d'une machine vers un entrepôt à chaque trajet. Meitou : autant que l'entrepôt peut en recevoir et que l'ouvrier peut en porter."
 
+msgid "Workers carry what no storage takes"
+msgstr "Les ouvriers portent ce qu'aucun entrepôt ne prend"
+
+msgid "Faithful, as in the game: a worker stops at a full farm, mine or machine when no storage takes its output. Meitou: it carries the output and keeps working until its inventory is full."
+msgstr "Faithful, comme dans le jeu : un ouvrier s'arrête devant une ferme, une mine ou une machine pleine quand aucun entrepôt ne prend sa production. Meitou : il porte lui-même la production et continue de travailler jusqu'à ce que son inventaire soit plein."
+
 msgid "Stats & Vitals"
 msgstr "Stats et signes vitaux"
 
@@ -10857,3 +10863,348 @@ msgstr "{1} a été retirée de la coalition {2}."
 
 msgid "{1} withdrew its war proposal."
 msgstr "{1} a retiré sa proposition de guerre."
+
+msgid "/motd shows the server's message of the day and Clans guide."
+msgstr "/motd affiche le message du jour du serveur et le guide des Clans."
+
+msgid "{1} per player"
+msgstr "{1} par joueur"
+
+msgid "Clans guide"
+msgstr "Guide des Clans"
+
+msgid "Coalitions, Wars & Pings"
+msgstr "Coalitions, guerres et pings"
+
+msgid "Disabled"
+msgstr "Désactivé"
+
+msgid "Enabled"
+msgstr "Activé"
+
+msgid "Factions & Character Limits"
+msgstr "Factions et limite de personnages"
+
+msgid "Form temporary Coalitions on the Faction tab to share allies, Coalition chat, live map pins, four-tier building access, and boss loot claims without merging bases. Hold Alt and drag in the world to drop Rally, Target, Defend, or Medic pings."
+msgstr "Formez des coalitions temporaires dans l'onglet Faction pour partager alliés, chat de coalition, marqueurs sur la carte, accès à quatre niveaux et butin de boss sans fusionner vos bases. Maintenez Alt et glissez dans le monde pour poser des pings Ralliement, Cible, Défendre ou Médecin."
+
+msgid "House & Inn Renting"
+msgstr "Location de maisons et d'auberges"
+
+msgid "Character limit"
+msgstr "Limite de personnages"
+
+msgid "Next"
+msgstr "Suivant"
+
+msgid "Open war"
+msgstr "Guerre ouverte"
+
+msgid "Previous"
+msgstr "Précédent"
+
+msgid "PvP zone"
+msgstr "Zone JcJ"
+
+msgid "Renting"
+msgstr "Location"
+
+msgid "Server message"
+msgstr "Message du serveur"
+
+msgid "Server rules"
+msgstr "Règles du serveur"
+
+msgid "This server has no message of the day."
+msgstr "Ce serveur n'a pas de message du jour."
+
+msgid "Use Left / Right arrow keys to browse slides. Type /motd in chat to reopen."
+msgstr "Utilisez les flèches Gauche/Droite pour parcourir les diapositives. Tapez /motd dans le chat pour rouvrir."
+
+msgid "War rules"
+msgstr "Règles de guerre"
+
+msgid "Welcome to Clans mode. Each player leads their own faction in a shared world, with player shops, a global market, property renting, and coalitions."
+msgstr "Bienvenue en mode Clans. Chaque joueur dirige sa propre faction dans un monde partagé, avec boutiques de joueurs, marché mondial, location de biens et coalitions."
+
+msgid "Every player starts their own faction in a shared world. Your faction's character cap scales with its human players ({1} per player on this server). Owners can also delegate per-squad control to teammates from the Squads tab."
+msgstr "Chaque joueur commence sa propre faction dans un monde partagé. La limite de personnages dépend du nombre de joueurs ({1} par joueur sur ce serveur). Le propriétaire peut aussi déléguer le contrôle de chaque escouade dans l'onglet Escouades."
+
+msgid "Clans, Roles & Invites"
+msgstr "Clans, rôles et invitations"
+
+msgid "Open the Clan tab to invite other players into your faction, promote leaders who can manage diplomacy and trade, or split off with selected characters to found a new clan. Right-click another player's character to trade or invite."
+msgstr "Ouvrez l'onglet Clan pour inviter d'autres joueurs, promouvoir des chefs chargés de la diplomatie et du commerce, ou partir avec certains personnages fonder un nouveau clan. Faites un clic droit sur un autre joueur pour commercer ou inviter."
+
+msgid "Player Shops, Market & Buy Orders"
+msgstr "Boutiques, marché et ordres d'achat"
+
+msgid "Build an indoor Shop Counter to sell items or post Buy Orders, link nearby storages as Shop Stock, and hang a Shop Sign outside. Open the Market tab to browse player shops, active Buy Orders, and houses for sale or rent worldwide."
+msgstr "Installez un comptoir en intérieur pour vendre ou publier des ordres d'achat, liez des stockages voisins comme stock de boutique et suspendez une enseigne dehors. Ouvrez l'onglet Marché pour parcourir boutiques, ordres d'achat et maisons à vendre ou louer."
+
+msgid "List bought town houses or outpost plots for daily rent on the Market, giving tenants full use of doors, storages, and outpost gates. You can also set daily rent on beds and linked chests for an inn, or configure four-tier building access."
+msgstr "Proposez des maisons ou parcelles d'avant-poste en location journalière sur le Marché, donnant aux locataires l'usage des portes, stockages et portails. Vous pouvez aussi louer lits et coffres liés en auberge ou régler l'accès sur quatre niveaux."
+
+msgid "Direct Player Trade"
+msgstr "Échange direct entre joueurs"
+
+msgid "Right-click another player's character and choose Trade to open a two-sided barter window. Offer Cats and items from nearby characters or drag items straight from your inventory, then both factions click Accept to settle the exchange."
+msgstr "Faites un clic droit sur le personnage d'un autre joueur et choisissez Échanger pour ouvrir une fenêtre de troc bilatérale. Proposez des Cats et des objets des personnages proches ou glissez-les depuis votre inventaire, puis les deux factions cliquent sur Accepter pour finaliser l'échange."
+
+msgid "Property Transfers & Town Rules"
+msgstr "Transferts de propriété et règles de ville"
+
+msgid "Select any house or outpost you own and click Give to transfer or sell it directly to another clan. Servers can cap how many houses one clan may own per town, and towns can reclaim unused houses via eminent domain with compensation after the notice period."
+msgstr "Sélectionnez une maison ou un avant-poste vous appartenant et cliquez sur Donner pour le céder ou le vendre directement à un autre clan. Les serveurs peuvent limiter le nombre de maisons par clan dans chaque ville, et les villes peuvent reprendre les maisons inutilisées par expropriation avec indemnisation après préavis."
+
+msgid "PvP, War Declarations & Consent"
+msgstr "PvP, déclarations de guerre et consentement"
+
+msgid "Declare war or propose peace with other clans from the Faction tab. Servers with Mutual War require both sides to agree, while a PvP Zone allows open combat without a war. Right-click a friendly player to offer a consensual pick-up instead of hostile kidnapping."
+msgstr "Déclarez la guerre ou proposez la paix aux autres clans depuis l'onglet Faction. Les serveurs en Guerre mutuelle exigent l'accord des deux camps, tandis qu'une Zone PvP autorise le combat libre sans guerre. Faites un clic droit sur un joueur allié pour proposer de le porter avec son accord plutôt qu'un enlèvement hostile."
+
+msgid "Boss Loot Claims"
+msgstr "Réservation du butin de boss"
+
+msgid "Defeating a boss grants your faction and any Coalition allies an exclusive timed claim on its body and loot, preventing bystanders from snatching unique weapons and Meitou gear before the claim timer expires."
+msgstr "Vaincre un boss accorde à votre faction et à vos alliés de Coalition un droit exclusif temporaire sur son corps et son butin, empêchant les passants de dérober les armes uniques et l'équipement Meitou avant la fin du délai."
+
+msgid "Chat, Channels & Proximity Voice"
+msgstr "Chat, canaux et voix de proximité"
+
+msgid "Switch between Global, Faction, Coalition, and Local chat, mention players with @name, or share map locations in chat. Proximity voice chat carries nearby players' voices with distance falloff; type /players to open the roster and mute anyone."
+msgstr "Basculez entre les canaux Global, Faction, Coalition et Local, mentionnez un joueur avec @nom ou partagez des repères de carte dans le chat. La voix de proximité porte les voix proches avec atténuation à distance ; tapez /players pour ouvrir la liste et couper le micro d'un joueur."
+
+msgid "Offline Protection & World Rules"
+msgstr "Protection hors ligne et règles du monde"
+
+msgid "Servers can freeze your characters while offline, block offline base raids, and open offline cages so you are never trapped while logged out. Game speed is shared by vote, and server rules can enable vendor, boss, nest, and loot respawns, per-player vendor Cats, and blueprint recovery."
+msgstr "Les serveurs peuvent figer vos personnages hors ligne, bloquer les raids hors ligne et ouvrir les cages hors ligne afin que vous ne restiez jamais piégé. La vitesse du jeu est partagée par vote, et les règles peuvent activer la réapparition des marchands, boss, nids et butins, les Cats de marchand par joueur et la récupération de plans."
+
+msgid "Unstuck & Clan Restart"
+msgstr "Déblocage et redémarrage de clan"
+
+msgid "Type /unstuck in chat to move selected characters out of terrain or another player's walled outpost to the nearest safe walkable spot. If your clan is wiped out or you want a fresh start, use Restart Clan from the pause menu to begin anew."
+msgstr "Tapez /unstuck dans le chat pour déplacer les personnages sélectionnés hors du terrain ou d'un avant-poste muré adverse vers l'endroit praticable le plus proche. Si votre clan est décimé ou si vous voulez repartir à zéro, utilisez Redémarrer le clan dans le menu pause."
+
+msgid "Invited - withdraw invite"
+msgstr "Invitée - retirer l'invitation"
+
+msgid "Your coalition has invited this faction. Click to withdraw the invitation."
+msgstr "Votre coalition a invité cette faction. Cliquez pour retirer l'invitation."
+
+msgid "Withdrew the invitation of {1} to coalition {2}."
+msgstr "Invitation de {1} dans la coalition {2} retirée."
+
+msgid "{1} withdrew the invitation to coalition {2}."
+msgstr "{1} a retiré l'invitation à la coalition {2}."
+
+msgid "Clans only"
+msgstr "Clans uniquement"
+
+msgid "Shown to every player who joins."
+msgstr "Affiché à chaque joueur qui rejoint la partie."
+
+msgid "Free camera"
+msgstr "Caméra libre"
+
+msgid "Every player's camera may leave their own characters. Off, only an admin's may."
+msgstr "La caméra de chaque joueur peut s'éloigner de ses propres personnages. Désactivé, seule celle d'un administrateur le peut."
+
+msgid "Lock picking time"
+msgstr "Durée du crochetage"
+
+msgid "How long picking and cutting locks take, as a multiple of the game's time."
+msgstr "Durée du crochetage et de la coupe des serrures, en multiple de la durée du jeu."
+
+msgid "Bed healing"
+msgstr "Guérison au lit"
+
+msgid "What a bed's healing bonus is multiplied by (the game: 1)."
+msgstr "Multiplicateur du bonus de guérison d'un lit (le jeu : 1)."
+
+msgid "Bedroll healing"
+msgstr "Guérison en sac de couchage"
+
+msgid "What a bedroll's healing bonus is multiplied by (the game: 1)."
+msgstr "Multiplicateur du bonus de guérison d'un sac de couchage (le jeu : 1)."
+
+msgid "Vendor respawn"
+msgstr "Réapparition des vendeurs"
+
+msgid "A town shop whose vendor is dead, caged or carried off for a game day gets a new one."
+msgstr "Une boutique de ville dont le vendeur est mort, en cage ou enlevé depuis un jour de jeu en reçoit un nouveau."
+
+msgid "Daily restock"
+msgstr "Réapprovisionnement quotidien"
+
+msgid "A trader restocks 24 game hours after the first trade since its last restock."
+msgstr "Un marchand se réapprovisionne 24 heures de jeu après le premier échange depuis son dernier réapprovisionnement."
+
+msgid "Boss respawn"
+msgstr "Réapparition des boss"
+
+msgid "A unique character dead or imprisoned for this many game hours is made again (0: never)."
+msgstr "Un personnage unique mort ou emprisonné depuis ce nombre d'heures de jeu est recréé (0 : jamais)."
+
+msgid "Nest respawn"
+msgstr "Réapparition des nids"
+
+msgid "A wiped-out nest stands again after this many game hours (0: never)."
+msgstr "Un nid anéanti réapparaît après ce nombre d'heures de jeu (0 : jamais)."
+
+msgid "Loot respawn"
+msgstr "Réapparition du butin"
+
+msgid "Camp loot is laid again and town containers are refilled after this many game hours (0: never)."
+msgstr "Le butin des camps est reposé et les conteneurs des villes sont remplis à nouveau après ce nombre d'heures de jeu (0 : jamais)."
+
+msgid "Unique item respawn"
+msgstr "Réapparition des objets uniques"
+
+msgid "A town's artifacts and special items are put back after this many game hours (0: never)."
+msgstr "Les artefacts et objets spéciaux d'une ville sont remis en place après ce nombre d'heures de jeu (0 : jamais)."
+
+msgid "Blueprint recovery"
+msgstr "Récupération des plans"
+
+msgid "A one-time blueprint whose last copy was destroyed comes back after this many game days, 1 to 60 (0: never)."
+msgstr "Un plan unique dont la dernière copie a été détruite revient après ce nombre de jours de jeu, de 1 à 60 (0 : jamais)."
+
+msgid "No town takeovers"
+msgstr "Pas de prises de villes"
+
+msgid "No town changes hands or falls, whatever happens to its leaders."
+msgstr "Aucune ville ne change de mains ni ne tombe, quoi qu'il arrive à ses dirigeants."
+
+msgid "Release idle 1x votes"
+msgstr "Retirer les votes 1x inactifs"
+
+msgid "A player's vote for 1x speed is withdrawn after 30 seconds out of combat."
+msgstr "Le vote d'un joueur pour la vitesse 1x est retiré après 30 secondes hors combat."
+
+msgid "No voice chat"
+msgstr "Pas de chat vocal"
+
+msgid "Turns proximity voice chat off."
+msgstr "Désactive le chat vocal de proximité."
+
+msgid "Voice range"
+msgstr "Portée de la voix"
+
+msgid "How far voice chat carries, in world units; empty: as far as Local chat."
+msgstr "Portée du chat vocal, en unités du monde ; vide : comme le chat Local."
+
+msgid "No Meitou chat highlight"
+msgstr "Pas de surbrillance Meitou dans le chat"
+
+msgid "Players carrying a Meitou weapon are not marked in chat."
+msgstr "Les joueurs portant une arme Meitou ne sont pas signalés dans le chat."
+
+msgid "No feedback saves"
+msgstr "Pas de sauvegardes dans les retours"
+
+msgid "A player's feedback report never carries this game's save."
+msgstr "Le rapport de retour d'un joueur ne contient jamais la sauvegarde de cette partie."
+
+msgid "Freeze offline clans"
+msgstr "Geler les clans hors ligne"
+
+msgid "A clan with no player online is suspended, its characters and buildings protected."
+msgstr "Un clan sans joueur en ligne est suspendu, ses personnages et bâtiments protégés."
+
+msgid "No raids on offline clans"
+msgstr "Pas de raids sur les clans hors ligne"
+
+msgid "Hostile raids do not target a clan with no player online."
+msgstr "Les raids hostiles ne visent pas un clan sans joueur en ligne."
+
+msgid "Offline cages open"
+msgstr "Cages ouvertes hors ligne"
+
+msgid "An offline clan's locked cages do not hold other players' characters."
+msgstr "Les cages verrouillées d'un clan hors ligne ne retiennent pas les personnages des autres joueurs."
+
+msgid "The biome groups where clans fight without a war, separated by commas; empty: Bast, off: none."
+msgstr "Les groupes de biomes où les clans se battent sans guerre, séparés par des virgules ; vide : Bast, off : aucun."
+
+msgid "Open war reinforcements"
+msgstr "Renforts de guerre ouverts"
+
+msgid "A clan joins a war under way with only its own side's war leader approving."
+msgstr "Un clan rejoint une guerre en cours avec la seule approbation du chef de guerre de son camp."
+
+msgid "Coalition size"
+msgstr "Taille de coalition"
+
+msgid "The most clans in one coalition (0: no limit)."
+msgstr "Le nombre maximal de clans dans une coalition (0 : aucune limite)."
+
+msgid "Boss loot claim"
+msgstr "Droit au butin du boss"
+
+msgid "The seconds a boss's body is left to the side that dealt most of its damage (0: off)."
+msgstr "Les secondes pendant lesquelles le corps d'un boss est réservé au camp qui lui a infligé la plupart des dégâts (0 : désactivé)."
+
+msgid "Trader money per clan"
+msgstr "Argent des marchands par clan"
+
+msgid "Each clan trades with its own share of a trader's money."
+msgstr "Chaque clan commerce avec sa propre part de l'argent d'un marchand."
+
+msgid "No landlords"
+msgstr "Pas de bailleurs"
+
+msgid "Houses in outposts are not sold or rented out, and none is reclaimed."
+msgstr "Les maisons des avant-postes ne sont ni vendues ni louées, et aucune n'est expropriée."
+
+msgid "Reclaim notice"
+msgstr "Préavis d'expropriation"
+
+msgid "The game hours of notice before a house is reclaimed or a tenant has to leave."
+msgstr "Le préavis en heures de jeu avant qu'une maison soit expropriée ou qu'un locataire doive partir."
+
+msgid "Houses per town"
+msgstr "Maisons par ville"
+
+msgid "The most houses one clan may own or rent in a town (0: no limit)."
+msgstr "Le nombre maximal de maisons qu'un clan peut posséder ou louer dans une ville (0 : aucune limite)."
+
+msgid "No player shops"
+msgstr "Pas de boutiques de joueurs"
+
+msgid "Turns off buying from other players' shop counters and their orders."
+msgstr "Désactive les achats aux comptoirs des autres joueurs et leurs commandes."
+
+msgid "Hidden gear hides for all"
+msgstr "L'équipement masqué l'est pour tous"
+
+msgid "A hidden equipment slot is hidden for the other players too."
+msgstr "Un emplacement d'équipement masqué l'est aussi pour les autres joueurs."
+
+msgid "Local chat range"
+msgstr "Portée du chat Local"
+
+msgid "How far a Local chat message carries, in world units."
+msgstr "Portée d'un message du chat Local, en unités du monde."
+
+msgid "Learn in place"
+msgstr "Apprendre sur place"
+
+msgid "Blueprints and maps are read where they lie and stay there for the next clan."
+msgstr "Les plans et les cartes se lisent là où ils se trouvent et y restent pour le clan suivant."
+
+msgid "A clans game cannot go back to co-op."
+msgstr "Une partie en Clans ne peut pas revenir en Coop."
+
+msgid "Overridden by host"
+msgstr "Imposé par l'hôte"
+
+msgid "Rule"
+msgstr "Règle"
+
+msgid "Value (default {1})"
+msgstr "Valeur (par défaut {1})"
+
+msgid "{1} is a number from {2} to {3}."
+msgstr "{1} est un nombre de {2} à {3}."
