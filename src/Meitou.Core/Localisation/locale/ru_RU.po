@@ -623,8 +623,8 @@ msgstr "Проверить ещё раз наличие загрузчика Vul
 msgid "Check for releases"
 msgstr "Проверить выпуски"
 
-msgid "Checking GitHub for releases..."
-msgstr "Проверка выпусков на GitHub..."
+msgid "Checking {1} for releases..."
+msgstr "Проверка выпусков на {1}..."
 
 msgid "Chinese"
 msgstr "Китайский"
@@ -1266,11 +1266,11 @@ msgstr "Получить лаунчер {1}"
 msgid "Get the port"
 msgstr "Получить порт"
 
-msgid "GitHub answered {1} {2}"
-msgstr "GitHub ответил {1} {2}"
+msgid "{3} answered {1} {2}"
+msgstr "{3} ответил {1} {2}"
 
-msgid "GitHub not reachable ({1})"
-msgstr "GitHub недоступен ({1})"
+msgid "{2} not reachable ({1})"
+msgstr "{2} недоступен ({1})"
 
 msgid "Give orders and open menus (the game's right button)."
 msgstr "Отдавать приказы и открывать меню (правая кнопка в игре)."
@@ -2199,11 +2199,11 @@ msgstr "Новости"
 msgid "News video sound"
 msgstr "Звук видео в новостях"
 
-msgid "News: GitHub answered {1}"
-msgstr "Новости: GitHub ответил {1}"
+msgid "News: {2} answered {1}"
+msgstr "Новости: {2} ответил {1}"
 
-msgid "News: GitHub not reachable"
-msgstr "Новости: GitHub недоступен"
+msgid "News: {1} not reachable"
+msgstr "Новости: {1} недоступен"
 
 msgid "Night air"
 msgstr "Ночной воздух"
@@ -6769,3 +6769,72 @@ msgstr "Показывать тонкие полоски прогресса оп
 
 msgid "Hover a stat to inspect its effects and training"
 msgstr "Наведите курсор на характеристику, чтобы увидеть эффекты и способ тренировки"
+
+msgid "GitHub mirror"
+msgstr "Зеркало GitHub"
+
+msgid "Used for news, the game version list and game downloads."
+msgstr "Используется для новостей, списка версий и загрузки игры."
+
+msgid "Direct to GitHub"
+msgstr "Прямое подключение к GitHub"
+
+msgid "Network settings"
+msgstr "Настройки сети"
+
+msgid "Smart acceleration"
+msgstr "Умное ускорение"
+
+msgid "Choose a route for each task and switch automatically if it fails."
+msgstr "Выбирать маршрут для каждой задачи и автоматически менять его при сбое."
+
+msgid "Get versions, news and game files directly from GitHub."
+msgstr "Получать версии, новости и файлы игры напрямую с GitHub."
+
+msgid "Custom routes"
+msgstr "Выбор вручную"
+
+msgid "Choose both routes yourself. They stay fixed if a connection fails."
+msgstr "Выберите оба маршрута. При сбое подключения они не изменятся."
+
+msgid "Current routes"
+msgstr "Текущие маршруты"
+
+msgid "Choose routes"
+msgstr "Выбрать маршруты"
+
+msgid "Versions and news"
+msgstr "Версии и новости"
+
+msgid "Game downloads"
+msgstr "Загрузка игры"
+
+msgid "Check again"
+msgstr "Проверить снова"
+
+msgid "Save settings"
+msgstr "Сохранить настройки"
+
+msgid "Not checked"
+msgstr "Не проверено"
+
+msgid "Checking..."
+msgstr "Проверка…"
+
+msgid "Available"
+msgstr "Доступно"
+
+msgid "Download reachable"
+msgstr "Можно скачать"
+
+msgid "Timed out"
+msgstr "Время вышло"
+
+msgid "No package"
+msgstr "Нет пакета"
+
+msgid "The download timed out."
+msgstr "Истекло время ожидания загрузки."
+
+msgid "The downloaded file is incomplete or damaged."
+msgstr "Файл загружен не полностью или повреждён."

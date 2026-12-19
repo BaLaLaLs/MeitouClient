@@ -2259,8 +2259,8 @@ msgstr "无法写入 {1}：{2}"
 msgid "Could not use {1}: {2}"
 msgstr "无法使用 {1}：{2}"
 
-msgid "Checking GitHub for releases..."
-msgstr "正在检查 GitHub 上的发布……"
+msgid "Checking {1} for releases..."
+msgstr "正在检查 {1} 上的发布……"
 
 msgid "No mods found in Kenshi's mods folder or among its Steam workshop items."
 msgstr "Kenshi 的 mods 文件夹和 Steam 创意工坊里都没有模组。"
@@ -2532,20 +2532,20 @@ msgstr "Meitou：波浪与浪花"
 msgid "Meitou: welded, averaged tangents"
 msgstr "Meitou：焊接并平均切线"
 
-msgid "GitHub answered {1} {2}"
-msgstr "GitHub 返回 {1} {2}"
+msgid "{3} answered {1} {2}"
+msgstr "{3} 返回 {1} {2}"
 
 msgid "; showing the last list"
 msgstr "；显示上次的列表"
 
-msgid "GitHub not reachable ({1})"
-msgstr "无法连接 GitHub（{1}）"
+msgid "{2} not reachable ({1})"
+msgstr "无法连接 {2}（{1}）"
 
-msgid "News: GitHub answered {1}"
-msgstr "新闻：GitHub 返回 {1}"
+msgid "News: {2} answered {1}"
+msgstr "新闻：{2} 返回 {1}"
 
-msgid "News: GitHub not reachable"
-msgstr "新闻：无法连接 GitHub"
+msgid "News: {1} not reachable"
+msgstr "新闻：无法连接 {1}"
 
 msgid "; showing what was read before"
 msgstr "；显示之前读取到的内容"
@@ -7587,3 +7587,72 @@ msgstr "在角色战斗属性下方显示细长的经验进度线。"
 
 msgid "Hover a stat to inspect its effects and training"
 msgstr "将鼠标悬停在属性上以查看其效果和训练方式"
+
+msgid "GitHub mirror"
+msgstr "GitHub 镜像"
+
+msgid "Used for news, the game version list and game downloads."
+msgstr "用于加载新闻、获取游戏版本列表和下载游戏。"
+
+msgid "Direct to GitHub"
+msgstr "直连 GitHub"
+
+msgid "Network settings"
+msgstr "网络设置"
+
+msgid "Smart acceleration"
+msgstr "智能加速"
+
+msgid "Choose a route for each task and switch automatically if it fails."
+msgstr "分别选择可用线路，连接失败时自动切换。"
+
+msgid "Get versions, news and game files directly from GitHub."
+msgstr "直接从 GitHub 获取版本、新闻和游戏文件。"
+
+msgid "Custom routes"
+msgstr "自定义线路"
+
+msgid "Choose both routes yourself. They stay fixed if a connection fails."
+msgstr "手动指定两条线路，连接失败时不自动切换。"
+
+msgid "Current routes"
+msgstr "当前线路"
+
+msgid "Choose routes"
+msgstr "选择线路"
+
+msgid "Versions and news"
+msgstr "版本与新闻"
+
+msgid "Game downloads"
+msgstr "游戏下载"
+
+msgid "Check again"
+msgstr "重新检测"
+
+msgid "Save settings"
+msgstr "保存设置"
+
+msgid "Not checked"
+msgstr "未检测"
+
+msgid "Checking..."
+msgstr "检测中…"
+
+msgid "Available"
+msgstr "可用"
+
+msgid "Download reachable"
+msgstr "可开始下载"
+
+msgid "Timed out"
+msgstr "连接超时"
+
+msgid "No package"
+msgstr "暂无安装包"
+
+msgid "The download timed out."
+msgstr "下载超时。"
+
+msgid "The downloaded file is incomplete or damaged."
+msgstr "下载的文件不完整或已损坏。"

@@ -623,8 +623,8 @@ msgstr "Vulkan ローダーを再確認"
 msgid "Check for releases"
 msgstr "リリースを確認"
 
-msgid "Checking GitHub for releases..."
-msgstr "GitHub でリリースを確認中..."
+msgid "Checking {1} for releases..."
+msgstr "{1} でリリースを確認中..."
 
 msgid "Chinese"
 msgstr "中国語"
@@ -1266,11 +1266,11 @@ msgstr "ランチャー {1} を入手"
 msgid "Get the port"
 msgstr "移植版を入手"
 
-msgid "GitHub answered {1} {2}"
-msgstr "GitHub の応答：{1} {2}"
+msgid "{3} answered {1} {2}"
+msgstr "{3} の応答：{1} {2}"
 
-msgid "GitHub not reachable ({1})"
-msgstr "GitHub に接続できません（{1}）"
+msgid "{2} not reachable ({1})"
+msgstr "{2} に接続できません（{1}）"
 
 msgid "Give orders and open menus (the game's right button)."
 msgstr "命令を出しメニューを開きます（ゲームの右ボタン）。"
@@ -2199,11 +2199,11 @@ msgstr "ニュース"
 msgid "News video sound"
 msgstr "ニュース動画の音声"
 
-msgid "News: GitHub answered {1}"
-msgstr "ニュース：GitHub の応答 {1}"
+msgid "News: {2} answered {1}"
+msgstr "ニュース：{2} の応答 {1}"
 
-msgid "News: GitHub not reachable"
-msgstr "ニュース：GitHub に接続できません"
+msgid "News: {1} not reachable"
+msgstr "ニュース：{1} に接続できません"
 
 msgid "Night air"
 msgstr "夜の大気"
@@ -6763,3 +6763,72 @@ msgstr "キャラクターの戦闘ステータスの下に細い経験値進捗
 
 msgid "Hover a stat to inspect its effects and training"
 msgstr "ステータスにカーソルを合わせると効果と鍛え方を確認できます"
+
+msgid "GitHub mirror"
+msgstr "GitHub ミラー"
+
+msgid "Used for news, the game version list and game downloads."
+msgstr "ニュース、ゲームのバージョン一覧、ゲームのダウンロードに使用します。"
+
+msgid "Direct to GitHub"
+msgstr "GitHub に直接接続"
+
+msgid "Network settings"
+msgstr "ネットワーク設定"
+
+msgid "Smart acceleration"
+msgstr "スマート高速化"
+
+msgid "Choose a route for each task and switch automatically if it fails."
+msgstr "用途ごとに接続先を選び、接続に失敗すると自動で切り替えます。"
+
+msgid "Get versions, news and game files directly from GitHub."
+msgstr "バージョン情報、ニュース、ゲームファイルを GitHub から直接取得します。"
+
+msgid "Custom routes"
+msgstr "接続先を手動で設定"
+
+msgid "Choose both routes yourself. They stay fixed if a connection fails."
+msgstr "2 つの接続先を指定します。接続に失敗しても切り替えません。"
+
+msgid "Current routes"
+msgstr "現在の接続先"
+
+msgid "Choose routes"
+msgstr "接続先の選択"
+
+msgid "Versions and news"
+msgstr "バージョンとニュース"
+
+msgid "Game downloads"
+msgstr "ゲームのダウンロード"
+
+msgid "Check again"
+msgstr "再確認"
+
+msgid "Save settings"
+msgstr "設定を保存"
+
+msgid "Not checked"
+msgstr "未確認"
+
+msgid "Checking..."
+msgstr "確認中…"
+
+msgid "Available"
+msgstr "利用可能"
+
+msgid "Download reachable"
+msgstr "ダウンロード可能"
+
+msgid "Timed out"
+msgstr "タイムアウト"
+
+msgid "No package"
+msgstr "パッケージなし"
+
+msgid "The download timed out."
+msgstr "ダウンロードがタイムアウトしました。"
+
+msgid "The downloaded file is incomplete or damaged."
+msgstr "ダウンロードしたファイルが不完全か、破損しています。"

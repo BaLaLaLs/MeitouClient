@@ -119,6 +119,21 @@ public sealed class LauncherConfig
     public bool IncludePrereleases { get; set; }
 
     /// <summary>
+    /// The network mode, or a legacy mirror ID used for both kinds of request.
+    /// </summary>
+    public string? GitHubMirror { get; set; }
+
+    /// <summary>
+    /// The custom route for news and game versions.
+    /// </summary>
+    public string? GitHubInfoMirror { get; set; }
+
+    /// <summary>
+    /// The custom route for game ZIPs.
+    /// </summary>
+    public string? GitHubDownloadMirror { get; set; }
+
+    /// <summary>
     /// macOS only: <c>auto</c> (Vulkan when its loader exists, else Metal), <c>metal</c> or <c>vulkan</c>. Other platforms always use Vulkan.
     /// </summary>
     public string Renderer

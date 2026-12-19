@@ -1,0 +1,208 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Meitou.Launcher.NetworkOverlay"
+             KeyboardNavigation.TabNavigation="Cycle">
+  <UserControl.Styles>
+    <!-- The entire mode row is a radio button, including the explanation and the route diagram. -->
+    <Style Selector="RadioButton">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="MinHeight" Value="76" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="ModeFrame" BorderThickness="1" CornerRadius="6" Padding="16,10">
+            <Grid ColumnDefinitions="18,*" ColumnSpacing="16">
+              <Panel Height="18" VerticalAlignment="Center">
+                <Ellipse Name="Ring" StrokeThickness="1.5" Fill="{StaticResource Plate}" />
+                <Ellipse Name="Dot" Width="10" Height="10" Fill="#e2be7e" />
+              </Panel>
+              <ContentPresenter Grid.Column="1" Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                VerticalAlignment="Center" HorizontalContentAlignment="Stretch" />
+            </Grid>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="RadioButton /template/ Border#ModeFrame">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="RadioButton:pointerover /template/ Border#ModeFrame">
+      <Setter Property="Background" Value="#10d4bd90" />
+    </Style>
+    <Style Selector="RadioButton:checked /template/ Border#ModeFrame">
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+          <GradientStop Offset="0" Color="#99493822" />
+          <GradientStop Offset="1" Color="#8033281e" />
+        </LinearGradientBrush>
+      </Setter>
+      <Setter Property="BorderBrush" Value="#967644" />
+      <Setter Property="BoxShadow" Value="inset 3 0 0 0 #c4a062" />
+    </Style>
+    <Style Selector="RadioButton /template/ Ellipse#Ring">
+      <Setter Property="Stroke" Value="{StaticResource Quiet}" />
+    </Style>
+    <Style Selector="RadioButton /template/ Ellipse#Dot">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="RadioButton:checked /template/ Ellipse#Dot">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="RadioButton:checked /template/ Ellipse#Ring, RadioButton:checked Path">
+      <Setter Property="Stroke" Value="#dfb974" />
+    </Style>
+    <Style Selector="RadioButton Path">
+      <Setter Property="Width" Value="36" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Stroke" Value="#907d5f" />
+      <Setter Property="StrokeThickness" Value="1.4" />
+      <Setter Property="StrokeLineCap" Value="Round" />
+    </Style>
+    <Style Selector="TextBlock.mode">
+      <Setter Property="Foreground" Value="#e5dbc9" />
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.explanation">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,3,0,0" />
+    </Style>
+    <Style Selector="TextBlock.route">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="Foreground" Value="{StaticResource PaperLight}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.status">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="TextAlignment" Value="Right" />
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="BorderBrush" Value="#64533d" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="MinHeight" Value="38" />
+      <Setter Property="FontSize" Value="15" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Classes="plate" Width="616" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12"
+          BorderBrush="#6d5940" BoxShadow="0 0 0 3 #0d0b09, 0 12 40 4 #99000000">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <Border BorderThickness="0,0,0,1" BorderBrush="#4b4031" Background="#26423428" CornerRadius="9,9,0,0" Padding="26,17,20,17">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" x:Name="CloseButton" Classes="chrome close" Click="Cancel_Click" ToolTip.Tip="Close">
+            <Path Data="M0,0 L14,14 M14,0 L0,14" StrokeThickness="1.6" />
+          </Button>
+          <Path Width="26" Height="26" VerticalAlignment="Center" Stroke="#d0ae71" StrokeThickness="1.6" Margin="0,0,13,0"
+                Data="M3 13 A10 10 0 1 1 23 13 A10 10 0 1 1 3 13 M8.5 13 A4.5 10 0 1 1 17.5 13 A4.5 10 0 1 1 8.5 13
+                      M3 13 H23 M5 8 Q13 12 21 8 M5 18 Q13 14 21 18" />
+          <TextBlock Text="Network settings" Foreground="{StaticResource PaperLight}" VerticalAlignment="Center" FontSize="22" />
+        </DockPanel>
+      </Border>
+
+      <!-- Only the controls scroll. The title and actions stay reachable at the launcher's minimum height. -->
+      <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="26,21,26,23">
+          <StackPanel Spacing="6">
+            <RadioButton x:Name="SmartMode" GroupName="NetworkMode" IsCheckedChanged="Mode_Changed"
+                         AutomationProperties.LabeledBy="{Binding #SmartLabel}">
+              <Grid ColumnDefinitions="*,36" ColumnSpacing="12">
+                <StackPanel VerticalAlignment="Center">
+                  <WrapPanel>
+                    <TextBlock x:Name="SmartLabel" Classes="mode" Text="Smart acceleration" Margin="0,0,10,0" />
+                    <Border Background="#a65b4528" BorderBrush="#88927043" BorderThickness="1" CornerRadius="3"
+                            Padding="7,1" VerticalAlignment="Center">
+                      <TextBlock Text="Recommended" Foreground="#e3bf7c" FontWeight="Medium" FontSize="12" />
+                    </Border>
+                  </WrapPanel>
+                  <TextBlock Classes="explanation" Text="Choose a route for each task and switch automatically if it fails." />
+                </StackPanel>
+                <Path Grid.Column="1" Data="M3 18 A2.5 2.5 0 1 0 8 18 A2.5 2.5 0 1 0 3 18 M8 18 H11 C19 18 15 8 23 8 H30 M26 4 L30 8 L26 12
+                                          M10 18 C19 18 15 28 23 28 H30 M26 24 L30 28 L26 32" />
+              </Grid>
+            </RadioButton>
+            <RadioButton x:Name="DirectMode" GroupName="NetworkMode" IsCheckedChanged="Mode_Changed"
+                         AutomationProperties.LabeledBy="{Binding #DirectLabel}">
+              <Grid ColumnDefinitions="*,36" ColumnSpacing="12">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock x:Name="DirectLabel" Classes="mode" Text="Direct to GitHub" />
+                  <TextBlock Classes="explanation" Text="Get versions, news and game files directly from GitHub." />
+                </StackPanel>
+                <Path Grid.Column="1" Data="M3 18 A2.5 2.5 0 1 0 8 18 A2.5 2.5 0 1 0 3 18 M8 18 H30 M24 12 L30 18 L24 24" />
+              </Grid>
+            </RadioButton>
+            <RadioButton x:Name="CustomMode" GroupName="NetworkMode" IsCheckedChanged="Mode_Changed"
+                         AutomationProperties.LabeledBy="{Binding #CustomLabel}">
+              <Grid ColumnDefinitions="*,36" ColumnSpacing="12">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock x:Name="CustomLabel" Classes="mode" Text="Custom routes" />
+                  <TextBlock Classes="explanation" Text="Choose both routes yourself. They stay fixed if a connection fails." />
+                </StackPanel>
+                <Path Grid.Column="1" Data="M4 11 H10 A3 3 0 1 0 16 11 A3 3 0 1 0 10 11 M16 11 H31
+                                          M4 25 H20 A3 3 0 1 0 26 25 A3 3 0 1 0 20 25 M26 25 H31" />
+              </Grid>
+            </RadioButton>
+          </StackPanel>
+
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,20,0,10">
+            <TextBlock x:Name="RoutesHeading" Text="Current routes" FontSize="16" Foreground="#dac8a4" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" x:Name="CheckSummary" FontWeight="Medium" FontSize="12" TextAlignment="Right"
+                       VerticalAlignment="Center" TextWrapping="Wrap" />
+          </Grid>
+          <Border Background="#100e0c" BorderBrush="#41372c" BorderThickness="1" CornerRadius="6" Padding="15,0">
+            <Grid ColumnDefinitions="28,133,*,137" RowDefinitions="Auto,1,Auto">
+              <Path Width="20" Height="20" VerticalAlignment="Center" Stroke="{StaticResource BrassLight}" StrokeThickness="1.5"
+                    Data="M3 3 H14 V17 H5 Q3 17 3 15 Z M14 6 H18 V15 Q18 17 16 17 H14 M6 7 H11 M6 10 H11 M6 13 H9" />
+              <TextBlock Grid.Column="1" x:Name="InfoLabel" Classes="route" Text="Versions and news" Margin="0,0,8,0" />
+              <Panel Grid.Column="2" MinHeight="58">
+                <TextBlock x:Name="InfoRouteText" Classes="route" Margin="13,0,0,0" />
+                <ComboBox x:Name="InfoRouteBox" SelectionChanged="Route_Changed" IsVisible="False"
+                          AutomationProperties.LabeledBy="{Binding #InfoLabel}" />
+              </Panel>
+              <Grid Grid.Column="3" ColumnDefinitions="14,*" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,5,0,5">
+                <Ellipse Width="7" Height="7" Fill="{Binding #InfoStatus.Foreground}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" x:Name="InfoStatus" Classes="status" />
+              </Grid>
+              <Border Grid.Row="1" Grid.ColumnSpan="4" Background="#3b332a" />
+              <Path Grid.Row="2" Width="20" Height="20" VerticalAlignment="Center" Stroke="{StaticResource BrassLight}" StrokeThickness="1.5"
+                    Data="M10 2 V13 M5 8 L10 13 L15 8 M3 13 V17 H17 V13" />
+              <TextBlock Grid.Row="2" Grid.Column="1" x:Name="DownloadLabel" Classes="route" Text="Game downloads" Margin="0,0,8,0" />
+              <Panel Grid.Row="2" Grid.Column="2" MinHeight="58">
+                <TextBlock x:Name="DownloadRouteText" Classes="route" Margin="13,0,0,0" />
+                <ComboBox x:Name="DownloadRouteBox" SelectionChanged="Route_Changed" IsVisible="False"
+                          AutomationProperties.LabeledBy="{Binding #DownloadLabel}" />
+              </Panel>
+              <Grid Grid.Row="2" Grid.Column="3" ColumnDefinitions="14,*" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="8,5,0,5">
+                <Ellipse Width="7" Height="7" Fill="{Binding #DownloadStatus.Foreground}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" x:Name="DownloadStatus" Classes="status" />
+              </Grid>
+            </Grid>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <Border Grid.Row="2" Padding="26,17,26,19" BorderBrush="#42382d" BorderThickness="0,1,0,0" Background="#66100e0c" CornerRadius="0,0,9,9">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+          <Button x:Name="CheckButton" Click="Check_Click" HorizontalAlignment="Left" MinHeight="40">
+            <StackPanel Orientation="Horizontal" Spacing="9">
+              <Path Width="18" Height="18" VerticalAlignment="Center" Stroke="{StaticResource BrassLight}" StrokeThickness="1.5" StrokeLineCap="Round"
+                    Data="M16 3 V7 H12 M2 15 V11 H6 M16 7 A7 7 0 0 0 4 5 M2 11 A7 7 0 0 0 14 13" />
+              <TextBlock x:Name="CheckLabel" Text="Check again" Foreground="{StaticResource PaperLight}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Grid.Column="1" x:Name="CancelButton" Click="Cancel_Click" Content="Cancel" MinWidth="86" MinHeight="40" />
+          <Button Grid.Column="2" x:Name="SaveButton" Click="Save_Click" Classes="paper" MinWidth="110" MinHeight="40" FontSize="15" Padding="18,6">
+            <TextBlock Text="Save settings" Foreground="{StaticResource Secondary}" />
+          </Button>
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</UserControl>

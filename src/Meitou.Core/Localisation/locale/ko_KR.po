@@ -623,8 +623,8 @@ msgstr "Vulkan 로더 다시 확인"
 msgid "Check for releases"
 msgstr "릴리스 확인"
 
-msgid "Checking GitHub for releases..."
-msgstr "GitHub에서 릴리스를 확인하는 중..."
+msgid "Checking {1} for releases..."
+msgstr "{1}에서 릴리스를 확인하는 중..."
 
 msgid "Chinese"
 msgstr "중국어"
@@ -1266,11 +1266,11 @@ msgstr "런처 {1} 받기"
 msgid "Get the port"
 msgstr "이식판 받기"
 
-msgid "GitHub answered {1} {2}"
-msgstr "GitHub 응답: {1} {2}"
+msgid "{3} answered {1} {2}"
+msgstr "{3} 응답: {1} {2}"
 
-msgid "GitHub not reachable ({1})"
-msgstr "GitHub에 연결할 수 없음 ({1})"
+msgid "{2} not reachable ({1})"
+msgstr "{2}에 연결할 수 없음 ({1})"
 
 msgid "Give orders and open menus (the game's right button)."
 msgstr "명령을 내리고 메뉴를 엽니다(게임의 오른쪽 버튼)."
@@ -2199,11 +2199,11 @@ msgstr "소식"
 msgid "News video sound"
 msgstr "소식 영상 소리"
 
-msgid "News: GitHub answered {1}"
-msgstr "소식: GitHub 응답 {1}"
+msgid "News: {2} answered {1}"
+msgstr "소식: {2} 응답 {1}"
 
-msgid "News: GitHub not reachable"
-msgstr "소식: GitHub에 연결할 수 없음"
+msgid "News: {1} not reachable"
+msgstr "소식: {1}에 연결할 수 없음"
 
 msgid "Night air"
 msgstr "밤 대기"
@@ -6763,3 +6763,72 @@ msgstr "캐릭터 전투 능력치 아래에 얇은 경험치 진행 선을 표�
 
 msgid "Hover a stat to inspect its effects and training"
 msgstr "능력치에 커서를 올려 효과와 훈련 방법을 확인하세요"
+
+msgid "GitHub mirror"
+msgstr "GitHub 미러"
+
+msgid "Used for news, the game version list and game downloads."
+msgstr "뉴스, 게임 버전 목록, 게임 다운로드에 사용합니다."
+
+msgid "Direct to GitHub"
+msgstr "GitHub에 직접 연결"
+
+msgid "Network settings"
+msgstr "네트워크 설정"
+
+msgid "Smart acceleration"
+msgstr "스마트 가속"
+
+msgid "Choose a route for each task and switch automatically if it fails."
+msgstr "용도별로 연결 경로를 선택하고 연결에 실패하면 자동으로 전환합니다."
+
+msgid "Get versions, news and game files directly from GitHub."
+msgstr "GitHub에서 버전 정보, 소식, 게임 파일을 직접 가져옵니다."
+
+msgid "Custom routes"
+msgstr "사용자 지정 경로"
+
+msgid "Choose both routes yourself. They stay fixed if a connection fails."
+msgstr "두 경로를 직접 선택합니다. 연결에 실패해도 경로가 바뀌지 않습니다."
+
+msgid "Current routes"
+msgstr "현재 경로"
+
+msgid "Choose routes"
+msgstr "경로 선택"
+
+msgid "Versions and news"
+msgstr "버전 및 소식"
+
+msgid "Game downloads"
+msgstr "게임 다운로드"
+
+msgid "Check again"
+msgstr "다시 확인"
+
+msgid "Save settings"
+msgstr "설정 저장"
+
+msgid "Not checked"
+msgstr "미확인"
+
+msgid "Checking..."
+msgstr "확인 중…"
+
+msgid "Available"
+msgstr "사용 가능"
+
+msgid "Download reachable"
+msgstr "다운로드 가능"
+
+msgid "Timed out"
+msgstr "시간 초과"
+
+msgid "No package"
+msgstr "패키지 없음"
+
+msgid "The download timed out."
+msgstr "다운로드 시간이 초과되었습니다."
+
+msgid "The downloaded file is incomplete or damaged."
+msgstr "다운로드한 파일이 불완전하거나 손상되었습니다."

@@ -9,6 +9,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -59,6 +60,16 @@ public sealed partial class MainWindow : Window
     /// The pictures and videos of posts and release notes.
     /// </summary>
     readonly NewsMediaCache _newsMedia = new(Http);
+
+    /// <summary>
+    /// The news refresh, cancelled on a route change or close.
+    /// </summary>
+    CancellationTokenSource? _newsRefresh;
+
+    /// <summary>
+    /// The current version refresh, cancelled by a new refresh or a route change.
+    /// </summary>
+    CancellationTokenSource? _releaseRefresh;
 
     /// <summary>
     /// The launcher's own updates.
@@ -148,6 +159,7 @@ public sealed partial class MainWindow : Window
         this._config = config;
         _updater = new LauncherUpdater(_releases, config.IncludePrereleases);
         InitializeComponent();
+        ApplyDisplayName();
         _modDrag = new ModListDrag(ModListBox, _mods);
         _ = new SmoothWheelScroll(ModListBox);
         RestoreWindowSize(config);
@@ -208,6 +220,8 @@ public sealed partial class MainWindow : Window
     void ConfigureOptions(LauncherConfig config)
     {
         ArgumentsBox.Text = config.LaunchArguments;
+        GitHubProxy.Restore(config);
+        NetworkButton.IsVisible = !LauncherRepository.IsGitee;
         SteamRow.IsVisible = SteamAppIdFiles.SteamPlatform;
         SteamBox.IsChecked = config.LaunchAsSteamKenshi;
         AppMenuRow.IsVisible = AppMenuEntry.IsAvailable;
@@ -234,6 +248,9 @@ public sealed partial class MainWindow : Window
     {
         Closing += (_, _) =>
         {
+            _releaseRefresh?.Cancel();
+            _newsRefresh?.Cancel();
+            if (NetworkHost.Child is NetworkOverlay panel) panel.StopCheck();
             SaveWindowSize();
             _workshopSync.Stop();
             BenchmarkPage.Stop();
@@ -285,11 +302,25 @@ public sealed partial class MainWindow : Window
     #region Title bar and frame
 
     /// <summary>
+    /// Uses the build's display name for the window, wordmark and sidebar. Inlines keep the name fixed when the language changes.
+    /// </summary>
+    void ApplyDisplayName()
+    {
+        if (App.CustomDisplayName is not { } name) return;
+
+        Title = name;
+        LauncherWordmark.Inlines = [new Run(name) { FontWeight = FontWeight.SemiBold }];
+        LauncherSidebarBrand.Inlines = [new Run(name)];
+    }
+
+    /// <summary>
     /// A press on the title bar: a double click maximizes or restores, else the window is dragged.
     /// </summary>
     void TitleBar_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        if (e.Source is Visual source && (source == NetworkButton || NetworkButton.IsVisualAncestorOf(source))) return;
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+
         if (e.ClickCount == 2) ToggleMaximize();
         else BeginMoveDrag(e);
     }
@@ -347,6 +378,8 @@ public sealed partial class MainWindow : Window
         Plate.CornerRadius = new CornerRadius(max ? 0 : 10);
         SetupHost.Margin = max ? new Thickness(0, 46, 0, 0) : new Thickness(8, 54, 8, 8);
         SetupHost.CornerRadius = new CornerRadius(0, 0, max ? 0 : 10, max ? 0 : 10);
+        NetworkHost.Margin = Plate.Margin;
+        NetworkHost.CornerRadius = Plate.CornerRadius;
         Grips.IsVisible = !max;
         MaximizeIcon.Data = Avalonia.Media.Geometry.Parse(max ? "M2,0 H10 V8 M0,2 H8 V10 H0 Z" : "M0,0 H10 V10 H0 Z");
     }
@@ -580,8 +613,30 @@ public sealed partial class MainWindow : Window
     /// </summary>
     async Task LoadNewsAsync()
     {
+        _newsRefresh?.Cancel();
+        using var refresh = new CancellationTokenSource();
+        _newsRefresh = refresh;
         NewsCount.Text = Tr("Loading");
-        var (posts, problem) = await _news.FetchAsync();
+        try
+        {
+            var (posts, problem) = await _news.FetchAsync(refresh.Token);
+            if (!refresh.IsCancellationRequested) ShowNews(posts, problem);
+        }
+        catch (OperationCanceledException) when (refresh.IsCancellationRequested)
+        {
+            // Another request owns the news panel.
+        }
+        finally
+        {
+            if (_newsRefresh == refresh) _newsRefresh = null;
+        }
+    }
+
+    /// <summary>
+    /// Updates the news panel only for the latest request.
+    /// </summary>
+    void ShowNews(List<NewsPost> posts, string? problem)
+    {
         NewsPanel.Children.Clear();
         foreach (var post in posts) NewsPanel.Children.Add(PostCard(post));
         if (posts.Count == 0)
@@ -706,6 +761,58 @@ public sealed partial class MainWindow : Window
     #endregion
 
     #region Settings
+
+    /// <summary>
+    /// Shows network preferences without changing the current requests until the player saves.
+    /// </summary>
+    void NetworkSettings_Click(object? sender, RoutedEventArgs e) => ShowNetworkSettings();
+
+    /// <summary>
+    /// Opens the same panel from the title bar and the network settings shortcut.
+    /// </summary>
+    internal void ShowNetworkSettings()
+    {
+        if (NetworkHost.IsVisible || LauncherRepository.IsGitee) return;
+
+        var panel = new NetworkOverlay(new NetworkCheck(Http, _releases, _news, _config.IncludePrereleases), () => LatestRelease?.Asset);
+        panel.Closed += FinishNetworkSettings;
+        NetworkHost.Child = panel;
+        NetworkHost.IsVisible = true;
+        panel.Open();
+    }
+
+    /// <summary>
+    /// Applies both routes together. Changing just the download endpoint needs no new API requests.
+    /// </summary>
+    async void FinishNetworkSettings(GitHubProxy.Settings? choice)
+    {
+        NetworkHost.IsVisible = false;
+        NetworkHost.Child = null;
+        NetworkButton.Focus();
+        if (choice is null) return;
+
+        var previous = (_config.GitHubMirror, _config.GitHubInfoMirror, _config.GitHubDownloadMirror);
+        _config.GitHubMirror = choice.Mode;
+        _config.GitHubInfoMirror = choice.Info.Id;
+        _config.GitHubDownloadMirror = choice.Download.Id;
+        try
+        {
+            _config.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            (_config.GitHubMirror, _config.GitHubInfoMirror, _config.GitHubDownloadMirror) = previous;
+            Status(ex.Message);
+            return;
+        }
+
+        var oldRoute = GitHubProxy.Active;
+        bool wasAutomatic = GitHubProxy.IsAutomatic;
+        GitHubProxy.Select(choice);
+        if (oldRoute == GitHubProxy.Active && wasAutomatic == GitHubProxy.IsAutomatic) return;
+
+        await Task.WhenAll(LoadNewsAsync(), RefreshReleasesAsync());
+    }
 
     /// <summary>
     /// Adds the launcher to the app menu, or removes it when it is there.
@@ -842,7 +949,7 @@ public sealed partial class MainWindow : Window
     /// Opens the guide to running Kenshi's data on macOS.
     /// </summary>
     async void KenshiHelp_Click(object? sender, RoutedEventArgs e) =>
-        await this.Launcher.LaunchUriAsync(new Uri("https://github.com/VlcekM/MeitouClient/blob/master/docs/kenshi-on-macos.md"));
+        await this.Launcher.LaunchUriAsync(LauncherRepository.KenshiMacGuide);
 
     /// <summary>
     /// Nightly builds switched: turning them on asks first (they are untested); the version list is shown again.
@@ -2120,8 +2227,7 @@ public sealed partial class MainWindow : Window
     /// <summary>
     /// The newest game release with a build for this platform, honouring the pre-release setting.
     /// </summary>
-    Release? LatestRelease =>
-        _allReleases.FirstOrDefault(r => r.Kind == ReleaseKind.Game && (_config.IncludePrereleases || !r.Prerelease) && r.Asset is not null);
+    Release? LatestRelease => Releases.LatestGame(_allReleases, _config.IncludePrereleases);
 
     /// <summary>
     /// With no version installed the footer offers Install latest instead of the version box and Play; with versions installed
@@ -2181,16 +2287,53 @@ public sealed partial class MainWindow : Window
     /// </summary>
     async Task RefreshReleasesAsync(bool updateLauncher = false)
     {
-        Status("Checking GitHub for releases...");
-        var (list, problem) = await _releases.FetchAsync();
-        _allReleases = list;
+        _releaseRefresh?.Cancel();
+        using var refresh = new CancellationTokenSource();
+        _releaseRefresh = refresh;
+
+        try
+        {
+            await RefreshReleaseListAsync(updateLauncher, refresh.Token);
+        }
+        catch (OperationCanceledException) when (refresh.IsCancellationRequested)
+        {
+            // A newer refresh or a window close cancelled this one.
+        }
+        finally
+        {
+            if (ReferenceEquals(_releaseRefresh, refresh)) _releaseRefresh = null;
+        }
+    }
+
+    /// <summary>
+    /// Shows the result of the current refresh and adopts a working mirror for future requests in Automatic mode.
+    /// </summary>
+    async Task RefreshReleaseListAsync(bool updateLauncher, CancellationToken ct)
+    {
+        var listing = await _releases.FetchSelectedAsync(CheckingReleaseMirror, ct);
+        ct.ThrowIfCancellationRequested();
+        var (list, problem) = (listing.Releases, listing.Problem);
+        if (problem is null) GitHubProxy.UseAutomaticMirror(listing.Mirror);
+
+        if (list.Count == 0 && problem is not null && _allReleases.Count > 0)
+        {
+            string showingLast = Tr("; showing the last list");
+            if (!problem.EndsWith(showingLast, StringComparison.Ordinal)) problem += showingLast;
+        }
+        else _allReleases = list;
+
         ShowReleases();
         if (BenchmarkPage.IsVisible) BenchmarkPage.Shown();
         Status(problem ?? "");
         await ShowLauncherUpdateAsync();   // after: its "Launcher … is available" line must not be cleared
-        if (updateLauncher && _config.AutoUpdateLauncher && _updater.IsInstalled && LauncherUpdateButton.IsVisible)
+        if (!ct.IsCancellationRequested && updateLauncher && _config.AutoUpdateLauncher && _updater.IsInstalled && LauncherUpdateButton.IsVisible)
             await UpdateLauncherAsync();
     }
+
+    /// <summary>
+    /// Shows the route being checked, including each attempt in Automatic mode.
+    /// </summary>
+    void CheckingReleaseMirror(GitHubProxy.Mirror mirror) => Status(Tr("Checking {1} for releases...", LauncherRepository.SourceName(mirror)));
 
     /// <summary>
     /// Shows the game releases (nightlies when offered or installed), keeping the selection.
@@ -2346,7 +2489,8 @@ public sealed partial class MainWindow : Window
             await _installer.InstallAsync(release, new Progress<(long Done, long Total)>(p =>
             {
                 double now = clock.Elapsed.TotalSeconds;
-                if (now - sampleTime >= 0.5)
+                if (p.Done == 0) (sampleTime, sampleBytes, bitsPerSecond) = (now, 0, 0);
+                else if (now - sampleTime >= 0.5)
                 {
                     double rate = (p.Done - sampleBytes) * 8 / (now - sampleTime);
                     bitsPerSecond = bitsPerSecond == 0 ? rate : 0.7 * bitsPerSecond + 0.3 * rate;
@@ -2469,26 +2613,18 @@ public sealed partial class MainWindow : Window
     async Task ShowLauncherUpdateAsync()
     {
         string? version;
-        if (_updater.IsInstalled)
+        string? page;
+        try
         {
-            try
-            {
-                version = await _updater.CheckAsync();
-            }
-            catch (Exception ex)
-            {
-                LauncherAbout.Text = Tr("Version {1}. The update check failed: {2}", LauncherVersion, ex.Message);
-                return;
-            }
-            LauncherUpdateButton.Tag = null;
+            (version, page) = await FindLauncherUpdateAsync();
         }
-        else
+        catch (Exception ex)
         {
-            var page = _allReleases.Where(r => r.Kind == ReleaseKind.Launcher && (_config.IncludePrereleases || !r.Prerelease))
-                .FirstOrDefault(r => Version.TryParse(r.Version.Split('-')[0], out var v) && v > Version.Parse(LauncherVersion));
-            version = page?.Version;
-            LauncherUpdateButton.Tag = page?.PageUrl;
+            LauncherAbout.Text = Tr("Version {1}. The update check failed: {2}", LauncherVersion, ex.Message);
+            return;
         }
+
+        LauncherUpdateButton.Tag = page;
         LauncherUpdateButton.IsVisible = version is not null;
         _launcherUpdateVersion = version;
         LauncherUpdateButton.Content = Tr(_updater.IsInstalled ? "Update to {1}" : "Get launcher {1}", version);
@@ -2497,6 +2633,20 @@ public sealed partial class MainWindow : Window
         string updateTip = _updater.IsInstalled ? "Download the new launcher and restart into it" : "Open the launcher's release page";
         ToolTip.SetTip(TitleLauncherUpdateButton, updateTip);
         if (version is not null) Status(Tr("Launcher {1} is available.", version));
+    }
+
+    /// <summary>
+    /// Checks the installed launcher with Velopack, otherwise finds a newer launcher and its release page.
+    /// </summary>
+    async Task<(string? Version, string? Page)> FindLauncherUpdateAsync()
+    {
+        if (_updater.IsInstalled) return (await _updater.CheckAsync(), null);
+        if (LauncherUpdater.UsesForkFeed) return await LauncherUpdater.CheckForkPortableAsync(LauncherVersion);
+
+        var release = _allReleases.Where(r => r.Kind == ReleaseKind.Launcher && (_config.IncludePrereleases || !r.Prerelease))
+            .FirstOrDefault(r => Version.TryParse(r.Version.Split('-')[0], out var v) && v > Version.Parse(LauncherVersion));
+
+        return (release?.Version, release?.PageUrl);
     }
 
     /// <summary>

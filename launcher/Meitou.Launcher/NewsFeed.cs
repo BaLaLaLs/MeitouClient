@@ -1,6 +1,6 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json;
+using Meitou.Content;
 
 namespace Meitou.Launcher;
 
@@ -13,7 +13,7 @@ public sealed record NewsPost(
 
 /// <summary>
 /// The Home page's posts, from the repository's <c>news/</c> folder, one folder per article: listed through the contents API (one call, cached
-/// with its ETag), each folder's <c>index.md</c> fetched from raw.githubusercontent.com and kept on disk by the folder's tree hash,
+/// with its ETag), each folder's <c>index.md</c> fetched from the repository's raw file URL and kept on disk by the folder's tree hash,
 /// so only new or changed posts download. Images are fetched and cached by <see cref="NewsMediaCache"/>. Works offline from the cache.
 /// </summary>
 public sealed class NewsFeed(HttpClient http)
@@ -39,9 +39,14 @@ public sealed class NewsFeed(HttpClient http)
     const string PostFile = "index.md";
 
     /// <summary>
+    /// The time allowed for a route's list and uncached posts together, or a single media request.
+    /// </summary>
+    internal static readonly TimeSpan RouteTimeout = TimeSpan.FromSeconds(20);
+
+    /// <summary>
     /// Where the article list, the posts and (<see cref="NewsMediaCache"/>) their pictures are kept, in the launcher's data folder.
     /// </summary>
-    internal static string CacheDirectory => Path.Combine(LauncherConfig.DataDirectory, "news-cache");
+    internal static string CacheDirectory(GitHubProxy.Mirror mirror) => Path.Combine(LauncherRepository.CacheDirectory(mirror), "news-cache");
 
     /// <summary>
     /// Debug builds show the checkout's own <c>news/</c> (found above the executable, next to <c>MeitouClient.slnx</c>), so a post can be
@@ -68,82 +73,178 @@ public sealed class NewsFeed(HttpClient http)
     }
 
     /// <summary>
-    /// The posts, newest first, and a problem line when GitHub could not be read; the local folder's in Debug builds.
+    /// The posts, newest first, and a problem line when the remote repository could not be read; the local folder's in Debug builds.
     /// </summary>
     public async Task<(List<NewsPost> Posts, string? Problem)> FetchAsync(CancellationToken ct = default)
     {
         if (LocalFolder is { } local) return (await ReadLocalAsync(local, ct), null);
-        Directory.CreateDirectory(CacheDirectory);
-        var listFile = Path.Combine(CacheDirectory, "list.json");
-        var etagFile = Path.Combine(CacheDirectory, "list.etag");
-        string? listJson = File.Exists(listFile) ? await File.ReadAllTextAsync(listFile, ct) : null;
-        var (json, problem) = await FetchListAsync(listJson, listFile, etagFile, ct);
-        if (json is null) return ([], problem);
-        return await ParsePostsAsync(json, problem, ct);
+
+        (List<NewsPost> Posts, string? Problem)? fallback = null;
+        foreach (var mirror in GitHubProxy.InfoRoutes())
+        {
+            ct.ThrowIfCancellationRequested();
+            var result = await FetchMirrorAsync(mirror, ct);
+            ct.ThrowIfCancellationRequested();
+            if (result.Problem is null && result.Posts.Count > 0) return result;
+
+            if (fallback is null || result.Posts.Count > fallback.Value.Posts.Count) fallback = result;
+        }
+
+        return fallback ?? ([], null);
     }
 
     /// <summary>
-    /// Asks GitHub for the article list, conditionally on the saved ETag, and keeps a fresh copy. A failure keeps the list read before (null when
-    /// there was none) with a problem line.
+    /// Checks the live contents list and newest article without reading or updating any cache, including in Debug builds.
     /// </summary>
-    async Task<(string? Json, string? Problem)> FetchListAsync(string? listJson, string listFile, string etagFile, CancellationToken ct)
+    internal async Task CheckAsync(GitHubProxy.Mirror mirror, CancellationToken ct)
     {
-        string? problem = null;
+        using var response = await RequestListAsync(mirror, null, ct);
+        response.EnsureSuccessStatusCode();
+        var folders = ArticleFolders(await response.Content.ReadAsStringAsync(ct));
+        if (folders.Count == 0) throw new JsonException();
+
+        await DownloadPostAsync(PostUrl(folders[0].Name), mirror, ct);
+    }
+
+    /// <summary>
+    /// Keeps each attempt's ETag, list, articles and time budget together. A timeout still allows reads from that mirror's disk cache.
+    /// </summary>
+    async Task<(List<NewsPost> Posts, string? Problem)> FetchMirrorAsync(GitHubProxy.Mirror mirror, CancellationToken ct)
+    {
+        var directory = CacheDirectory(mirror);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(RouteTimeout);
+        var (folders, problem) = await FetchListAsync(directory, mirror, timeout.Token, ct);
+
+        return await ParsePostsAsync(folders, problem, directory, mirror, timeout.Token, ct);
+    }
+
+    /// <summary>
+    /// The repository's article list, conditionally on the saved ETag when available.
+    /// </summary>
+    async Task<HttpResponseMessage> RequestListAsync(GitHubProxy.Mirror mirror, string? etag, CancellationToken ct)
+    {
+        using var request = LauncherRepository.ApiRequest($"/contents/{Folder}?ref={Branch}", mirror);
+        if (!string.IsNullOrEmpty(etag)) request.Headers.TryAddWithoutValidation("If-None-Match", etag);
+
+        return await http.SendAsync(request, ct);
+    }
+
+    /// <summary>
+    /// An unreadable or incomplete cache cannot supply a list for a conditional request.
+    /// </summary>
+    static async Task<List<(string Name, string Sha)>?> ReadCachedListAsync(string path, CancellationToken ct)
+    {
         try
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(20));
-            string url = $"https://api.github.com/repos/{Releases.Repository}/contents/{Folder}?ref={Branch}";
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
-            if (listJson is not null && File.Exists(etagFile))
-                request.Headers.TryAddWithoutValidation("If-None-Match", await File.ReadAllTextAsync(etagFile, ct));
-            using var response = await http.SendAsync(request, timeout.Token);
-            if (response.StatusCode == HttpStatusCode.NotModified) { }
-            else if (response.IsSuccessStatusCode)
-            {
-                listJson = await response.Content.ReadAsStringAsync(timeout.Token);
-                await File.WriteAllTextAsync(listFile, listJson, ct);
-                await File.WriteAllTextAsync(etagFile, response.Headers.ETag?.ToString() ?? "", ct);
-            }
-            else if (response.StatusCode == HttpStatusCode.NotFound) listJson = "[]";
-            else problem = LauncherText.Translate("News: GitHub answered {1}", (int)response.StatusCode);
+            return File.Exists(path) ? ArticleFolders(await File.ReadAllTextAsync(path, ct)) : null;
         }
-        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException)
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
-            problem = LauncherText.Translate("News: GitHub not reachable")
-                + (listJson is null ? "" : LauncherText.Translate("; showing what was read before"));
+            return null;
         }
+    }
 
-        return (listJson, problem);
+    /// <summary>
+    /// Validates a fresh list before replacing the saved one. A failed request can still provide offline articles.
+    /// </summary>
+    async Task<(List<(string Name, string Sha)> Folders, string? Problem)> FetchListAsync(string directory, GitHubProxy.Mirror mirror,
+        CancellationToken network, CancellationToken ct)
+    {
+        var listFile = Path.Combine(directory, "list.json");
+        var etagFile = Path.Combine(directory, "list.etag");
+        var cached = await ReadCachedListAsync(listFile, ct);
+        try
+        {
+            var etag = cached is not null && File.Exists(etagFile) ? await File.ReadAllTextAsync(etagFile, ct) : null;
+            using var response = await RequestListAsync(mirror, etag, network);
+            if (response.StatusCode == HttpStatusCode.NotModified && cached is not null) return (cached, null);
+            if (response.StatusCode == HttpStatusCode.NotFound) return ([], null);
+            if (!response.IsSuccessStatusCode)
+            {
+                var problem = LauncherText.Translate("News: {2} answered {1}", (int)response.StatusCode, LauncherRepository.SourceName(mirror));
+                return (cached ?? [], problem);
+            }
+
+            var fresh = await response.Content.ReadAsStringAsync(network);
+            var folders = ArticleFolders(fresh);
+            ct.ThrowIfCancellationRequested();
+            Directory.CreateDirectory(directory);
+            AtomicFile.WriteAllText(listFile, fresh);
+            AtomicFile.WriteAllText(etagFile, response.Headers.ETag?.ToString() ?? "");
+
+            return (folders, null);
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or JsonException or UnauthorizedAccessException)
+        {
+            ct.ThrowIfCancellationRequested();
+            var problem = LauncherText.Translate("News: {1} not reachable", LauncherRepository.SourceName(mirror))
+                + (cached is null ? "" : LauncherText.Translate("; showing what was read before"));
+
+            return (cached ?? [], problem);
+        }
+    }
+
+    /// <summary>
+    /// The original raw folder, also used for relative links from the article.
+    /// </summary>
+    static string PostUrl(string name) => $"{LauncherRepository.Raw(Branch)}/{Folder}/{Uri.EscapeDataString(name)}/";
+
+    /// <summary>
+    /// Rejects HTML error pages returned in place of an article, image or video even on a successful HTTP status.
+    /// </summary>
+    internal static void EnsureRawResponse(HttpResponseMessage response)
+    {
+        response.EnsureSuccessStatusCode();
+        if (string.Equals(response.Content.Headers.ContentType?.MediaType, "text/html", StringComparison.OrdinalIgnoreCase))
+            throw new HttpRequestException();
+    }
+
+    /// <summary>
+    /// Reads the raw article, rejecting empty responses.
+    /// </summary>
+    async Task<string> DownloadPostAsync(string baseUrl, GitHubProxy.Mirror mirror, CancellationToken ct)
+    {
+        using var response = await http.GetAsync(mirror.Route(baseUrl + PostFile), ct);
+        EnsureRawResponse(response);
+        string text = await response.Content.ReadAsStringAsync(ct);
+        if (string.IsNullOrWhiteSpace(text)) throw new HttpRequestException();
+
+        return text;
     }
 
     /// <summary>
     /// The posts of the article list, newest first: each article's post is read from the cache, or downloaded once per tree hash.
     /// </summary>
-    async Task<(List<NewsPost> Posts, string? Problem)> ParsePostsAsync(string listJson, string? problem, CancellationToken ct)
+    async Task<(List<NewsPost> Posts, string? Problem)> ParsePostsAsync(List<(string Name, string Sha)> folders, string? problem,
+        string directory, GitHubProxy.Mirror mirror, CancellationToken network, CancellationToken ct)
     {
         var posts = new List<NewsPost>();
-        using var doc = JsonDocument.Parse(listJson);
-        var folders = ArticleFolders(doc);
         foreach (var (name, sha) in folders)
         {
-            var baseUrl = $"https://raw.githubusercontent.com/{Releases.Repository}/{Branch}/{Folder}/{Uri.EscapeDataString(name)}/";
-            var cached = Path.Combine(CacheDirectory, sha + ".md");
+            ct.ThrowIfCancellationRequested();
+            var baseUrl = PostUrl(name);
+            var cached = Path.Combine(directory, sha + ".md");
             try
             {
-                if (!File.Exists(cached))
+                string text;
+                if (File.Exists(cached)) text = await File.ReadAllTextAsync(cached, ct);
+                else
                 {
-                    using var response = await http.GetAsync(baseUrl + PostFile, ct);
-                    if (response.StatusCode == HttpStatusCode.NotFound) continue; // a folder without a post yet
-                    response.EnsureSuccessStatusCode();
-                    await File.WriteAllTextAsync(cached, await response.Content.ReadAsStringAsync(ct), ct);
+                    text = await DownloadPostAsync(baseUrl, mirror, network);
+                    ct.ThrowIfCancellationRequested();
+                    AtomicFile.WriteAllText(cached, text);
                 }
 
-                posts.Add(Parse(name, await File.ReadAllTextAsync(cached, ct), baseUrl));
+                posts.Add(Parse(name, text, baseUrl));
             }
-            catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException)
+            catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound)
             {
+                // A folder without a post yet.
+            }
+            catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or UnauthorizedAccessException)
+            {
+                ct.ThrowIfCancellationRequested();
                 problem ??= $"News: {name} could not be read";
             }
         }
@@ -155,21 +256,29 @@ public sealed class NewsFeed(HttpClient http)
     /// The article folders of the list (named by date, newest first, at most <see cref="MaxPosts"/>): their name and tree hash, which changes
     /// whenever anything in them does.
     /// </summary>
-    static List<(string Name, string Sha)> ArticleFolders(JsonDocument doc) =>
-        doc.RootElement.ValueKind == JsonValueKind.Array
-            ? doc.RootElement.EnumerateArray()
-                .Where(IsArticleFolder)
-                .Select(f => (Name: f.GetProperty("name").GetString()!, Sha: f.GetProperty("sha").GetString()!))
-                .OrderByDescending(f => f.Name, StringComparer.Ordinal)
-                .Take(MaxPosts)
-                .ToList()
-            : [];
+    static List<(string Name, string Sha)> ArticleFolders(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Array) throw new JsonException();
+
+        return doc.RootElement.EnumerateArray()
+            .Where(IsArticleFolder)
+            .Select(f => (Name: f.GetProperty("name").GetString()!, Sha: f.GetProperty("sha").GetString()!))
+            .OrderByDescending(f => f.Name, StringComparer.Ordinal)
+            .Take(MaxPosts)
+            .ToList();
+    }
 
     /// <summary>
-    /// Whether a contents-list entry is an article folder: a directory whose name starts with a date.
+    /// Whether a contents-list entry is a dated article folder with a Git tree hash safe to use as a cache file name.
     /// </summary>
     static bool IsArticleFolder(JsonElement f) =>
-        f.GetProperty("type").GetString() == "dir" && f.GetProperty("name").GetString() is { Length: > 10 } n && DateOnly.TryParse(n[..10], out _);
+        f.ValueKind == JsonValueKind.Object && f.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String
+        && type.ValueEquals("dir")
+        && f.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String
+        && name.GetString() is { Length: > 10 } folder && DateOnly.TryParse(folder[..10], out _)
+        && f.TryGetProperty("sha", out var sha) && sha.ValueKind == JsonValueKind.String
+        && sha.GetString() is { Length: 40 or 64 } hash && hash.All(char.IsAsciiHexDigit);
 
     /// <summary>
     /// The local folder's posts (Debug), newest first.
@@ -217,8 +326,17 @@ public sealed class NewsFeed(HttpClient http)
     }
 
     /// <summary>
-    /// A link or image path in a post, made absolute against the post's folder.
+    /// A link or image path in a post, made absolute against the post's folder. Only local posts can refer to local files.
     /// </summary>
-    public static string Resolve(NewsPost post, string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var absolute) ? absolute.ToString() : new Uri(new Uri(post.BaseUrl), url).ToString();
+    public static string Resolve(NewsPost post, string url)
+    {
+        Uri? target;
+        bool resolved = Uri.TryCreate(post.BaseUrl, UriKind.Absolute, out var origin)
+            ? Uri.TryCreate(origin, url, out target) : Uri.TryCreate(url, UriKind.Absolute, out target);
+
+        if (!resolved || target is null) return "";
+        if (target.IsFile && origin is not { IsFile: true }) return "";
+
+        return target.ToString();
+    }
 }

@@ -22,12 +22,12 @@ public enum ReleaseKind
 }
 
 /// <summary>
-/// A file attached to a release: its name, download URL, size in bytes and GitHub's digest (<c>sha256:&lt;hex&gt;</c>) when listed.
+/// A file attached to a release: its name, download URL and, when listed, its size in bytes and digest (<c>sha256:&lt;hex&gt;</c>).
 /// </summary>
 public sealed record ReleaseAsset(string Name, string Url, long Size, string? Digest);
 
 /// <summary>
-/// A published release as GitHub lists it, its version taken from the tag.
+/// A published release, its version taken from the tag.
 /// </summary>
 public sealed record Release(ReleaseKind Kind, string Tag, string Version, string Title, bool Prerelease, DateTimeOffset Published,
     string Notes, string PageUrl, IReadOnlyList<ReleaseAsset> Assets)
@@ -65,22 +65,27 @@ public sealed record Release(ReleaseKind Kind, string Tag, string Version, strin
 }
 
 /// <summary>
-/// The repository's GitHub releases (docs/launcher.md): listed through the REST API without a token, with the last answer and its
-/// ETag cached so an unchanged list costs no rate limit; installed game versions in <c>versions/&lt;version&gt;</c>.
+/// The repository's releases (docs/launcher.md): listed through its REST API without a token and cached for offline use.
+/// Installed game versions are in <c>versions/&lt;version&gt;</c>.
 /// </summary>
 public sealed class Releases(HttpClient http)
 {
     #region Listing
 
     /// <summary>
-    /// The GitHub repository whose releases, news and launcher updates the launcher reads.
-    /// </summary>
-    public const string Repository = "VlcekM/MeitouClient";
-
-    /// <summary>
     /// GitHub's largest page; the page cap only guards against a runaway loop (5000 releases).
     /// </summary>
     const int PageSize = 100, MaxPages = 50;
+
+    /// <summary>
+    /// A refresh through a fixed route and the shorter attempt budget for Automatic.
+    /// </summary>
+    static readonly TimeSpan ManualTimeout = TimeSpan.FromSeconds(20), AutomaticTimeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// A route's list and whether a failed refresh used the saved copy.
+    /// </summary>
+    internal sealed record Listing(List<Release> Releases, string? Problem, GitHubProxy.Mirror Mirror, bool FromCache);
 
     /// <summary>
     /// The platform part of asset names, e.g. <c>win-x64</c>, <c>linux-x64</c>, <c>osx-arm64</c>.
@@ -114,56 +119,150 @@ public sealed class Releases(HttpClient http)
     }
 
     /// <summary>
-    /// Every published release, newest first. Falls back to the cached list when GitHub cannot be reached or rate-limits.
+    /// Every published release, newest first. Falls back to the cached list when the repository cannot be reached or rate-limits.
     /// </summary>
     public async Task<(List<Release> Releases, string? Problem)> FetchAsync(CancellationToken ct = default)
     {
-        var cached = ReleaseCache.Read();
+        var listing = await FetchSelectedAsync(null, ct);
+        return (listing.Releases, listing.Problem);
+    }
+
+    /// <summary>
+    /// Reads the original release listing and cache for Velopack's launcher packages.
+    /// </summary>
+    internal async Task<(List<Release> Releases, string? Problem)> FetchForLauncherUpdateAsync()
+    {
+        var listing = await FetchMirrorAsync(GitHubProxy.Direct, ManualTimeout, default);
+        return (listing.Releases, listing.Problem);
+    }
+
+    /// <summary>
+    /// Reports each route as it starts. Automatic keeps a usable fallback without mixing pages or ETags from different mirrors.
+    /// </summary>
+    internal async Task<Listing> FetchSelectedAsync(Action<GitHubProxy.Mirror>? checking, CancellationToken ct)
+    {
+        var routes = GitHubProxy.InfoRoutes();
+        var timeout = GitHubProxy.IsAutomatic ? AutomaticTimeout : ManualTimeout;
+        Listing? fallback = null;
+
+        foreach (var mirror in routes)
+        {
+            ct.ThrowIfCancellationRequested();
+            checking?.Invoke(mirror);
+            var listing = await FetchMirrorAsync(mirror, timeout, ct);
+            if (listing.Problem is null) return listing;
+
+            if (fallback is null || (listing.Releases.Count > 0 && (fallback.Releases.Count == 0 || listing.FromCache && !fallback.FromCache)))
+                fallback = listing;
+        }
+
+        return fallback!;
+    }
+
+    /// <summary>
+    /// The newest installable game version on the selected channel.
+    /// </summary>
+    internal static Release? LatestGame(IEnumerable<Release> releases, bool includePrereleases) =>
+        releases.FirstOrDefault(r => r.Kind == ReleaseKind.Game && (includePrereleases || !r.Prerelease) && r.Asset is not null);
+
+    /// <summary>
+    /// Reads the same pages as a refresh without using or updating the cache. Returns a package to check when startup has no release yet.
+    /// </summary>
+    internal async Task<ReleaseAsset?> CheckAsync(GitHubProxy.Mirror mirror, bool includePrereleases, CancellationToken ct)
+    {
+        var pages = new List<string>();
+        var result = await FetchPagesAsync(pages, null, mirror, ct);
+        if (result.Problem is not null) throw new HttpRequestException(result.Problem);
+
+        var list = ParseFresh(Join(pages), mirror);
+        return LatestGame(list, includePrereleases)?.Asset;
+    }
+
+    /// <summary>
+    /// A mirror that returns an empty or unrecognised listing must not replace a usable cache or stop smart failover.
+    /// </summary>
+    static List<Release> ParseFresh(string body, GitHubProxy.Mirror mirror)
+    {
+        var releases = Parse(body, mirror.IsProxy);
+        if (mirror.IsProxy && releases.Count == 0) throw new JsonException();
+
+        return releases;
+    }
+
+    /// <summary>
+    /// Keeps complete lists on disk. With the proxy, a cold cache can still show the pages fetched before a failure.
+    /// </summary>
+    async Task<Listing> FetchMirrorAsync(GitHubProxy.Mirror mirror, TimeSpan wait, CancellationToken ct)
+    {
+        var directory = LauncherRepository.CacheDirectory(mirror);
+        var cached = ReleaseCache.Read(directory);
+        var pages = new List<string>();
         string? problem = null;
-        string? body = cached?.Body;
+        List<Release>? fresh = null;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(wait);
+
         try
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(20));
-
-            // Page 1 is asked for with the cached ETag: unchanged (304, free of rate limit) means a new release came or went nowhere, so
-            // the cached list of every page stands. Otherwise every page is read until a short one, and the cache holds them as one array.
-            var pages = new List<string>();
-            string? etag = null;
-            for (int page = 1; page <= MaxPages; page++)
+            var received = await FetchPagesAsync(pages, cached?.ETag, mirror, timeout.Token);
+            problem = received.Problem;
+            if (problem is null && pages.Count > 0)
             {
-                string url = $"https://api.github.com/repos/{Repository}/releases?per_page={PageSize}&page={page}";
-                using var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
-                if (page == 1 && cached?.ETag is { } cachedTag)
-                    request.Headers.TryAddWithoutValidation("If-None-Match", cachedTag);
-                using var response = await http.SendAsync(request, timeout.Token);
-                if (page == 1 && response.StatusCode == HttpStatusCode.NotModified) break;
-                if (!response.IsSuccessStatusCode)
-                {
-                    problem = LauncherText.Translate("GitHub answered {1} {2}", (int)response.StatusCode, response.ReasonPhrase)
-                        + (body is null ? "" : LauncherText.Translate("; showing the last list"));
-                    pages.Clear();
-                    break;
-                }
-                if (page == 1) etag = response.Headers.ETag?.ToString();
-                var text = await response.Content.ReadAsStringAsync(timeout.Token);
-                pages.Add(text);
-                using var doc = JsonDocument.Parse(text);
-                if (doc.RootElement.GetArrayLength() < PageSize) break;
-            }
-            if (pages.Count > 0)
-            {
-                body = Join(pages);
-                ReleaseCache.Write(new ReleaseCache.Cache(etag, body));
+                var body = Join(pages);
+                fresh = ParseFresh(body, mirror);
+                ReleaseCache.Write(new ReleaseCache.Cache(received.ETag, body), directory);
             }
         }
-        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException)
+        catch (Exception e) when (e is HttpRequestException or IOException or JsonException ||
+            (e is OperationCanceledException && !ct.IsCancellationRequested))
         {
-            problem = LauncherText.Translate("GitHub not reachable ({1})", e.Message)
-                + (body is null ? "" : LauncherText.Translate("; showing the last list"));
+            problem = LauncherText.Translate("{2} not reachable ({1})", e.Message, LauncherRepository.SourceName(mirror));
         }
-        return (body is null ? [] : Parse(body), problem);
+
+        ct.ThrowIfCancellationRequested();
+        if (fresh is not null) return new Listing(fresh, problem, mirror, false);
+
+        bool fromCache = problem is not null && cached is not null;
+        if (fromCache) problem += LauncherText.Translate("; showing the last list");
+        string? bodyToShow = cached?.Body;
+        if (bodyToShow is null && mirror.IsProxy && pages.Count > 0) bodyToShow = Join(pages);
+
+        return new Listing(bodyToShow is null ? [] : Parse(bodyToShow, mirror.IsProxy), problem, mirror, fromCache);
+    }
+
+    /// <summary>
+    /// Reads complete JSON pages, stopping on a GitHub 304, the last page or an error. Gitee lists oldest first, so refresh all pages.
+    /// </summary>
+    async Task<(string? ETag, string? Problem)> FetchPagesAsync(List<string> pages, string? cachedTag, GitHubProxy.Mirror mirror,
+        CancellationToken ct)
+    {
+        string? etag = null;
+        for (int page = 1; page <= MaxPages; page++)
+        {
+            using var request = LauncherRepository.ApiRequest($"/releases?per_page={PageSize}&page={page}", mirror);
+            if (!LauncherRepository.IsGitee && page == 1 && cachedTag is not null)
+                request.Headers.TryAddWithoutValidation("If-None-Match", cachedTag);
+
+            using var response = await http.SendAsync(request, ct);
+            if (page == 1 && cachedTag is not null && response.StatusCode == HttpStatusCode.NotModified) break;
+            if (!response.IsSuccessStatusCode)
+            {
+                var status = response.StatusCode;
+                string error = LauncherText.Translate("{3} answered {1} {2}", (int)status, response.ReasonPhrase,
+                    LauncherRepository.SourceName(mirror));
+                return (null, error);
+            }
+
+            if (page == 1) etag = response.Headers.ETag?.ToString();
+            var text = await response.Content.ReadAsStringAsync(ct);
+            using var doc = JsonDocument.Parse(text);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) throw new JsonException();
+
+            pages.Add(text);
+            if (doc.RootElement.GetArrayLength() < PageSize) break;
+        }
+
+        return (etag, null);
     }
 
     /// <summary>
@@ -188,14 +287,16 @@ public sealed class Releases(HttpClient http)
     /// <summary>
     /// The listed releases of this repository that are not drafts and are tagged as the game's or the launcher's, newest first.
     /// </summary>
-    static List<Release> Parse(string json)
+    static List<Release> Parse(string json, bool useProxy)
     {
         var list = new List<Release>();
         using var doc = JsonDocument.Parse(json);
         foreach (var r in doc.RootElement.EnumerateArray())
         {
-            if (r.GetProperty("draft").GetBoolean()) continue;
-            var tag = r.GetProperty("tag_name").GetString() ?? "";
+            if (r.ValueKind != JsonValueKind.Object || (r.TryGetProperty("draft", out var draft) && draft.ValueKind == JsonValueKind.True))
+                continue;
+
+            var tag = TextField(r, "tag_name") ?? "";
             ReleaseKind kind;
             string version;
             if (tag.StartsWith("launcher-v", StringComparison.Ordinal))
@@ -209,23 +310,53 @@ public sealed class Releases(HttpClient http)
                 version = tag[1..];
             }
             else continue;
-            var assets = r.GetProperty("assets").EnumerateArray().Select(ReadAsset).ToList();
-            list.Add(new Release(kind, tag, version, r.GetProperty("name").GetString() ?? tag, r.GetProperty("prerelease").GetBoolean(),
-                r.TryGetProperty("published_at", out var p) && p.ValueKind == JsonValueKind.String ? p.GetDateTimeOffset() : default,
-                r.GetProperty("body").GetString() ?? "", r.GetProperty("html_url").GetString() ?? "", assets));
+            if (IsReleaseVersion(version)) list.Add(ReadRelease(r, kind, tag, version, useProxy));
         }
         return [.. list.OrderByDescending(r => r.Published)];
     }
 
     /// <summary>
+    /// Release versions double as installation folder names and must fit in a single safe path segment.
+    /// </summary>
+    static bool IsReleaseVersion(string version) => version.Length > 0 && char.IsAsciiDigit(version[0])
+        && char.IsAsciiLetterOrDigit(version[^1]) && version.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '+');
+
+    /// <summary>
+    /// Reads the common release fields and the date and web URL provided by this repository's platform.
+    /// </summary>
+    static Release ReadRelease(JsonElement release, ReleaseKind kind, string tag, string version, bool useProxy)
+    {
+        string dateField = LauncherRepository.IsGitee ? "created_at" : "published_at";
+        var date = release.TryGetProperty(dateField, out var published) && published.ValueKind == JsonValueKind.String
+            && published.TryGetDateTimeOffset(out var timestamp) ? timestamp : default;
+        string page = useProxy || LauncherRepository.IsGitee ? $"{LauncherRepository.Web}/releases/tag/{Uri.EscapeDataString(tag)}"
+            : TextField(release, "html_url") ?? "";
+        bool prerelease = release.TryGetProperty("prerelease", out var preview) && preview.ValueKind == JsonValueKind.True;
+        var assets = release.TryGetProperty("assets", out var files) && files.ValueKind == JsonValueKind.Array
+            ? files.EnumerateArray().Where(a => a.ValueKind == JsonValueKind.Object).Select(a => ReadAsset(a, tag, useProxy)).ToList() : [];
+
+        return new Release(kind, tag, version, TextField(release, "name") ?? tag, prerelease, date, TextField(release, "body") ?? "", page, assets);
+    }
+
+    /// <summary>
     /// One entry of a release's <c>assets</c> list.
     /// </summary>
-    static ReleaseAsset ReadAsset(JsonElement a) =>
-        new ReleaseAsset(
-            a.GetProperty("name").GetString() ?? "",
-            a.GetProperty("browser_download_url").GetString() ?? "",
-            a.GetProperty("size").GetInt64(),
-            a.TryGetProperty("digest", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null);
+    static ReleaseAsset ReadAsset(JsonElement asset, string tag, bool useProxy)
+    {
+        var name = TextField(asset, "name") ?? "";
+        var url = useProxy ? $"{LauncherRepository.Web}/releases/download/{Uri.EscapeDataString(tag)}/{Uri.EscapeDataString(name)}"
+            : TextField(asset, "browser_download_url") ?? "";
+        long size = asset.TryGetProperty("size", out var bytes) && bytes.ValueKind == JsonValueKind.Number && bytes.TryGetInt64(out var count)
+            ? count : 0;
+
+        return new ReleaseAsset(name, url, size, TextField(asset, "digest"));
+    }
+
+    /// <summary>
+    /// A JSON string field when the release API supplies it.
+    /// </summary>
+    static string? TextField(JsonElement entry, string field) =>
+        entry.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     #endregion
 

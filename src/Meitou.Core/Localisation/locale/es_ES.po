@@ -623,8 +623,8 @@ msgstr "Volver a buscar un cargador de Vulkan"
 msgid "Check for releases"
 msgstr "Buscar versiones"
 
-msgid "Checking GitHub for releases..."
-msgstr "Buscando versiones en GitHub..."
+msgid "Checking {1} for releases..."
+msgstr "Buscando versiones en {1}..."
 
 msgid "Chinese"
 msgstr "Chino"
@@ -1266,11 +1266,11 @@ msgstr "Obtener lanzador {1}"
 msgid "Get the port"
 msgstr "Obtener la adaptación"
 
-msgid "GitHub answered {1} {2}"
-msgstr "GitHub respondió {1} {2}"
+msgid "{3} answered {1} {2}"
+msgstr "{3} respondió {1} {2}"
 
-msgid "GitHub not reachable ({1})"
-msgstr "GitHub no accesible ({1})"
+msgid "{2} not reachable ({1})"
+msgstr "{2} no accesible ({1})"
 
 msgid "Give orders and open menus (the game's right button)."
 msgstr "Dar órdenes y abrir menús (el botón derecho del juego)."
@@ -2199,11 +2199,11 @@ msgstr "Noticias"
 msgid "News video sound"
 msgstr "Sonido de los vídeos de noticias"
 
-msgid "News: GitHub answered {1}"
-msgstr "Noticias: GitHub respondió {1}"
+msgid "News: {2} answered {1}"
+msgstr "Noticias: {2} respondió {1}"
 
-msgid "News: GitHub not reachable"
-msgstr "Noticias: GitHub no accesible"
+msgid "News: {1} not reachable"
+msgstr "Noticias: {1} no accesible"
 
 msgid "Night air"
 msgstr "Aire nocturno"
@@ -6766,3 +6766,72 @@ msgstr "Muestra finas líneas de progreso de EXP bajo las estadísticas de comba
 
 msgid "Hover a stat to inspect its effects and training"
 msgstr "Pasa el cursor por una estadística para ver sus efectos y entrenamiento"
+
+msgid "GitHub mirror"
+msgstr "Servidor espejo de GitHub"
+
+msgid "Used for news, the game version list and game downloads."
+msgstr "Se usa para las noticias, la lista de versiones del juego y las descargas."
+
+msgid "Direct to GitHub"
+msgstr "Conexión directa a GitHub"
+
+msgid "Network settings"
+msgstr "Ajustes de red"
+
+msgid "Smart acceleration"
+msgstr "Aceleración inteligente"
+
+msgid "Choose a route for each task and switch automatically if it fails."
+msgstr "Elegir una ruta para cada tarea y cambiarla automáticamente si falla."
+
+msgid "Get versions, news and game files directly from GitHub."
+msgstr "Obtener las versiones, las noticias y los archivos del juego directamente de GitHub."
+
+msgid "Custom routes"
+msgstr "Rutas personalizadas"
+
+msgid "Choose both routes yourself. They stay fixed if a connection fails."
+msgstr "Elige las dos rutas. Se mantendrán aunque falle la conexión."
+
+msgid "Current routes"
+msgstr "Rutas actuales"
+
+msgid "Choose routes"
+msgstr "Elegir rutas"
+
+msgid "Versions and news"
+msgstr "Versiones y noticias"
+
+msgid "Game downloads"
+msgstr "Descargas del juego"
+
+msgid "Check again"
+msgstr "Volver a comprobar"
+
+msgid "Save settings"
+msgstr "Guardar ajustes"
+
+msgid "Not checked"
+msgstr "Sin comprobar"
+
+msgid "Checking..."
+msgstr "Comprobando…"
+
+msgid "Available"
+msgstr "Disponible"
+
+msgid "Download reachable"
+msgstr "Descarga posible"
+
+msgid "Timed out"
+msgstr "Tiempo agotado"
+
+msgid "No package"
+msgstr "Sin paquete"
+
+msgid "The download timed out."
+msgstr "Se agotó el tiempo de espera de la descarga."
+
+msgid "The downloaded file is incomplete or damaged."
+msgstr "El archivo descargado está incompleto o dañado."

@@ -2182,8 +2182,8 @@ msgstr "Baixar e instalar {1}"
 msgid "No release with a {1} build found yet"
 msgstr "Nenhuma versão com build para {1} encontrada ainda"
 
-msgid "Checking GitHub for releases..."
-msgstr "Procurando versões no GitHub..."
+msgid "Checking {1} for releases..."
+msgstr "Procurando versões no {1}..."
 
 msgid "{1} releases · {2} installed"
 msgstr "{1} versões · {2} instaladas"
@@ -2299,23 +2299,23 @@ msgstr "Usar os mods e a ordem de carregamento deste save:"
 msgid "Mods from a save"
 msgstr "Mods de um save"
 
-msgid "News: GitHub answered {1}"
-msgstr "Novidades: o GitHub respondeu {1}"
+msgid "News: {2} answered {1}"
+msgstr "Novidades: o {2} respondeu {1}"
 
-msgid "News: GitHub not reachable"
-msgstr "Novidades: GitHub inacessível"
+msgid "News: {1} not reachable"
+msgstr "Novidades: {1} inacessível"
 
 msgid "; showing what was read before"
 msgstr "; mostrando o que foi lido antes"
 
-msgid "GitHub answered {1} {2}"
-msgstr "O GitHub respondeu {1} {2}"
+msgid "{3} answered {1} {2}"
+msgstr "O {3} respondeu {1} {2}"
 
 msgid "; showing the last list"
 msgstr "; mostrando a última lista"
 
-msgid "GitHub not reachable ({1})"
-msgstr "GitHub inacessível ({1})"
+msgid "{2} not reachable ({1})"
+msgstr "{2} inacessível ({1})"
 
 msgid "Open its Steam workshop page"
 msgstr "Abrir a página dele na oficina da Steam"
@@ -7190,3 +7190,72 @@ msgstr "Exibe finas linhas de progresso de EXP abaixo dos atributos de combate d
 
 msgid "Hover a stat to inspect its effects and training"
 msgstr "Passe o cursor sobre um atributo para ver seus efeitos e treinamento"
+
+msgid "GitHub mirror"
+msgstr "Espelho do GitHub"
+
+msgid "Used for news, the game version list and game downloads."
+msgstr "Usado para notícias, a lista de versões do jogo e os downloads."
+
+msgid "Direct to GitHub"
+msgstr "Conexão direta com o GitHub"
+
+msgid "Network settings"
+msgstr "Configurações de rede"
+
+msgid "Smart acceleration"
+msgstr "Aceleração inteligente"
+
+msgid "Choose a route for each task and switch automatically if it fails."
+msgstr "Escolher uma rota para cada tarefa e mudar automaticamente em caso de falha."
+
+msgid "Get versions, news and game files directly from GitHub."
+msgstr "Obter versões, notícias e arquivos do jogo diretamente do GitHub."
+
+msgid "Custom routes"
+msgstr "Rotas personalizadas"
+
+msgid "Choose both routes yourself. They stay fixed if a connection fails."
+msgstr "Escolha as duas rotas. Elas serão mantidas mesmo se a conexão falhar."
+
+msgid "Current routes"
+msgstr "Rotas atuais"
+
+msgid "Choose routes"
+msgstr "Escolher rotas"
+
+msgid "Versions and news"
+msgstr "Versões e notícias"
+
+msgid "Game downloads"
+msgstr "Downloads do jogo"
+
+msgid "Check again"
+msgstr "Verificar de novo"
+
+msgid "Save settings"
+msgstr "Salvar configurações"
+
+msgid "Not checked"
+msgstr "Não verificado"
+
+msgid "Checking..."
+msgstr "Verificando…"
+
+msgid "Available"
+msgstr "Disponível"
+
+msgid "Download reachable"
+msgstr "Download possível"
+
+msgid "Timed out"
+msgstr "Tempo esgotado"
+
+msgid "No package"
+msgstr "Sem pacote"
+
+msgid "The download timed out."
+msgstr "O tempo de espera do download se esgotou."
+
+msgid "The downloaded file is incomplete or damaged."
+msgstr "O arquivo baixado está incompleto ou corrompido."

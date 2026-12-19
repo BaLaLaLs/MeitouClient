@@ -25,18 +25,30 @@
             <TextBlock x:Name="TitleLauncherUpdateText" FontSize="13" Foreground="{StaticResource BrassLight}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,14,0">
-          <TextBlock x:Name="KenshiBadge" Classes="desc" VerticalAlignment="Center" />
-          <Button Classes="icon" Click="BrowseKenshi_Click" ToolTip.Tip="Change the Kenshi folder">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Image Source="avares://meitou-launcher/Assets/meitou-64.png" Width="24" Height="24" VerticalAlignment="Center"
+                 RenderOptions.BitmapInterpolationMode="HighQuality" />
+          <!-- The site's wordmark: white, a heavy "Meitou" and a lighter "Client" (Exo 2 SemiBold and Medium, the lightest loaded) -->
+          <TextBlock x:Name="LauncherWordmark" Classes="title" Foreground="White" VerticalAlignment="Center">
+            <Run Text="Meitou" FontWeight="SemiBold" /><Run Text="Client" FontWeight="Medium" />
+          </TextBlock>
+        </StackPanel>
+        <Button x:Name="NetworkButton" DockPanel.Dock="Right" Click="NetworkSettings_Click" Margin="0,0,14,0"
+                VerticalAlignment="Center" Padding="12,4" BorderBrush="#5a4932">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Path Width="18" Height="18" VerticalAlignment="Center" Stroke="{StaticResource BrassLight}" StrokeThickness="1.3"
+                  Data="M1 9 A8 8 0 1 1 17 9 A8 8 0 1 1 1 9 M5.5 9 A3.5 8 0 1 1 12.5 9 A3.5 8 0 1 1 5.5 9
+                        M1 9 H17 M3 4 Q9 8 15 4 M3 14 Q9 10 15 14" />
+            <TextBlock Text="Network settings" Foreground="{StaticResource PaperLight}" FontSize="14" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <DockPanel VerticalAlignment="Center" Margin="0,0,14,0">
+          <Button DockPanel.Dock="Right" Classes="icon" Click="BrowseKenshi_Click" ToolTip.Tip="Change the Kenshi folder">
             <Path Data="M0,1 H5 L6.5,3 H14 V12 H0 Z" />
           </Button>
-        </StackPanel>
-        <Image DockPanel.Dock="Left" Source="avares://meitou-launcher/Assets/meitou-64.png" Width="24" Height="24" Margin="0,0,6,0"
-               VerticalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality" />
-        <!-- The site's wordmark: white, a heavy "Meitou" and a lighter "Client" (Exo 2 SemiBold and Medium, the lightest loaded) -->
-        <TextBlock Classes="title" Foreground="White" VerticalAlignment="Center">
-          <Run Text="Meitou" FontWeight="SemiBold" /><Run Text="Client" FontWeight="Medium" />
-        </TextBlock>
+          <TextBlock x:Name="KenshiBadge" Classes="desc" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0"
+                     TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
       </DockPanel>
       <Border DockPanel.Dock="Top" Classes="rule" Margin="0,0,0,12" />
 
@@ -102,7 +114,7 @@
             </StackPanel>
           </Button>
           <StackPanel DockPanel.Dock="Left" Spacing="4" Margin="4,0,0,0" VerticalAlignment="Center">
-            <TextBlock Classes="caps" Text="MEITOU LAUNCHER" />
+            <TextBlock x:Name="LauncherSidebarBrand" Classes="caps" Text="MEITOU LAUNCHER" />
             <TextBlock x:Name="LauncherVersionText" Classes="desc" />
           </StackPanel>
           <!-- The status line, and under it the running download's progress (seen from any page, not just Versions) -->
@@ -579,6 +591,8 @@
 
     <!-- First start: the folders dialog over the dimmed plate, below the title bar so the window can still be moved and closed -->
     <Border x:Name="SetupHost" Margin="8,54,8,8" CornerRadius="0,0,10,10" Background="#B3000000" IsVisible="False" />
+
+    <Border x:Name="NetworkHost" Margin="8" CornerRadius="10" Background="#B3070605" IsVisible="False" />
 
     <!-- Resize grips over the plate's visible edge: 4 px outside it, 6 px inside (hidden while maximised) -->
     <Panel x:Name="Grips">
