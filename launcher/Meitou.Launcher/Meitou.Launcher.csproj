@@ -12,6 +12,13 @@
     <PublishAot>true</PublishAot>
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(MeitouLauncherDisplayName)' != ''">
+    <AssemblyTitle>$(MeitouLauncherDisplayName)</AssemblyTitle>
+    <Product>$(MeitouLauncherDisplayName)</Product>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MeitouLauncherDisplayName)' != ''">
+    <AssemblyMetadata Include="MeitouLauncherDisplayName" Value="$(MeitouLauncherDisplayName)" />
+  </ItemGroup>
   <ItemGroup Condition="'$(MeitouLauncherRepository)' != ''">
     <AssemblyMetadata Include="MeitouLauncherRepository" Value="$(MeitouLauncherRepository)" />
   </ItemGroup>

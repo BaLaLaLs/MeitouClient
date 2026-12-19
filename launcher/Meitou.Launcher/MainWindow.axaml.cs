@@ -9,6 +9,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -160,6 +161,7 @@ public sealed partial class MainWindow : Window
         this._config = config;
         _updater = new LauncherUpdater(_releases, config.IncludePrereleases);
         InitializeComponent();
+        ApplyDisplayName();
         _modDrag = new ModListDrag(ModListBox, _mods);
         _ = new SmoothWheelScroll(ModListBox);
         RestoreWindowSize(config);
@@ -302,6 +304,18 @@ public sealed partial class MainWindow : Window
     #endregion
 
     #region Title bar and frame
+
+    /// <summary>
+    /// Uses the build's display name for the window, wordmark and sidebar. Inlines keep the name fixed when the language changes.
+    /// </summary>
+    void ApplyDisplayName()
+    {
+        if (App.CustomDisplayName is not { } name) return;
+
+        Title = name;
+        LauncherWordmark.Inlines = [new Run(name) { FontWeight = FontWeight.SemiBold }];
+        LauncherSidebarBrand.Inlines = [new Run(name)];
+    }
 
     /// <summary>
     /// A press on the title bar: a double click maximizes or restores, else the window is dragged.

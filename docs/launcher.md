@@ -82,7 +82,8 @@ The fork's default branch, `mirror-launcher`, carries the mirror controls. Every
 `VlcekM/MeitouClient:master` and merges new commits, keeping the fork's workflow definitions. A source conflict stops the sync for manual
 resolution. A manual dispatch can run the same check. Only unpublished source needs a Windows build.
 
-The fork publishes a Velopack Setup, Portable zip, channel feed and update package as one GitHub Release. Versions follow
+The fork publishes a Velopack Setup, Portable zip, channel feed and update package as one GitHub Release. The workflow sets the display
+name `铭刃 启动器` for the app, installer and release title. Versions follow
 `2.0.<workflow run number>`. The Windows package ID is `MeitouMirrorLauncher`. The build embeds the fork URL via
 `MeitouLauncherUpdateRepository`. Checks fetch `releases.win-x64.json` and its detached `.sig` from the fork's latest Release via the
 selected mirror. The workflow signs the feed with the `MEITOU_UPDATE_SIGNING_KEY` Actions secret. The launcher verifies it with its

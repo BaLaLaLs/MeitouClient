@@ -15,6 +15,7 @@ env:
   MIRROR_BRANCH: mirror-launcher
   UPSTREAM: https://github.com/VlcekM/MeitouClient.git
   PACK_ID: MeitouMirrorLauncher
+  LAUNCHER_DISPLAY_NAME: '铭刃 启动器'
   VPK_VERSION: 1.2.161 # Matches the launcher project.
   VCPKG_COMMIT: 817892b0ecbc6af994dd6df999c73faf795adbf2 # libvpx 1.16.0
 
@@ -136,9 +137,10 @@ jobs:
           dotnet tool install --tool-path "$env:RUNNER_TEMP/vpk" vpk --version $env:VPK_VERSION
           dotnet publish launcher/Meitou.Launcher -c Release -r win-x64 --self-contained `
             "-p:Version=$env:VERSION" -p:MeitouLauncherGitHubProxy=true `
+            "-p:MeitouLauncherDisplayName=$env:LAUNCHER_DISPLAY_NAME" `
             '-p:MeitouLauncherUpdateRepository=https://github.com/BaLaLaLs/MeitouClient' -o pub
           & "$env:RUNNER_TEMP/vpk/vpk.exe" pack --packId $env:PACK_ID --packVersion $env:VERSION `
-            --packTitle 'Meitou Launcher Mirror' --packDir pub --mainExe meitou-launcher.exe `
+            --packTitle "$env:LAUNCHER_DISPLAY_NAME" --packDir pub --mainExe meitou-launcher.exe `
             --runtime win-x64 --channel win-x64 --outputDir out --icon assets/branding/meitou.ico
           Set-Content -LiteralPath 'out/source-sha.txt' -Value $env:SOURCE_SHA -Encoding ascii -NoNewline
 
@@ -255,7 +257,7 @@ jobs:
             printf 'Windows x64 mirror launcher built from `%s`.\n\nDownload `%s-win-x64-Setup.exe` or the portable ZIP.\n' \
               "$SOURCE_SHA" "$PACK_ID" > "$RUNNER_TEMP/notes.md"
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --latest=false \
-              --title "Meitou Launcher Mirror $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+              --title "$LAUNCHER_DISPLAY_NAME $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           fi
 
           gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
