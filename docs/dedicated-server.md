@@ -36,9 +36,18 @@ docker run -d --name meitou --restart unless-stopped -p 27015:27015/udp \
   ghcr.io/vlcekm/meitou-server:nightly --player-mode clans
 ```
 
+## Public listing
+
+`--public` (or `"public": true`) puts the server in every player's server browser ([server list](replication.md#server-list)); `--server-name`
+names it there. The list service asks the server on its UDP port from the internet before it lists it, so the port must be published
+(`-p 27015:27015/udp`) and open in the host's firewall. When the published port is not 27015, name it: `-p 28000:27015/udp` needs
+`--public-port 28000`. The log says `listing   listed as <address>` or why not (`listing   not listed: ...`), once per change. The server's
+address is public while it is listed; `docker stop` leaves it listed for up to 3 minutes.
+
 ## Log
 
-**Engine**. Code: `src/Meitou.Game/Host/ServerHubHost.cs`, `src/Meitou.Game/Host/TickProfileText.cs`, `src/Meitou.Game/Host/ListenFailure.cs`.
+**Engine**. Code: `src/Meitou.Game/Host/ServerHubHost.cs`, `src/Meitou.Game/Host/TickWindow.cs`, `src/Meitou.Game/Host/TickProfileText.cs`,
+`src/Meitou.Game/Host/ListenFailure.cs`.
 
 Every 10 seconds the hub writes two lines. The `hub` line holds the clients, the bytes sent, the capture, encode, fan-out and pump times, the
 sends and frames, the routes, and ends with `world tick <ms> ms`, the smoothed tick time. The `tickprof` line follows it: the world's tick profile
@@ -66,7 +75,7 @@ gives is skipped, so the command line wins. A switch set in the file cannot be t
 a file that is not JSON (comments and trailing commas are allowed) ends the start with exit code 2. A server the Host game window starts
 (`--stop-with-host`) does not read it. In the image, `--listen 27015` is always given, so the file's `listen` is skipped.
 
-Keys: `listen`, `listenBind`, `transport`, `playerMode`, `maxPlayers`, `pauseWhenEmpty`, `releaseNormalSpeed`, `sendRate`, `motd`, `freezeOffline`,
+Keys: `listen`, `listenBind`, `transport`, `playerMode`, `maxPlayers`, `public`, `serverName`, `publicPort`, `pauseWhenEmpty`, `releaseNormalSpeed`, `sendRate`, `motd`, `freezeOffline`,
 `noOfflineRaids`, `offlineCagesOpen`, `forceCameraLeash`, `noCameraLeash`, `freeBuildingMoves`, `sharedHiddenSlots`, `mutualWar`, `pvpZone`, `learnInPlace`,
 `interactionTime`, `bedHealRate`, `bedrollHealRate`, `navPrebake`, `navPrebakeRadius`, `ragdollProxy`, `animationProxy`, `vendorRespawn`, `dailyRestock`, `perPlayerVendorCats`, `bossRespawn`,
 `nestRespawn`, `lootRespawn`, `uniqueRespawn`, `reclaimNotice`, `noLandlords`, `noMeitouChatHighlight`, `blueprintRecovery`, `noTakeovers`, `noPlayerShops`,
@@ -108,6 +117,19 @@ Server load draws two charts from when the server started (its last 24 hours at 
 15 by default). The server keeps a sample every 10 seconds in memory, the figures of its `hub` log line; the page draws the medians of
 three or more samples and asks `GET /api/load` every 10 seconds (`since`: Unix seconds, for the samples after it). The tick time is a running
 average, so a stall of a second hardly shows.
+
+Live server stats, below the charts and collapsed until opened, shows the server's figures now (`ServerLive`). While it is open the page asks
+`GET /api/live` every second; the server samples once a second between ticks only while asked (the first request gets `204` and starts it),
+so a closed panel costs nothing. Rates are over the last five seconds.
+- **Characters**, as the last tick counted them: simulated (alive in it and not dormant); stepped last tick (took a turn); the
+  [far cadence](simulation.md#far-cadence) tiers, as how often each steps (a dormant character counts in its tier); dormant (in a zone that is
+  not loaded); left out (of players who are away or still joining, which no tick takes). And everyone in the world now.
+- **World**: active zones, loaded towns, squads, the buildings players built (`BuildingRegistry`), items on the ground.
+- **Tick**: the smoothed tick time, ticks a second, game speed, worker threads, and the last `tickprof` line's window as ms a tick by phase
+  and by system (the 8 largest), each bar its share of the tick.
+- **Network**: players, bytes a second (all, per player, the busiest), the `hub` line's running averages (capture, encode, fan-out, pump)
+  and its counts of sends skipped and abandoned and frames dropped. The line's maxima are not read: reading one starts it over.
+- **Process**: uptime, cores busy, working set, managed heap, allocation rate, the GC's share of the time, collections by generation.
 
 ### Character history
 

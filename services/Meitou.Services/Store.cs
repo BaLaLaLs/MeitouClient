@@ -4,7 +4,7 @@ using System.Text.Json;
 using Npgsql;
 using NpgsqlTypes;
 
-namespace Meitou.Reports;
+namespace Meitou.Services;
 
 /// <summary>
 /// One in-game feedback form: what the player wrote, the game's details, the attachments asked for and uploaded, the issue it became.
@@ -31,7 +31,7 @@ sealed record BenchSessionText(
     bool Legacy, string Data);
 
 /// <summary>
-/// The feedback and benchmark tables in PostgreSQL. Reporters and benchmark senders are only ever stored as salted hashes.
+/// The feedback and benchmark tables and the server list's blocked addresses in PostgreSQL. Reporters and benchmark senders are only ever stored as salted hashes.
 /// </summary>
 sealed class Store(NpgsqlDataSource db)
 {
@@ -91,6 +91,10 @@ sealed class Store(NpgsqlDataSource db)
                 name text primary key,
                 applied_at timestamptz not null default now()
             );
+            create table if not exists server_block (
+                ip text primary key,
+                at timestamptz not null default now()
+            );
             """);
         await cmd.ExecuteNonQueryAsync();
         await MigrateBenchMachineIds();
@@ -140,10 +144,10 @@ sealed class Store(NpgsqlDataSource db)
 
         foreach (var (id, sender, machineJson) in rows)
         {
-            if (JsonSerializer.Deserialize(machineJson, ReportsJson.Default.BenchMachine) is not { } machine) continue;
+            if (JsonSerializer.Deserialize(machineJson, ServicesJson.Default.BenchMachine) is not { } machine) continue;
 
             var updated = machine with { Id = RegeneratedMachineId(sender, machine), Name = "" };
-            string json = JsonSerializer.Serialize(updated, ReportsJson.Default.BenchMachine);
+            string json = JsonSerializer.Serialize(updated, ServicesJson.Default.BenchMachine);
             await using var write = new NpgsqlCommand("update bench_session set machine = $2::jsonb where id = $1", connection, transaction);
             write.Parameters.Add(new() { Value = id });
             write.Parameters.Add(new() { Value = json, NpgsqlDbType = NpgsqlDbType.Text });
@@ -283,6 +287,42 @@ sealed class Store(NpgsqlDataSource db)
     {
         await using var cmd = db.CreateCommand("delete from feedback where token = $1");
         cmd.Parameters.Add(new() { Value = token });
+        return await cmd.ExecuteNonQueryAsync() > 0;
+    }
+
+    #endregion
+
+    #region Server list
+
+    /// <summary>
+    /// The addresses kept off the server list.
+    /// </summary>
+    public async Task<List<string>> BlockedServers()
+    {
+        await using var cmd = db.CreateCommand("select ip from server_block");
+        var blocked = new List<string>();
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync()) blocked.Add(r.GetString(0));
+        return blocked;
+    }
+
+    /// <summary>
+    /// Keeps <paramref name="ip"/> off the server list from now on.
+    /// </summary>
+    public async Task BlockServer(string ip)
+    {
+        await using var cmd = db.CreateCommand("insert into server_block (ip) values ($1) on conflict do nothing");
+        cmd.Parameters.Add(new() { Value = ip });
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>
+    /// Lets <paramref name="ip"/> on the server list again; false when it was not blocked.
+    /// </summary>
+    public async Task<bool> UnblockServer(string ip)
+    {
+        await using var cmd = db.CreateCommand("delete from server_block where ip = $1");
+        cmd.Parameters.Add(new() { Value = ip });
         return await cmd.ExecuteNonQueryAsync() > 0;
     }
 

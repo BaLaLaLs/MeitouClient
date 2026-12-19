@@ -186,6 +186,7 @@ public sealed partial class MainWindow : Window
         RefreshPresets();
         RefreshInstalled();
         AttachBenchmark();
+        AttachServers();
         UseKenshi(found);
         if (!config.FoldersConfirmed) ShowSetup();
         WireWindowEvents();
@@ -257,6 +258,7 @@ public sealed partial class MainWindow : Window
             SaveWindowSize();
             _workshopSync.Stop();
             BenchmarkPage.Stop();
+            ServersPage.Stop();
             if (_graphicsSave?.IsEnabled == true) SaveGame();
         };
 
@@ -468,6 +470,7 @@ public sealed partial class MainWindow : Window
         ShowModsSummary();
         ShowReleases();
         BenchmarkPage.LanguageChanged();
+        ServersPage.LanguageChanged();
 
         // Refilling the box inside its own SelectionChanged throws (Avalonia's selection is still committing), so it waits for the next turn.
         Dispatcher.UIThread.Post(() => PopulateLanguageOptions(_install));
@@ -561,7 +564,7 @@ public sealed partial class MainWindow : Window
         var pages = new (ToggleButton, Control)[]
         {
             (NavHome, HomePage), (NavMods, ModsPage), (NavVersions, VersionsPage), (NavGraphics, GraphicsPage), (NavBenchmark, BenchmarkPage),
-            (NavSettings, SettingsPage),
+            (NavServers, ServersPage), (NavSettings, SettingsPage),
         };
         foreach (var (nav, page) in pages)
         {
@@ -570,6 +573,7 @@ public sealed partial class MainWindow : Window
         }
         if (sender == NavGraphics) ShowGraphics();
         if (sender == NavBenchmark) BenchmarkPage.Shown();
+        if (sender == NavServers) ServersPage.Shown();
         Control? selectedPage = sender == NavHome ? HomePage
             : sender == NavMods ? ModsPage
             : sender == NavVersions ? VersionsPage
@@ -586,6 +590,11 @@ public sealed partial class MainWindow : Window
             selectedPage.LayoutUpdated += applyAfterLayout;
         }
     }
+
+    /// <summary>
+    /// Gives the Servers page the window's HTTP client, the version Play starts and the game's start on a server.
+    /// </summary>
+    void AttachServers() => ServersPage.Attach(new ServersHost(Http, () => PlayVersion, join => StartGame(continueSave: false, join)));
 
     /// <summary>
     /// Gives the Benchmark page the window's HTTP client, installer, settings, release list, Kenshi folder, the game Play starts (for its tier

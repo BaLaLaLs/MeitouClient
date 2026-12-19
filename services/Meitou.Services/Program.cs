@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
-using Meitou.Reports;
+using Meitou.Online;
+using Meitou.Services;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -9,11 +10,13 @@ AddServices(builder, config);
 
 var app = builder.Build();
 await app.Services.GetRequiredService<Store>().Migrate();
+await app.Services.GetRequiredService<Servers>().LoadBlocked();
 app.UseRateLimiter();
 
 MapPublic(app);
 MapFeedback(app);
 MapBench(app);
+MapServers(app);
 MapAdmin(app, config);
 app.Run();
 
@@ -24,7 +27,7 @@ static void AddServices(WebApplicationBuilder builder, Config config)
 
     // The slim builder: the basic types and no reflection; TLS is opt-in there and the database is reached over it.
     builder.Services.AddSingleton(new NpgsqlSlimDataSourceBuilder(config.ConnectionString).EnableTransportSecurity().EnableArrays().Build());
-    builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(0, ReportsJson.Default));
+    builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(0, ServicesJson.Default));
     builder.Services.AddSingleton<Store>();
     builder.Services.AddHttpClient();
     builder.Services.AddSingleton(NewReleases);
@@ -32,6 +35,7 @@ static void AddServices(WebApplicationBuilder builder, Config config)
     builder.Services.AddSingleton<GithubAuth>();
     builder.Services.AddSingleton<Feedback>();
     builder.Services.AddSingleton<Bench>();
+    builder.Services.AddSingleton<Servers>();
     builder.Services.AddRateLimiter(o =>
     {
         o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -41,6 +45,9 @@ static void AddServices(WebApplicationBuilder builder, Config config)
 
         // A benchmark session is one request; the launcher submits one per tier, five at most.
         o.AddPolicy("bench", ctx => RateLimitPartition.GetFixedWindowLimiter(ClientIp(ctx), _ => TenMinuteWindow(20)));
+
+        // A listed server asks once a minute; one address may hold several servers, each with a stop and a start now and then.
+        o.AddPolicy("servers", ctx => RateLimitPartition.GetFixedWindowLimiter(ClientIp(ctx), _ => TenMinuteWindow(120)));
     });
 }
 
@@ -57,7 +64,7 @@ static FixedWindowRateLimiterOptions TenMinuteWindow(int permits) => new() { Per
 // The pages anyone may read: the service's name, its health and the newest versions.
 static void MapPublic(WebApplication app)
 {
-    app.MapGet("/", () => "Meitou feedback. https://github.com/VlcekM/MeitouClient/tree/master/services/Meitou.Reports");
+    app.MapGet("/", () => "Meitou feedback. https://github.com/VlcekM/MeitouClient/tree/master/services/Meitou.Services");
     app.MapGet("/health", () => Results.Ok());
 
     // Public: the newest game versions (full release, and any kind), for the game's feedback form; GitHub is read at most every 10 minutes.
@@ -79,7 +86,7 @@ static void MapFeedback(WebApplication app)
     app.MapPut("/feedback/{token}/{kind}", async (HttpRequest request, string token, string kind, Feedback feedback) =>
     {
         return await feedback.Upload(token, kind, request) is { } refused
-            ? Results.Json(new Refused(refused.Error), ReportsJson.Default.Refused, statusCode: refused.Status)
+            ? Results.Json(new Refused(refused.Error), ServicesJson.Default.Refused, statusCode: refused.Status)
             : Results.NoContent();
     }).RequireRateLimiting("feedback");
     app.MapPost("/feedback/{token}/send", async (string token, Feedback feedback) =>
@@ -122,7 +129,7 @@ static void MapBench(WebApplication app)
     {
         var (id, error) = await bench.Submit(request);
         return id is { } created
-            ? Results.Json(new BenchCreated(created), ReportsJson.Default.BenchCreated, statusCode: StatusCodes.Status201Created)
+            ? Results.Json(new BenchCreated(created), ServicesJson.Default.BenchCreated, statusCode: StatusCodes.Status201Created)
             : Results.BadRequest(new Refused(error!));
     }).RequireRateLimiting("bench");
     app.MapGet("/bench/data", async (HttpContext ctx, Bench bench) =>
@@ -143,10 +150,33 @@ static void MapBench(WebApplication app)
     {
         AllowSite(ctx);
         if (await releases.Targets() is not { } targets)
-            return Results.Json(new Refused("the game's releases can't be read now"), ReportsJson.Default.Refused, statusCode: 503);
+            return Results.Json(new Refused("the game's releases can't be read now"), ServicesJson.Default.Refused, statusCode: 503);
 
         ctx.Response.Headers.CacheControl = "public, max-age=300";
         return Results.Ok(new BenchTargets(targets));
+    });
+}
+
+// The public server list (docs/replication.md "Server list"): a server asks to be listed under the address its request came from and is
+// asked what it is on its UDP port; the list; a stopping server takes itself off.
+static void MapServers(WebApplication app)
+{
+    app.MapPost("/servers", async (HttpContext ctx, ServerAnnounce body, Servers servers) =>
+    {
+        return body.Port is > 0 and < 65536
+            ? Results.Ok(await servers.Announce(ClientIp(ctx), body.Port, ctx.RequestAborted))
+            : Results.BadRequest(new Refused("port must be 1-65535"));
+    }).RequireRateLimiting("servers");
+    app.MapDelete("/servers/{port:int}", (HttpContext ctx, int port, Servers servers) =>
+    {
+        servers.Withdraw(ClientIp(ctx), port);
+        return Results.NoContent();
+    }).RequireRateLimiting("servers");
+    app.MapGet("/servers", (HttpContext ctx, Servers servers) =>
+    {
+        AllowSite(ctx);
+        ctx.Response.Headers.CacheControl = "public, max-age=5";
+        return Results.Bytes(servers.List(), "application/json; charset=utf-8");
     });
 }
 
@@ -159,7 +189,8 @@ static void AllowSite(HttpContext ctx)
     ctx.Response.Headers.Vary = "Origin";
 }
 
-// Admin (Authorization: Bearer REPORTS_ADMIN_TOKEN): removing a feedback form and its files; replacing the legacy benchmark sessions.
+// Admin (Authorization: Bearer REPORTS_ADMIN_TOKEN): removing a feedback form and its files; replacing the legacy benchmark sessions;
+// taking an address off the server list for good, and letting it back.
 static void MapAdmin(WebApplication app, Config config)
 {
     var admin = app.MapGroup("").AddEndpointFilter(async (ctx, next) =>
@@ -177,6 +208,16 @@ static void MapAdmin(WebApplication app, Config config)
     {
         var (count, error) = await bench.ImportLegacy(request);
         return count is { } imported ? Results.Ok(new LegacyImported(imported)) : Results.BadRequest(new Refused(error!));
+    });
+    admin.MapPost("/admin/servers/block/{ip}", async (string ip, Servers servers) =>
+    {
+        return await servers.Block(ip) is { } removed
+            ? Results.Ok(new ServersBlocked(removed))
+            : Results.BadRequest(new Refused("not an IPv4 address"));
+    });
+    admin.MapDelete("/admin/servers/block/{ip}", async (string ip, Servers servers) =>
+    {
+        return await servers.Unblock(ip) ? Results.NoContent() : Results.NotFound();
     });
 }
 
@@ -211,4 +252,8 @@ sealed record Refused(string Error);
 [JsonSerializable(typeof(BenchTargets))]
 [JsonSerializable(typeof(LegacyBody))]
 [JsonSerializable(typeof(LegacyImported))]
-sealed partial class ReportsJson : JsonSerializerContext;
+[JsonSerializable(typeof(ServerAnnounce))]
+[JsonSerializable(typeof(ServerListed))]
+[JsonSerializable(typeof(ServerListBody))]
+[JsonSerializable(typeof(ServersBlocked))]
+sealed partial class ServicesJson : JsonSerializerContext;

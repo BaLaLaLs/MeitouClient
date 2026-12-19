@@ -54,6 +54,21 @@ sealed class ServerHubHost : IDisposable
     readonly HostWatchdog? _watchdog;
 
     /// <summary>
+    /// What the server says of itself to anyone who asks on its UDP port.
+    /// </summary>
+    readonly ServerIdentity _identity;
+
+    /// <summary>
+    /// Keeps the server on the public server list (<c>--public</c>); null without it.
+    /// </summary>
+    readonly ServerListing? _listing;
+
+    /// <summary>
+    /// What the listing has to tell the hosted game's player, until the host is seated to hear it.
+    /// </summary>
+    string? _listingNotice;
+
+    /// <summary>
     /// The clock at the last log line.
     /// </summary>
     long _loggedAt = Stopwatch.GetTimestamp();
@@ -88,6 +103,10 @@ sealed class ServerHubHost : IDisposable
         if (options.StopWithHost && settings.HostToken is { Length: > 0 }) _watchdog = new HostWatchdog();
         Console.WriteLine($"{ListeningLine} {_hub.Endpoint}{SecretsNote(settings)}");
         if (SteamTransports.Wanted(options)) _hosting = SteamHosting.Start(port, options.MaxPlayers);
+
+        _identity = new ServerIdentity(options, parity);
+        if (listener is UdpServerListener udp) udp.Query = () => _identity.Info;
+        if (options.Public) _listing = new ServerListing(options.PublicPort ?? port);
     }
 
     /// <summary>
@@ -160,6 +179,12 @@ sealed class ServerHubHost : IDisposable
     public ReplicationHub Hub => _hub;
 
     /// <summary>
+    /// The world's tick profile over the time the last log line covers (<see cref="LogEvery"/>); null before the first line and when no tick ran
+    /// in that time. Written and read by the frame thread.
+    /// </summary>
+    internal TickWindow? Ticks { get; private set; }
+
+    /// <summary>
     /// One loop frame: the hub takes the clients' messages and sends the state when it is due. <paramref name="tickMs"/> is the world's average
     /// tick time, for the log.
     /// </summary>
@@ -167,6 +192,8 @@ sealed class ServerHubHost : IDisposable
     {
         _hub.Frame(world);
         _watchdog?.Observe(_hub.HostConnected, _hub.HostLeft);
+        _identity.Update(_hub, world);
+        TellHostOfListing();
         if (Stopwatch.GetElapsedTime(_loggedAt) < LogEvery) return;
 
         _loggedAt = Stopwatch.GetTimestamp();
@@ -180,12 +207,26 @@ sealed class ServerHubHost : IDisposable
 
     /// <summary>
     /// The line after the hub's: the world's tick profile summed since the last one (the loop keeps it on while the hub runs), as ms a tick by
-    /// phase, system, slow world system and part (<see cref="TickProfileText.Summary"/>); none when no tick ran. The profile then starts over.
+    /// phase, system, slow world system and part (<see cref="TickProfileText.Summary"/>); none when no tick ran. The window is kept for the
+    /// dashboard (<see cref="Ticks"/>) and the profile then starts over.
     /// </summary>
-    static void LogTickProfile(World world, string time)
+    void LogTickProfile(World world, string time)
     {
-        if (TickProfileText.Summary(world) is { } profile) Console.WriteLine($"{time} tickprof  {profile}");
+        Ticks = TickWindow.Of(world);
+        if (Ticks is { } window) Console.WriteLine($"{time} tickprof  {TickProfileText.Summary(window)}");
+
         world.Profile.Clear();
+    }
+
+    /// <summary>
+    /// A hosted game's player (<c>--stop-with-host</c>) is told in the chat when the server became listed, or that its port is closed: the host
+    /// alone, once it is seated to read it. A dedicated server only logs it.
+    /// </summary>
+    void TellHostOfListing()
+    {
+        _listingNotice = _listing?.TakeNotice() ?? _listingNotice;
+        if (_watchdog is null) _listingNotice = null;
+        if (_listingNotice is not null && _hub.TellHost(_listingNotice)) _listingNotice = null;
     }
 
     /// <summary>
@@ -193,6 +234,7 @@ sealed class ServerHubHost : IDisposable
     /// </summary>
     public void Dispose()
     {
+        _listing?.Dispose();
         _hosting?.Dispose();
         _hub.Dispose();
     }

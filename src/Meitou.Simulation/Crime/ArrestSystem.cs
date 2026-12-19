@@ -513,7 +513,7 @@ public sealed partial class ArrestSystem(CrimeSystem crimes, GameConstants const
     {
         var table = world.Characters;
         var talk = world.SystemOf<Dialogue.DialogueSystem>();
-        for (int s = 0; s < table.HighWater; s++)
+        foreach (int s in table.Slots(ColdColumn.KidnapVictim))
         {
             if (!table.Next[s].Alive || table.Cold(s) is not { KidnapVictim: true } c) continue;
 
@@ -550,7 +550,7 @@ public sealed partial class ArrestSystem(CrimeSystem crimes, GameConstants const
     {
         if (Towns is null) return;
         var table = world.Characters;
-        for (int s = 0; s < table.HighWater; s++)
+        foreach (int s in table.Slots(ColdColumn.SlaveState, 1))
         {
             if (!table.Next[s].Alive || table.Cold(s) is not { SlaveState: 1 } c) continue;
             if (Kidnap.ObedientSlave.OwnerOf(world, c) is not { } owner)
@@ -1555,9 +1555,25 @@ public sealed partial class ArrestSystem(CrimeSystem crimes, GameConstants const
     Func<Fixture, bool> CageInUse(World world, int g, CharacterCold gc, Arrest? self)
     {
         var guard = world.Characters.IdOf(g);
-        _townDuties ??= world.SystemOf<Kidnap.TownDutySystem>();
+        var duties = TownDuties(world);
         return f => Reserved(world, f, self, gc.SquadId) || gc.IsIgnored(CageKey(f), world.Tick)
-            || _townDuties?.CageTaken(world, f.Id, guard, gc.SquadId) == true;
+            || duties?.CageTaken(world, f.Id, guard, gc.SquadId) == true;
+    }
+
+    /// <summary>
+    /// The town duties, resolved on first use.
+    /// </summary>
+    Kidnap.TownDutySystem? TownDuties(World world) => _townDuties ??= world.SystemOf<Kidnap.TownDutySystem>();
+
+    /// <summary>
+    /// Readies a server's arrest look round on the tick thread (<see cref="ArrestGoals"/>): what its finders resolve or make on first use, the town
+    /// duties, the senses and the cage list.
+    /// </summary>
+    internal void PrepareLookRound(World world)
+    {
+        TownDuties(world);
+        Crimes.Senses(world);
+        _ = world.Fixtures.Cages;
     }
 
     /// <summary>

@@ -32,6 +32,9 @@ Parsed in `src/Meitou.Game/Host/GameOptions.cs` and `Program.cs`. Any flags not 
 | `--listen-bind <address>` | IP address | every address | With `--listen` over UDP (an IPv4 address) or TCP (either), not `--transport steam`: the address the listener binds to; `0.0.0.0` or `::` is every address. `127.0.0.1` keeps the server to this machine, so a local test opens nothing to the network and Windows Firewall does not ask to allow it ([UDP transport](replication.md#udp-transport)). |
 | `--stop-with-host` | | off | With `--listen` and `MEITOU_HOST_TOKEN`: the server ends when its host's connection has been gone 8 s, or when no host came within 3 minutes (the title's Host page starts its servers so; [host and join](replication.md#host-and-join)). |
 | `--max-players <n>` | 0-200 | `0` (no limit) | With `--listen`: the most players seated at once, the host among them; a new player beyond it is refused ("the server is full"), a reconnect never ([joining](replication.md#transport-and-fan-out)). A Steam lobby is made that large. The Host window's *Max players* box passes it. |
+| `--public` | | off | With `--listen` over UDP (not `tcp` or `steam`): the server asks Meitou's service to put it on the public server list, under the address its request came from, and stays listed while it runs ([server list](replication.md#server-list)). Its IP address becomes public. The Host window's *List publicly* switch passes it. |
+| `--server-name <text>` | text, up to 48 characters | `Meitou server` | With `--listen`: the name the server gives to anyone who asks on its UDP port, shown in the server browser; control and invisible characters are dropped. The Host window's *Server name* box passes it (empty: the player's name and "'s game"). |
+| `--public-port <port>` | 1-65535 | the `--listen` port | With `--public`: the UDP port players reach the server on from the internet, when it differs (a container's published port, a router's forwarded one). |
 | `--pause-when-empty` | | off | With `--listen`: the clock stops while no player is connected (every remote seat away) and runs again when one joins, in either mode ([clock](replication.md#replica-session)). |
 | `--release-normal-speed <on\|off>` | `on`, `off` | `off` | With `--listen`: withdraws a seat's non-forced 1x speed vote after 30 unpaused seconds while its faction is not in combat ([clock](replication.md#replica-session)). |
 | `--admin-port <port>` | 1-65535 | off | Dedicated [web administration](dedicated-server.md#web-administration) with `MEITOU_ADMIN_PASSWORD`. |
@@ -149,7 +152,10 @@ run lists none; only their managed wrapper assemblies are mapped).
 - A server with a hub (`--listen`) arranges the interface's controls only on frames something may read them: while the agent's orders can run
   (`--control-dir`, `--exec`, the console), the play benchmark runs, a pointer step waits or a screen is open. On other frames the interface only
   follows the world (`PlayerInterface.SyncUi`: the screens that open and close with it, the town panel), and code mods' interface factories are not
-  called.
+  called. On those frames the interior view is made and handed on as always (the buildings shown to the simulation, which its dialogue reads,
+  `ModFrame.ShownFloors` and `ViewedFloor`, the camera's floors), but marks no character or ground item hidden (`InteriorView.HiddenIndoors`,
+  `GroundItemSync.HiddenGround`: only the draw, the picks, the interface and the agent's reports read them). A save's ground item poses are the
+  shown items' and do not depend on it.
 
 ### Graphics and UI
 

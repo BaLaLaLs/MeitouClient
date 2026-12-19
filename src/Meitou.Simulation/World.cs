@@ -101,11 +101,11 @@ public sealed record WorldSettings
     /// <summary>
     /// Partitions per worker thread: more evens out uneven work, fewer cuts overhead.
     /// </summary>
-    public int PartitionsPerThread { get; init; } = 2;
+    public int PartitionsPerThread { get; init; } = 8;
     /// <summary>
-    /// Fewest slots in a partition (small worlds are not cut into crumbs).
+    /// Fewest slots that take a turn in a partition (small worlds are not cut into crumbs).
     /// </summary>
-    public int MinPartitionSize { get; init; } = 32;
+    public int MinPartitionSize { get; init; } = 4;
     /// <summary>
     /// The game hours at tick 0 (day x 24 + hour; the default is day 1 at 13:00, the host's new game): <see cref="World.GameHours"/> starts there.
     /// </summary>
@@ -176,18 +176,14 @@ public sealed partial class World : IDisposable
     /// </summary>
     readonly List<Effect> _effects = [];
     /// <summary>
-    /// The partitions of the slots the parallel phases run over.
+    /// The partitions of the slots the parallel phases run over, and the slots of each that take a turn.
     /// </summary>
-    Partition[] _partitions = [];
+    readonly PhaseSlots _phaseSlots = new();
 
     /// <summary>
-    /// The far cadence (RefreshCadence): per slot, the ticks this tick's step covers (0: skipped this tick) and the tick of its last step.
+    /// The far cadence's step columns (<see cref="RefreshCadence"/>): per slot, the ticks this tick's step covers and the tick of its last step.
     /// </summary>
-    byte[] _stepTicks = [];
-    /// <summary>
-    /// The tick of each slot's last step (see <see cref="_stepTicks"/>).
-    /// </summary>
-    long[] _lastStep = [];
+    readonly Cadence.CadenceSteps _steps = new();
     /// <summary>
     /// Who is near whom, for the cadence (<see cref="RefreshCadence"/>).
     /// </summary>
@@ -1484,6 +1480,10 @@ public sealed partial class World : IDisposable
     /// </summary>
     public ReadOnlySpan<int> TierCounts => _tierCounts;
     /// <summary>
+    /// The ticks between two steps of a middle and of a far character at the last tick's cadence (a near one steps every tick).
+    /// </summary>
+    internal (int Middle, int Far) TierPeriods => (_zones.PeriodOf(Cadence.CadenceTier.Middle), _zones.PeriodOf(Cadence.CadenceTier.Far));
+    /// <summary>
     /// The characters skipped this tick by the far cadence (the play bench's <c>far</c> column).
     /// </summary>
     public int FarSkipped { get; private set; }
@@ -1497,7 +1497,7 @@ public sealed partial class World : IDisposable
     /// server's <see cref="ServerScaling.MidTicks"/> or <see cref="ServerScaling.FarTicks"/> for a middle or far one), 0
     /// when skipped. A slot the tick has not seen yet (outside a tick) steps.
     /// </summary>
-    public int StepTicks(int slot) => slot < _stepTicks.Length ? _stepTicks[slot] : 1;
+    public int StepTicks(int slot) => _steps.Ticks(slot);
     /// <summary>
     /// The game seconds a stepping slot's step covers this tick: the systems' <c>dt</c> for it.
     /// </summary>
@@ -1639,11 +1639,11 @@ public sealed partial class World : IDisposable
     {
         if (prof is null)
         {
-            _pool.ForEach(_partitions.Length, body);
+            _pool.ForEach(_phaseSlots.Count, body);
             return;
         }
 
-        int n = _partitions.Length;
+        int n = _phaseSlots.Count;
         if (_jobTicks.Length < n) _jobTicks = new long[n];
 
         Array.Clear(_jobTicks, 0, n);
@@ -1812,7 +1812,7 @@ public sealed partial class World : IDisposable
     void RunSchedule(CharacterTable table, TickProfile? prof)
     {
         table.Phase = TablePhase.Schedule;
-        Grid.Build(table.Previous);
+        Grid.Build(table);
         SeatEyes.Gather(this);
         RefreshCadence();
         prof?.Lap(TickProfile.Grid);
@@ -1849,6 +1849,23 @@ public sealed partial class World : IDisposable
         table.Phase = TablePhase.Parallel;
         ModFaults.Settle();   // a mod system that threw in Inputs or Schedule runs no parallel phase this tick
 
+        // The phases follow each other at once: the helpers stay ready between them.
+        _pool.BeginBurst();
+        try
+        {
+            RunPhases(prof);
+        }
+        finally
+        {
+            _pool.EndBurst();
+        }
+    }
+
+    /// <summary>
+    /// The systems' think, move and act phases in order.
+    /// </summary>
+    void RunPhases(TickProfile? prof)
+    {
         // A system that leaves a phase at its empty default is skipped there: a barrier costs more than the nothing it would wait for.
         foreach (var p in _phases) if (p.Think is { } think) RunParallel(think, prof, TickProfile.Think, p.Index);
         ThinkWithoutMind(prof);
@@ -1877,8 +1894,8 @@ public sealed partial class World : IDisposable
     {
         if (!Decisions.AnyRow) return;
 
-        _thinkWithoutMind ??= i => Decisions.ThinkWithoutMind(this, _partitions[i]);
-        _pool.ForEach(_partitions.Length, _thinkWithoutMind);
+        _thinkWithoutMind ??= i => Decisions.ThinkWithoutMind(this, _phaseSlots[i]);
+        _pool.ForEach(_phaseSlots.Count, _thinkWithoutMind);
         prof?.Part("decision ladder without a mind");
     }
 
@@ -1892,7 +1909,7 @@ public sealed partial class World : IDisposable
         DeathObservers.Sweep(this);   // the deaths of the parallel phases (and of the inputs), before the blows of the commit
 
         _effects.Clear();
-        for (int i = 0; i < _partitions.Length; i++) _effects.AddRange(_buffers[i].Items);
+        for (int i = 0; i < _phaseSlots.Count; i++) _effects.AddRange(_buffers[i].Items);
 
         _effects.Sort(EffectBuffer.Order);
         prof?.Lap(TickProfile.Commit);
@@ -1939,29 +1956,52 @@ public sealed partial class World : IDisposable
     }
 
     /// <summary>
+    /// The slots one job of <see cref="MarkDormant()"/> takes.
+    /// </summary>
+    const int MarkBlock = 512;
+    /// <summary>
+    /// <see cref="MarkDormant(int)"/>, made once.
+    /// </summary>
+    Action<int>? _markDormant;
+
+    /// <summary>
     /// The activity gate (<c>FUN_1405c9410</c>, each logic tick per character, <b>Verified</b>): a character whose zone record is not loaded is
     /// deactivated, one whose zone is loaded active again, and one off the zone grid keeps its state. A deactivated character is not updated
-    /// (<see cref="CharacterHot.Dormant"/>). Without a loaded set (a world with no population) every one is active.
+    /// (<see cref="CharacterHot.Dormant"/>). Without a loaded set (a world with no population) every one is active. A block of slots a job on
+    /// the workers: a slot's flag depends on its own position only.
     /// </summary>
     void MarkDormant()
     {
+        int jobs = (Characters.HighWater + MarkBlock - 1) / MarkBlock;
+        ParallelFor(jobs, ParallelFromJobs, _markDormant ??= MarkDormant);
+    }
+
+    /// <summary>
+    /// <see cref="MarkDormant()"/> over the slots of block <paramref name="job"/>: each slot's own flag from its own position.
+    /// </summary>
+    void MarkDormant(int job)
+    {
         var table = Characters;
         var loaded = LoadedZones;
+        ReadOnlySpan<byte> alive = table.PreviousAlive, dormant = table.PreviousDormant;
+        ReadOnlySpan<float> x = table.PreviousX, z = table.PreviousZ;
 
-        for (int i = 0; i < table.HighWater; i++)
+        for (int i = job * MarkBlock, end = Math.Min(i + MarkBlock, alive.Length); i < end; i++)
         {
-            var at = table.Previous[i];
-            if (!at.Alive) continue;
+            if (alive[i] == 0) continue;
 
             if (loaded is null)
             {
-                if (at.Dormant) table.SetDormant(i, false);
+                if (dormant[i] != 0) table.SetDormant(i, false);
 
                 continue;
             }
 
-            var zone = Data.World.WorldLayout.ZoneOf(at.Position.X, at.Position.Z);
-            if (zone.IsInsideGrid && at.Dormant == loaded.Contains(zone)) table.SetDormant(i, !loaded.Contains(zone));
+            var zone = Data.World.WorldLayout.ZoneOf(x[i], z[i]);
+            if (!zone.IsInsideGrid) continue;
+
+            bool active = loaded.Contains(zone);
+            if (dormant[i] != 0 == active) table.SetDormant(i, !active);
         }
     }
 
@@ -2200,78 +2240,31 @@ public sealed partial class World : IDisposable
     void RefreshCadence()
     {
         int n = Characters.HighWater;
-        GrowCadence(n);
+        _steps.Grow(n);
+        _tierCounts.AsSpan().Clear();
 
         if (!_zones.Active(this))
         {
-            if (FarSkipped > 0) _stepTicks.AsSpan(0, n).Fill(1);
+            if (FarSkipped > 0) _steps.AllStep(n);
 
             FarSkipped = 0;
-            _tierCounts.AsSpan().Clear();
             return;
         }
 
         _zones.Gather(this);
-        _tierCounts.AsSpan().Clear();
-        FarSkipped = StepCadence(n);
+        Count(_steps.Step(this, _zones, n));
     }
 
     /// <summary>
-    /// Makes the cadence's per-slot arrays hold <paramref name="n"/> slots; a new slot steps.
+    /// Takes the cadence pass's counts: the tiers' and the skipped.
     /// </summary>
-    void GrowCadence(int n)
+    void Count(Cadence.CadenceTally tally)
     {
-        if (_stepTicks.Length >= n) return;
-
-        int size = Math.Max(n, _stepTicks.Length * 2);
-        int was = _stepTicks.Length;
-        Array.Resize(ref _stepTicks, size);
-        Array.Resize(ref _lastStep, size);
-        _stepTicks.AsSpan(was).Fill(1);
+        _tierCounts[(int)Cadence.CadenceTier.Near] = tally.Near;
+        _tierCounts[(int)Cadence.CadenceTier.Middle] = tally.Middle;
+        _tierCounts[(int)Cadence.CadenceTier.Far] = tally.Far;
+        FarSkipped = tally.Skipped;
     }
-
-    /// <summary>
-    /// Sets each slot's step for this tick from its period (<see cref="Cadence.CadenceZones.PeriodOf"/>); returns how many are skipped.
-    /// </summary>
-    int StepCadence(int n)
-    {
-        var table = Characters;
-        var prev = table.Previous;
-        int skipped = 0;
-
-        for (int i = 0; i < n; i++)
-        {
-            if (!prev[i].Alive)
-            {
-                _stepTicks[i] = 1;
-                _lastStep[i] = Tick;
-                continue;
-            }
-
-            var cold = table.Cold(i);
-            var tier = _zones.TierOf(i, prev[i].Position, cold, this);
-            _tierCounts[(int)tier]++;
-
-            if (!TakesTurn(i, _zones.PeriodOf(tier), cold))
-            {
-                _stepTicks[i] = 0;
-                skipped++;
-                continue;
-            }
-
-            _stepTicks[i] = (byte)Math.Clamp(Tick - _lastStep[i], 1, _zones.LongestStep);
-            _lastStep[i] = Tick;
-        }
-
-        return skipped;
-    }
-
-    /// <summary>
-    /// Whether the slot steps this tick at <paramref name="period"/>: every tick when near, else on its slot's turn. A sleeping squad's member gets
-    /// no turn: it stands still away from the camera and the led characters.
-    /// </summary>
-    bool TakesTurn(int slot, int period, CharacterCold? cold) =>
-        period <= 1 || (Tick + slot) % period == 0 && !(cold is { IsPlayer: true } && Squads.IsDormant(cold.SquadId));
 
     /// <summary>
     /// Whether a player character is one the player leads for the cadence: not in a squad the player does not lead or one put to sleep.
@@ -2279,16 +2272,36 @@ public sealed partial class World : IDisposable
     internal bool Led(CharacterCold cold) => Squads.Find(cold.SquadId) is not ({ Independent: true } or { Dormant: true });
 
     /// <summary>
-    /// Splits the slots into partitions: as many as the buffers allow, each of at least <see cref="WorldSettings.MinPartitionSize"/>.
+    /// Lists the slots that take a turn this tick and splits the slots into partitions of equally many awake slots: as many as the buffers allow,
+    /// each of at least <see cref="WorldSettings.MinPartitionSize"/>.
     /// </summary>
     void MakePartitions()
     {
-        int slots = Characters.HighWater;
-        int wanted = Math.Max(1, Math.Min(_buffers.Length, slots / Math.Max(Settings.MinPartitionSize, 1)));
-        if (_partitions.Length != wanted) _partitions = new Partition[wanted];
-        for (int i = 0; i < wanted; i++)
-            _partitions[i] = new Partition(i, (int)((long)slots * i / wanted), (int)((long)slots * (i + 1) / wanted));
+        var table = Characters;
+        int slots = table.HighWater;
+        _steps.Grow(slots);
+        _phaseSlots.Gather(table.PreviousAlive, table.PreviousDormant, _steps.Column(slots));
+        _phaseSlots.Cut(slots, _buffers.Length, Settings.MinPartitionSize);
     }
+
+    /// <summary>
+    /// The slots of <paramref name="partition"/> that take a turn this tick and are active: alive and not dormant as of the last tick, and
+    /// stepping (the far cadence, <see cref="Steps"/>), ascending. A parallel phase's loop walks these instead of testing every slot of the
+    /// partition. Holds from the tick's schedule to its commit.
+    /// </summary>
+    internal ReadOnlySpan<int> Awake(Partition partition) => _phaseSlots.Awake(partition);
+
+    /// <summary>
+    /// A host's figures of the last tick's schedule: how many characters took a turn in it (<see cref="Awake"/> over every partition), how
+    /// many the ticks simulate (alive and not dormant, each stepping as often as its tier) and how many are dormant.
+    /// </summary>
+    internal (int Stepped, int Simulated, int Dormant) LastTickCounts =>
+        (_phaseSlots.AwakeCount, _phaseSlots.ActiveCount, _phaseSlots.DormantCount);
+
+    /// <summary>
+    /// <see cref="Awake"/> with the dormant slots included: alive as of the last tick and stepping.
+    /// </summary>
+    internal ReadOnlySpan<int> Stepping(Partition partition) => _phaseSlots.Stepping(partition);
 
     /// <summary>
     /// One part of <see cref="StateHash"/>: adds that part's state to the hasher.

@@ -73,7 +73,8 @@ A send makes the parts of all its seats together (`ReplicationParts.CountFaction
 the characters (`FactionCensus`, with the predicates `SquadManagement.PlayerSquads`, `FactionHeads` and `CappedHeads` use: the single player's publish counts
 its one faction through it too), the faction shops' keepers (`TradeSystem.FactionShopOf`) and the sleepers in each faction's buildings are grouped once per
 publish instead of tested for every faction, and a faction's hostile row is kept while the relations do not change (`FactionViewCache.HostileRowOf`).
-`PrepareFactions` makes the factions' views one after the other as one batch (`FactionViewBatch`, open while they are made: the world does not change in
+`PrepareFactions` makes the factions' views whose makers keep caches (`World.CachedFactionViewsOf`) one after the other as one batch
+(`FactionViewBatch`, open while they are made: the world does not change in
 it), so what they are made from alike is made once for the send and each faction's member picked out of it: the standing crafting stations
 (`CraftStationViews`), the market's settlements (`MarketListingCache`; every counter of a settlement has its place's visibility, so a faction sees all of
 a settlement or none) and each machine's owner and public-use mark (`ReplicationParts.FindMachineOwners`). Outside a batch each call makes its own, as the
@@ -82,13 +83,17 @@ stations, its market listings (a settlement that reads the same is the listing m
 in the same order). A site's owner, name and public-use mark and a counter's stock, prices and orders have no change count, so these are made again for
 each send and compared, not assumed. The research view is not built again while every value it reads is the same
 ([simulation](simulation.md#threading), `RecordResearchInputs`).
-The views stay on the tick thread, in faction order: their makers keep caches of their own and ask the mods' text sources. What is left of a faction runs on
+These views stay on the tick thread, in faction order: their makers keep caches of their own and ask the mods' text sources. What is left of a faction runs on
 the world's workers while the tick thread waits (`World.ParallelFor`, a faction on one worker, from `World.ParallelFromJobs` factions; fewer run on the tick
-thread in order): its singled-out characters' fills and its friendly machines (`FinishFaction`), and the capture's reads of it, the sneakers it may see, its
+thread in order): its views that only read (`World.ScanFaction`: the led and independent squads, the tutorial facts with lists of the job's own, the seats'
+selections, the allies' map pins and the pings; the single player's publish makes them through it too, after the others), its singled-out characters' fills
+and its friendly machines (`FinishFaction`), and the capture's reads of it, the sneakers it may see, its
 seats' details and the zones round its characters (`ReplicationCapture.ReadFactions`). A worker reads the tick's state as the publish's own fills do, the
 publish's characters, the relations and the parts made before it starts (`MakeShared` makes every part made on first use that it reads), and writes its own
 faction's result alone; the results are put together on the tick thread in faction order, so a capture is the same whatever the thread count.
-**Seat parts**: each seat's facts, trade and views are made one after the other (the talk facts are the one step that must be serial), then the fills of
+**Seat parts**: each seat's facts, trade and views are made one after the other on the tick thread (the talk facts change the dialogue's dice and put
+them back; the trade and the dialogue's views come from their sources, which a mod's system may be; the shown storages and the seat view keep caches; the
+inspected building's views name things through the mods' text sources), then the fills of
 every character any seat singles out run together on the world's workers (`World.ParallelFor`; the fills of one character, one per seat that singles it
 out, on one worker, as the publish's own fills of one character are). A character's fill is split in what the viewers of one faction who look at it alike
 (selected, inspected, shown, windowed) have in common (`FillShared`: the panels, the shackle, kit and activity lines, the closed sections) and what is the viewer's own
@@ -818,6 +823,9 @@ most of a keyframe, which is why keyframes are packed. A zone's delta is the cha
 left (slot gap and generation), then the records: slot gap with an enter bit, generation, the mask of the units that follow and their bytes. An entering character's mask lists the
 units that differ from a default `CharacterSnapshot`, a changed character's the units whose bytes differ from the send before, so a quiet crowd is empty and a moving character
 costs its changed units. A character that changes zone leaves the old zone's chunk and enters the new one's. A keyframe is the zone with every character entering.
+A character that is the same snapshot object as in the zone's set of the publish just before (one the far cadence skipped) has that set's bytes copied, not encoded; a zone
+whose characters are all of them, in order, shares that set's arrays (`CharSet.Again`), and every empty zone shares one empty set per table. A collection unit is written from the
+collection itself (`ElementShape.WriteWhole`), without boxing its elements.
 
 **Overlays** (`StreamState`, `StreamEncoders`). A payload is a flag byte (1: a keyframe), the mask of the members that follow (varint) and their bytes (a member equal to the send
 before's is left out; a keyframe has them all), then the stream's character sets and lists. The **faction** overlay: the 14 faction members of `FactionPart.Views` (a list or a
@@ -838,8 +846,8 @@ when the seat's record says `Selected` or `Inspected` (as `ComposeFor` does). A 
 of the faction that does not select a character gets its details in the stream but never composes them (nothing in `FullFor` differs).
 
 **Element lists** (`ElementList`, `ElementShape`). A collection member (a list, a set or a dictionary; a dictionary's element is a key and a value) of any stream is sent element by
-element: each element's bytes are kept from the send before when it is the same object (or its bytes are equal, for a value), so a list that did not change costs nothing to encode or
-send. A delta is the list's length (varint), the number of places that follow and, for each place, its index, a source (varint: 0, the element's bytes follow; n, the bytes of place n - 1 of
+element: each element's bytes are kept from the send before when it is the same object (or its bytes are equal, for a value, compared in the encoder's scratch before any copy),
+so a list that did not change costs nothing to encode or send. A delta is the list's length (varint), the number of places that follow and, for each place, its index, a source (varint: 0, the element's bytes follow; n, the bytes of place n - 1 of
 the list before: an element that moved) and the element; a keyframe is the same with every place. A reader holds the elements it has and applies a delta to them (`ElementList.Apply`:
 the length may not exceed the held count plus the places). A list that shrank sends the new length and no places. **Observed** (the fixture, 20 seats, 100 sends): the global stream's
 delta is 163 bytes a send, the machines' 42 bytes, and a farm view 134 bytes.
@@ -1706,8 +1714,8 @@ name, the channel tooltip and Metal have not run against a live server; the cont
   (`Multiplayer.DisclaimerAccepted`), a large message box warning that multiplayer is in development opens instead. The first time the window opens while
   the name is still the automatic `player-<user name>` (`Multiplayer.NamePrompted`, `UsesDefaultName`), a text-input prompt asks the player to choose a
   username. Then a Host page (the saves and **New game**, the port, default 27015, the players' mode, `coop` or `clans`, the
-  transport, UDP by default, TCP, or Steam, and the admin password, typed as stars and not kept), a Server rules page (the rules list with each value, and under it the
-  selected rule's hint and its switch or box: "Hosted rules" under "Server rules") and a Join page (an address box and the ten servers joined last), and the
+  transport, UDP by default, TCP, or Steam, the admin password, typed as stars and not kept, and *List publicly* with the server's name: "Server list"), a Server rules page (the rules list with each value, and under it the
+  selected rule's hint and its switch or box: "Hosted rules" under "Server rules"), a Servers page (the public servers: "Server list") and a Join page (an address box and the ten servers joined last), and the
   player's name on both, which the other players see (the player's key, not the name, decides the seat: "Identity"). The choices are kept in `meitou.user.json` (`Multiplayer`). Both pages play in this process ("Same process"):
   the status line says "Connecting to <server>..." and then why a join failed; Cancel or closing the window gives the attempt up. A lobby join starts the
   connection to the Steam client first (`SteamSession.StartOnlineLate`) and resolves the lobby on the worker (`ReplicaStart.ResolveLobby`, as a cold `+connect` does).
@@ -1718,7 +1726,7 @@ name, the channel tooltip and Metal have not run against a live server; the cont
 - **Join**: the box takes an invite link, a `+connect` text or a connect value (`JoinParser`: a Steam lobby or `ip:host:port`), or an address: `host`, `host:port`, `[ipv6]:port`,
   a bare IPv6 address, each with an optional `udp://` or `tcp://` (the default port 27015 and UDP where none is given). Every join connects in this process.
 - **Host** (`HostLauncher`): starts the game's own executable as a server (`--server --no-gpu --listen <port> --player-mode <mode> --stop-with-host`, `--transport tcp`
-  for TCP or `--transport steam` for Steam, `--load <save>` or `--new-game`, the Server rules page's flags, and this run's `--low-end`, `--utf8-names`, `--texture-quality` and `--mods-cfg`), with a host token (24 random bytes, hex) in
+  for TCP or `--transport steam` for Steam, `--load <save>` or `--new-game`, `--public` and `--server-name` from the Host page, the Server rules page's flags, and this run's `--low-end`, `--utf8-names`, `--texture-quality` and `--mods-cfg`), with a host token (24 random bytes, hex) in
   `MEITOU_HOST_TOKEN`, the Host page's admin password in `MEITOU_ADMIN_PASSWORD` (left empty: the server inherits this game's), and its log in `server.log` next to the
   executable (`MEITOU_LOG_NAME`). It waits up to 15 minutes for the server to log `hub       listening on` (a server that exits first fails with its exit code), then
   hands the server over (`HandOver`): this game joins `127.0.0.1:<port>` (`tcp://` for TCP and Steam) with the name and the same token, and the server is this game's ("Same
@@ -1859,3 +1867,55 @@ box with its CANCEL button. Window Join, leave, Host, leave and a new game then 
 line ("Steam lobbies are not available") with no restart. Not tried: a windowed client, closing the window while hosting, macOS (the Metal build compiles; the client library's path and lobbies there are untried), a Steam lobby join and a friend's invite
 against a real lobby, Rich Presence, the Linux `execve` restart, a loss
 during the seat wait itself, the hosted Exit and Main menu confirmations on screen.
+
+## Server list
+
+**Engine** (not in the original). Code: `src/Meitou.Core/Online/` (the question and its answer, the pinger, the list's client, the browsers'
+worker), `Replication/Transport/UdpHost.cs` and `QueryBudget.cs`, `Meitou.Game/Host/ServerIdentity.cs` and `ServerListing.cs`,
+`Multiplayer/ServerBrowserPage.cs`, `launcher/Meitou.Launcher/ServersPage.cs`, `services/Meitou.Services/Servers.cs`.
+
+- **Question** (`ServerQuery`): anyone may ask a UDP server what it is on its game port, without connecting. Question and answer are LiteNetLib
+  unconnected messages: one header byte, 9 (**Verified**: LiteNetLib 2.1.5's `PacketProperty.UnconnectedMessage`, sent from a plain socket and
+  received by a `NetManager`, and its answer read back), then the payload. A question is `MTQ1`, an 8-byte nonce and zeros up to 256 bytes;
+  a shorter one is not answered. The answer is `MTA1`, the nonce, four 16-bit numbers (hub protocol version, players connected, most players
+  or 0, mod count) and four texts, each a length byte and UTF-8: the name (96 bytes at most), the build's tag or commit (32), the mode,
+  `coop` or `clans` (16), the mods hash (64; "Mod parity"). An answer is at most 256 bytes, never longer than its question, so a forged
+  sender gains nothing. A listener answers 8 questions a second per address and 256 over all (`QueryBudget`). TCP and Steam listeners have
+  no question. No hub message is involved: the protocol version is unchanged.
+- **Identity** (`ServerIdentity`): every `--listen` UDP server answers, listed or not: its `--server-name` (cleaned, `Meitou server` without
+  one), `--max-players`, and the players and mode the frame thread reads once a second.
+- **Reader** (`ServerPing`): a plain UDP socket per question; the answer must come from the asked address with the nonce; the round trip is
+  the ping. Texts are cleaned as they are read (`ServerText`): a name loses control, format, private-use and unassigned characters, runs of
+  white space become one space, and it is cut to 48 characters; the Faithful list writes its `#` as `##`.
+- **Service** (`Servers`, in memory): `POST /servers {port}` asks to list the server at the request's address (never a body's) and that UDP
+  port; the service asks the server itself (twice, 1.5 s each) and lists what it answered, so nothing a request says of a server is believed
+  but its port, and a server that cannot be reached from the internet is not listed. Answer `{listed, address, reason}`, reason
+  `unreachable`, `ipv6` (the request came over IPv6; a UDP listener is IPv4), `blocked` or `full` (8 servers per address). A server asks
+  again every 60 s and is dropped 3 minutes after its last answered request; `DELETE /servers/{port}` from the same address removes it.
+  `GET /servers` is `{servers: [{host, port, name, version, protocol, mode, players, maxPlayers, modsHash, modCount}]}`, most players first,
+  built at most every 2 s. 120 requests per address per 10 minutes. Admin: `POST` and `DELETE /admin/servers/block/{ip}` keep an address off
+  the list (table `server_block`) and let it back.
+- **Listing** (`ServerListing`, `--public`): a worker asks the service over IPv4 at the start and every 60 s with `--public-port`, else the
+  `--listen` port, logs `listing   listed as <address>` or `listing   not listed: <why>` when the answer changes, and removes the server
+  from the list when it stops. A hosted game's server (`--stop-with-host`) also tells its host alone in the chat, once seated and once per
+  outcome (`ReplicationHub.TellHost`), that it is listed and where, or that its port is not open to the internet. Turning *List publicly* on
+  puts "Your address becomes public" in the window's status line (the Meitou toggle's tooltip too).
+- **Browsers** (`ServerScan`): the game's Servers page and the launcher's read the list, then ask every server themselves, 24 at once, so
+  players and ping are the server's own and a server that does not answer shows a dash. Rows: servers this build can join first, then by
+  players, ping and name. The game compares the protocol version and the build, greys other builds, and shows *Same as yours* where the mods
+  hash equals its own (its manifest is made once on a worker when the page first opens); the launcher compares the version Play starts
+  ([launcher](launcher.md#servers)). Join in the game is the Join page's join of `host:port`.
+
+**Verified** (2026-12-19, Windows, the service run locally on PostgreSQL, a build pointed at it, vanilla, loopback): a `--server --no-gpu
+--new-game --listen 27116 --public --server-name "Test #1   server" --max-players 8` run logged `listing   listed as 127.0.0.1:27116` and
+`GET /servers` held it as `Test #1 server`, 0 of 8, `coop`; a port with no server was answered `unreachable`, port 0 refused, the admin block
+answered `blocked` and removed the entry, the unblock let it back. A `--no-gpu` client's Servers page (control channel) showed the row with
+*Same as yours* and a ping of 2 ms; selecting it and Join seated the client (`replica   seat 1`). `--headless` pictures of both UI styles
+showed the page and the Host page's *List publicly*. Hosting a new game from the window with *List publicly* on listed
+`player-Admin's game` on 27015 and told the host so in its chat (the status line had shown the address warning); quitting removed it from
+the list. `ServerQueryTests`: an answer survives the
+wire, a short question, a wrong nonce, a cut or oversized answer and a text longer than its room are refused, a name is cleaned.
+
+**Observed** (2026-12-19, the deployed service): `POST /servers` from a host on the internet with a closed UDP port was answered `unreachable`,
+and a packet capture on that host showed the service's two 257-byte questions arrive on the port 1.5 s apart, sent to the address the
+request came from.
