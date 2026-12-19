@@ -485,6 +485,10 @@ taken and answered with a message posted to the seat's faction ("Clans are only 
 ("The host's seat keeps its faction.": it may invite), and Accept without an invitation, a name another faction has, no character to found with and Leave alone in a faction are answered likewise.
 A seat that moves is put on a faction the hub's `Refresh` notices (the client's overlays start over: `NeedsResync`).
 
+**Sparring** (protocol 70, seat command 275). In Clans, a challenge identifies both fighters. Replies must also match its expiry.
+Both HUDs use the pick-up banner with a sparring flag. Acceptance starts two focused melee attacks until knockout or interruption.
+Normal wounds and XP apply. The pair bypasses mutual war without changing treaties or alerting allies.
+
 **Property commands** (`PropertyOfferCommand` 124, `PropertyAcceptCommand` 125, `PropertyDeclineCommand` 126, `PropertyCancelCommand` 127, `PropertyClaimCommand` 214 (protocol 26), all `Seat`; applied by `PropertyTransfers`
 in the population's inputs, docs/simulation.md "Property transfer" and "Dissolved clans"): the guard refuses a building key over 256 characters. Who may do what is the handler's, scoped by the giving seat's faction and
 answered with a message: only the owning faction offers or withdraws, only the recipient faction accepts or declines, acceptance rechecks the property, and a
@@ -959,6 +963,7 @@ Version 64 adds coalitions, N-to-N wars, four-tier access, coalition chat, live 
 Version 65 adds display-only mod clip drawn poses (`CharacterSnapshot.DrawnPose`).
 Version 66 adds `WorldRules.CarryUnstoredOutput` back.
 Version 67 adds a coalition's sent invitations (`SeatView.CoalitionInvitesSent`) and `CoalitionWithdrawInviteCommand` (271).
+Version 68 adds the seat flag of a boss kept from assassination (`CharacterSnapshot.BossImmune`).
 The version is the hello's first field after the magic, so a hub reads it from a hello of any version and rejects another with which side is older ("the game is older than the server's
 (protocol 11, the server's 12): update the game to the server's version"). A hello of another schema, or with no valid name, or (where the hub checks mods) with another mod hash, or with
 no key, is rejected. The frame header's flags byte (`FrameFlags`) has one bit, `Reset`: the frame is made of
@@ -1499,6 +1504,9 @@ Whatever the rules, the characters of players who are not there leave the world 
   ([per-player vendor cats](simulation.md#per-player-vendor-cats-meitou-only)); server only: the trade view carries the seat's amount.
 - `bossRespawn` (`--boss-respawn <hours>`, 0-2400, default 0 = never) makes a unique character again once it has been dead or imprisoned that
   many game hours ([boss respawn](simulation.md#boss-respawn-meitou-only)); server only, not in `WorldRules`: clients see the new character.
+- `bossGuards` (`--boss-guards <factor>`, 1-10, default 1) multiplies the guards of a living unique character at home, and
+  `bossGuardRespawn` (`--boss-guard-respawn <hours>`, 0-2400, default 0 = never) makes them again once they have been short that long
+  ([boss guards](simulation.md#boss-guards-meitou-only)); server only, not in `WorldRules`: clients see the new characters.
 - `nestRespawn` (`--nest-respawn <hours>`, 0-2400, default 0 = never) makes a wiped-out nest stand again as a new one after that many game
   hours ([nest respawn](simulation.md#nest-respawn-meitou-only)); server only, not in `WorldRules`: clients see its squads.
 - `lootRespawn` (`--loot-respawn <hours>`, 0-2400, default 0 = never) lays a camp's missing items again and fills a town building's containers
@@ -1507,12 +1515,18 @@ Whatever the rules, the characters of players who are not there leave the world 
 - `uniqueRespawn` (`--unique-respawn <hours>`, 0-2400, default 0 = never) puts a town's artifacts and its homes' special items back into its
   containers that many game hours after one was first missed ([unique respawn](simulation.md#unique-respawn-meitou-only)); server only, not in
   `WorldRules`.
+- `barRecruitRespawn` (`--bar-recruit-respawn <hours>`, 0-2400, default 0 = never) replenishes depleted non-unique bar recruit squads in living
+  non-player towns that many game hours after first found short ([bar recruit respawn](simulation.md#bar-recruit-respawn-meitou-only)); server only,
+  not in `WorldRules`.
 - `blueprintRecovery` (`--blueprint-recovery <days>`, 0 or 1-60, default 0 = never) brings a lost one-time-loot blueprint back once that many
   game days after its last copy went ([recovery](game/loot-recovery.md#recovery)); server only, not in `WorldRules`.
 - `noMeitouChatHighlight` (`--no-meitou-chat-highlight`) turns off the yellow chat name highlight and hover tooltip for players carrying a
   Meitou-grade weapon ([chat](#chat); on by default); server only, not in `WorldRules`.
 - `noTakeovers` (`--no-takeovers`) keeps every town the version it is, whatever the world states say
   ([no takeovers](simulation.md#no-takeovers-meitou-only)); server only, not in `WorldRules`.
+- `noBossAssassination` (`--no-boss-assassination`) leaves the stealth knock-out and the kidnap of a sleeper no chance against a unique
+  character ([no boss assassination](simulation.md#no-boss-assassination-meitou-only)); not in `WorldRules`: a seat is told per character
+  (`CharacterSnapshot.BossImmune`, protocol 68).
 - `reclaimNotice` (`--reclaim-notice <hours>`, 0-2400, default 24) is the notice a reclaim by [eminent domain](simulation.md#eminent-domain)
   gives a house's holder, and a landlord's notice to a tenant; server only, not in `WorldRules`: clients get it with the reclaim and lease views
   (`NoticeHours`).
@@ -1552,7 +1566,7 @@ default). The keys older builds kept directly under `multiplayer` (`freezeOfflin
 `interactionTime`, `motd`) are moved there the first time the window opens (`ServerRules.AdoptOlderSettings`).
 
 - **Both modes**: `motd`, `noCameraLeash` ("Free camera"), `interactionTime`, `bedHealRate`, `bedrollHealRate`, `vendorRespawn`, `dailyRestock`,
-  `bossRespawn`, `nestRespawn`, `lootRespawn`, `uniqueRespawn`, `blueprintRecovery`, `noTakeovers`, `releaseNormalSpeed`, `noVoice`, `voiceRadius`,
+  `bossRespawn`, `bossGuards`, `bossGuardRespawn`, `nestRespawn`, `lootRespawn`, `uniqueRespawn`, `barRecruitRespawn`, `blueprintRecovery`, `noTakeovers`, `noBossAssassination`, `releaseNormalSpeed`, `noVoice`, `voiceRadius`,
   `noMeitouChatHighlight`, `noFeedbackSaves`.
 - **Clans only** (they act between factions of different players, of which co-op has one): `freezeOffline`, `noOfflineRaids`, `offlineCagesOpen`,
   `mutualWar`, `pvpZone`, `warOpenReinforcements`, `maxCoalitionFactions`, `bossLootClaimSeconds`, `perPlayerVendorCats`, `noLandlords`,
@@ -1713,10 +1727,13 @@ name, the channel tooltip and Metal have not run against a live server; the cont
 - **Window** (`MultiplayerDialog`, title â†’ Multiplayer (experimental); the Meitou UI draws it as `MeitouMultiplayerWindow`): until its Ok is pressed once
   (`Multiplayer.DisclaimerAccepted`), a large message box warning that multiplayer is in development opens instead. The first time the window opens while
   the name is still the automatic `player-<user name>` (`Multiplayer.NamePrompted`, `UsesDefaultName`), a text-input prompt asks the player to choose a
-  username. Then a Host page (the saves and **New game**, the port, default 27015, the players' mode, `coop` or `clans`, the
-  transport, UDP by default, TCP, or Steam, the admin password, typed as stars and not kept, and *List publicly* with the server's name: "Server list"), a Server rules page (the rules list with each value, and under it the
-  selected rule's hint and its switch or box: "Hosted rules" under "Server rules"), a Servers page (the public servers: "Server list") and a Join page (an address box and the ten servers joined last), and the
-  player's name on both, which the other players see (the player's key, not the name, decides the seat: "Identity"). The choices are kept in `meitou.user.json` (`Multiplayer`). Both pages play in this process ("Same process"):
+  username. Then two pages: a Join page (default: the public server browser with pinning, favorites, last-joined time and sortable headers,
+  "Server list", plus a *Join IP* button that opens a direct-connect prompt for an address, invite link or `+connect` text) and a Host page
+  (the saves and **New game**, inline server rules with the selected rule's hint and switch or box: "Hosted rules" under "Server rules", the
+  port, default 27015, the players' mode, `coop` or `clans`, the transport, UDP by default, TCP, or Steam, the admin password, typed as
+  stars and not kept, and *List publicly* with the server's name: "Server list"), with the player's name on both, which the other players
+  see (the player's key, not the name, decides the seat: "Identity"). The choices, pins, favorites and recent join times are kept in
+  `meitou.user.json` (`Multiplayer`). Both pages play in this process ("Same process"):
   the status line says "Connecting to <server>..." and then why a join failed; Cancel or closing the window gives the attempt up. A lobby join starts the
   connection to the Steam client first (`SteamSession.StartOnlineLate`) and resolves the lobby on the worker (`ReplicaStart.ResolveLobby`, as a cold `+connect` does).
   `GameRelaunch` starts the game's executable for the hosted server (`StartServer`: this run's options a server needs; it keeps `log.txt`, the server writing
@@ -1883,7 +1900,9 @@ worker), `Replication/Transport/UdpHost.cs` and `QueryBudget.cs`, `Meitou.Game/H
   sender gains nothing. A listener answers 8 questions a second per address and 256 over all (`QueryBudget`). TCP and Steam listeners have
   no question. No hub message is involved: the protocol version is unchanged.
 - **Identity** (`ServerIdentity`): every `--listen` UDP server answers, listed or not: its `--server-name` (cleaned, `Meitou server` without
-  one), `--max-players`, and the players and mode the frame thread reads once a second.
+  one), `--max-players`, and the players and mode the frame thread reads once a second. Until a world's first tick after the server took it,
+  the mode is the one `--player-mode` asks for where the world may change to it: the hub's mode command lands with that tick, and the list
+  service asks in that first second.
 - **Reader** (`ServerPing`): a plain UDP socket per question; the answer must come from the asked address with the nonce; the round trip is
   the ping. Texts are cleaned as they are read (`ServerText`): a name loses control, format, private-use and unassigned characters, runs of
   white space become one space, and it is cut to 48 characters; the Faithful list writes its `#` as `##`.
@@ -1900,11 +1919,13 @@ worker), `Replication/Transport/UdpHost.cs` and `QueryBudget.cs`, `Meitou.Game/H
   from the list when it stops. A hosted game's server (`--stop-with-host`) also tells its host alone in the chat, once seated and once per
   outcome (`ReplicationHub.TellHost`), that it is listed and where, or that its port is not open to the internet. Turning *List publicly* on
   puts "Your address becomes public" in the window's status line (the Meitou toggle's tooltip too).
-- **Browsers** (`ServerScan`): the game's Servers page and the launcher's read the list, then ask every server themselves, 24 at once, so
-  players and ping are the server's own and a server that does not answer shows a dash. Rows: servers this build can join first, then by
-  players, ping and name. The game compares the protocol version and the build, greys other builds, and shows *Same as yours* where the mods
-  hash equals its own (its manifest is made once on a worker when the page first opens); the launcher compares the version Play starts
-  ([launcher](launcher.md#servers)). Join in the game is the Join page's join of `host:port`.
+- **Browsers** (`ServerScan`): the game's Join page and the launcher's Servers page read the list, then ask every server themselves, 24 at
+  once, so players and ping are the server's own and a server that does not answer shows a dash. Pinned servers stay at the top; clicking
+  any column header sorts by that column (reversing direction on repeat click), and the default order puts favorites and joinable servers
+  first, then by players, ping and name. Both browsers show pin/favorite toggles, a *Favorites* filter and relative last-joined time (all
+  shared in `meitou.user.json`). The game compares the protocol version and the build, greys other builds, and shows *Same as yours* where
+  the mods hash equals its own (its manifest is made once on a worker when the page first opens); the launcher compares the version Play
+  starts ([launcher](launcher.md#servers)).
 
 **Verified** (2026-12-19, Windows, the service run locally on PostgreSQL, a build pointed at it, vanilla, loopback): a `--server --no-gpu
 --new-game --listen 27116 --public --server-name "Test #1   server" --max-players 8` run logged `listing   listed as 127.0.0.1:27116` and

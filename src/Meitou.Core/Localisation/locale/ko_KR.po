@@ -11106,6 +11106,18 @@ msgstr "보스 재등장"
 msgid "A unique character dead or imprisoned for this many game hours is made again (0: never)."
 msgstr "고유 캐릭터가 죽거나 갇힌 채 이만큼의 게임 시간이 지나면 다시 만들어집니다(0: 안 함)."
 
+msgid "Boss guards"
+msgstr "보스 경비대"
+
+msgid "A living unique character's guards at home are made this many times as numerous (1: as in the game)."
+msgstr "살아 있는 고유 캐릭터의 거점 경비대가 이 배수만큼 늘어납니다(1: 게임과 동일)."
+
+msgid "Boss guard respawn"
+msgstr "보스 경비대 재등장"
+
+msgid "Boss guards under their number for this many game hours are made again (0: never)."
+msgstr "보스 경비대가 정원보다 적은 채 이만큼의 게임 시간이 지나면 다시 만들어집니다(0: 안 함)."
+
 msgid "Nest respawn"
 msgstr "둥지 재등장"
 
@@ -11135,6 +11147,15 @@ msgstr "마을 점령 없음"
 
 msgid "No town changes hands or falls, whatever happens to its leaders."
 msgstr "지도자에게 무슨 일이 생겨도 마을의 주인이 바뀌거나 마을이 무너지지 않습니다."
+
+msgid "No boss assassination"
+msgstr "보스 암살 금지"
+
+msgid "A unique character cannot be knocked out from behind or kidnapped in its sleep."
+msgstr "고유 캐릭터는 뒤에서 기절시키거나 자는 동안 납치할 수 없습니다."
+
+msgid "Bosses cannot be assassinated on this server."
+msgstr "이 서버에서는 보스를 암살할 수 없습니다."
 
 msgid "Release idle 1x votes"
 msgstr "방치된 1x 투표 해제"
@@ -11324,3 +11345,126 @@ msgstr "{1}의 게임"
 
 msgid "This server runs another version than yours. Pick its version on the Versions page to join."
 msgstr "이 서버는 내 버전과 다른 버전으로 실행 중입니다. 참가하려면 버전 페이지에서 해당 버전을 선택하세요."
+
+msgid "Join IP"
+msgstr "IP로 참가"
+
+msgid "Favorites"
+msgstr "즐겨찾기"
+
+msgid "Favorite"
+msgstr "즐겨찾기 추가"
+
+msgid "Pin server"
+msgstr "서버 고정"
+
+msgid "Unpin server"
+msgstr "서버 고정 해제"
+
+msgid "Remove favorite"
+msgstr "즐겨찾기 제거"
+
+msgid "Last joined"
+msgstr "최근 참가"
+
+msgid "Just now"
+msgstr "방금 전"
+
+msgid "{1}m ago"
+msgstr "{1}분 전"
+
+msgid "{1}h ago"
+msgstr "{1}시간 전"
+
+msgid "{1}d ago"
+msgstr "{1}일 전"
+
+msgid "{1}mo ago"
+msgstr "{1}개월 전"
+
+msgid "{1}y ago"
+msgstr "{1}년 전"
+
+msgid "Can't build a house on another building."
+msgstr "다른 건물 위에는 집을 지을 수 없습니다."
+
+msgid "Only the owner of your faction can invite players."
+msgstr "세력 소유자만 플레이어를 초대할 수 있습니다."
+
+msgid "Only the owner of your faction can kick players."
+msgstr "세력 소유자만 플레이어를 추방할 수 있습니다."
+
+msgid "That player cannot be kicked from your faction."
+msgstr "해당 플레이어는 세력에서 추방할 수 없습니다."
+
+msgid "{1} was kicked from {2}."
+msgstr "{1} 님이 {2}에서 추방되었습니다."
+
+msgid "You were kicked from {1}."
+msgstr "{1}에서 추방되었습니다."
+
+msgid "{1} brought {2,num} properties."
+msgstr "{1} 님이 부동산 {2,num}개를 가져왔습니다."
+
+msgid "{1} transferred faction ownership to {2}."
+msgstr "{1} 님이 세력 소유권을 {2} 님에게 이전했습니다."
+
+msgid "---Accept invitation---"
+msgstr "---초대 수락---"
+
+msgid "Joining"
+msgstr "합류 대상"
+
+msgid "Target capacity"
+msgstr "대상 정원"
+
+msgid "Target squads"
+msgstr "대상 분대"
+
+msgid "Confirm join"
+msgstr "합류 확인"
+
+msgid "Join this faction with the picked characters."
+msgstr "선택한 캐릭터와 함께 이 세력에 합류합니다."
+
+msgid "Target faction has no room; you will join without characters."
+msgstr "대상 세력에 자리가 없어 캐릭터 없이 합류합니다."
+
+msgid "Make owner"
+msgstr "소유자 지정"
+
+msgid "Transfer faction ownership to this player; you become a leader."
+msgstr "이 플레이어에게 세력 소유권을 넘기고 본인은 리더가 됩니다."
+
+msgid "Remove this player from your faction into a clan of their own."
+msgstr "이 플레이어를 세력에서 내보내 별도의 클랜으로 분리합니다."
+
+msgid "Join this faction and bring all your characters, cats, properties and research."
+msgstr "이 세력에 합류하여 모든 캐릭터, 캣, 부동산 및 연구를 함께 옮깁니다."
+
+msgid "Choose which characters to bring into this faction."
+msgstr "이 세력에 데려갈 캐릭터를 선택합니다."
+
+msgid "Withdraw your pending invitation."
+msgstr "보낸 초대를 철회합니다."
+
+msgid "Bar recruit respawn"
+msgstr "술집 신병 보충"
+
+msgid "Depleted generic bar recruit squads in living towns are replenished after this many game hours (0: never)."
+msgstr "살아 있는 마을에서 소진된 일반 술집 신병 분대가 지정한 게임 시간 후에 보충됩니다(0: 안 함)."
+
+msgid "Offer to spar"
+msgstr "대련 신청"
+
+msgid "Spar until knockout"
+msgstr "기절할 때까지 대련"
+
+msgid "{1} vs. {2}"
+msgstr "{1} 대 {2}"
+
+msgid "Disable sparring"
+msgstr "대련 비활성화"
+
+msgid "Disable one-on-one sparring between clans."
+msgstr "다른 클랜과의 일대일 대련을 비활성화합니다."

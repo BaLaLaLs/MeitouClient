@@ -147,12 +147,18 @@ static class ServerRules
             Loc.Mark("A trader restocks 24 game hours after the first trade since its last restock.")),
         Hours("--boss-respawn", ServerRuleScope.Both, ServerScaling.MaxBossRespawnHours, "0", Loc.Mark("Boss respawn"),
             Loc.Mark("A unique character dead or imprisoned for this many game hours is made again (0: never).")),
+        Number("--boss-guards", ServerRuleScope.Both, 1, ServerScaling.MaxBossGuardFactor, "1", Loc.Mark("Boss guards"),
+            Loc.Mark("A living unique character's guards at home are made this many times as numerous (1: as in the game).")),
+        Hours("--boss-guard-respawn", ServerRuleScope.Both, ServerScaling.MaxRespawnHours, "0", Loc.Mark("Boss guard respawn"),
+            Loc.Mark("Boss guards under their number for this many game hours are made again (0: never).")),
         Hours("--nest-respawn", ServerRuleScope.Both, ServerScaling.MaxRespawnHours, "0", Loc.Mark("Nest respawn"),
             Loc.Mark("A wiped-out nest stands again after this many game hours (0: never).")),
         Hours("--loot-respawn", ServerRuleScope.Both, ServerScaling.MaxRespawnHours, "0", Loc.Mark("Loot respawn"),
             Loc.Mark("Camp loot is laid again and town containers are refilled after this many game hours (0: never).")),
         Hours("--unique-respawn", ServerRuleScope.Both, ServerScaling.MaxRespawnHours, "0", Loc.Mark("Unique item respawn"),
             Loc.Mark("A town's artifacts and special items are put back after this many game hours (0: never).")),
+        Hours("--bar-recruit-respawn", ServerRuleScope.Both, ServerScaling.MaxRespawnHours, "0", Loc.Mark("Bar recruit respawn"),
+            Loc.Mark("Depleted generic bar recruit squads in living towns are replenished after this many game hours (0: never).")),
         Number("--blueprint-recovery", ServerRuleScope.Both, 0, LootRecovery.MaxDelayDays, "0", Loc.Mark("Blueprint recovery"),
             Loc.Mark("A one-time blueprint whose last copy was destroyed comes back after this many game days, 1 to 60 (0: never).")) with
         {
@@ -160,6 +166,8 @@ static class ServerRules
         },
         Switch("--no-takeovers", ServerRuleScope.Both, Loc.Mark("No town takeovers"),
             Loc.Mark("No town changes hands or falls, whatever happens to its leaders.")),
+        Switch("--no-boss-assassination", ServerRuleScope.Both, Loc.Mark("No boss assassination"),
+            Loc.Mark("A unique character cannot be knocked out from behind or kidnapped in its sleep.")),
         Switch("--release-normal-speed", ServerRuleScope.Both, Loc.Mark("Release idle 1x votes"),
             Loc.Mark("A player's vote for 1x speed is withdrawn after 30 seconds out of combat.")) with
         {
@@ -182,6 +190,7 @@ static class ServerRules
             Loc.Mark("A war needs both factions to declare it; factions not at war cannot attack or rob each other.")),
         new("--pvp-zone", ServerRuleKind.Text, ServerRuleScope.Clans, Loc.Mark("PvP zone"),
             Loc.Mark("The biome groups where clans fight without a war, separated by commas; empty: Bast, off: none.")),
+        Switch("--no-sparring", ServerRuleScope.Clans, Loc.Mark("Disable sparring"), Loc.Mark("Disable one-on-one sparring between clans.")),
         Switch("--war-open-reinforcements", ServerRuleScope.Clans, Loc.Mark("Open war reinforcements"),
             Loc.Mark("A clan joins a war under way with only its own side's war leader approving.")),
         Number("--max-coalition-factions", ServerRuleScope.Clans, 0, MostCoalitionFactions, "0", Loc.Mark("Coalition size"),

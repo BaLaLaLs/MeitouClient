@@ -16,7 +16,7 @@ static class GameRelaunch
     [
         "--load", "--connect", "--player-id", "--title-notice", "--listen", "--player-mode", "--motd", "--exec", "--setup", "--quit-after",
         "--screenshot", "--screenshot-after", "--screenshot-out", "--send-rate", "--bots", "--bot-order", "--transport", "--max-players",
-        "--interaction-time", "--bed-heal-rate", "--bedroll-heal-rate", "--boss-respawn", "--nest-respawn", "--loot-respawn", "--unique-respawn", "--reclaim-notice",
+        "--interaction-time", "--bed-heal-rate", "--bedroll-heal-rate", "--boss-respawn", "--boss-guards", "--boss-guard-respawn", "--nest-respawn", "--loot-respawn", "--unique-respawn", "--reclaim-notice",
         "--blueprint-recovery", "--pvp-zone", "--release-normal-speed", "--max-houses-per-town", "--chat-local-radius", "--server-name", "--public-port",
         Meitou.Join.JoinParser.ConnectSwitch, Meitou.Join.JoinParser.ConnectLobbySwitch,
     ];
@@ -26,8 +26,8 @@ static class GameRelaunch
     /// </summary>
     static readonly HashSet<string> Dropped =
         ["--continue", "--server", "--stop-with-host", "--title-preview", "--pause-when-empty", "--public",
-            "--freeze-offline", "--no-offline-raids", "--offline-cages-open", "--force-camera-leash", "--mutual-war", "--learn-in-place",
-            "--vendor-respawn", "--daily-restock", "--per-player-vendor-cats", "--no-takeovers", "--no-landlords", "--no-meitou-chat-highlight",
+            "--freeze-offline", "--no-offline-raids", "--offline-cages-open", "--force-camera-leash", "--mutual-war", "--no-sparring", "--learn-in-place",
+            "--vendor-respawn", "--daily-restock", "--per-player-vendor-cats", "--no-takeovers", "--no-boss-assassination", "--no-landlords", "--no-meitou-chat-highlight",
             "--free-building-moves", "--shared-hidden-slots"];
 
     /// <summary>

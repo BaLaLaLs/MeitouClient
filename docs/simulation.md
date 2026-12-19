@@ -224,7 +224,7 @@ camera, where a single player's world has one); beyond the leash it loads and sp
 focus viewer and research costs (`ProductionSystem`). The dialogue's camera range is the conversation's seat's own camera (`PopulationSystem.FocusOf`). `--server` switches the loading pause off (one camera's load must not hold the world).
 *Host:* `NavStreamer` loads the navmesh for `PopulationSystem.ActiveZones` and the building collision follows the requested zones (`HoldZones`), so the zones of every anchor load with no
 second set; a load of a save with `--server` also waits for the navmesh round every human faction's characters (the player's and the clans'), not the first one's.
-*Caps:* in Clans mode a human faction holds at most `CharactersPerPlayer` (10 by default, `--characters-per-player`) characters per human seat in the faction (at least one seat, seat 0 excluded); in Co-op mode the shared faction uses separate Co-op limits (`CoopMaxFactionSize` 30, `CoopMaxSquadSize` 20, `CoopMaxSquads` 10; `--coop-faction-size`, `--coop-squad-size`, `--coop-max-squads`), independent of singleplayer Advanced sliders (`SquadManagement.HeadCap`, `SquadSizeCap`, `MaxSquadsCap`). Clients read the server's caps from `WorldRules` (protocol 55; `SquadPanel.FactionHeadCap`, `SquadPanel.SquadSizeCap`). Enforced at: the recruit dialogue (`DialogueSystem.Recruit`, `IsRecruitable`, `ExtraSquadAtTheCap`), buying animals (`CharacterTrading.BuyAnimals`), clan moves (`ClanMembership`), squad creation/moves (`SquadManagement`) and a code mod's
+*Caps:* in Clans mode a human faction holds at most `CharactersPerPlayer` (10 by default, `--characters-per-player`) characters per distinct human member in the faction (at least one, seat 0 excluded, offline bound members included via `PlayerRoster.HumanMembersOf`); in Co-op mode the shared faction uses separate Co-op limits (`CoopMaxFactionSize` 30, `CoopMaxSquadSize` 20, `CoopMaxSquads` 10; `--coop-faction-size`, `--coop-squad-size`, `--coop-max-squads`), independent of singleplayer Advanced sliders (`SquadManagement.HeadCap`, `SquadSizeCap`, `MaxSquadsCap`). Clients read the server's caps from `WorldRules` (protocol 55; `SquadPanel.FactionHeadCap`, `SquadPanel.SquadSizeCap`) and each faction's member/head/squad counts from `HumanFactionView` (protocol 69). Enforced at: the recruit dialogue (`DialogueSystem.Recruit`, `IsRecruitable`, `ExtraSquadAtTheCap`), buying animals (`CharacterTrading.BuyAnimals`), clan moves (`ClanMembership`), squad creation/moves (`SquadManagement`) and a code mod's
 `SpawnIntoPlayerSquad` / `JoinPlayerSquad` (`PlayerSquadFull`, now the squad's own faction's count, and the join goes to the squad's own faction). Not capped: the debug menu's recruit,
 a mod's spawn with `IgnoreCaps`, the start squads of `StartClan` and the characters `FoundClanCommand` moves between factions. *Sleepers:* a human faction no seat plays (a loaded
 clan nobody has taken up again), or whose every seat is `PlayerSeat.Away` (the replication hub sets it when the seat's client disconnects, [replication](replication.md#transport-and-fan-out); no path removes a seat), is put to sleep after `OfflineSleepSeconds` (300 game seconds; 0 turns it off): each squad
@@ -1305,11 +1305,11 @@ its selection becomes those characters, its active squad their new squad, its mo
 the old faction's completed research and known factions at the split (`Clans.Settle`). Later encounters belong to each faction separately.
 Its id is `clan_<player id>_<n>`; a typed name another faction has is refused, no name takes `<player>'s Faction` in the host's language (`ClanMembership.DefaultName`;
 numbered when taken), as does a clan founded on joining or a restart; a clan's new squad is named after its first character. The faction
-left keeps its characters and sleeps once no present seat plays it. `ClanInviteCommand(seat | player id)` asks another seat (not seat 0, not one of the faction) to play the inviting seat's faction:
-the invitation lives on the roster (`PlayerRoster.Invites`), lapses after 180 game seconds, is not saved or hashed, and a repeat replaces it. `ClanAcceptCommand(from, characters)` moves the invited seat
-to the inviting faction (refused without an invitation, or once the inviter has moved), bringing the named characters (none named: none) into a new squad there, as many as the faction's character cap
+left keeps its characters and sleeps once no present seat plays it. `ClanInviteCommand(seat | player id)` (owner only) asks another seat (not seat 0, not one of the faction) to play the inviting seat's faction:
+the invitation lives on the roster (`PlayerRoster.Invites`), lapses after 180 game seconds, is not saved or hashed, a repeat replaces it, and `ClanWithdrawInviteCommand(seat)` withdraws it. `ClanAcceptCommand(from, characters)` moves the invited seat
+to the inviting faction (refused without an invitation, or once the inviter has moved), bringing the named characters into new squad(s) there, as many as the faction's character cap
 (`SquadManagement.HeadCap`), the squad limit and a squad's size take; a seat that came without characters can leave only with ones it is given or the faction shares.
-When no seat plays the faction left any more, its money moves to the new faction (`ClanMembership.BringMoney`, posted as "{1} brought {2} cats."). `ClanDeclineCommand` closes one.
+When a solo player accepts an invitation (leaving no member in their old faction), all of their living characters, money (`ClanMembership.BringMoney`), houses/outposts/buildings (`PropertyTransfers.TransferAll`), completed research (`ResearchState.Merge`) and known factions transfer automatically into the target faction. `ClanDeclineCommand` closes one. `ClanKickCommand(member)` (owner only) moves another member (not seat 0) into a fresh clan of their own, keeping completed research and known factions and taking any living characters in squads exclusively delegated to them (leaving at least one character behind).
 Founding, leaving and accepting never take a character another played seat of the faction has selected (a remote seat not away; seat 0 unless the world is a
 server's): it stays with that player, and the seat's faction is told so (in coop every seat selects from the one squad).
 `ClanLeaveCommand(characters)` (with optional `Name`) is founding for a seat that shares its faction (alone in it there is nothing to leave). The host's seat (0) keeps faction 0: it may invite, never
@@ -1455,7 +1455,7 @@ fails the start. A point is in the zone when its zone cell's group is (`WeatherA
   owner left it, or that has none (a new game, an old save), gets its first leader still in it, else its first seat a player plays, else its first bound player
   id; the faction is told when the owner changes. The members are the faction's seats (seat 0 only when the world is not a dedicated server's) and the player
   ids bound to it. So the host owns the first faction; on a dedicated server the first player to join it does. Leaving drops a player's owner and leader roles.
-- **Leaders.** The owner promotes a member to leader or demotes a leader (`FactionRoleCommand(seat, leader)`). The owner and leaders declare war
+- **Leaders.** The owner promotes a member to leader or demotes a leader (`FactionRoleCommand(seat, leader)`), or transfers ownership to another member (`TransferOwnershipCommand(seat)`, making the former owner a leader). The owner and leaders declare war
   (`DeclareWarCommand`, also Declare war back with mutual war); a member's is refused with "Only your faction's leaders can declare war.". A member's
   Attack Unprovoked that would declare war (clans mode without mutual war, on another human faction's character not at war: `Diplomacy.WouldProvoke`)
   waits blocked with that message (`Leadership.Refusal` in `OrderQueue.CanRun`, the order carrying its seat), also when it was queued during a war that
@@ -2929,7 +2929,8 @@ Damage: wall smashing (`CombatSystem.StrikeWall` via `LockSystem`) and door bash
 - `.../PlacementRules.cs`: `PlacementFailure` (one value per original message), `PlacementTown`,
   `TownBlock(BuildingBuildData, Vector2 at, IReadOnlyList<PlacementTown>, string playerFactionId)`, `Message(PlacementFailure)`
   (the original's texts; `InvalidFloor` is "Invalid placing floor number." because the rest of that text is not in the
-  docs, `NotAvailable` is the engine's "That building is not available yet.").
+  docs, `NotAvailable` is the engine's "That building is not available yet.", `HouseOnBuilding` its "Can't build a house on another building."),
+  `IsHouse`.
 - `Meitou.Simulation/Construction/ConstructionCommands.cs`: `PlannedBuilding(Record, Position, Rotation, Floor, Parent)`;
   `PlaceBuildings(Plans)` (Confirm), `BuildOrder(Characters, Site, Repair)` (orders 2/95), `DismantleOrder(Characters, Site)`
   (96), `ConfirmDismantle(Site)` (the selection panel's Dismantle: the player's site at once, its furniture destroyed, refused while a non-furniture building stands in it;
@@ -3502,10 +3503,52 @@ after the unique states are refreshed):
   afresh as a `regenerates` one is (`KeptWiped`: the unload's drop, `declareDead`, a save's platoon of only dead, `HoldsAwaited`), so the unique
   has a squad to come back to; so is one whose unique is among its dead but died since the last look, not timed yet (`LostUnique`: the unique
   killed last). Once its dead are cleared away it stays a stand-in out of the world (`KeepsEmptied`, as a shop squad waiting for its vendor does)
-  rather than being dropped, and is made afresh at its next activation, with the unique once due.
+  rather than being dropped, and is made afresh at its next activation, with the unique once due. Saved, it is a town platoon with no
+  characters; with the option on, a load makes such a platoon whose template names a returning unique that is away or has no entry (the unique
+  table is read before the platoons) a stand-in to be made afresh (`SaveLoader.AwaitsBoss`, as `AwaitsVendor`) instead of leaving it in the
+  save, where the unique, once due, would find no home and its entry be erased with no squad left to make it (#2887).
 - Saved: the clock and the player mark in CAMERA, the old body's mark on the character ([save keys](formats/save.md)), and non-`FormerUnique`
   player uniques are bound back to `world.Uniques` on load (`SaveLoader.LoadPlayerPlatoon`). A save without a clock starts an away unique's at
   the first look after the load.
+
+### Boss guards (Meitou only)
+
+A dedicated server's rule, off by default (`--boss-guards <factor>`, 1 to 10, 1 = off, and `--boss-guard-respawn <hours>`, 0 to 2400 game
+hours, 0 = never; `bossGuards`, `bossGuardRespawn` in [`meitou.server.json`](dedicated-server.md#server-config);
+`ServerScaling.BossGuardFactor`, `BossGuardRespawnHours`). The original makes a town squad once, at its template's size
+([population research](game/factions-squads-towns.md)). Engine rules (`Population/BossGuards`, each population look, serial, after the boss
+respawn):
+
+- A boss at home: a unique that is alive (`UniqueEntry.Away` false, so not dead, caged or carried off), no player's, standing in a town's own
+  NPC squad (`BossRespawn.IsHome`) that has a home building and whose template names it, its town loaded. A bar squad has no home building,
+  so a recruitable unique in a bar has no guards.
+- Its guard squads: that squad, and the squads of its template's `housemates` in the same building. A housemate squad with no one alive
+  counts as gone; while fewer than the entry's `v0` stand there and no platoon of the template is out of the world or coming in, each one
+  gone is made again from its template in the building, in the host template's faction (`PopulationSystem.SpawnTownSquad`), when its
+  `world state` conditions hold.
+- A lone boss (`BossGuards.Lone`: its template has no housemates and plans nobody but uniques, and does not trade) also has every other
+  resident squad of its town that is of its squad's faction, has a home building and does not trade; each building the town houses such a
+  template in (`ResidentHomes.Assign`) that stands and holds no living squad of it gets its squad made again, when the town houses that
+  template now (`PopulationData.ResidentAdmit`) and its `world state` conditions hold. A template trades when it says
+  `is trader` or plans a vendor (`ShopVendorRespawn.KeepsTrader`, the vendor posts). **Verified** against the base data (every TOWN's
+  resident templates and their housemates read with these rules, a trader told by `is trader` on the template or a member's record): only
+  `cat lon` in Cat-Lon's Exile has such guards, the 120 Stormthralls of `ash dome mob`; the other lone unique templates trade (`Cornelius`,
+  `Farmer Camp Suspicious`), are of another faction than their town's squads (`mourn hq`, `mega gorillo`) or are alone in their town
+  (`teds tower`, `immortal king`).
+- A guard squad's size: for each entry of its template's `squad`, `squad2`, `animals` and `animals2` that is no unique, the top of the
+  entry's range under the squad size setting (`SquadFactory.Most`) times the factor, rounded; living members of the entry's record count
+  towards it, entry by entry. The leader and the `choosefrom` picks stay as made.
+- Short guards are made as a resident of the squad's home is (`SpawnResident`, after `AdoptSaved` so a save keeps them), at most 4 a look
+  over all bosses (`BossGuards.PerLook`; a squad made again comes whole).
+- Town pools (`PopulationSystem.GuardsMade`): a guard made within its template's most, and a squad made again, go back into the pool the
+  squad's template is in, up to its desired max; a guard beyond the template at the first fill raises the desired and the current max by
+  one, as a made resident does. So boosted guards neither use up what the town's other squads are made afresh from
+  ([pools](#population)) nor drain it as they die.
+- The first fill needs no wait (`UniqueEntry.GuardsBoosted`, set once the guards stood at size), on a world made before the rule too. After
+  it the look that first finds them short starts the wait (`GuardsShortSince`); they are made again once it is the respawn hours old, and it
+  ends when they stand at size or are short only of what cannot be made. With 0 hours they never are. While the boss is away nothing is made and the wait is dropped; a unique made
+  again by the [boss respawn](#boss-respawn-meitou-only) has a new entry, so its guards are filled at once.
+- Saved: both in CAMERA ([save keys](formats/save.md)); hashed while set.
 
 ### Nest respawn (Meitou only)
 
@@ -3586,12 +3629,41 @@ and nothing did over the next four.
 and an item picked up at the Dust Bandit Camp, saved an hour and a half later (the three keys were in the save's files) and loaded by a new server:
 nothing differed after the load; within four game hours the building held a new roll, a unique book was back and the camp's place had an item.
 
+### Bar recruit respawn (Meitou only)
+
+A dedicated server's rule, off by default (`--bar-recruit-respawn <hours>`, `barRecruitRespawn` in [`meitou.server.json`](dedicated-server.md#server-config);
+`ServerScaling.BarRecruitRespawnHours`). In the original, bar squads spawn once when a town is built and are not tracked in the resident pool, so on
+a multi-clan server bars empty out permanently. Engine rules (`Population/BarRecruitRespawn`, on the roam check, serial):
+
+- Only living, started, loaded non-player towns are checked, and only bar squad entries whose template names no `unique` character or animal (unique
+  recruits stay governed by `BossRespawn`).
+- When a town has fewer living squads of a generic bar entry than `PopulationSystem.BarCount` rolled for it, `SitePools.BarRecruitsSince` starts
+  (saved as `meitou bar recruits since`). Once `BarRecruitRespawnHours` game hours elapse, missing squads spawn at the town's guard nodes or centre
+  (`PopulationSystem.SpawnBarSquad`) with fresh RNG keys and the clock clears.
+
 ### No takeovers (Meitou only)
 
 A dedicated server's rule, off by default (`--no-takeovers`, `noTakeovers` in [`meitou.server.json`](dedicated-server.md#server-config);
 `ServerScaling.NoTakeovers`): no `override town` entry ever wins (`PopulationSystem.Winner`, asked by the town's load, the off-screen pass and
 a code mod's `CheckOverrides`), so no town changes version or owner through its world states. A town a save already replaced stays replaced,
 and one replaced but not repopulated yet still gets its new residents. World states themselves are answered as ever (dialogue, campaigns).
+
+### No boss assassination (Meitou only)
+
+A dedicated server's rule, off by default (`--no-boss-assassination`, `noBossAssassination` in
+[`meitou.server.json`](dedicated-server.md#server-config); `ServerScaling.NoBossAssassination`). In the original any character is knocked out
+from behind or kidnapped by the same skill roll ([stealth knock-out](game/combat.md#stealth-knock-out),
+[kidnapping](game/carry-loot.md#kidnapping)). With the rule (`CarrySystem.BossImmune`, the one place it is asked):
+
+- A boss is a unique character in the world (`UniqueCharacters.IsBoss`: the unique table holds its handle, as the
+  [boss loot claim](#boss-loot-claim) reads it; recruitable uniques and unique animals too) that is no player's character. A unique's old body
+  after a [boss respawn](#boss-respawn-meitou-only) is none.
+- The stealth knock-out's chance against it is 0 (`EvaluateChance`, read by the swing's roll and the published figure): the order still
+  runs, the swing misses as any miss does (the victim's line, the alarm, the assault, the miss's XP).
+- A kidnap of one that is not down (a sleeper) never takes (`KidnapChance(World, int, int)`, read by the arrival's roll and the published
+  figure, shown as 0); a down boss is lifted as ever (the original's 100).
+- The seat is told per shown character (`CharacterSnapshot.BossImmune`): the pointer's chance label over it shows its 0% (red, as any 0) and a
+  second row, "Bosses cannot be assassinated on this server." ([pointer chance label](game/ui-input.md#pointer-chance-label)).
 
 ### Shopkeepers of the player's faction (Meitou only)
 

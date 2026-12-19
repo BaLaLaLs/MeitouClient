@@ -11106,6 +11106,18 @@ msgstr "ボスの復活"
 msgid "A unique character dead or imprisoned for this many game hours is made again (0: never)."
 msgstr "ユニークキャラクターが死亡または投獄されてからこのゲーム内時間が経つと、新しく作られます（0: なし）。"
 
+msgid "Boss guards"
+msgstr "ボスの護衛"
+
+msgid "A living unique character's guards at home are made this many times as numerous (1: as in the game)."
+msgstr "生きているユニークキャラクターの拠点の護衛が、この倍率で増えます（1: ゲームどおり）。"
+
+msgid "Boss guard respawn"
+msgstr "ボスの護衛の復活"
+
+msgid "Boss guards under their number for this many game hours are made again (0: never)."
+msgstr "ボスの護衛が定数を下回ってからこのゲーム内時間が経つと、新しく作られます（0: なし）。"
+
 msgid "Nest respawn"
 msgstr "巣の復活"
 
@@ -11135,6 +11147,15 @@ msgstr "町の占領なし"
 
 msgid "No town changes hands or falls, whatever happens to its leaders."
 msgstr "指導者に何が起きても、町の支配者が変わったり町が滅んだりしません。"
+
+msgid "No boss assassination"
+msgstr "ボスの暗殺なし"
+
+msgid "A unique character cannot be knocked out from behind or kidnapped in its sleep."
+msgstr "ユニークキャラクターは背後から気絶させることも、睡眠中に誘拐することもできません。"
+
+msgid "Bosses cannot be assassinated on this server."
+msgstr "このサーバーではボスを暗殺できません。"
 
 msgid "Release idle 1x votes"
 msgstr "放置された1x投票を解除"
@@ -11324,3 +11345,126 @@ msgstr "{1} のゲーム"
 
 msgid "This server runs another version than yours. Pick its version on the Versions page to join."
 msgstr "このサーバーはあなたとは別のバージョンで動いています。参加するには「バージョン」ページでそのバージョンを選んでください。"
+
+msgid "Join IP"
+msgstr "IPで参加"
+
+msgid "Favorites"
+msgstr "お気に入り"
+
+msgid "Favorite"
+msgstr "お気に入り登録"
+
+msgid "Pin server"
+msgstr "サーバーをピン留め"
+
+msgid "Unpin server"
+msgstr "ピン留めを解除"
+
+msgid "Remove favorite"
+msgstr "お気に入りから削除"
+
+msgid "Last joined"
+msgstr "最終参加"
+
+msgid "Just now"
+msgstr "たった今"
+
+msgid "{1}m ago"
+msgstr "{1}分前"
+
+msgid "{1}h ago"
+msgstr "{1}時間前"
+
+msgid "{1}d ago"
+msgstr "{1}日前"
+
+msgid "{1}mo ago"
+msgstr "{1}か月前"
+
+msgid "{1}y ago"
+msgstr "{1}年前"
+
+msgid "Can't build a house on another building."
+msgstr "他の建物の上に家を建てることはできません。"
+
+msgid "Only the owner of your faction can invite players."
+msgstr "プレイヤーを招待できるのは勢力のオーナーだけです。"
+
+msgid "Only the owner of your faction can kick players."
+msgstr "プレイヤーを追放できるのは勢力のオーナーだけです。"
+
+msgid "That player cannot be kicked from your faction."
+msgstr "そのプレイヤーは勢力から追放できません。"
+
+msgid "{1} was kicked from {2}."
+msgstr "{1}は{2}から追放されました。"
+
+msgid "You were kicked from {1}."
+msgstr "{1}から追放されました。"
+
+msgid "{1} brought {2,num} properties."
+msgstr "{1}は{2,num}件の物件を持ち込みました。"
+
+msgid "{1} transferred faction ownership to {2}."
+msgstr "{1}は勢力の所有権を{2}に譲渡しました。"
+
+msgid "---Accept invitation---"
+msgstr "---招待を承諾---"
+
+msgid "Joining"
+msgstr "参加先"
+
+msgid "Target capacity"
+msgstr "参加先の定員"
+
+msgid "Target squads"
+msgstr "参加先の部隊数"
+
+msgid "Confirm join"
+msgstr "参加を確定"
+
+msgid "Join this faction with the picked characters."
+msgstr "選んだキャラクターと共にこの勢力へ参加します。"
+
+msgid "Target faction has no room; you will join without characters."
+msgstr "参加先の勢力に空きがありません。キャラクターなしで参加します。"
+
+msgid "Make owner"
+msgstr "オーナーにする"
+
+msgid "Transfer faction ownership to this player; you become a leader."
+msgstr "勢力の所有権をこのプレイヤーに譲渡し、自分はリーダーになります。"
+
+msgid "Remove this player from your faction into a clan of their own."
+msgstr "このプレイヤーを勢力から外し、独自のクランへ移します。"
+
+msgid "Join this faction and bring all your characters, cats, properties and research."
+msgstr "この勢力に参加し、すべてのキャラクター、キャット、物件、研究を持ち込みます。"
+
+msgid "Choose which characters to bring into this faction."
+msgstr "この勢力へ連れて行くキャラクターを選びます。"
+
+msgid "Withdraw your pending invitation."
+msgstr "送信済みの招待を取り下げます。"
+
+msgid "Bar recruit respawn"
+msgstr "酒場の新兵補充"
+
+msgid "Depleted generic bar recruit squads in living towns are replenished after this many game hours (0: never)."
+msgstr "存続中の町で減った一般の酒場新兵部隊は、指定のゲーム内時間後に補充されます（0：なし）。"
+
+msgid "Offer to spar"
+msgstr "手合わせを申し込む"
+
+msgid "Spar until knockout"
+msgstr "気絶するまで手合わせ"
+
+msgid "{1} vs. {2}"
+msgstr "{1} 対 {2}"
+
+msgid "Disable sparring"
+msgstr "手合わせを無効化"
+
+msgid "Disable one-on-one sparring between clans."
+msgstr "異なるクランのメンバー同士の一対一の手合わせを無効にします。"

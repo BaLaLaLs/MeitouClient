@@ -98,6 +98,18 @@ sealed class GameOptions
     public float BossRespawn { get; set; }
 
     /// <summary>
+    /// What a living boss's guards at home are multiplied by (<c>--boss-guards</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.BossGuardFactor"/>); 1: as in the game.
+    /// </summary>
+    public float BossGuards { get; set; } = 1;
+
+    /// <summary>
+    /// Boosted boss guards under their size for this many game hours are made again (<c>--boss-guard-respawn</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.BossGuardRespawnHours"/>); 0: never.
+    /// </summary>
+    public float BossGuardRespawn { get; set; }
+
+    /// <summary>
     /// A nest wiped out for this many game hours stands again (<c>--nest-respawn</c>, with <c>--server</c>;
     /// <see cref="Simulation.ServerScaling.NestRespawnHours"/>); 0: never.
     /// </summary>
@@ -116,6 +128,12 @@ sealed class GameOptions
     public float UniqueRespawn { get; set; }
 
     /// <summary>
+    /// A living non-player town's depleted generic bar recruit squads are replenished after this many game hours
+    /// (<c>--bar-recruit-respawn</c>, with <c>--server</c>; <see cref="Simulation.ServerScaling.BarRecruitRespawnHours"/>); 0: never.
+    /// </summary>
+    public float BarRecruitRespawn { get; set; }
+
+    /// <summary>
     /// The notice a reclaim by eminent domain gives a house's holder, in game hours (<c>--reclaim-notice</c>, with <c>--server</c>;
     /// <see cref="Simulation.ServerScaling.ReclaimNoticeHours"/>); null: the default.
     /// </summary>
@@ -132,6 +150,12 @@ sealed class GameOptions
     /// <see cref="Simulation.ServerScaling.NoTakeovers"/>).
     /// </summary>
     public bool NoTakeovers { get; set; }
+
+    /// <summary>
+    /// No boss is knocked out from behind or kidnapped in its sleep (<c>--no-boss-assassination</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.NoBossAssassination"/>).
+    /// </summary>
+    public bool NoBossAssassination { get; set; }
 
     /// <summary>
     /// No landlords: houses of outposts are not sold or given on their own, nobody reclaims a house by eminent domain and nothing is rented out
@@ -376,6 +400,12 @@ sealed class GameOptions
     /// <c>--war-open-reinforcements</c>: allow factions to join ongoing wars without both war leaders approving under <c>--mutual-war</c>.
     /// </summary>
     public bool WarOpenReinforcements;
+
+    /// <summary>
+    /// Disable consensual sparring between clans.
+    /// </summary>
+    public bool NoSparring;
+
     /// <summary>
     /// Optional dedicated administration HTTP port.
     /// </summary>
@@ -655,12 +685,15 @@ sealed class GameOptions
           --daily-restock            with --server: traders restock 24 game hours after the first trade since their last restock (docs/simulation.md)
           --per-player-vendor-cats   with --server: each player faction trades with its own share of a trader's purse (docs/simulation.md)
           --boss-respawn <hours>     with --server: a unique character dead or held for that many game hours is made again (default 0: never)
+          --boss-guards <factor>     with --server: a living unique character's guard squads at home are made this many times as large, 1-10 (default 1)
+          --boss-guard-respawn <hours> with --server: boss guards under that size for that many game hours are made again (default 0: never)
           --nest-respawn <hours>     with --server: a nest wiped out for that many game hours stands again as a new one (default 0: never)
           --loot-respawn <hours>     with --server: nest loot and town container stock come back that many game hours after being taken or opened (default 0: never)
           --unique-respawn <hours>   with --server: a town's artifacts and special items gone from its containers are put back after that many game hours (default 0: never)
           --reclaim-notice <hours>   with --server: the notice a reclaim by eminent domain gives a house's holder, 0-2400 game hours (default 24)
           --blueprint-recovery <days> with --server: a lost one-time-loot blueprint comes back once, 1-60 game days after its last copy went (default 0: never)
           --no-takeovers             with --server: no town changes to its override version, whatever the world states say (docs/simulation.md)
+          --no-boss-assassination    with --server: a unique character is never knocked out from behind or kidnapped in its sleep (docs/simulation.md)
           --no-landlords             with --server: no selling houses of outposts on their own, no eminent domain, no renting (docs/simulation.md)
           --no-meitou-chat-highlight with --listen: do not highlight chat names of players carrying a Meitou weapon in yellow (default: on)
           --max-houses-per-town <n>  with --server: the most houses one clan may own or rent in one town, 0-1000 (default 0: no cap)
@@ -1025,6 +1058,12 @@ sealed class GameOptions
             case "--boss-respawn":
                 g.BossRespawn = ParseBossRespawn(Next());
                 break;
+            case "--boss-guards":
+                g.BossGuards = ParseBossGuards(Next());
+                break;
+            case "--boss-guard-respawn":
+                g.BossGuardRespawn = ParseRespawnHours(Next(), a);
+                break;
             case "--nest-respawn":
                 g.NestRespawn = ParseRespawnHours(Next(), a);
                 break;
@@ -1033,6 +1072,9 @@ sealed class GameOptions
                 break;
             case "--unique-respawn":
                 g.UniqueRespawn = ParseRespawnHours(Next(), a);
+                break;
+            case "--bar-recruit-respawn":
+                g.BarRecruitRespawn = ParseRespawnHours(Next(), a);
                 break;
             case "--reclaim-notice":
                 g.ReclaimNotice = ParseRespawnHours(Next(), a);
@@ -1067,6 +1109,9 @@ sealed class GameOptions
             case "--boss-loot-claim-seconds":
                 g.BossLootClaimSeconds = Math.Clamp(float.Parse(Next(), CultureInfo.InvariantCulture), 0f, 3600f);
                 break;
+            case "--no-sparring":
+                g.NoSparring = true;
+                break;
             case "--war-open-reinforcements":
                 g.WarOpenReinforcements = true;
                 break;
@@ -1081,6 +1126,9 @@ sealed class GameOptions
                 break;
             case "--no-takeovers":
                 g.NoTakeovers = true;
+                break;
+            case "--no-boss-assassination":
+                g.NoBossAssassination = true;
                 break;
             case "--pvp-zone":
                 g.PvpZone = Next();
@@ -1226,6 +1274,18 @@ sealed class GameOptions
     }
 
     /// <summary>
+    /// The factor of <c>--boss-guards</c> <paramref name="value"/>, from 1 (as in the game) to
+    /// <see cref="Simulation.ServerScaling.MaxBossGuardFactor"/>.
+    /// </summary>
+    static float ParseBossGuards(string value)
+    {
+        float factor = float.Parse(value, CultureInfo.InvariantCulture);
+        if (factor is >= 1 and <= Simulation.ServerScaling.MaxBossGuardFactor) return factor;
+
+        throw new ArgumentException("--boss-guards must be from 1 to 10");
+    }
+
+    /// <summary>
     /// The game hours of the respawn <paramref name="option"/>'s <paramref name="value"/>, from 0 (never) to
     /// <see cref="Simulation.ServerScaling.MaxRespawnHours"/>.
     /// </summary>
@@ -1329,9 +1389,13 @@ sealed class GameOptions
             NestRespawnHours = NestRespawn,
             LootRespawnHours = LootRespawn,
             UniqueRespawnHours = UniqueRespawn,
+            BarRecruitRespawnHours = BarRecruitRespawn,
             ReclaimNoticeHours = ReclaimNotice ?? defaults.ReclaimNoticeHours,
             BlueprintRecoveryDays = BlueprintRecovery,
             NoTakeovers = NoTakeovers,
+            NoBossAssassination = NoBossAssassination,
+            BossGuardFactor = BossGuards,
+            BossGuardRespawnHours = BossGuardRespawn,
             NoFeedbackSaves = NoFeedbackSaves,
             VoiceChat = !NoVoice,
             VoiceRadius = EffectiveVoiceRadius,
@@ -1343,6 +1407,7 @@ sealed class GameOptions
             CoopMaxSquads = CoopMaxSquads ?? defaults.CoopMaxSquads,
             MaxCoalitionFactions = MaxCoalitionFactions,
             BossLootClaimSeconds = BossLootClaimSeconds ?? defaults.BossLootClaimSeconds,
+            NoSparring = NoSparring,
             WarOpenReinforcements = WarOpenReinforcements,
             PvpZone = PvpZone,
             InteractionTime = InteractionTime,

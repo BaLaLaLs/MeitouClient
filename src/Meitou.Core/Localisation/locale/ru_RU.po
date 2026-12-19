@@ -11114,6 +11114,18 @@ msgstr "Возрождение боссов"
 msgid "A unique character dead or imprisoned for this many game hours is made again (0: never)."
 msgstr "Уникальный персонаж, мёртвый или пленённый столько игровых часов, создаётся заново (0: никогда)."
 
+msgid "Boss guards"
+msgstr "Охрана боссов"
+
+msgid "A living unique character's guards at home are made this many times as numerous (1: as in the game)."
+msgstr "Охрана живого уникального персонажа у него дома увеличивается во столько раз (1: как в игре)."
+
+msgid "Boss guard respawn"
+msgstr "Возрождение охраны боссов"
+
+msgid "Boss guards under their number for this many game hours are made again (0: never)."
+msgstr "Охрана боссов, которой столько игровых часов меньше положенного, создаётся заново (0: никогда)."
+
 msgid "Nest respawn"
 msgstr "Возрождение гнёзд"
 
@@ -11143,6 +11155,15 @@ msgstr "Без захвата городов"
 
 msgid "No town changes hands or falls, whatever happens to its leaders."
 msgstr "Ни один город не переходит в другие руки и не гибнет, что бы ни случилось с его правителями."
+
+msgid "No boss assassination"
+msgstr "Без убийства боссов"
+
+msgid "A unique character cannot be knocked out from behind or kidnapped in its sleep."
+msgstr "Уникального персонажа нельзя оглушить со спины или похитить спящим."
+
+msgid "Bosses cannot be assassinated on this server."
+msgstr "На этом сервере боссов нельзя устранить скрытно."
 
 msgid "Release idle 1x votes"
 msgstr "Снимать простаивающие голоса за 1x"
@@ -11332,3 +11353,126 @@ msgstr "Игра {1}"
 
 msgid "This server runs another version than yours. Pick its version on the Versions page to join."
 msgstr "Этот сервер работает на другой версии, чем у вас. Чтобы подключиться, выберите его версию на странице «Версии»."
+
+msgid "Join IP"
+msgstr "Войти по IP"
+
+msgid "Favorites"
+msgstr "Избранное"
+
+msgid "Favorite"
+msgstr "В избранное"
+
+msgid "Pin server"
+msgstr "Закрепить сервер"
+
+msgid "Unpin server"
+msgstr "Открепить сервер"
+
+msgid "Remove favorite"
+msgstr "Убрать из избранного"
+
+msgid "Last joined"
+msgstr "Последний вход"
+
+msgid "Just now"
+msgstr "Только что"
+
+msgid "{1}m ago"
+msgstr "{1} мин назад"
+
+msgid "{1}h ago"
+msgstr "{1} ч назад"
+
+msgid "{1}d ago"
+msgstr "{1} дн назад"
+
+msgid "{1}mo ago"
+msgstr "{1} мес назад"
+
+msgid "{1}y ago"
+msgstr "{1} г назад"
+
+msgid "Can't build a house on another building."
+msgstr "Нельзя строить дом на другом здании."
+
+msgid "Only the owner of your faction can invite players."
+msgstr "Приглашать игроков может только владелец вашей фракции."
+
+msgid "Only the owner of your faction can kick players."
+msgstr "Исключать игроков может только владелец вашей фракции."
+
+msgid "That player cannot be kicked from your faction."
+msgstr "Этого игрока нельзя исключить из вашей фракции."
+
+msgid "{1} was kicked from {2}."
+msgstr "{1} исключён из {2}."
+
+msgid "You were kicked from {1}."
+msgstr "Вас исключили из {1}."
+
+msgid "{1} brought {2,num} properties."
+msgstr "{1} передал {2,num} объектов недвижимости."
+
+msgid "{1} transferred faction ownership to {2}."
+msgstr "{1} передал владение фракцией игроку {2}."
+
+msgid "---Accept invitation---"
+msgstr "---Принять приглашение---"
+
+msgid "Joining"
+msgstr "Вступление"
+
+msgid "Target capacity"
+msgstr "Лимит цели"
+
+msgid "Target squads"
+msgstr "Отряды цели"
+
+msgid "Confirm join"
+msgstr "Подтвердить вступление"
+
+msgid "Join this faction with the picked characters."
+msgstr "Вступить в эту фракцию с выбранными персонажами."
+
+msgid "Target faction has no room; you will join without characters."
+msgstr "В целевой фракции нет мест; вы вступите без персонажей."
+
+msgid "Make owner"
+msgstr "Передать владение"
+
+msgid "Transfer faction ownership to this player; you become a leader."
+msgstr "Передать владение фракцией этому игроку; вы станете лидером."
+
+msgid "Remove this player from your faction into a clan of their own."
+msgstr "Исключить этого игрока из фракции в собственный клан."
+
+msgid "Join this faction and bring all your characters, cats, properties and research."
+msgstr "Вступить в эту фракцию и перенести всех персонажей, каты, недвижимость и исследования."
+
+msgid "Choose which characters to bring into this faction."
+msgstr "Выберите персонажей, которых заберёте в эту фракцию."
+
+msgid "Withdraw your pending invitation."
+msgstr "Отозвать отправленное приглашение."
+
+msgid "Bar recruit respawn"
+msgstr "Пополнение рекрутов в барах"
+
+msgid "Depleted generic bar recruit squads in living towns are replenished after this many game hours (0: never)."
+msgstr "Опустевшие обычные отряды рекрутов в барах живых городов пополняются через указанное число игровых часов (0: никогда)."
+
+msgid "Offer to spar"
+msgstr "Предложить спарринг"
+
+msgid "Spar until knockout"
+msgstr "Спарринг до нокаута"
+
+msgid "{1} vs. {2}"
+msgstr "{1} против {2}"
+
+msgid "Disable sparring"
+msgstr "Отключить спарринги"
+
+msgid "Disable one-on-one sparring between clans."
+msgstr "Отключить спарринги один на один между кланами."

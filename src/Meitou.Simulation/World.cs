@@ -745,6 +745,12 @@ public sealed partial class World : IDisposable
     /// </summary>
     public float UniqueRespawnHours => Settings.Server?.UniqueRespawnHours ?? 0;
     /// <summary>
+    /// The server's bar recruit respawn (<c>--bar-recruit-respawn</c>, Meitou, off by default; docs/simulation.md "Bar recruit respawn"): a living
+    /// non-player town's depleted generic bar squads are replenished this many game hours after first found short
+    /// (<see cref="Population.BarRecruitRespawn"/>); 0: never, as in the game.
+    /// </summary>
+    public float BarRecruitRespawnHours => Settings.Server?.BarRecruitRespawnHours ?? 0;
+    /// <summary>
     /// The notice a reclaim by eminent domain gives a house's holder, in game hours (<c>--reclaim-notice</c>, Meitou; docs/simulation.md "Eminent
     /// domain"): the server's, else <see cref="Construction.HouseReclaims.DefaultNoticeHours"/>.
     /// </summary>
@@ -760,6 +766,21 @@ public sealed partial class World : IDisposable
     /// stays replaced.
     /// </summary>
     public bool NoTakeovers => Settings.Server?.NoTakeovers == true;
+    /// <summary>
+    /// The server's no boss assassination (<c>--no-boss-assassination</c>, Meitou, off by default; docs/simulation.md "No boss assassination"):
+    /// the stealth knock-out and kidnap chances against a boss are 0 (<see cref="Carrying.CarrySystem.BossImmune"/>); off, as in the game.
+    /// </summary>
+    public bool NoBossAssassination => Settings.Server?.NoBossAssassination == true;
+    /// <summary>
+    /// The server's boss guards factor (<c>--boss-guards</c>, Meitou; docs/simulation.md "Boss guards"): what a living boss's guards at home are
+    /// multiplied by (<see cref="Population.BossGuards"/>); 1: as in the game.
+    /// </summary>
+    public float BossGuardFactor => Settings.Server?.BossGuardFactor ?? 1;
+    /// <summary>
+    /// The server's boss guard respawn (<c>--boss-guard-respawn</c>, Meitou): the game hours boosted guards stay under their size before they
+    /// are made again; 0: never.
+    /// </summary>
+    public float BossGuardRespawnHours => Settings.Server?.BossGuardRespawnHours ?? 0;
     /// <summary>
     /// Whether the landlord system is on (Meitou, on unless the server's <c>--no-landlords</c>; docs/simulation.md "Eminent domain"): houses of
     /// outposts held apart from their outpost (<see cref="Construction.PropertyScope.PlotRefOf"/>), eminent domain

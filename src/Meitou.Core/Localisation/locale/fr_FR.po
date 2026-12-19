@@ -11110,6 +11110,18 @@ msgstr "Réapparition des boss"
 msgid "A unique character dead or imprisoned for this many game hours is made again (0: never)."
 msgstr "Un personnage unique mort ou emprisonné depuis ce nombre d'heures de jeu est recréé (0 : jamais)."
 
+msgid "Boss guards"
+msgstr "Gardes des boss"
+
+msgid "A living unique character's guards at home are made this many times as numerous (1: as in the game)."
+msgstr "Les gardes d'un personnage unique vivant, chez lui, sont multipliés par ce facteur (1 : comme dans le jeu)."
+
+msgid "Boss guard respawn"
+msgstr "Réapparition des gardes des boss"
+
+msgid "Boss guards under their number for this many game hours are made again (0: never)."
+msgstr "Les gardes des boss en sous-nombre depuis ce nombre d'heures de jeu sont recréés (0 : jamais)."
+
 msgid "Nest respawn"
 msgstr "Réapparition des nids"
 
@@ -11139,6 +11151,15 @@ msgstr "Pas de prises de villes"
 
 msgid "No town changes hands or falls, whatever happens to its leaders."
 msgstr "Aucune ville ne change de mains ni ne tombe, quoi qu'il arrive à ses dirigeants."
+
+msgid "No boss assassination"
+msgstr "Pas d'assassinat de boss"
+
+msgid "A unique character cannot be knocked out from behind or kidnapped in its sleep."
+msgstr "Un personnage unique ne peut être ni assommé par-derrière ni enlevé dans son sommeil."
+
+msgid "Bosses cannot be assassinated on this server."
+msgstr "Les boss ne peuvent pas être assassinés sur ce serveur."
 
 msgid "Release idle 1x votes"
 msgstr "Retirer les votes 1x inactifs"
@@ -11328,3 +11349,126 @@ msgstr "Partie de {1}"
 
 msgid "This server runs another version than yours. Pick its version on the Versions page to join."
 msgstr "Ce serveur utilise une autre version que la vôtre. Choisissez sa version sur la page Versions pour le rejoindre."
+
+msgid "Join IP"
+msgstr "Rejoindre par IP"
+
+msgid "Favorites"
+msgstr "Favoris"
+
+msgid "Favorite"
+msgstr "Favori"
+
+msgid "Pin server"
+msgstr "Épingler le serveur"
+
+msgid "Unpin server"
+msgstr "Désépingler le serveur"
+
+msgid "Remove favorite"
+msgstr "Retirer des favoris"
+
+msgid "Last joined"
+msgstr "Dernière visite"
+
+msgid "Just now"
+msgstr "À l'instant"
+
+msgid "{1}m ago"
+msgstr "il y a {1} min"
+
+msgid "{1}h ago"
+msgstr "il y a {1} h"
+
+msgid "{1}d ago"
+msgstr "il y a {1} j"
+
+msgid "{1}mo ago"
+msgstr "il y a {1} mois"
+
+msgid "{1}y ago"
+msgstr "il y a {1} an(s)"
+
+msgid "Can't build a house on another building."
+msgstr "Impossible de construire une maison sur un autre bâtiment."
+
+msgid "Only the owner of your faction can invite players."
+msgstr "Seul le propriétaire de votre faction peut inviter des joueurs."
+
+msgid "Only the owner of your faction can kick players."
+msgstr "Seul le propriétaire de votre faction peut exclure des joueurs."
+
+msgid "That player cannot be kicked from your faction."
+msgstr "Ce joueur ne peut pas être exclu de votre faction."
+
+msgid "{1} was kicked from {2}."
+msgstr "{1} a été exclu de {2}."
+
+msgid "You were kicked from {1}."
+msgstr "Vous avez été exclu de {1}."
+
+msgid "{1} brought {2,num} properties."
+msgstr "{1} a apporté {2,num} propriétés."
+
+msgid "{1} transferred faction ownership to {2}."
+msgstr "{1} a transféré la propriété de la faction à {2}."
+
+msgid "---Accept invitation---"
+msgstr "---Accepter l'invitation---"
+
+msgid "Joining"
+msgstr "Rejoindre"
+
+msgid "Target capacity"
+msgstr "Capacité cible"
+
+msgid "Target squads"
+msgstr "Escouades cibles"
+
+msgid "Confirm join"
+msgstr "Confirmer l'adhésion"
+
+msgid "Join this faction with the picked characters."
+msgstr "Rejoindre cette faction avec les personnages choisis."
+
+msgid "Target faction has no room; you will join without characters."
+msgstr "La faction cible n'a plus de place ; vous rejoindrez sans personnages."
+
+msgid "Make owner"
+msgstr "Nommer propriétaire"
+
+msgid "Transfer faction ownership to this player; you become a leader."
+msgstr "Transférer la propriété de la faction à ce joueur ; vous devenez chef."
+
+msgid "Remove this player from your faction into a clan of their own."
+msgstr "Retirer ce joueur de votre faction vers son propre clan."
+
+msgid "Join this faction and bring all your characters, cats, properties and research."
+msgstr "Rejoindre cette faction en apportant tous vos personnages, cats, propriétés et recherches."
+
+msgid "Choose which characters to bring into this faction."
+msgstr "Choisissez quels personnages amener dans cette faction."
+
+msgid "Withdraw your pending invitation."
+msgstr "Retirer votre invitation en attente."
+
+msgid "Bar recruit respawn"
+msgstr "Renouvellement des recrues de bar"
+
+msgid "Depleted generic bar recruit squads in living towns are replenished after this many game hours (0: never)."
+msgstr "Les escouades génériques de recrues de bar vidées dans les villes actives sont reconstituées après ce nombre d'heures de jeu (0 : jamais)."
+
+msgid "Offer to spar"
+msgstr "Proposer un duel amical"
+
+msgid "Spar until knockout"
+msgstr "Duel amical jusqu’au K.-O."
+
+msgid "{1} vs. {2}"
+msgstr "{1} contre {2}"
+
+msgid "Disable sparring"
+msgstr "Désactiver les duels amicaux"
+
+msgid "Disable one-on-one sparring between clans."
+msgstr "Désactive les duels amicaux entre clans."
