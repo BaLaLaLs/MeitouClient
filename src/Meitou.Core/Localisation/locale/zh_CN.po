@@ -2349,6 +2349,66 @@ msgstr "无法写入 {1}：{2}"
 msgid "Could not use {1}: {2}"
 msgstr "无法使用 {1}：{2}"
 
+msgid "Network settings"
+msgstr "网络设置"
+
+msgid "Smart acceleration"
+msgstr "智能加速"
+
+msgid "Choose a route for each task and switch automatically if it fails."
+msgstr "分别选择可用线路，连接失败时自动切换。"
+
+msgid "Get versions, news and game files directly from GitHub."
+msgstr "直接从 GitHub 获取版本、新闻和游戏文件。"
+
+msgid "Custom routes"
+msgstr "自定义线路"
+
+msgid "Choose both routes yourself. They stay fixed if a connection fails."
+msgstr "手动指定两条线路，连接失败时不自动切换。"
+
+msgid "Current routes"
+msgstr "当前线路"
+
+msgid "Choose routes"
+msgstr "选择线路"
+
+msgid "Versions and news"
+msgstr "版本与新闻"
+
+msgid "Game downloads"
+msgstr "游戏下载"
+
+msgid "Check again"
+msgstr "重新检测"
+
+msgid "Save settings"
+msgstr "保存设置"
+
+msgid "Not checked"
+msgstr "未检测"
+
+msgid "Checking..."
+msgstr "检测中…"
+
+msgid "Route available"
+msgstr "可用"
+
+msgid "Download reachable"
+msgstr "可开始下载"
+
+msgid "Timed out"
+msgstr "连接超时"
+
+msgid "No package"
+msgstr "暂无安装包"
+
+msgid "The download timed out."
+msgstr "下载超时。"
+
+msgid "The downloaded file is incomplete or damaged."
+msgstr "下载的文件不完整或已损坏。"
+
 msgid "GitHub mirror"
 msgstr "GitHub 镜像"
 

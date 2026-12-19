@@ -136,7 +136,7 @@ sealed class ForkReleaseSource(string repository) : IUpdateSource
     static async Task<T> TryMirrorsAsync<T>(IVelopackLogger logger, TimeSpan timeout,
         Func<GitHubProxy.Mirror, CancellationToken, Task<T>> request, CancellationToken ct)
     {
-        var routes = GitHubProxy.IsAutomatic ? GitHubProxy.AutomaticRoutes() : [GitHubProxy.Active];
+        var routes = GitHubProxy.DownloadRoutes();
         for (int index = 0; ; index++)
         {
             ct.ThrowIfCancellationRequested();

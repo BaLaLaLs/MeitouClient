@@ -44,17 +44,16 @@
                   <Run Text="Meitou" FontWeight="SemiBold" Foreground="{StaticResource PaperLight}" /><Run Text="Client" FontWeight="Medium" Foreground="{StaticResource BrassLight}" />
                 </TextBlock>
               </StackPanel>
-              <StackPanel x:Name="GitHubMirrorRow" DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8" Margin="18,0,12,0" VerticalAlignment="Center"
-                          ToolTip.Tip="Used for news, the game version list and game downloads.">
-                <StackPanel Spacing="1" VerticalAlignment="Center">
-                  <TextBlock x:Name="GitHubMirrorLabel" Classes="desc" Text="GitHub mirror" TextWrapping="NoWrap" />
-                  <TextBlock x:Name="GitHubMirrorActiveText" Classes="warn" FontSize="11" TextWrapping="NoWrap" IsVisible="False"
-                             AutomationProperties.LiveSetting="Polite" />
+              <Button x:Name="NetworkButton" DockPanel.Dock="Right" Click="NetworkSettings_Click" Margin="10,0,0,0"
+                      VerticalAlignment="Center" Padding="11,4" MinHeight="28">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Path Width="18" Height="18" VerticalAlignment="Center" Stroke="{StaticResource BrassLight}" StrokeThickness="1.3"
+                        Data="M1 9 A8 8 0 1 1 17 9 A8 8 0 1 1 1 9 M5.5 9 A3.5 8 0 1 1 12.5 9 A3.5 8 0 1 1 5.5 9
+                              M1 9 H17 M3 4 Q9 8 15 4 M3 14 Q9 10 15 14" />
+                  <TextBlock Text="Network settings" Foreground="{StaticResource PaperLight}" FontSize="14" VerticalAlignment="Center" />
                 </StackPanel>
-                <ComboBox x:Name="GitHubMirrorBox" Width="184" FontSize="13" VerticalAlignment="Center"
-                          AutomationProperties.LabeledBy="{Binding #GitHubMirrorLabel}" />
-              </StackPanel>
-              <!-- The install chip takes the remaining title bar space so a long path can shrink beside the mirror controls. -->
+              </Button>
+              <!-- The install chip takes the remaining title bar space so a long path can shrink beside the network button. -->
               <Button Classes="path-chip" Click="BrowseKenshi_Click" VerticalAlignment="Center" HorizontalAlignment="Right"
                       ToolTip.Tip="Change the Kenshi folder">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7">
@@ -707,6 +706,8 @@
 
     <!-- First start and modal questions over the dimmed plate, below the title bar so the window can still be moved and closed -->
     <Border x:Name="SetupHost" Margin="8,54,8,8" CornerRadius="0,0,8,8" Background="#BF080605" IsVisible="False" />
+
+    <Border x:Name="NetworkHost" Margin="8" CornerRadius="8" Background="#BF080605" IsVisible="False" />
 
     <!-- Resize grips over the plate's visible edge: 4 px outside it, 6 px inside (hidden while maximised) -->
     <Panel x:Name="Grips">

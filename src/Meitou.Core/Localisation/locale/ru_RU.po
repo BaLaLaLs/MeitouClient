@@ -689,6 +689,66 @@ msgstr "Проверить ещё раз наличие загрузчика Vul
 msgid "Check for releases"
 msgstr "Проверить выпуски"
 
+msgid "Network settings"
+msgstr "Настройки сети"
+
+msgid "Smart acceleration"
+msgstr "Умное ускорение"
+
+msgid "Choose a route for each task and switch automatically if it fails."
+msgstr "Выбирать маршрут для каждой задачи и автоматически менять его при сбое."
+
+msgid "Get versions, news and game files directly from GitHub."
+msgstr "Получать версии, новости и файлы игры напрямую с GitHub."
+
+msgid "Custom routes"
+msgstr "Выбор вручную"
+
+msgid "Choose both routes yourself. They stay fixed if a connection fails."
+msgstr "Выберите оба маршрута. При сбое подключения они не изменятся."
+
+msgid "Current routes"
+msgstr "Текущие маршруты"
+
+msgid "Choose routes"
+msgstr "Выбрать маршруты"
+
+msgid "Versions and news"
+msgstr "Версии и новости"
+
+msgid "Game downloads"
+msgstr "Загрузка игры"
+
+msgid "Check again"
+msgstr "Проверить снова"
+
+msgid "Save settings"
+msgstr "Сохранить настройки"
+
+msgid "Not checked"
+msgstr "Не проверено"
+
+msgid "Checking..."
+msgstr "Проверка…"
+
+msgid "Route available"
+msgstr "Доступно"
+
+msgid "Download reachable"
+msgstr "Можно скачать"
+
+msgid "Timed out"
+msgstr "Время вышло"
+
+msgid "No package"
+msgstr "Нет пакета"
+
+msgid "The download timed out."
+msgstr "Истекло время ожидания загрузки."
+
+msgid "The downloaded file is incomplete or damaged."
+msgstr "Файл загружен не полностью или повреждён."
+
 msgid "GitHub mirror"
 msgstr "Зеркало GitHub"
 

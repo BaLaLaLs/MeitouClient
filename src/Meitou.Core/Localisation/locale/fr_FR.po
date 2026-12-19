@@ -689,6 +689,66 @@ msgstr "Rechercher à nouveau un chargeur Vulkan"
 msgid "Check for releases"
 msgstr "Rechercher des versions"
 
+msgid "Network settings"
+msgstr "Paramètres réseau"
+
+msgid "Smart acceleration"
+msgstr "Accélération intelligente"
+
+msgid "Choose a route for each task and switch automatically if it fails."
+msgstr "Choisir une connexion par tâche et en changer automatiquement en cas d’échec."
+
+msgid "Get versions, news and game files directly from GitHub."
+msgstr "Récupérer les versions, les actualités et les fichiers du jeu directement sur GitHub."
+
+msgid "Custom routes"
+msgstr "Connexions personnalisées"
+
+msgid "Choose both routes yourself. They stay fixed if a connection fails."
+msgstr "Choisissez les deux connexions. Elles restent inchangées en cas d’échec."
+
+msgid "Current routes"
+msgstr "Connexions actuelles"
+
+msgid "Choose routes"
+msgstr "Choisir les connexions"
+
+msgid "Versions and news"
+msgstr "Versions et actualités"
+
+msgid "Game downloads"
+msgstr "Téléchargements du jeu"
+
+msgid "Check again"
+msgstr "Revérifier"
+
+msgid "Save settings"
+msgstr "Enregistrer les paramètres"
+
+msgid "Not checked"
+msgstr "Non vérifié"
+
+msgid "Checking..."
+msgstr "Vérification…"
+
+msgid "Route available"
+msgstr "Disponible"
+
+msgid "Download reachable"
+msgstr "Téléchargement possible"
+
+msgid "Timed out"
+msgstr "Délai dépassé"
+
+msgid "No package"
+msgstr "Aucun paquet"
+
+msgid "The download timed out."
+msgstr "Le délai de téléchargement est dépassé."
+
+msgid "The downloaded file is incomplete or damaged."
+msgstr "Le fichier téléchargé est incomplet ou endommagé."
+
 msgid "GitHub mirror"
 msgstr "Miroir GitHub"
 

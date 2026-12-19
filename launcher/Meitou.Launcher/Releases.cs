@@ -80,12 +80,12 @@ public sealed class Releases(HttpClient http)
     /// <summary>
     /// A refresh through a fixed route and the shorter attempt budget for Automatic.
     /// </summary>
-    static readonly TimeSpan ManualTimeout = TimeSpan.FromSeconds(20), AutomaticTimeout = TimeSpan.FromSeconds(8);
+    static readonly TimeSpan ManualTimeout = TimeSpan.FromSeconds(20), AutomaticTimeout = TimeSpan.FromSeconds(15);
 
     /// <summary>
-    /// A route's list or fallback, with its typed decision about trying the next mirror.
+    /// A route's list and whether a failed refresh used the saved copy.
     /// </summary>
-    internal sealed record Listing(List<Release> Releases, string? Problem, GitHubProxy.Mirror Mirror, bool CanSwitchMirror, bool FromCache);
+    internal sealed record Listing(List<Release> Releases, string? Problem, GitHubProxy.Mirror Mirror, bool FromCache);
 
     /// <summary>
     /// The platform part of asset names, e.g. <c>win-x64</c>, <c>linux-x64</c>, <c>osx-arm64</c>.
@@ -141,9 +141,8 @@ public sealed class Releases(HttpClient http)
     /// </summary>
     internal async Task<Listing> FetchSelectedAsync(Action<GitHubProxy.Mirror>? checking, CancellationToken ct)
     {
-        bool automatic = GitHubProxy.IsAutomatic;
-        var routes = automatic ? GitHubProxy.AutomaticRoutes() : [GitHubProxy.Active];
-        var timeout = automatic ? AutomaticTimeout : ManualTimeout;
+        var routes = GitHubProxy.InfoRoutes();
+        var timeout = GitHubProxy.IsAutomatic ? AutomaticTimeout : ManualTimeout;
         Listing? fallback = null;
 
         foreach (var mirror in routes)
@@ -155,11 +154,39 @@ public sealed class Releases(HttpClient http)
 
             if (fallback is null || (listing.Releases.Count > 0 && (fallback.Releases.Count == 0 || listing.FromCache && !fallback.FromCache)))
                 fallback = listing;
-
-            if (!listing.CanSwitchMirror) break;
         }
 
         return fallback!;
+    }
+
+    /// <summary>
+    /// The newest installable game version on the selected channel.
+    /// </summary>
+    internal static Release? LatestGame(IEnumerable<Release> releases, bool includePrereleases) =>
+        releases.FirstOrDefault(r => r.Kind == ReleaseKind.Game && (includePrereleases || !r.Prerelease) && r.Asset is not null);
+
+    /// <summary>
+    /// Reads the same pages as a refresh without using or updating the cache. Returns a package to check when startup has no release yet.
+    /// </summary>
+    internal async Task<ReleaseAsset?> CheckAsync(GitHubProxy.Mirror mirror, bool includePrereleases, CancellationToken ct)
+    {
+        var pages = new List<string>();
+        var result = await FetchPagesAsync(pages, null, mirror, ct);
+        if (result.Problem is not null) throw new HttpRequestException(result.Problem);
+
+        var list = ParseFresh(Join(pages), mirror);
+        return LatestGame(list, includePrereleases)?.Asset;
+    }
+
+    /// <summary>
+    /// A mirror that returns an empty or unrecognised listing must not replace a usable cache or stop smart failover.
+    /// </summary>
+    static List<Release> ParseFresh(string body, GitHubProxy.Mirror mirror)
+    {
+        var releases = Parse(body, mirror.IsProxy);
+        if (mirror.IsProxy && releases.Count == 0) throw new JsonException();
+
+        return releases;
     }
 
     /// <summary>
@@ -171,8 +198,7 @@ public sealed class Releases(HttpClient http)
         var cached = ReleaseCache.Read(directory);
         var pages = new List<string>();
         string? problem = null;
-        string? body = cached?.Body;
-        bool canSwitch = false;
+        List<Release>? fresh = null;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(wait);
 
@@ -180,32 +206,34 @@ public sealed class Releases(HttpClient http)
         {
             var received = await FetchPagesAsync(pages, cached?.ETag, mirror, timeout.Token);
             problem = received.Problem;
-            canSwitch = received.CanSwitch;
             if (problem is null && pages.Count > 0)
             {
-                body = Join(pages);
+                var body = Join(pages);
+                fresh = ParseFresh(body, mirror);
                 ReleaseCache.Write(new ReleaseCache.Cache(received.ETag, body), directory);
             }
         }
         catch (Exception e) when (e is HttpRequestException or IOException or JsonException ||
             (e is OperationCanceledException && !ct.IsCancellationRequested))
         {
-            canSwitch = e is HttpRequestException { StatusCode: null } || (e is OperationCanceledException && timeout.IsCancellationRequested);
             problem = LauncherText.Translate("{2} not reachable ({1})", e.Message, LauncherRepository.SourceName(mirror));
         }
 
         ct.ThrowIfCancellationRequested();
-        bool fromCache = problem is not null && cached is not null && ReferenceEquals(body, cached.Body);
-        if (fromCache) problem += LauncherText.Translate("; showing the last list");
-        if (body is null && mirror.IsProxy && pages.Count > 0) body = Join(pages);
+        if (fresh is not null) return new Listing(fresh, problem, mirror, false);
 
-        return new Listing(body is null ? [] : Parse(body, mirror.IsProxy), problem, mirror, canSwitch, fromCache);
+        bool fromCache = problem is not null && cached is not null;
+        if (fromCache) problem += LauncherText.Translate("; showing the last list");
+        string? bodyToShow = cached?.Body;
+        if (bodyToShow is null && mirror.IsProxy && pages.Count > 0) bodyToShow = Join(pages);
+
+        return new Listing(bodyToShow is null ? [] : Parse(bodyToShow, mirror.IsProxy), problem, mirror, fromCache);
     }
 
     /// <summary>
     /// Reads complete JSON pages, stopping on a GitHub 304, the last page or an error. Gitee lists oldest first, so refresh all pages.
     /// </summary>
-    async Task<(string? ETag, string? Problem, bool CanSwitch)> FetchPagesAsync(List<string> pages, string? cachedTag, GitHubProxy.Mirror mirror,
+    async Task<(string? ETag, string? Problem)> FetchPagesAsync(List<string> pages, string? cachedTag, GitHubProxy.Mirror mirror,
         CancellationToken ct)
     {
         string? etag = null;
@@ -222,7 +250,7 @@ public sealed class Releases(HttpClient http)
                 var status = response.StatusCode;
                 string error = LauncherText.Translate("{3} answered {1} {2}", (int)status, response.ReasonPhrase,
                     LauncherRepository.SourceName(mirror));
-                return (null, error, status is HttpStatusCode.Forbidden or HttpStatusCode.RequestTimeout or HttpStatusCode.GatewayTimeout);
+                return (null, error);
             }
 
             if (page == 1) etag = response.Headers.ETag?.ToString();
@@ -234,7 +262,7 @@ public sealed class Releases(HttpClient http)
             if (doc.RootElement.GetArrayLength() < PageSize) break;
         }
 
-        return (etag, null, false);
+        return (etag, null);
     }
 
     /// <summary>

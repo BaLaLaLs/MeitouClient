@@ -689,6 +689,66 @@ msgstr "Erneut nach einem Vulkan-Loader suchen"
 msgid "Check for releases"
 msgstr "Nach Versionen suchen"
 
+msgid "Network settings"
+msgstr "Netzwerkeinstellungen"
+
+msgid "Smart acceleration"
+msgstr "Intelligente Beschleunigung"
+
+msgid "Choose a route for each task and switch automatically if it fails."
+msgstr "Für jede Aufgabe eine Verbindung wählen und bei Ausfall automatisch wechseln."
+
+msgid "Get versions, news and game files directly from GitHub."
+msgstr "Versionen, Neuigkeiten und Spieldateien direkt von GitHub abrufen."
+
+msgid "Custom routes"
+msgstr "Eigene Verbindungen"
+
+msgid "Choose both routes yourself. They stay fixed if a connection fails."
+msgstr "Beide Verbindungen selbst wählen. Bei einem Ausfall bleibt die Auswahl bestehen."
+
+msgid "Current routes"
+msgstr "Aktuelle Verbindungen"
+
+msgid "Choose routes"
+msgstr "Verbindungen wählen"
+
+msgid "Versions and news"
+msgstr "Versionen und Neuigkeiten"
+
+msgid "Game downloads"
+msgstr "Spieldownloads"
+
+msgid "Check again"
+msgstr "Erneut prüfen"
+
+msgid "Save settings"
+msgstr "Einstellungen speichern"
+
+msgid "Not checked"
+msgstr "Ungeprüft"
+
+msgid "Checking..."
+msgstr "Prüfe…"
+
+msgid "Route available"
+msgstr "Verfügbar"
+
+msgid "Download reachable"
+msgstr "Download möglich"
+
+msgid "Timed out"
+msgstr "Zeitüberschreitung"
+
+msgid "No package"
+msgstr "Kein Paket"
+
+msgid "The download timed out."
+msgstr "Zeitüberschreitung beim Download."
+
+msgid "The downloaded file is incomplete or damaged."
+msgstr "Die heruntergeladene Datei ist unvollständig oder beschädigt."
+
 msgid "GitHub mirror"
 msgstr "GitHub-Spiegelserver"
 

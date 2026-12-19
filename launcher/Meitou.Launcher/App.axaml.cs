@@ -35,7 +35,11 @@ public sealed class App : Application
         MeitouSkin.Apply(install);
         ToolTipPlacement.Register();
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = new MainWindow(config, install);
+        {
+            var window = new MainWindow(config, install);
+            if (desktop.Args?.Contains("--network-settings") == true) window.Opened += (_, _) => window.ShowNetworkSettings();
+            desktop.MainWindow = window;
+        }
 
         base.OnFrameworkInitializationCompleted();
     }

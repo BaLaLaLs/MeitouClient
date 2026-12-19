@@ -64,9 +64,9 @@ public sealed partial class MainWindow : Window
     readonly NewsMediaCache _newsMedia = new(Http);
 
     /// <summary>
-    /// Changes when the GitHub route changes, so an older refresh cannot replace the new route's results.
+    /// The news refresh, cancelled on a route change or close.
     /// </summary>
-    int _mirrorRevision;
+    CancellationTokenSource? _newsRefresh;
 
     /// <summary>
     /// The current version refresh, cancelled by a new refresh or a route change.
@@ -225,7 +225,8 @@ public sealed partial class MainWindow : Window
     void ConfigureOptions(LauncherConfig config)
     {
         ArgumentsBox.Text = config.LaunchArguments;
-        ConfigureGitHubMirrors(config);
+        GitHubProxy.Restore(config);
+        NetworkButton.IsVisible = !LauncherRepository.IsGitee;
         SteamRow.IsVisible = SteamAppIdFiles.SteamPlatform;
         SteamBox.IsChecked = config.LaunchAsSteamKenshi;
         AppMenuRow.IsVisible = AppMenuEntry.IsAvailable;
@@ -255,6 +256,8 @@ public sealed partial class MainWindow : Window
         Closing += (_, _) =>
         {
             _releaseRefresh?.Cancel();
+            _newsRefresh?.Cancel();
+            if (NetworkHost.Child is NetworkOverlay panel) panel.StopCheck();
             SaveWindowSize();
             _workshopSync.Stop();
             BenchmarkPage.Stop();
@@ -324,7 +327,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     void TitleBar_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.Source is Visual source && (source == GitHubMirrorBox || GitHubMirrorBox.IsVisualAncestorOf(source))) return;
+        if (e.Source is Visual source && (source == NetworkButton || NetworkButton.IsVisualAncestorOf(source))) return;
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
 
         if (e.ClickCount == 2) ToggleMaximize();
@@ -385,6 +388,8 @@ public sealed partial class MainWindow : Window
         PlateTintBorder.CornerRadius = new CornerRadius(max ? 0 : 7);
         SetupHost.Margin = max ? new Thickness(0, 46, 0, 0) : new Thickness(8, 54, 8, 8);
         SetupHost.CornerRadius = new CornerRadius(0, 0, max ? 0 : 8, max ? 0 : 8);
+        NetworkHost.Margin = Plate.Margin;
+        NetworkHost.CornerRadius = Plate.CornerRadius;
         Grips.IsVisible = !max;
         MaximizeIcon.Data = Avalonia.Media.Geometry.Parse(max ? "M2,0 H10 V8 M0,2 H8 V10 H0 Z" : "M0,0 H10 V10 H0 Z");
     }
@@ -625,11 +630,30 @@ public sealed partial class MainWindow : Window
     /// </summary>
     async Task LoadNewsAsync()
     {
-        int revision = _mirrorRevision;
+        _newsRefresh?.Cancel();
+        using var refresh = new CancellationTokenSource();
+        _newsRefresh = refresh;
         NewsCount.Text = Tr("Loading");
-        var (posts, problem) = await _news.FetchAsync();
-        if (revision != _mirrorRevision) return;
+        try
+        {
+            var (posts, problem) = await _news.FetchAsync(refresh.Token);
+            if (!refresh.IsCancellationRequested) ShowNews(posts, problem);
+        }
+        catch (OperationCanceledException) when (refresh.IsCancellationRequested)
+        {
+            // Another request owns the news panel.
+        }
+        finally
+        {
+            if (_newsRefresh == refresh) _newsRefresh = null;
+        }
+    }
 
+    /// <summary>
+    /// Updates the news panel only for the latest request.
+    /// </summary>
+    void ShowNews(List<NewsPost> posts, string? problem)
+    {
         NewsPanel.Children.Clear();
         foreach (var post in posts) NewsPanel.Children.Add(PostCard(post));
         if (posts.Count == 0)
@@ -762,52 +786,55 @@ public sealed partial class MainWindow : Window
     #region Settings
 
     /// <summary>
-    /// Restores the selected route and fills the title bar's GitHub mirror control.
+    /// Shows network preferences without changing the current requests until the player saves.
     /// </summary>
-    void ConfigureGitHubMirrors(LauncherConfig config)
+    void NetworkSettings_Click(object? sender, RoutedEventArgs e) => ShowNetworkSettings();
+
+    /// <summary>
+    /// Opens the same panel from the title bar and the network settings shortcut.
+    /// </summary>
+    internal void ShowNetworkSettings()
     {
-        GitHubProxy.Select(config.GitHubMirror);
-        GitHubMirrorRow.IsVisible = !LauncherRepository.IsGitee;
-        if (!GitHubMirrorRow.IsVisible) return;
+        if (NetworkHost.IsVisible || LauncherRepository.IsGitee) return;
 
-        var automatic = new ComboBoxItem { Content = Tr("Automatic"), Tag = GitHubProxy.Automatic };
-        GitHubMirrorBox.Items.Add(automatic);
-        if (GitHubProxy.IsAutomatic) GitHubMirrorBox.SelectedItem = automatic;
+        var panel = new NetworkOverlay(new NetworkCheck(Http, _releases, _news, _config.IncludePrereleases), () => LatestRelease?.Asset);
+        panel.Closed += FinishNetworkSettings;
+        NetworkHost.Child = panel;
+        NetworkHost.IsVisible = true;
+        panel.Open();
+    }
 
-        foreach (var mirror in GitHubProxy.Options)
+    /// <summary>
+    /// Applies both routes together. Changing just the download endpoint needs no new API requests.
+    /// </summary>
+    async void FinishNetworkSettings(GitHubProxy.Settings? choice)
+    {
+        NetworkHost.IsVisible = false;
+        NetworkHost.Child = null;
+        NetworkButton.Focus();
+        if (choice is null) return;
+
+        var previous = (_config.GitHubMirror, _config.GitHubInfoMirror, _config.GitHubDownloadMirror);
+        _config.GitHubMirror = choice.Mode;
+        _config.GitHubInfoMirror = choice.Info.Id;
+        _config.GitHubDownloadMirror = choice.Download.Id;
+        try
         {
-            var item = new ComboBoxItem { Content = mirror.IsProxy ? mirror.Id : Tr("Direct to GitHub"), Tag = mirror.Id };
-            GitHubMirrorBox.Items.Add(item);
-            if (mirror.Id == GitHubProxy.Selection) GitHubMirrorBox.SelectedItem = item;
+            _config.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            (_config.GitHubMirror, _config.GitHubInfoMirror, _config.GitHubDownloadMirror) = previous;
+            Status(ex.Message);
+            return;
         }
 
-        ShowGitHubMirrorRoute();
-        GitHubMirrorBox.SelectionChanged += GitHubMirror_Changed;
-    }
-
-    /// <summary>
-    /// Saves a selected route and refreshes the news and game version list with it.
-    /// </summary>
-    async void GitHubMirror_Changed(object? sender, SelectionChangedEventArgs e)
-    {
-        if (GitHubMirrorBox.SelectedItem is not ComboBoxItem { Tag: string choice } || choice == GitHubProxy.Selection) return;
-
-        _config.GitHubMirror = choice;
-        _config.Save();
+        var oldRoute = GitHubProxy.Active;
+        bool wasAutomatic = GitHubProxy.IsAutomatic;
         GitHubProxy.Select(choice);
-        _mirrorRevision++;
-        ShowGitHubMirrorRoute();
+        if (oldRoute == GitHubProxy.Active && wasAutomatic == GitHubProxy.IsAutomatic) return;
 
         await Task.WhenAll(LoadNewsAsync(), RefreshReleasesAsync());
-    }
-
-    /// <summary>
-    /// Shows the mirror in use next to the Automatic choice.
-    /// </summary>
-    void ShowGitHubMirrorRoute()
-    {
-        GitHubMirrorActiveText.IsVisible = GitHubProxy.IsAutomatic;
-        GitHubMirrorActiveText.Text = LauncherRepository.SourceName(GitHubProxy.Active);
     }
 
     /// <summary>
@@ -2574,8 +2601,7 @@ public sealed partial class MainWindow : Window
     /// <summary>
     /// The newest game release with a build for this platform, honouring the pre-release setting.
     /// </summary>
-    Release? LatestRelease =>
-        _allReleases.FirstOrDefault(r => r.Kind == ReleaseKind.Game && (_config.IncludePrereleases || !r.Prerelease) && r.Asset is not null);
+    Release? LatestRelease => Releases.LatestGame(_allReleases, _config.IncludePrereleases);
 
     /// <summary>
     /// With no version installed the footer offers Install latest instead of the version box and Play; with versions installed
@@ -2661,11 +2687,7 @@ public sealed partial class MainWindow : Window
         var listing = await _releases.FetchSelectedAsync(CheckingReleaseMirror, ct);
         ct.ThrowIfCancellationRequested();
         var (list, problem) = (listing.Releases, listing.Problem);
-        if (problem is null)
-        {
-            GitHubProxy.UseAutomaticMirror(listing.Mirror);
-            ShowGitHubMirrorRoute();
-        }
+        if (problem is null) GitHubProxy.UseAutomaticMirror(listing.Mirror);
 
         if (list.Count == 0 && problem is not null && _allReleases.Count > 0)
         {
@@ -2919,7 +2941,8 @@ public sealed partial class MainWindow : Window
             await _installer.InstallAsync(release, new Progress<(long Done, long Total)>(p =>
             {
                 double now = clock.Elapsed.TotalSeconds;
-                if (now - sampleTime >= 0.5)
+                if (p.Done == 0) (sampleTime, sampleBytes, bitsPerSecond) = (now, 0, 0);
+                else if (now - sampleTime >= 0.5)
                 {
                     double rate = (p.Done - sampleBytes) * 8 / (now - sampleTime);
                     bitsPerSecond = bitsPerSecond == 0 ? rate : 0.7 * bitsPerSecond + 0.3 * rate;

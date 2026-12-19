@@ -119,9 +119,19 @@ public sealed class LauncherConfig
     public bool IncludePrereleases { get; set; }
 
     /// <summary>
-    /// The GitHub route selected in the title bar, or null to use the build or environment default.
+    /// The network mode, or a legacy mirror ID used for both kinds of request.
     /// </summary>
     public string? GitHubMirror { get; set; }
+
+    /// <summary>
+    /// The custom route for news and game versions.
+    /// </summary>
+    public string? GitHubInfoMirror { get; set; }
+
+    /// <summary>
+    /// The custom route for game ZIPs.
+    /// </summary>
+    public string? GitHubDownloadMirror { get; set; }
 
     /// <summary>
     /// The Versions page's chosen tab: all releases, the nightlies or the full releases; an unknown stored value is All.

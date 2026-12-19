@@ -2272,6 +2272,66 @@ msgstr "Baixar e instalar {1}"
 msgid "No release with a {1} build found yet"
 msgstr "Nenhuma versão com build para {1} encontrada ainda"
 
+msgid "Network settings"
+msgstr "Configurações de rede"
+
+msgid "Smart acceleration"
+msgstr "Aceleração inteligente"
+
+msgid "Choose a route for each task and switch automatically if it fails."
+msgstr "Escolher uma rota para cada tarefa e mudar automaticamente em caso de falha."
+
+msgid "Get versions, news and game files directly from GitHub."
+msgstr "Obter versões, notícias e arquivos do jogo diretamente do GitHub."
+
+msgid "Custom routes"
+msgstr "Rotas personalizadas"
+
+msgid "Choose both routes yourself. They stay fixed if a connection fails."
+msgstr "Escolha as duas rotas. Elas serão mantidas mesmo se a conexão falhar."
+
+msgid "Current routes"
+msgstr "Rotas atuais"
+
+msgid "Choose routes"
+msgstr "Escolher rotas"
+
+msgid "Versions and news"
+msgstr "Versões e notícias"
+
+msgid "Game downloads"
+msgstr "Downloads do jogo"
+
+msgid "Check again"
+msgstr "Verificar de novo"
+
+msgid "Save settings"
+msgstr "Salvar configurações"
+
+msgid "Not checked"
+msgstr "Não verificado"
+
+msgid "Checking..."
+msgstr "Verificando…"
+
+msgid "Route available"
+msgstr "Disponível"
+
+msgid "Download reachable"
+msgstr "Download possível"
+
+msgid "Timed out"
+msgstr "Tempo esgotado"
+
+msgid "No package"
+msgstr "Sem pacote"
+
+msgid "The download timed out."
+msgstr "O tempo de espera do download se esgotou."
+
+msgid "The downloaded file is incomplete or damaged."
+msgstr "O arquivo baixado está incompleto ou corrompido."
+
 msgid "GitHub mirror"
 msgstr "Espelho do GitHub"
 

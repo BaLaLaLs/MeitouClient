@@ -63,13 +63,18 @@ the mirror-built Velopack packages and channel feeds. [Gitee mirror management](
 
 ### GitHub mirrors
 
-The title bar's **GitHub mirror** control selects direct GitHub, `gh-proxy.com`, `gh-proxy.org`, `gh.geekertao.top` or Automatic for the
-release and news APIs, raw news and GitHub-hosted media, and game ZIPs. Changing it saves the choice in `launcher.json` and refreshes news
-and versions. Automatic starts at the current mirror, using `gh-proxy.com` when switching from direct, and tries each other proxy once on
-HTTP 403, connection failure or timeout (8 seconds per proxy). The last successful mirror is shown in the title bar and used for subsequent requests during
-the session. If the refresh fails, a complete cached list takes precedence over a partial list.
-Before a route is saved, `MEITOU_LAUNCHER_GITHUB_PROXY=true` or `false` overrides the build default. Publishing with
-`-p:MeitouLauncherGitHubProxy=true` defaults to `gh-proxy.com`; other builds default to direct GitHub. Gitee uses its own endpoints.
+Open **Network settings** from the title bar or with `--network-settings`. **Direct to GitHub** fixes both routes to GitHub.
+**Custom routes** separates versions and news (including raw files and media) from game downloads. **Smart acceleration**
+starts with GitHub for metadata and `gh-proxy.org` for ZIPs. Each operation tries the other eligible routes once on failure.
+Release lists have 15 seconds per smart attempt or 20 seconds for a fixed route. News has 20 seconds per route. A game ZIP
+restarts from zero on a network error, 30 seconds without data or a failed integrity check. Cancellation stops retries.
+Successful release lists and verified downloads choose subsequent routes independently for the session.
+
+The panel checks the selected routes without using the disk cache. It requests the release pages, news directory and newest
+post, and reads the game ZIP signature. Only installation checks the whole file. Saving persists the mode in `GitHubMirror`
+and the custom choices in `GitHubInfoMirror` and `GitHubDownloadMirror`. An older single mirror ID selects it for both.
+Without a saved mode, `-p:MeitouLauncherGitHubProxy=true` selects Smart, other builds select Direct.
+`MEITOU_LAUNCHER_GITHUB_PROXY=true` or `false` overrides this default with `gh-proxy.com` or Direct. Gitee hides this panel.
 
 Each mirror caches its own responses under `repository-cache/`; `gh-proxy.com` keeps its existing `gh-proxy/` folder.
 If a later release page fails and there is no cached list,
@@ -86,7 +91,7 @@ The fork publishes a Velopack Setup, Portable zip, channel feed and update packa
 name `铭刃 启动器` for the app, installer and release title. Versions follow
 `2.0.<workflow run number>`. The Windows package ID is `MeitouMirrorLauncher`. The build embeds the fork URL via
 `MeitouLauncherUpdateRepository`. Checks fetch `releases.win-x64.json` and its detached `.sig` from the fork's latest Release via the
-selected mirror. The workflow signs the feed with the `MEITOU_UPDATE_SIGNING_KEY` Actions secret. The launcher verifies it with its
+selected download route. The workflow signs the feed with the `MEITOU_UPDATE_SIGNING_KEY` Actions secret. The launcher verifies it with its
 embedded public key and validates the signed SHA-256 and size of each package downloaded by versioned tag. Automatic tries the remaining
 mirrors on request or verification failure. Older upstream or local executables need the fork's Setup once.
 

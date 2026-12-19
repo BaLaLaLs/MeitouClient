@@ -689,6 +689,66 @@ msgstr "Vulkan ローダーを再確認"
 msgid "Check for releases"
 msgstr "リリースを確認"
 
+msgid "Network settings"
+msgstr "ネットワーク設定"
+
+msgid "Smart acceleration"
+msgstr "スマート高速化"
+
+msgid "Choose a route for each task and switch automatically if it fails."
+msgstr "用途ごとに接続先を選び、接続に失敗すると自動で切り替えます。"
+
+msgid "Get versions, news and game files directly from GitHub."
+msgstr "バージョン情報、ニュース、ゲームファイルを GitHub から直接取得します。"
+
+msgid "Custom routes"
+msgstr "接続先を手動で設定"
+
+msgid "Choose both routes yourself. They stay fixed if a connection fails."
+msgstr "2 つの接続先を指定します。接続に失敗しても切り替えません。"
+
+msgid "Current routes"
+msgstr "現在の接続先"
+
+msgid "Choose routes"
+msgstr "接続先の選択"
+
+msgid "Versions and news"
+msgstr "バージョンとニュース"
+
+msgid "Game downloads"
+msgstr "ゲームのダウンロード"
+
+msgid "Check again"
+msgstr "再確認"
+
+msgid "Save settings"
+msgstr "設定を保存"
+
+msgid "Not checked"
+msgstr "未確認"
+
+msgid "Checking..."
+msgstr "確認中…"
+
+msgid "Route available"
+msgstr "利用可能"
+
+msgid "Download reachable"
+msgstr "ダウンロード可能"
+
+msgid "Timed out"
+msgstr "タイムアウト"
+
+msgid "No package"
+msgstr "パッケージなし"
+
+msgid "The download timed out."
+msgstr "ダウンロードがタイムアウトしました。"
+
+msgid "The downloaded file is incomplete or damaged."
+msgstr "ダウンロードしたファイルが不完全か、破損しています。"
+
 msgid "GitHub mirror"
 msgstr "GitHub ミラー"
 
