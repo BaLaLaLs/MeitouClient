@@ -12,7 +12,8 @@ and the world viewer.
 - **`/kenshi`**: the Kenshi install, mounted read-only (`KENSHI_PATH`). Its `data/mods.cfg` is the server's load order; clients need the same mods ([mod parity](replication.md#mod-parity)).
 - **`/data`**: a volume (`MEITOU_DATA_DIR`, the working directory): saves (`save/`), settings, the terrain, foliage and navmesh caches, and the logs in `logs/`
   (`log.txt`, `log_actions.txt`, `log_dialogue.txt`, linked there from next to the executable). The server runs as `ubuntu` (uid 1000): a host folder mounted
-  on `/data` must be writable by that uid. The log also goes to standard output (`docker logs`).
+  on `/data` must be writable by that uid. Each log is cut to its last 160 MiB past 200 MiB (a player's past 10 MiB; `MEITOU_LOG_CAP_MB` sets
+  another cap). The log also goes to standard output (`docker logs`).
 - **Port**: `27015/udp` inside the container; publish it as any host port.
 - **Arguments** after the image name are added to the fixed ones, e.g. `--player-mode clans`, `--transport tcp` (then publish `27015/tcp`), `--nav-prebake`,
   `--max-players 8`, `--pause-when-empty`.
@@ -76,9 +77,9 @@ a file that is not JSON (comments and trailing commas are allowed) ends the star
 (`--stop-with-host`) does not read it. In the image, `--listen 27015` is always given, so the file's `listen` is skipped.
 
 Keys: `listen`, `listenBind`, `transport`, `playerMode`, `maxPlayers`, `public`, `serverName`, `publicPort`, `pauseWhenEmpty`, `releaseNormalSpeed`, `sendRate`, `motd`, `freezeOffline`,
-`noOfflineRaids`, `offlineCagesOpen`, `forceCameraLeash`, `noCameraLeash`, `freeBuildingMoves`, `localHiddenSlots`, `sharedHiddenSlots`, `mutualWar`, `pvpZone`, `learnInPlace`,
-`interactionTime`, `bedHealRate`, `bedrollHealRate`, `navPrebake`, `navPrebakeRadius`, `ragdollProxy`, `animationProxy`, `vendorRespawn`, `dailyRestock`, `perPlayerVendorCats`, `bossRespawn`, `bossGuards`, `bossGuardRespawn`,
-`nestRespawn`, `lootRespawn`, `uniqueRespawn`, `barRecruitRespawn`, `reclaimNotice`, `noLandlords`, `noMeitouChatHighlight`, `blueprintRecovery`, `noTakeovers`, `noBossAssassination`, `noPlayerShops`,
+`allowNonLatinNames`, `noOfflineRaids`, `offlineCagesOpen`, `forceCameraLeash`, `noCameraLeash`, `freeBuildingMoves`, `localHiddenSlots`, `sharedHiddenSlots`, `mutualWar`, `pvpZone`, `learnInPlace`,
+`interactionTime`, `bedHealRate`, `bedrollHealRate`, `navPrebake`, `navPrebakeRadius`, `ragdollProxy`, `animationProxy`, `vendorRespawn`, `dailyRestock`, `perPlayerVendorCats`, `bossAttackSlots`, `bossRespawn`, `bossLeash`, `bossGuards`, `bossGuardRespawn`,
+`nestRespawn`, `lootRespawn`, `uniqueRespawn`, `barRecruitRespawn`, `reclaimNotice`, `noLandlords`, `noMeitouChatHighlight`, `blueprintRecovery`, `noTakeovers`, `npcRelationsChange`, `noBossAssassination`, `noPlayerShops`,
 `noFeedbackSaves`, `maxHousesPerTown`, `chatLocalRadius`, `noVoice`, `voiceRadius`, `charactersPerPlayer`, `coopFactionSize`, `coopSquadSize`, `coopMaxSquads`, `maxCoalitionFactions`, `bossLootClaimSeconds`, `noSparring`, `warOpenReinforcements`, `adminPort`, `adminBind`, `rconPort`, `rconBind` ([launch options](launch-options.md)).
 
 ```json
@@ -98,7 +99,7 @@ with `-p 127.0.0.1:8080:8080` on a trusted container network. Framework-dependen
 
 The Meitou Rust dashboard reads the installed `GUI_Map.dds`. A green marker follows each connected player's first living selected
 character in their faction. Brass shows their camera centre when no such character is selected. Players without either position have no marker.
-The server samples the markers at most four times a second and the page asks for them twice a second; players, bans and chat refresh every second.
+The server samples the markers at most four times a second and the page asks for them twice a second; players, bans, warnings and chat refresh every second.
 The mouse wheel zooms the map about the pointer (1x to 8x). Each nameplate sits at the free spot nearest its marker, clear of other nameplates and markers.
 
 The map also shows the players' property (`GET /api/property`, sampled every 5 seconds once asked): an orange marker for each player town, at
@@ -108,7 +109,10 @@ player towns and the owned city buildings, remembered in the browser.
 
 Chat shows the last 100 accepted lines across Global, Faction and Local chat in memory, each with the time the server accepted it
 (`hh:mm:ss` in the browser's time zone).
-Send announces to everyone as the server. Moderate by player identity or use any [RCON command](#rcon) in Console.
+Send announces to everyone as the server. Moderate by player identity or use any [RCON command](#rcon) in Console. Each player row has Mute,
+Kick (connected players), Warn (a reason, required) and Ban. The right-hand pane is split in half: the bans over the warnings (`warnings --json`, every
+second), each with when, by whom, the reason and when the player confirmed it. A click on a player row picks that player and the warnings half shows theirs
+alone (the row filled, its name brighter); a click anywhere else but in a dialog or on selected text shows everyone's again.
 The page posts each line as a JSON string to `/api/rcon` with `X-Meitou: admin` and reads `/api/chat`.
 Both use the same HTTP login. Commands share the RCON dispatcher without opening a TCP RCON listener. Dedicated servers ignore the file control channel. Host-game sessions and client playtests retain it.
 
@@ -156,8 +160,10 @@ idle timeout, and per-IP brute-force lockout (5 wrong passwords lock the IP for 
 frame thread. The web console runs the same commands:
 
 - `help [command]`, `status [--json]`, `players [--json]`, `bans [search] [--json]`, `saves [--json]`
+- `warnings [player|identity] [--json]`: every warning, the newest first, or one player's (a name of a seat or of an earlier warning); JSON `id`,
+  `identity`, `name`, `reason`, `by`, `at` and `seen` (once confirmed)
 - `say <text...>`: announces to every player in chat and on screen (admins in game can also type `/announce <text>` or `/say <text>`)
-- `kick <player|identity>`, `ban <player|identity> <minutes|0> [reason...]`, `unban <player|identity>`, `mute <player|identity>`, `unmute <player|identity>`: accepts `key_...`/`steam_...` or an unambiguous player name (quote names with spaces)
+- `kick <player|identity>`, `ban <player|identity> <minutes|0> [reason...]`, `unban <player|identity>`, `mute <player|identity>`, `unmute <player|identity>`, `warn <player|identity> <reason...>`: accepts `key_...`/`steam_...` or an unambiguous player name (quote names with spaces); a warning is shown to the player at once, or when they next join, until they type "I understand" ([moderation](replication.md#moderation))
 - `unstuck <player|identity> [character|--all]`: immediately relocates a player's selected, named or all living characters to the nearest safe walkable spot outside foreign player towns
 - `save [name]`: saves (default: `quicksave`) and waits until written to disk before replying
 - `load [name]`: validates and queues a save load (default: `quicksave`)
@@ -175,7 +181,7 @@ Seats are not saved: after a load a player is found only once they have joined a
 - `characters <player>`: ids, names, state and positions of a player's characters
 - `heal <who> [--limbs]`, `resuscitate <who>`, `kill <who>`, `ko <who> [seconds]`, `wake <who>`, `maxstats <who>`, `setstat <who> <stat> <value>`
   (a `StatsEnumerated` name), `hunger <who> <1-300>`, `damage <who> <cut>`, `removelimb <who> [part id]`, `strip <who> [--backpack]`,
-  `bounties <who>`, `tp <who> <place>`
+  `clear-bounties <who>`, `tp <who> <place>`
 - `kill --radius <m> <place> [--animals]`: everyone living within the radius (at most 2000 m) but player characters; animals only when asked
 - `give <who> "<item>" [qty] [quality] [--equip]`: each target gets the items (quantity 1-1000, quality 0-100); `--equip` wears one and fits a
   robotic limb onto the stump of its slot (`removelimb` first; the dev console's `give --equip` does the same)
@@ -194,7 +200,7 @@ Seats are not saved: after a load a player is found only once they have joined a
 - `relation <faction> <other|all> [value]`, `damagemult <0-100>`, `weather-sim <none|dust|acid|off>`: world-wide, as their F10 rows and
   console commands
 - `time <hh:mm>|+<hours>`: moves the clock forward only (to the next hh:mm), so nothing stamped with game hours sees time run back
-- `speed <pause|0.25-10|auto>`: holds the clock over every vote, an admin's forced speed and `--pause-when-empty` until `speed auto`, which
+- `speed <pause|0.25-10|auto>`: holds the clock over every vote, an admin's forced speed, `--pause-when-empty` and the [load's limit](replication.md#replica-session) until `speed auto`, which
   puts it back to 1x for the votes to set; not saved
 - `towns [text]`: numbers, names, owners and positions (no nest markers); `property <building id|town number|outpost name> <player>`: gives a
   house, outpost building or outpost to the player's faction, as an accepted offer does (refused while an offer, sale or reclaim holds it)
@@ -204,9 +210,11 @@ Seats are not saved: after a load a player is found only once they have joined a
   holder the compensation after the server's `reclaimNotice`. `--list` lists them with ids and compensations instead
 - `ruin <house id>`: makes a town house no player holds a ruin again (a reclaimed one: a clan's rebuild site goes, as
   a code mod's `SetRuined` ruins one: fixtures, item slots and their contents with it); refused while a player holds it
-- `respawnvendor <town>` (`vendorRespawn` on): every shop of the town without its vendor skips the rest of its day
+- `respawnvendor <town>|--all [--squads]` (`vendorRespawn` on): every shop of the town (`--all`: of every town) without its vendor skips the rest of its day
   ([vendor respawn](simulation.md#vendor-respawn-meitou-only)): a shop squad in the world gets its new vendor now, or once its town is loaded and
-  its unique record free; a wiped one kept out of the world is made afresh at the town's next load. A squad already declared dead is not reached
+  its unique record free; a wiped one kept out of the world is made afresh at the town's next load.
+  `respawnvendor The Hub --squads` also restores missing NPC shop squads from the standing buildings' resident templates. Unloaded towns
+  recheck the requested buildings on their next load in this session. A player-owned shop or a squad already returning keeps its place.
 - `build "<building>" <x> <z> --player <p> [--yaw <deg>]`: a finished building owned by the player's faction, as the level editor places one;
   `unbuild <building id>`: removes a player-built one and what is mounted in it, without refund
 - `restartclan <player>` (free clans): restarts the player in a new clan, as the title menu's restart does; a clan they were alone in dies and is dissolved

@@ -1245,6 +1245,39 @@ msgstr "Velocidad máxima"
 msgid "Feedback"
 msgstr "Comentarios"
 
+msgid "Discord Rich Presence"
+msgstr "Discord Rich Presence"
+
+msgid "Share your region, combat, day and squad or player count on Discord."
+msgstr "Muestra en Discord tu región, los combates, el día y el número de miembros del escuadrón o de jugadores."
+
+msgid "Character creation"
+msgstr "Creación de personaje"
+
+msgid "In combat"
+msgstr "En combate"
+
+msgid "Singleplayer"
+msgstr "Un jugador"
+
+msgid "Exploring {1}"
+msgstr "Explorando {1}"
+
+msgid "{1} - 1 squad member"
+msgstr "{1} - 1 miembro del escuadrón"
+
+msgid "{1} - {2} squad members"
+msgstr "{1} - {2} miembros del escuadrón"
+
+msgid "Hosting a multiplayer game"
+msgstr "Organizando una partida multijugador"
+
+msgid "1 player - {1}"
+msgstr "1 jugador - {1}"
+
+msgid "{1} players - {2}"
+msgstr "{1} jugadores - {2}"
+
 msgid "Feedback button"
 msgstr "Botón de comentarios"
 
@@ -9554,11 +9587,14 @@ msgstr "Abriendo comercio..."
 msgid "Hide"
 msgstr "Ocultar"
 
+msgid "Per item"
+msgstr "Por objeto"
+
 msgid "Dye all colourable player gear"
 msgstr "Teñir todo el equipo coloreable del jugador"
 
-msgid "Player faction armour and backpacks whose material has a colour map take faction and character dyes even when their record has dont colorise set, such as Samurai Armour, Armoured Rags, Cargopants and standard backpacks. Off, items marked dont colorise stay undyed as in the game."
-msgstr "Las armaduras y mochilas de la facción del jugador cuyo material tiene mapa de color toman los tintes de facción y personaje aunque su registro marque dont colorise, como Armadura samurái, Harapos blindados, Pantalones cargo y mochilas estándar. Desactivado, los objetos marcados con dont colorise quedan sin teñir como en el juego."
+msgid "Off follows the normal dye rules. Per item lets you enable dye on extra player gear with a colour map. On dyes it by default. Use the drop under the eye to override the default for everyone who sees the item."
+msgstr "Desactivado aplica las reglas habituales. Por objeto permite teñir equipo adicional del jugador con mapa de color. Activado lo tiñe por defecto. La gota bajo el ojo cambia el ajuste para todos los que vean el objeto."
 
 msgid "Removed {1} from the market."
 msgstr "Se retiró {1} del mercado."
@@ -11053,11 +11089,11 @@ msgstr "PvP, declaraciones de guerra y consentimiento"
 msgid "Declare war or propose peace with other clans from the Faction tab. Servers with Mutual War require both sides to agree, while a PvP Zone allows open combat without a war. Right-click a friendly player to offer a consensual pick-up instead of hostile kidnapping."
 msgstr "Declara la guerra o propón la paz a otros clanes desde la pestaña Facción. En servidores con Guerra mutua ambos bandos deben aceptar, mientras que una Zona PvP permite combate abierto sin guerra. Haz clic derecho en un jugador aliado para ofrecer cargarlo con consentimiento en lugar de secuestrarlo."
 
-msgid "Boss Loot Claims"
-msgstr "Reclamo de botín de jefes"
+msgid "Bosses"
+msgstr "Jefes"
 
-msgid "Defeating a boss grants your faction and any Coalition allies an exclusive timed claim on its body and loot, preventing bystanders from snatching unique weapons and Meitou gear before the claim timer expires."
-msgstr "Derrotar a un jefe otorga a tu facción y a tus aliados de Coalición un derecho exclusivo temporal sobre su cuerpo y botín, impidiendo que otros jugadores tomen armas únicas y equipo Meitou antes de que expire el temporizador."
+msgid "By default, one fighter at a time can attack a boss in melee. If either side strays more than 500 m from the boss’s home, the boss and guards break off and run home, keeping their injuries and ignoring new fights. Servers can change both limits and enable respawns. Deal over half the total damage as a faction or Coalition to get temporary exclusive rights to loot or carry the fallen boss."
+msgstr "Por defecto, solo un luchador a la vez puede atacar cuerpo a cuerpo a un jefe. Si cualquiera de los dos bandos se aleja más de 500 m del hogar del jefe, este y sus guardias vuelven a casa sin curarse ni entrar en nuevos combates. El servidor puede cambiar ambos límites y activar las reapariciones. Si tu facción o coalición inflige más de la mitad del daño total, solo vuestro grupo podrá saquear o cargar al jefe caído durante un tiempo."
 
 msgid "Chat, Channels & Proximity Voice"
 msgstr "Chat, canales y voz por proximidad"
@@ -11131,11 +11167,23 @@ msgstr "Reposición diaria"
 msgid "A trader restocks 24 game hours after the first trade since its last restock."
 msgstr "Un comerciante repone existencias 24 horas de juego después del primer intercambio desde su última reposición."
 
+msgid "Attackers per boss"
+msgstr "Atacantes por jefe"
+
+msgid "Maximum number of melee attackers who can attack a boss at once."
+msgstr "Número máximo de combatientes que pueden atacar cuerpo a cuerpo a un jefe a la vez."
+
 msgid "Boss respawn"
 msgstr "Reaparición de jefes"
 
 msgid "A unique character dead or imprisoned for this many game hours is made again (0: never)."
 msgstr "Un personaje único que lleva muerto o preso estas horas de juego vuelve a crearse (0: nunca)."
+
+msgid "Boss pursuit radius"
+msgstr "Radio de persecución de los jefes"
+
+msgid "How far bosses and their guards chase enemies from home in metres (0 for unlimited)."
+msgstr "Distancia en metros que los jefes y sus guardias se alejan de su base al perseguir enemigos (0 para no poner límite)."
 
 msgid "Boss guards"
 msgstr "Guardias de jefes"
@@ -11178,6 +11226,12 @@ msgstr "Sin tomas de ciudades"
 
 msgid "No town changes hands or falls, whatever happens to its leaders."
 msgstr "Ninguna ciudad cambia de manos ni cae, pase lo que pase con sus líderes."
+
+msgid "NPC faction relations change"
+msgstr "Las relaciones entre facciones PNJ cambian"
+
+msgid "Fights and dialogue change the relations between NPC factions; off, they stay as they are."
+msgstr "Los combates y los diálogos cambian las relaciones entre facciones PNJ; desactivado, se quedan como están."
 
 msgid "No boss assassination"
 msgstr "Sin asesinato de jefes"
@@ -11497,6 +11551,9 @@ msgstr "Los escuadrones genéricos de reclutas de bar agotados en ciudades vivas
 msgid "Offer to spar"
 msgstr "Proponer entrenamiento"
 
+msgid "Spar request pending"
+msgstr "Duelo pendiente"
+
 msgid "Spar until knockout"
 msgstr "Entrenamiento hasta el KO"
 
@@ -11526,3 +11583,78 @@ msgstr "Mueve los escuadrones de todas las facciones al punto de reinicio cerca 
 
 msgid "New name"
 msgstr "Nuevo nombre"
+
+msgid "Warn or ban"
+msgstr "Advertir o banear"
+
+msgid "Warn"
+msgstr "Advertir"
+
+msgid "No warnings."
+msgstr "No hay advertencias."
+
+msgid "{1} · not confirmed yet"
+msgstr "{1} · aún sin confirmar"
+
+msgid "Warnings"
+msgstr "Advertencias"
+
+msgid "Warnings of {1}"
+msgstr "Advertencias de {1}"
+
+msgid "When"
+msgstr "Cuándo"
+
+msgid "Warned by"
+msgstr "Advertido por"
+
+msgid "Confirmed"
+msgstr "Confirmada"
+
+msgid "not yet"
+msgstr "aún no"
+
+msgid "The player was warned."
+msgstr "Se ha advertido al jugador."
+
+msgid "Warn {1}? A window shows them the warning until they confirm it."
+msgstr "¿Advertir a {1}? Una ventana le mostrará la advertencia hasta que la confirme."
+
+msgid "I understand"
+msgstr "Lo entiendo"
+
+msgid "You have been warned"
+msgstr "Has recibido una advertencia"
+
+msgid "Type \"{1}\" to close this warning."
+msgstr "Escribe «{1}» para cerrar esta advertencia."
+
+msgid "Warned by {1} on {2}"
+msgstr "Advertencia de {1} el {2}"
+
+msgid "Thieves Guild"
+msgstr "Gremio de Ladrones"
+
+msgid "Not a member"
+msgstr "No es miembro"
+
+msgid "Ctrl-click a portrait to open its inventory."
+msgstr "Ctrl + clic en un retrato para abrir su inventario."
+
+msgid "Unpin inventory"
+msgstr "Desfijar inventario"
+
+msgid "Keep open when selecting another character"
+msgstr "Mantener abierto al seleccionar otro personaje"
+
+msgid "Allow non-Latin names"
+msgstr "Permitir nombres no latinos"
+
+msgid "Allow any script in faction and building names."
+msgstr "Permite cualquier escritura en los nombres de facciones y edificios."
+
+msgid "Faction names need at least 3 characters including a letter or digit."
+msgstr "Los nombres de facción necesitan al menos 3 caracteres, incluida una letra o un número."
+
+msgid "Use Latin letters, digits, spaces and punctuation only."
+msgstr "Usa solo letras latinas, números, espacios y signos de puntuación."

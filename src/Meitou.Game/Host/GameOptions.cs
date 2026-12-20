@@ -96,10 +96,20 @@ sealed class GameOptions
     public bool PerPlayerVendorCats { get; set; }
 
     /// <summary>
+    /// Maximum simultaneous melee attackers per NPC boss, independent of race and ordinary attack slots.
+    /// </summary>
+    public int BossAttackSlots { get; set; } = Simulation.ServerScaling.Default.BossAttackSlots;
+
+    /// <summary>
     /// A unique character dead or imprisoned for this many game hours is made again (<c>--boss-respawn</c>, with <c>--server</c>;
     /// <see cref="Simulation.ServerScaling.BossRespawnHours"/>); 0: never.
     /// </summary>
     public float BossRespawn { get; set; }
+
+    /// <summary>
+    /// Server pursuit radius in metres for bosses and guards at home. Zero disables the limit.
+    /// </summary>
+    public float BossLeash { get; set; } = Simulation.ServerScaling.Default.BossLeash;
 
     /// <summary>
     /// What a living boss's guards at home are multiplied by (<c>--boss-guards</c>, with <c>--server</c>;
@@ -154,6 +164,12 @@ sealed class GameOptions
     /// <see cref="Simulation.ServerScaling.NoTakeovers"/>).
     /// </summary>
     public bool NoTakeovers { get; set; }
+
+    /// <summary>
+    /// Relations between factions no human plays change as in the original (<c>--npc-relations-change</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.NpcRelationsChange"/>); without it a server keeps them as they are.
+    /// </summary>
+    public bool NpcRelationsChange { get; set; }
 
     /// <summary>
     /// No boss is knocked out from behind or kidnapped in its sleep (<c>--no-boss-assassination</c>, with <c>--server</c>;
@@ -409,6 +425,11 @@ sealed class GameOptions
     /// Disable consensual sparring between clans.
     /// </summary>
     public bool NoSparring;
+
+    /// <summary>
+    /// Allows new faction and building names in any script.
+    /// </summary>
+    public bool AllowNonLatinNames;
 
     /// <summary>
     /// Optional dedicated administration HTTP port.
@@ -689,7 +710,9 @@ sealed class GameOptions
           --vendor-respawn           with --server: a town shop whose vendor is dead, held or gone for a game day gets a new one (docs/simulation.md)
           --daily-restock            with --server: traders restock 24 game hours after the first trade since their last restock (docs/simulation.md)
           --per-player-vendor-cats   with --server: each player faction trades with its own share of a trader's purse (docs/simulation.md)
+          --boss-attack-slots <n>   with --server: simultaneous melee attackers per NPC boss, 1-5 (default 1)
           --boss-respawn <hours>     with --server: a unique character dead or held for that many game hours is made again (default 0: never)
+          --boss-leash <metres>     with --server: pursuit radius for bosses and guards at home, 0-500 (default 500, 0 disables)
           --boss-guards <factor>     with --server: a living unique character's guard squads at home are made this many times as large, 1-10 (default 1)
           --boss-guard-respawn <hours> with --server: boss guards under that size for that many game hours are made again (default 0: never)
           --nest-respawn <hours>     with --server: a nest wiped out for that many game hours stands again as a new one (default 0: never)
@@ -698,14 +721,15 @@ sealed class GameOptions
           --reclaim-notice <hours>   with --server: the notice a reclaim by eminent domain gives a house's holder, 0-2400 game hours (default 24)
           --blueprint-recovery <days> with --server: a lost one-time-loot blueprint comes back once, 1-60 game days after its last copy went (default 0: never)
           --no-takeovers             with --server: no town changes to its override version, whatever the world states say (docs/simulation.md)
+          --npc-relations-change     with --server: fights and dialogue change the relations between NPC factions, as in the original (default: they stay fixed)
           --no-boss-assassination    with --server: a unique character is never knocked out from behind or kidnapped in its sleep (docs/simulation.md)
           --no-landlords             with --server: no selling houses of outposts on their own, no eminent domain, no renting (docs/simulation.md)
           --no-meitou-chat-highlight with --listen: do not highlight chat names of players carrying a Meitou weapon in yellow (default: on)
           --max-houses-per-town <n>  with --server: the most houses one clan may own or rent in one town, 0-1000 (default 0: no cap)
-          --characters-per-player <n> with --server: characters per player in a faction in Clans mode, 1-256 (default 10)
-          --coop-faction-size <n>    with --server: total character limit of the shared faction in Co-op mode, 1-256 (default 30)
-          --coop-squad-size <n>      with --server: maximum members in one squad in Co-op mode, 1-256 (default 20)
-          --coop-max-squads <n>      with --server: maximum squads in Co-op mode, 1-256 (default 10)
+          --characters-per-player <n> with --server: characters per player in a faction in Clans mode, 1-2048 (default 10)
+          --coop-faction-size <n>    with --server: total character limit of the shared faction in Co-op mode, 1-2048 (default 30)
+          --coop-squad-size <n>      with --server: maximum members in one squad in Co-op mode, 1-2048 (default 20)
+          --coop-max-squads <n>      with --server: maximum squads in Co-op mode, 1-2048 (default 10)
           --chat-local-radius <units> with --listen: how far Local chat carries from the speaker, 1-100000 world units (default 2250, the camera leash)
           --no-voice                 with --listen: disable proximity voice chat on this server (default: on)
           --voice-radius <units>     with --listen: how far proximity voice chat carries from the speaker, 1-100000 world units (default: same as --chat-local-radius, 2250)
@@ -1065,9 +1089,19 @@ sealed class GameOptions
             case "--per-player-vendor-cats":
                 g.PerPlayerVendorCats = true;
                 break;
+            case "--boss-attack-slots":
+                g.BossAttackSlots = int.Parse(Next(), CultureInfo.InvariantCulture);
+                if (g.BossAttackSlots is >= 1 and <= Simulation.Combat.CombatSystem.MaxAttackSlots) break;
+
+                throw new ArgumentException("--boss-attack-slots must be from 1 to 5");
             case "--boss-respawn":
                 g.BossRespawn = ParseBossRespawn(Next());
                 break;
+            case "--boss-leash":
+                g.BossLeash = float.Parse(Next(), CultureInfo.InvariantCulture);
+                if (g.BossLeash is >= 0 and <= Simulation.ServerScaling.MaxBossLeash) break;
+
+                throw new ArgumentException("--boss-leash must be from 0 to 500");
             case "--boss-guards":
                 g.BossGuards = ParseBossGuards(Next());
                 break;
@@ -1119,6 +1153,9 @@ sealed class GameOptions
             case "--boss-loot-claim-seconds":
                 g.BossLootClaimSeconds = Math.Clamp(float.Parse(Next(), CultureInfo.InvariantCulture), 0f, 3600f);
                 break;
+            case "--allow-non-latin-names":
+                g.AllowNonLatinNames = true;
+                break;
             case "--no-sparring":
                 g.NoSparring = true;
                 break;
@@ -1136,6 +1173,9 @@ sealed class GameOptions
                 break;
             case "--no-takeovers":
                 g.NoTakeovers = true;
+                break;
+            case "--npc-relations-change":
+                g.NpcRelationsChange = true;
                 break;
             case "--no-boss-assassination":
                 g.NoBossAssassination = true;
@@ -1396,6 +1436,7 @@ sealed class GameOptions
             VendorRespawn = VendorRespawn,
             DailyRestock = DailyRestock,
             PerPlayerVendorCats = PerPlayerVendorCats,
+            BossAttackSlots = BossAttackSlots,
             BossRespawnHours = BossRespawn,
             NestRespawnHours = NestRespawn,
             LootRespawnHours = LootRespawn,
@@ -1404,7 +1445,9 @@ sealed class GameOptions
             ReclaimNoticeHours = ReclaimNotice ?? defaults.ReclaimNoticeHours,
             BlueprintRecoveryDays = BlueprintRecovery,
             NoTakeovers = NoTakeovers,
+            NpcRelationsChange = NpcRelationsChange,
             NoBossAssassination = NoBossAssassination,
+            BossLeash = BossLeash,
             BossGuardFactor = BossGuards,
             BossGuardRespawnHours = BossGuardRespawn,
             NoFeedbackSaves = NoFeedbackSaves,
@@ -1418,6 +1461,7 @@ sealed class GameOptions
             CoopMaxSquads = CoopMaxSquads ?? defaults.CoopMaxSquads,
             MaxCoalitionFactions = MaxCoalitionFactions,
             BossLootClaimSeconds = BossLootClaimSeconds ?? defaults.BossLootClaimSeconds,
+            AllowNonLatinNames = AllowNonLatinNames,
             NoSparring = NoSparring,
             WarOpenReinforcements = WarOpenReinforcements,
             PvpZone = PvpZone,

@@ -294,7 +294,12 @@ On the faction's FactionRelations object itself: +0x10 int rank, +0x18 float **g
 - The FACTION loader (`Faction::setup` `FUN_1407fe270`) reads strings `rank0`, `rank1`, ... while the key exists into `Faction::ranks` (+0x18), **Verified**: United Cities 8
   (Foreigner .. General), Holy Nation 6, Shinobi Thieves 4; no reader of the titles exists (display data, **Observed**). `num ranks`, `num negative ranks` and `negative rank0`..`5`
   are not strings in the exe: never read.
-- Meitou: `FactionRelations.Rank` / `RaiseRank`, loaded from and written to `rank`.
+- The Shinobi Thieves are FACTION `14491-rebirth.mod` (**Verified**, `meitou-tools record "Shinobi Thieves"`: defined by gamedata.base, ranks `rank0` Nobody,
+  `rank1` Genin, `rank2` Chunin, `rank3` Jonin).
+- Meitou: `FactionRelations.Rank` / `RaiseRank`, loaded from and written to `rank`. In a world of clans each clan has its own rank (`RankOf` /
+  `RaiseRankOf`, saved with the clan): DC_FACTION_RANK and DA_INCREASE_FACTION_RANK use the conversation's human faction's (`PlayerSide`; **Engine**).
+  The Meitou Faction tab's Information shows "Thieves Guild: Member" while the viewer's faction's rank there is above 0
+  (`PopulationData.ThievesGuildMember`; a replica gets it with the `FactionInfo` answer).
 
 ### 3.3 Thresholds (**Verified**: -30 and 50 appear in the predicate functions, in the threshold-message function `FUN_1406b28f0` and in the declare-war gate `FUN_1406b3000`; re-read independently)
 
@@ -1282,7 +1287,7 @@ every message {1} is the campaign's name and {2} the target town's (the cancel m
 | `Global population multiplier` | 1 | P in 6.2 |
 | `npc range` | settings.cfg value | relevance range, see [game-loop.md](game-loop.md) |
 | `raidFrequencyMult` / `raidSizeMult` (`settings.cfg`; options "Town raid events: frequency" 0.25-3, "size" 0.25-4) | 1 | campaign roll chance; required men = int(`num forces` × size) ([campaigns](#campaigns)) |
-| CONSTANTS `max squads` / `max squad size` / `max faction size` | 10 / 20 / 30 | stored by the constants loader (`FUN_14086b2b0`; the squad screen reads them as `DAT_142133f4c` / `DAT_142133f48`); enforced by the squads screen (ADD SQUAD, portrait drops, [ui-screens.md](ui-screens.md#squads-tab)) and recruiting ([dialogue.md](dialogue.md)) (**Observed**). Meitou: Advanced settings sliders (`Max squads`, `Max squad size`, `Max faction size`, 1-256, `BodyOptions`) override them live when set |
+| CONSTANTS `max squads` / `max squad size` / `max faction size` | 10 / 20 / 30 | stored by the constants loader (`FUN_14086b2b0`; the squad screen reads them as `DAT_142133f4c` / `DAT_142133f48`); enforced by the squads screen (ADD SQUAD, portrait drops, [ui-screens.md](ui-screens.md#squads-tab)) and recruiting ([dialogue.md](dialogue.md)) (**Observed**). Meitou: Advanced settings sliders (`Max squads`, `Max squad size`, `Max faction size`, 1-2048 with a hairline at the 256 Squad Limit mods' 256, `BodyOptions`) override them live when set |
 | area tick | 2 s scaled | 6.2 |
 | min distance of a homeless spawn from the player | 1382.4 | 6.2 |
 

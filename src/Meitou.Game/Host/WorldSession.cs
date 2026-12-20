@@ -233,6 +233,10 @@ public sealed class WorldSession : ClientSession
     }
 
     /// <inheritdoc/>
+    public override bool ThievesGuildMember => World.SystemOf<Simulation.Population.PopulationSystem>()?.Data is { } data
+        && data.ThievesGuildMember(data.PlayerFactionOf(World));
+
+    /// <inheritdoc/>
     public override bool Luckyren
     {
         get => World.Luckyren;
@@ -406,7 +410,7 @@ public sealed class WorldSession : ClientSession
     /// Hands the world what the clocks do besides the hours (<see cref="World.ClockMode"/>): the speed, the pause, the loading hold and the speed
     /// buttons, which its snapshot shows.
     /// </summary>
-    void TakeClockMode() => World.ClockMode = ClockMode.Of(Simulation, Clock, World.ClockMode);
+    void TakeClockMode() => World.ClockMode = ClockMode.Of(Simulation, Clock, World.ClockMode, _tickMs);
 
     /// <summary>
     /// Hands the world the host's view inputs at a tick's start: the eye, the near radius, the interiors shown and whether the storage levels count.

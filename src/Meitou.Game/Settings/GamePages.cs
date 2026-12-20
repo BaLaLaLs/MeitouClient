@@ -24,6 +24,11 @@ sealed class GamePages(SettingsMenu menu)
     const string OpenAlDevicePrefix = "OpenAL Soft on ";
 
     /// <summary>
+    /// The player squad and faction cap sliders' labels (Advanced settings).
+    /// </summary>
+    internal const string MaxFactionSizeLabel = "Max faction size", MaxSquadSizeLabel = "Max squad size", MaxSquadsLabel = "Max squads";
+
+    /// <summary>
     /// The Main menu transition speed slider (the sky flight's speed from the title).
     /// </summary>
     readonly Slider _mainMenuTransitionSpeed = new("Main menu transition speed", SkyArrival.MinSpeed, SkyArrival.MaxSpeed,
@@ -420,31 +425,31 @@ sealed class GamePages(SettingsMenu menu)
             "0.##", Text: v => $"{v:0.##}x", Faithful: 1, Step: 0.25f);
 
     /// <summary>
-    /// The max faction size slider (1 to 256), marked at the game's 30.
+    /// The max faction size slider (1 to 2048), marked at the game's 30.
     /// </summary>
-    Slider MaxFactionSizeSlider => _maxFactionSizeSlider ??= SquadLimitSlider("Max faction size", UserConfig.DefaultMaxFactionSize,
+    Slider MaxFactionSizeSlider => _maxFactionSizeSlider ??= SquadLimitSlider(MaxFactionSizeLabel, UserConfig.DefaultMaxFactionSize,
         () => menu.Config.MaxFactionSize ?? menu.Player.SquadWindows.SquadLimits?.Invoke()?.Constants.MaxFactionSize
             ?? UserConfig.DefaultMaxFactionSize,
         v => menu.Config.MaxFactionSize = v);
 
     /// <summary>
-    /// The max squad size slider (1 to 256), marked at the game's 20.
+    /// The max squad size slider (1 to 2048), marked at the game's 20.
     /// </summary>
-    Slider MaxSquadSizeSlider => _maxSquadSizeSlider ??= SquadLimitSlider("Max squad size", UserConfig.DefaultMaxSquadSize,
+    Slider MaxSquadSizeSlider => _maxSquadSizeSlider ??= SquadLimitSlider(MaxSquadSizeLabel, UserConfig.DefaultMaxSquadSize,
         () => menu.Config.MaxSquadSize ?? menu.Player.SquadWindows.SquadLimits?.Invoke()?.Constants.MaxSquadSize
             ?? UserConfig.DefaultMaxSquadSize,
         v => menu.Config.MaxSquadSize = v);
 
     /// <summary>
-    /// The max squads slider (1 to 256), marked at the game's 10.
+    /// The max squads slider (1 to 2048), marked at the game's 10.
     /// </summary>
-    Slider MaxSquadsSlider => _maxSquadsSlider ??= SquadLimitSlider("Max squads", UserConfig.DefaultMaxSquads,
+    Slider MaxSquadsSlider => _maxSquadsSlider ??= SquadLimitSlider(MaxSquadsLabel, UserConfig.DefaultMaxSquads,
         () => menu.Config.MaxSquads ?? menu.Player.SquadWindows.SquadLimits?.Invoke()?.Constants.MaxSquads
             ?? UserConfig.DefaultMaxSquads,
         v => menu.Config.MaxSquads = v);
 
     /// <summary>
-    /// A player squad or faction cap slider (1 to 256, whole counts, marked at the game's <paramref name="faithful"/>), applied to the running
+    /// A player squad or faction cap slider (1 to 2048, whole counts, marked at the game's <paramref name="faithful"/>), applied to the running
     /// world at once.
     /// </summary>
     Slider SquadLimitSlider(string label, int faithful, Func<int> get, Action<int> set) =>
@@ -575,6 +580,8 @@ sealed class GamePages(SettingsMenu menu)
                 v => menu.Player.RotationMarker = (menu.Config.RotationMarker = v) == true, OnOff: true)));
         result.Add(new("Censorship", "Swaps a few strong words in the dialogue for milder ones (the game's censorship option).",
             Toggle: new("Censorship", () => menu.Config.Censorship, v => menu.Config.Censorship = v, OnOff: true)));
+        result.Add(new("Discord Rich Presence", "Share your region, combat, day and squad or player count on Discord.",
+            Toggle: new("Discord Rich Presence", () => menu.Config.DiscordPresence, v => menu.Config.DiscordPresence = v, OnOff: true)));
         result.Add(new("Feedback button",
             "The FEEDBACK button at the top right during play. Off, it still shows on the title screen and in the Esc menu.",
             Toggle: new("Feedback button", () => menu.Config.FeedbackButton, v => menu.Player.FeedbackButtonInPlay = menu.Config.FeedbackButton = v,
@@ -1583,11 +1590,28 @@ sealed class GamePages(SettingsMenu menu)
         result.Add(BuildMoveLimitRow());
         AddHideHatsRows(result);
         result.Add(new("Dye all colourable player gear",
-            "Player faction armour and backpacks whose material has a colour map take faction and character dyes even when their record has "
-            + "dont colorise set, such as Samurai Armour, Armoured Rags, Cargopants and standard backpacks. Off, items marked dont colorise stay "
-            + "undyed as in the game.",
-            Toggle: new("Dye all colourable player gear", () => menu.Config.DyeAllPlayerGear,
-                v => menu.Config.DyeAllPlayerGear = Data.Gameplay.ItemColours.ColouriseAll = v, OnOff: true)));
+            "Off follows the normal dye rules. Per item lets you enable dye on extra player gear with a colour map. "
+            + "On dyes it by default. Use the drop under the eye to override the default for everyone who sees the item.",
+            Choice: new(() => ["Off", "Per item", "On"], DyeMode, SetDyeMode)));
+    }
+
+    /// <summary>
+    /// Existing enabled configurations retain automatic dye on player gear.
+    /// </summary>
+    int DyeMode()
+    {
+        if (menu.Config.DyeAllPlayerGear) return 2;
+
+        return menu.Config.DyeGearPerItem ? 1 : 0;
+    }
+
+    /// <summary>
+    /// Changes the default for extra player gear without altering saved item choices.
+    /// </summary>
+    void SetDyeMode(int mode)
+    {
+        menu.Config.DyeGearPerItem = Data.Gameplay.ItemColours.PerItem = mode == 1;
+        menu.Config.DyeAllPlayerGear = Data.Gameplay.ItemColours.ColouriseAll = mode == 2;
     }
 
     /// <summary>
@@ -1679,7 +1703,7 @@ sealed class GamePages(SettingsMenu menu)
         (menu.Config.FollowCameraOffset, menu.Config.FollowCameraHeadLock) = (false, false);
         (menu.Config.FollowCameraRaise, menu.Config.FollowCameraSide) = (FollowFocus.DefaultRaise, 0);
         (menu.Config.HideHats, menu.Config.HideHatsOfOthers) = (HideHats.Off, false);
-        menu.Config.DyeAllPlayerGear = Data.Gameplay.ItemColours.ColouriseAll = false;
+        SetDyeMode(0);
     }
 
     /// <summary>

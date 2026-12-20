@@ -1915,6 +1915,39 @@ msgstr "自动存档间隔（分钟）"
 msgid "Harpoon limit"
 msgstr "鱼叉上限"
 
+msgid "Discord Rich Presence"
+msgstr "Discord Rich Presence"
+
+msgid "Share your region, combat, day and squad or player count on Discord."
+msgstr "在 Discord 上显示所在地区、战斗状态、天数以及小队人数或玩家人数。"
+
+msgid "Character creation"
+msgstr "正在创建角色"
+
+msgid "In combat"
+msgstr "战斗中"
+
+msgid "Singleplayer"
+msgstr "单人游戏"
+
+msgid "Exploring {1}"
+msgstr "正在探索{1}"
+
+msgid "{1} - 1 squad member"
+msgstr "{1} - 小队1人"
+
+msgid "{1} - {2} squad members"
+msgstr "{1} - 小队{2}人"
+
+msgid "Hosting a multiplayer game"
+msgstr "正在主持多人游戏"
+
+msgid "1 player - {1}"
+msgstr "1名玩家 - {1}"
+
+msgid "{1} players - {2}"
+msgstr "{1}名玩家 - {2}"
+
 msgid "Feedback button"
 msgstr "反馈按钮"
 
@@ -10366,11 +10399,14 @@ msgstr "正在打开交易..."
 msgid "Hide"
 msgstr "隐藏"
 
+msgid "Per item"
+msgstr "逐件设置"
+
 msgid "Dye all colourable player gear"
 msgstr "为玩家派系所有可染色装备上色"
 
-msgid "Player faction armour and backpacks whose material has a colour map take faction and character dyes even when their record has dont colorise set, such as Samurai Armour, Armoured Rags, Cargopants and standard backpacks. Off, items marked dont colorise stay undyed as in the game."
-msgstr "玩家派系中材质带有颜色贴图的护甲和背包即使在记录中设置了 dont colorise，也会应用派系和角色染色，例如武士甲、护甲破布、工装裤和标准背包。关闭时，标记为 dont colorise 的物品将与原版游戏一样保持未染色状态。"
+msgid "Off follows the normal dye rules. Per item lets you enable dye on extra player gear with a colour map. On dyes it by default. Use the drop under the eye to override the default for everyone who sees the item."
+msgstr "关闭时遵循常规染色规则。选择逐件设置后，可为其他带颜色贴图的玩家装备单独开启染色。开启时默认也为这些装备染色。点击眼睛下方的水滴可更改该物品的设置，所有能看到物品的人都会看到更改。"
 
 msgid "Removed {1} from the market."
 msgstr "已将{1}从市场下架。"
@@ -11862,11 +11898,11 @@ msgstr "PvP、宣战与同意背负"
 msgid "Declare war or propose peace with other clans from the Faction tab. Servers with Mutual War require both sides to agree, while a PvP Zone allows open combat without a war. Right-click a friendly player to offer a consensual pick-up instead of hostile kidnapping."
 msgstr "在阵营标签页中可向其他氏族宣战或提议和平。开启相互宣战的服务器需要双方同意，而 PvP 区域无需宣战即可自由交战。右键点击友方玩家可发起征得同意的背负，而非敌对绑架。"
 
-msgid "Boss Loot Claims"
-msgstr "首领战利品归属"
+msgid "Bosses"
+msgstr "首领"
 
-msgid "Defeating a boss grants your faction and any Coalition allies an exclusive timed claim on its body and loot, preventing bystanders from snatching unique weapons and Meitou gear before the claim timer expires."
-msgstr "击败首领后，你的阵营及联盟盟友将在限定时间内独享其尸体与战利品的拾取权，防止旁观者在计时结束前抢走独特武器和铭刀装备。"
+msgid "By default, one fighter at a time can attack a boss in melee. If either side strays more than 500 m from the boss’s home, the boss and guards break off and run home, keeping their injuries and ignoring new fights. Servers can change both limits and enable respawns. Deal over half the total damage as a faction or Coalition to get temporary exclusive rights to loot or carry the fallen boss."
+msgstr "默认情况下，一次只能有一人近战攻击首领。交战任一方离首领的住处超过500米时，首领和卫兵就会脱离战斗，跑回住处。伤势会保留，返回途中也不会再应战。服务器可调整这两项限制并启用重生。如果你的派系或联盟造成的伤害超过总伤害的一半，一段时间内就只有你们能搜刮或扛走倒下的首领。"
 
 msgid "Chat, Channels & Proximity Voice"
 msgstr "聊天、频道与近距离语音"
@@ -11940,11 +11976,23 @@ msgstr "每日补货"
 msgid "A trader restocks 24 game hours after the first trade since its last restock."
 msgstr "商人在上次补货后的首次交易起 24 个游戏小时后补货。"
 
+msgid "Attackers per boss"
+msgstr "每个首领的攻击人数"
+
+msgid "Maximum number of melee attackers who can attack a boss at once."
+msgstr "可同时近战攻击同一首领的最大人数。"
+
 msgid "Boss respawn"
 msgstr "首领重生"
 
 msgid "A unique character dead or imprisoned for this many game hours is made again (0: never)."
 msgstr "独特角色死亡或被囚禁达到这么多游戏小时后会重新生成（0：从不）。"
+
+msgid "Boss pursuit radius"
+msgstr "首领追击半径"
+
+msgid "How far bosses and their guards chase enemies from home in metres (0 for unlimited)."
+msgstr "首领和护卫追击敌人时可离开据点的距离，单位为米（0 表示不限）。"
 
 msgid "Boss guards"
 msgstr "首领护卫"
@@ -11987,6 +12035,12 @@ msgstr "城镇不易主"
 
 msgid "No town changes hands or falls, whatever happens to its leaders."
 msgstr "无论首领遭遇什么，城镇都不会易主或陷落。"
+
+msgid "NPC faction relations change"
+msgstr "NPC势力关系会变化"
+
+msgid "Fights and dialogue change the relations between NPC factions; off, they stay as they are."
+msgstr "战斗和对话会改变NPC势力之间的关系；关闭时保持不变。"
 
 msgid "No boss assassination"
 msgstr "禁止暗杀首领"
@@ -12306,6 +12360,9 @@ msgstr "存活城镇中耗尽的普通酒馆新兵小队将在指定游戏小时
 msgid "Offer to spar"
 msgstr "邀请切磋"
 
+msgid "Spar request pending"
+msgstr "等待切磋回应"
+
 msgid "Spar until knockout"
 msgstr "切磋至一方昏迷"
 
@@ -12335,3 +12392,78 @@ msgstr "将所有派系的小队移至枢纽镇附近的重置点。适用于小
 
 msgid "New name"
 msgstr "换个名字"
+
+msgid "Warn or ban"
+msgstr "警告或封禁"
+
+msgid "Warn"
+msgstr "警告"
+
+msgid "No warnings."
+msgstr "没有警告。"
+
+msgid "{1} · not confirmed yet"
+msgstr "{1} · 尚未确认"
+
+msgid "Warnings"
+msgstr "警告列表"
+
+msgid "Warnings of {1}"
+msgstr "{1} 的警告"
+
+msgid "When"
+msgstr "时间"
+
+msgid "Warned by"
+msgstr "警告人"
+
+msgid "Confirmed"
+msgstr "已确认"
+
+msgid "not yet"
+msgstr "尚未"
+
+msgid "The player was warned."
+msgstr "已警告该玩家。"
+
+msgid "Warn {1}? A window shows them the warning until they confirm it."
+msgstr "警告 {1}？窗口会一直显示该警告，直到其确认为止。"
+
+msgid "I understand"
+msgstr "我明白"
+
+msgid "You have been warned"
+msgstr "你已被警告"
+
+msgid "Type \"{1}\" to close this warning."
+msgstr "输入“{1}”以关闭此警告。"
+
+msgid "Warned by {1} on {2}"
+msgstr "由 {1} 于 {2} 警告"
+
+msgid "Thieves Guild"
+msgstr "盗贼公会"
+
+msgid "Not a member"
+msgstr "非成员"
+
+msgid "Ctrl-click a portrait to open its inventory."
+msgstr "按住 Ctrl 点击头像可打开该角色的物品栏。"
+
+msgid "Unpin inventory"
+msgstr "取消固定物品栏"
+
+msgid "Keep open when selecting another character"
+msgstr "选择其他角色时保持打开"
+
+msgid "Allow non-Latin names"
+msgstr "允许非拉丁文字名称"
+
+msgid "Allow any script in faction and building names."
+msgstr "允许在派系和建筑名称中使用任何文字。"
+
+msgid "Faction names need at least 3 characters including a letter or digit."
+msgstr "派系名称至少需要3个字符，且须包含至少一个字母或数字。"
+
+msgid "Use Latin letters, digits, spaces and punctuation only."
+msgstr "只能使用拉丁字母、数字、空格和标点符号。"

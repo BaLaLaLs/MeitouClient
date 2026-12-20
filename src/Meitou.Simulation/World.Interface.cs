@@ -227,6 +227,7 @@ public sealed partial class World
             or Items.CloseContainer or Locks.BuyBuilding or Construction.UpgradeSite or Construction.DowngradeSite or Construction.SetBuildingPublic
             or Construction.SetSitePublicUse or Construction.SetSiteAccessTier or Production.SetStoragePriority or Production.SetStorageShopStock
             or InspectCommand or InspectBuildingCommand or ShowInventoryCommand or Items.HeldCommand or Items.QuickMoveItem or Items.ReadMapItem
+            or Items.SetItemDye
             or Items.SetSlotHidden
             or Items.ArrangeInventory or Items.RotateItem or Items.ShowContainers
             or Carrying.TakeLootItem or Carrying.PutLootItem or Carrying.OfferPickUpCommand or Carrying.AcceptPickUpOfferCommand
@@ -278,9 +279,9 @@ public sealed partial class World
         if (_production is null) return [];
 
         var holders = _storageHolders ??= new(this);
-        if (Settings.Server is null) return Machines.Published(_production.Items, shown, holders);
+        if (Settings.Server is null) return Machines.Published(this, _production.Items, shown, holders);
 
-        return ShownMachines(_publicMachines = Machines.Published(_production.Items, [], holders), shown);
+        return ShownMachines(_publicMachines = Machines.Published(this, _production.Items, [], holders), shown);
     }
 
     /// <summary>
@@ -293,7 +294,7 @@ public sealed partial class World
         if (_publicMachines is { } published && Settings.Server is not null) return published;
 
         var holders = _storageHolders ??= new(this);
-        return [.. Machines.All.Select(m => Production.MachineSnapshot.Of(m, _production.Items, false, holders))];
+        return [.. Machines.All.Select(m => Production.MachineSnapshot.Of(m, _production.Items, false, holders, m.HealingBonus(this)))];
     }
 
     /// <summary>
@@ -316,7 +317,7 @@ public sealed partial class World
             if ((uint)i >= (uint)all.Count || (uint)i >= (uint)neutral.Count) continue;
 
             views ??= [.. neutral];
-            views[i] = m.ShownView.ViewOf(m, _production.Items, true, holders);
+            views[i] = m.ShownView.ViewOf(this, m, _production.Items, true, holders);
         }
 
         return views ?? neutral;

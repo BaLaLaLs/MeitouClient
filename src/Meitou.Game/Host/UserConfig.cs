@@ -194,10 +194,17 @@ sealed class UserConfig
     /// </summary>
     public const float MinPlayerTagRange = 0, MaxPlayerTagRange = 3000, DefaultPlayerTagRange = 3000;
     /// <summary>
-    /// The Advanced settings' player squad and faction cap sliders: 1 to 256, with the base game's CONSTANTS values (30, 20, 10) as defaults.
+    /// The Advanced settings' player squad and faction cap sliders: the server caps' range (<see cref="Simulation.ServerScaling.MaxCharacterCap"/>), with
+    /// the base game's CONSTANTS values (30, 20, 10) as defaults.
     /// </summary>
-    public const int MinSquadLimit = 1, MaxSquadLimit = 256,
+    public const int MinSquadLimit = Simulation.ServerScaling.MinCharacterCap, MaxSquadLimit = Simulation.ServerScaling.MaxCharacterCap,
         DefaultMaxFactionSize = 30, DefaultMaxSquadSize = 20, DefaultMaxSquads = 10;
+
+    /// <summary>
+    /// The cap the covered "256 Squad Limit" mods set, the sliders' top before they reached
+    /// <see cref="MaxSquadLimit"/>: marked with a hairline on their tracks.
+    /// </summary>
+    public const int ModSquadLimit = 256;
 
     /// <summary>
     /// The file's layout: <see cref="CurrentVersion"/>, or the newer one of a later release whose file this is (kept, so that release does not
@@ -531,6 +538,12 @@ sealed class UserConfig
     /// open.
     /// </summary>
     public bool FeedbackButton { get; set; } = true;
+
+    /// <summary>
+    /// Share the current activity with the local Discord desktop client.
+    /// </summary>
+    public bool DiscordPresence { get; set; } = true;
+
     /// <summary>
     /// The low video memory warning at the top left during play (Interface settings, default on); off, the memory guard still acts, unannounced.
     /// </summary>
@@ -1323,6 +1336,11 @@ sealed class UserConfig
     /// docs/optional-fixes.md).
     /// </summary>
     public bool DyeAllPlayerGear { get; set; }
+
+    /// <summary>
+    /// Allow extra player gear to be dyed individually, starting undyed.
+    /// </summary>
+    public bool DyeGearPerItem { get; set; }
     /// <summary>
     /// The second and third speed buttons' (and keys') game speeds (Advanced settings; the game's 2 and 5 by default; <see
     /// cref="Meitou.Simulation.Session.SimulationClock.SetFastSpeeds"/>).

@@ -1311,12 +1311,14 @@ Seats moving between factions (**Engine**, `ClanMembership`, from any seat in `F
 clan of the seat's own living player characters (none named: squads explicitly delegated to the seat, falling back to its selection; at most a squad's size; one stays behind when other seats play the faction) and the seat plays it (`PlayerRoster.MoveSeat`:
 its selection becomes those characters, its active squad their new squad, its mouse item goes back and its windows close, its player's binding moves, the invitations it gave lapse); the clan keeps
 the old faction's completed research and known factions at the split (`Clans.Settle`). Later encounters belong to each faction separately.
-Its id is `clan_<player id>_<n>`; a typed name another faction has is refused, no name takes `<player>'s Faction` in the host's language (`ClanMembership.DefaultName`;
-numbered when taken), as does a clan founded on joining or a restart; a clan's new squad is named after its first character. The faction
+Its id is `clan_<n>`. Typed names must be unique and meet the [naming rules](launch-options.md). Founding without a name, joining and restarting use
+`<player>'s Faction` in the host's language or `Faction` if disallowed, numbered when taken; a clan's new squad is named after its first character. The faction
 left keeps its characters and sleeps once no present seat plays it. `ClanInviteCommand(seat | player id)` (owner only) asks another seat (not seat 0, not one of the faction) to play the inviting seat's faction:
 the invitation lives on the roster (`PlayerRoster.Invites`), lapses after 180 game seconds, is not saved or hashed, a repeat replaces it, and `ClanWithdrawInviteCommand(seat)` withdraws it. `ClanAcceptCommand(from, characters)` moves the invited seat
 to the inviting faction (refused without an invitation, or once the inviter has moved), bringing the named characters into new squad(s) there, as many as the faction's character cap
 (`SquadManagement.HeadCap`), the squad limit and a squad's size take; a seat that came without characters can leave only with ones it is given or the faction shares.
+**Engine** (`FreeClans`): accepting keeps the previous selection in order among characters who joined and shows the first selected character's squad.
+Switching squads with Tab or the squad bar selects the new squad's first member. Neither action issues orders.
 When a solo player accepts an invitation (leaving no member in their old faction), all of their living characters, money (`ClanMembership.BringMoney`), houses/outposts/buildings (`PropertyTransfers.TransferAll`), completed research (`ResearchState.Merge`) and known factions transfer automatically into the target faction. `ClanDeclineCommand` closes one. `ClanKickCommand(member)` (owner only) moves another member (not seat 0) into a fresh clan of their own, keeping completed research and known factions and taking any living characters in squads exclusively delegated to them (leaving at least one character behind).
 Founding, leaving and accepting never take a character another played seat of the faction has selected (a remote seat not away; seat 0 unless the world is a
 server's): it stays with that player, and the seat's faction is told so (in coop every seat selects from the one squad).
@@ -1407,7 +1409,9 @@ Alliances are the leaders' as war is (`Diplomacy.LeadersOnly`): only they offer,
 "Only your faction's leaders can make or end an alliance.", its row and alert show the offer without buttons.
 The Meitou HUD also alerts each open peace, alliance or war offer made to the viewer's faction: a banner under the faction invites (at most
 three, a chime when one first shows) with the row's Accept (Declare war back pressed twice, leaders only), Decline, and a close button that hides it
-until a new offer replaces it (**Engine**).
+until a new offer replaces it (**Engine**). Right-clicking a character of a faction at war gives the same Offer peace, Accept peace or Withdraw
+offer action as its faction row. Meitou UI countdown strips use the offer's remaining simulation ticks on timed banners and the Clan, Relations,
+coalition and war panels (**Observed** in `DiplomacySection`, `HudBanners` and `OfferCountdown`).
 
 #### Mutual war
 
@@ -1416,7 +1420,9 @@ Mutual war, both UI styles) or at each world a server starts by `--mutual-war` (
 ([save](formats/save.md#clans)), hashed only when on, shown in `WorldRules.MutualWar`, and every human faction is told when it changes.
 - **War takes both.** `DeclareWarCommand` offers war (a `PeaceOffer` with `War`; same lifetime, one per direction): the other faction starts it by
   declaring war back, or declines; the offering side may withdraw (`DeclinePeaceCommand` and `WithdrawPeaceCommand` act on either kind). War
-  offers close at war or once the option is off. Attack Unprovoked no longer declares war. Wars already on stay; the host's `TreatyCommand` still sets any.
+  offers close at war or once the option is off. When mutual war blocks a selection's Attack Unprovoked, the leader proposes
+  war between the two factions without calling allies. A reverse proposal starts the proposed war. The attack is not queued
+  (**Observed** in `CombatSystem.OfferWarForAttack` and `WarRegistry.ProposeWar`). Wars already on stay; the host's `TreatyCommand` still sets any.
   Turning it on ends the fights between factions not at war (`CombatSystem.EndFightsBetween`).
 - **No harm without war** (`ClanShield`): between two different started, undissolved human factions not at war, `CombatEngageFilters.Allows` refuses every fight
   start and target choice (melee, ranged, turrets, defence; before the mods' filters), and a player order waits blocked with "You are not at war with
@@ -3443,8 +3449,9 @@ lost 60 % at the town's load is made afresh ([pools](#population)). Engine rules
   A save keeps it while its shop waits (`meitou vendor gone`, option on): saved with only its dead it comes in held as a boss-respawn squad is
   (`HoldsAwaited`, `KeptForVendor`), saved with no characters it loads as a stand-in marked to be made afresh (`SaveLoader.AwaitsVendor`; else
   such a town platoon stays in the save unmade); either is made afresh once the day is up (the wait read from the save, `KeptShop`).
-- RCON `respawnvendor <town>` (`ShopVendorRespawn.Hasten`) makes each waiting shop's wait a full day old (starting it first for a squad whose
-  vendor is off duty) and runs the respawn at once where it can.
+- [RCON `respawnvendor`](dedicated-server.md#rcon) advances each eligible shop's wait by a day, starting it first for an off-duty vendor.
+  With `--squads`, a missing shop uses the building's current resident template. A pending request is keyed by town, building and template,
+  rechecked after the town places its residents and discarded on a server restart.
 - Saved: the wait on the platoon, the mark on the character ([save keys](formats/save.md#npc-platoons-meitou-mapping)).
 
 ### Daily restock (Meitou only)
@@ -3530,6 +3537,16 @@ after the unique states are refreshed):
 - Saved: the clock and the player mark in CAMERA, the old body's mark on the character ([save keys](formats/save.md)), and non-`FormerUnique`
   player uniques are bound back to `world.Uniques` on load (`SaveLoader.LoadPlayerPlatoon`). A save without a clock starts an away unique's at
   the first look after the load.
+
+### Boss pursuit (Meitou only)
+
+**Observed** in `BossLeash`. Servers limit [bosses and guards](#boss-guards-meitou-only) to a horizontal pursuit radius around the boss's home
+building (`--boss-leash <metres>`, `bossLeash`, default 500, range 0-500). Zero restores unrestricted pursuit. Guard boosts are independent.
+A pursuing squad still in the world keeps its boundary when the town unloads. Roaming squads and player characters have no limit.
+
+New fights and retargeting require both fighters inside the radius. If either leaves, the defender disengages and runs home. An idle defender
+challenged from outside also returns. It ignores new fights until within 10 metres of home or half the configured radius, whichever is smaller.
+The return uses ordinary movement and leaves injuries intact.
 
 ### Boss guards (Meitou only)
 
@@ -3667,6 +3684,16 @@ A dedicated server's rule, off by default (`--no-takeovers`, `noTakeovers` in [`
 `ServerScaling.NoTakeovers`): no `override town` entry ever wins (`PopulationSystem.Winner`, asked by the town's load, the off-screen pass and
 a code mod's `CheckOverrides`), so no town changes version or owner through its world states. A town a save already replaced stays replaced,
 and one replaced but not repopulated yet still gets its new residents. World states themselves are answered as ever (dialogue, campaigns).
+
+### Fixed NPC relations (Meitou only)
+
+A server's rule, on by default (`--npc-relations-change`, `npcRelationsChange` in [`meitou.server.json`](dedicated-server.md#server-config),
+turns it off; `ServerScaling.NpcRelationsChange`, `World.FixedNpcRelations`). In the original a deed moves the victim's faction's relation
+towards the doer's for any two factions ([deeds](game/factions-squads-towns.md)), so two NPC factions sharing a town drift into a war that
+empties it. Engine rule (`PlayerRelations.Fixed`): while both factions are no human's (neither the player's nor a clan), nothing the game does
+changes their relation or their war flag: deeds (`Event`), a witnessed crime and dialogue's `change relations` (`Add`), DECLARE_WAR and END_WAR.
+They keep the values of the data or the save. Relations with a human faction change as ever, and the operator's own change (RCON `relation`,
+the debug menu: cause `Debug`) still applies. A single player's world has no such rule.
 
 ### No boss assassination (Meitou only)
 
@@ -4203,7 +4230,7 @@ log.txt between ticks. Each line is a category, the game day, hour and tick, the
 ### Action log
 
 **Engine** (a debugging aid, `everyone` by default; `--action-log off|squad|everyone`, F10 "Action log"). `ActionLog` writes `log_actions.txt`
-beside log.txt, so a log sent with a report has it at hand, kept like log.txt (`GameLog`, cut past 10 MiB). At each tick boundary
+beside log.txt, so a log sent with a report has it at hand, kept like log.txt (`GameLog`, cut past its cap). At each tick boundary
 (`World.RunTick`'s end and the orders given while paused), every followed awake character whose task or task provenance
 (`CharacterCold.Running`) changed gets a line: the task left, why (`TaskStart.End`'s reason,
 else replaced, or ended by its own system), the task taken up and the start's source, row, job, target and site. Squad follows the player's

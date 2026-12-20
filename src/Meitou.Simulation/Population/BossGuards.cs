@@ -44,25 +44,29 @@ internal sealed class BossGuards(PopulationSystem population, PopulationData dat
 
     /// <summary>
     /// Each boss at home, in record id order: its guards are measured, and filled when due (<see cref="Due"/>) while the look's budget lasts;
-    /// at size, or short of nothing that can be made, the boss's clock is at rest. Nothing with the factor at 1 or less.
+    /// at size, or short of nothing that can be made, the boss's clock is at rest. The pursuit limit also applies without a boost.
     /// </summary>
     internal void Step(World world)
     {
         float factor = world.BossGuardFactor;
-        if (factor <= 1) return;
+        world.BossLeash.Refresh(world.Settings.Server);
+        if (factor <= 1 && !world.BossLeash.Enabled) return;
 
         int budget = PerLook;
         foreach (var (recordId, e) in world.Uniques.All)
         {
             if (e.Away)
             {
-                e.GuardsShortSince = -1;
+                if (factor > 1) e.GuardsShortSince = -1;
                 continue;
             }
 
             if (HomeSquad(world, recordId, e) is not { } home) continue;
 
-            Measure(world, home, factor);
+            bool boost = factor > 1 && population.StatusOf(home.Town) == SiteStatus.Loaded;
+            Measure(world, home, boost ? factor : 1);
+            if (!boost) continue;
+
             if (_gaps.Count == 0 && _gone.Count == 0)
             {
                 (e.GuardsBoosted, e.GuardsShortSince) = (true, -1);
@@ -94,7 +98,7 @@ internal sealed class BossGuards(PopulationSystem population, PopulationData dat
 
     /// <summary>
     /// The squad a boss is at home in: its body in the world is no player's and no retired one, in a town's own NPC squad
-    /// (<see cref="BossRespawn.IsHome"/>) with a home building whose template names it, the town loaded; null otherwise (out of the world, away
+    /// (<see cref="BossRespawn.IsHome"/>) with a home building whose template names it; null otherwise (out of the world, away
     /// from its squad, recruited).
     /// </summary>
     Squad? HomeSquad(World world, string recordId, UniqueEntry e)
@@ -102,7 +106,6 @@ internal sealed class BossGuards(PopulationSystem population, PopulationData dat
         if (e.Handle.IsNone || !world.Characters.TryResolveNext(e.Handle, out int slot)) return null;
         if (world.Characters.Cold(slot) is not { IsPlayer: false, FormerUnique: false } body) return null;
         if (world.Squads.Find(body.SquadId) is not { HomeBuilding: not null } squad || !bosses.IsHome(world, squad)) return null;
-        if (population.StatusOf(squad.Town) != SiteStatus.Loaded) return null;
 
         return bosses.RoleIn(squad.TemplateId, recordId) is null ? null : squad;
     }
@@ -144,7 +147,7 @@ internal sealed class BossGuards(PopulationSystem population, PopulationData dat
     {
         _gaps.Clear();
         _gone.Clear();
-        AddGaps(world, home, factor);
+        Register(world, home, home, factor);
 
         string? hostFaction = TemplateOf(home.TemplateId)?.Faction;
         foreach (var mate in bosses.HousematesOf(home.TemplateId))
@@ -200,7 +203,9 @@ internal sealed class BossGuards(PopulationSystem population, PopulationData dat
     void MeasureTown(World world, Squad home, float factor)
     {
         foreach (var squad in world.Squads.All)
-            if (IsTownGuard(world, squad, home)) AddGaps(world, squad, factor);
+            if (IsTownGuard(world, squad, home)) Register(world, squad, home, factor);
+
+        if (factor <= 1) return;
 
         var site = data.Sites[home.Town];
         var admit = data.ResidentAdmit(site.Index, data.PlayerFactionAt(world, site.Index));
@@ -267,10 +272,10 @@ internal sealed class BossGuards(PopulationSystem population, PopulationData dat
             if (!IsHousemate(world, squad, home, mate.Id)) continue;
 
             alive++;
-            AddGaps(world, squad, factor);
+            Register(world, squad, home, factor);
         }
 
-        if (alive >= mate.V0 || TemplateOf(mate.Id) is not { } template || Pending(world, home.Town, mate.Id)) return;
+        if (factor <= 1 || alive >= mate.V0 || TemplateOf(mate.Id) is not { } template || Pending(world, home.Town, mate.Id)) return;
         if (!population.TemplateUsable(mate.Id)) return;
 
         for (int k = alive; k < mate.V0; k++) _gone.Add((template with { Faction = hostFaction }, home.HomeBuilding!));
@@ -297,11 +302,13 @@ internal sealed class BossGuards(PopulationSystem population, PopulationData dat
     }
 
     /// <summary>
-    /// What <paramref name="squad"/> is short of, entry by entry of its template's member lists (<see cref="AddGaps(Squad, SquadTemplate,
-    /// IReadOnlyList{RecordLink}, SquadRole, float)"/>).
+    /// Assigns the boss's pursuit boundary and, when boosting guards, measures shortages by template entry.
     /// </summary>
-    void AddGaps(World world, Squad squad, float factor)
+    void Register(World world, Squad squad, Squad home, float factor)
     {
+        world.BossLeash.Register(squad, home);
+        if (factor <= 1) return;
+
         if (TemplateOf(squad.TemplateId) is not { } template) return;
 
         CountLiving(world, squad);
@@ -363,7 +370,7 @@ internal sealed class BossGuards(PopulationSystem population, PopulationData dat
     /// <summary>
     /// Makes up to <paramref name="budget"/> of the measured guards: the members the squads in the world are short of
     /// (<see cref="FillGap"/>), then the squads that are gone, each whole and back in its town's pool
-    /// (<see cref="PopulationSystem.GuardsMade"/>). <paramref name="first"/>: the boss's first fill. Returns how many were made.
+    /// (<see cref="PopulationSystem.ResidentsMade"/>). <paramref name="first"/>: the boss's first fill. Returns how many were made.
     /// </summary>
     int Fill(World world, Squad home, int budget, bool first)
     {
@@ -381,7 +388,6 @@ internal sealed class BossGuards(PopulationSystem population, PopulationData dat
             if (made >= budget) return made;
             if (population.SpawnTownSquad(world, site, template, building) is not { } squad) continue;
 
-            population.GuardsMade(squad, squad.Members.Count, boost: false);
             made += squad.Members.Count;
         }
 
@@ -392,7 +398,7 @@ internal sealed class BossGuards(PopulationSystem population, PopulationData dat
     /// Makes up to <paramref name="budget"/> of the members <paramref name="gap"/> names, each as a resident of its squad's home is
     /// (<see cref="PopulationSystem.SpawnResident"/>; a save's platoon first takes its squad as its own,
     /// <see cref="PopulationSystem.AdoptSaved"/>, so the new members are saved). Those within the template's most go back into the town's pool;
-    /// those beyond it enlarge the pool at the boss's first fill (<see cref="PopulationSystem.GuardsMade"/>). Returns how many were made.
+    /// those beyond it enlarge the pool at the boss's first fill (<see cref="PopulationSystem.ResidentsMade"/>). Returns how many were made.
     /// </summary>
     int FillGap(World world, GuardGap gap, int budget, bool first)
     {
@@ -401,8 +407,8 @@ internal sealed class BossGuards(PopulationSystem population, PopulationData dat
         for (int k = 0; k < count; k++) population.SpawnResident(world, gap.Squad, gap.Record, gap.Role);
 
         int restored = Math.Min(count, gap.Base);
-        population.GuardsMade(gap.Squad, restored, boost: false);
-        population.GuardsMade(gap.Squad, count - restored, boost: first);
+        population.ResidentsMade(gap.Squad, restored, boost: false);
+        population.ResidentsMade(gap.Squad, count - restored, boost: first);
         return count;
     }
 

@@ -31,9 +31,9 @@ internal sealed class OverviewFactionTab
     bool _onlyPlayerFactions;
 
     /// <summary>
-    /// Faction index of the currently expanded player faction showing its members; -1 for none.
+    /// Selected relation row, expanded to show members for a player faction. -1 for none.
     /// </summary>
-    int _expandedFaction = -1;
+    int _selectedFaction = -1;
 
     #endregion
 
@@ -58,6 +58,22 @@ internal sealed class OverviewFactionTab
     /// Working secondary dye RGB (<c>0xRRGGBB</c>) currently previewed in the colour picker.
     /// </summary>
     int _color2 = DefaultSecondary;
+
+    /// <summary>
+    /// Seconds between preview recolours while the picker is dragged (30 per second); otherwise the preview follows the working colours at once.
+    /// </summary>
+    const float PreviewDragInterval = 1f / 30f;
+
+    /// <summary>
+    /// Primary and secondary dye RGB the NPC and item previews show: <see cref="_color1"/> and <see cref="_color2"/>, at most
+    /// <see cref="PreviewDragInterval"/> behind while dragging.
+    /// </summary>
+    int _previewColor1 = DefaultPrimary, _previewColor2 = DefaultSecondary;
+
+    /// <summary>
+    /// UI clock time (<see cref="KitMotion.Time"/>) the previews were last recoloured during a drag.
+    /// </summary>
+    float _previewRecolouredAt = float.NegativeInfinity;
 
     /// <summary>
     /// Which dye channel the colour picker is currently editing (false: primary, true: secondary).
@@ -154,6 +170,25 @@ internal sealed class OverviewFactionTab
     }
 
     /// <summary>
+    /// Clears filters for an inspector link. The viewer's faction is listed only in the player filter in multiplayer.
+    /// </summary>
+    int TakeInspectorTarget(FactionWindow window, WorldSnapshot snapshot, bool multiplayer)
+    {
+        if (!multiplayer) _onlyPlayerFactions = false;
+
+        int target = window.InspectorTarget;
+        if (target < 0) return -1;
+
+        window.InspectorTarget = -1;
+        _search = "";
+        _onlyPlayerFactions = multiplayer && target == snapshot.Viewer.Faction;
+        _selectedFaction = target;
+        _rightMode = 0;
+
+        return target;
+    }
+
+    /// <summary>
     /// Draws the left scrollable Relations well with Kenshi's diverging red/green relation bars, numeric standings, and in multiplayer a search bar,
     /// player-faction filter, and clickable player faction rows that expand to list their players.
     /// </summary>
@@ -167,30 +202,34 @@ internal sealed class OverviewFactionTab
 
         var snapshot = player.Session.CurrentSnapshot;
         bool multiplayer = FactionWindow.Multiplayer(snapshot);
-        if (!multiplayer)
-        {
-            _onlyPlayerFactions = false;
-            _expandedFaction = -1;
-        }
+        var humanIds = multiplayer ? BuildHumanFactionSet(snapshot) : null;
+        int target = TakeInspectorTarget(player.FactionWindow, snapshot, multiplayer);
 
         float pad = 8f * s;
         float listTop = wellR.Y + pad;
         if (multiplayer) listTop = DrawMultiplayerFilterBar(canvas, wellR, pad, s);
 
-        var humanIds = multiplayer ? BuildHumanFactionSet(snapshot) : null;
         var factions = BuildFactionRows(player, snapshot, multiplayer, humanIds);
-        if (_expandedFaction >= 0 && !factions.Any(f => f.Faction == _expandedFaction)) _expandedFaction = -1;
+        if (_selectedFaction >= 0 && !factions.Any(row => row.Faction == _selectedFaction)) _selectedFaction = -1;
+
+        bool showMembers = _selectedFaction >= 0 && humanIds?.Contains(_selectedFaction) == true;
 
         var listAreaR = new UiRect(wellR.X, listTop, wellR.Width, MathF.Max(20f, wellR.Y + wellR.Height - listTop));
         var innerR = new UiRect(wellR.X + pad, listTop, wellR.Width - pad * 2f - 10f * s, MathF.Max(10f, wellR.Y + wellR.Height - pad - listTop));
         float rowH = 28f * s, rowGap = 4f * s;
 
-        List<SeatListing>? expandedMembers = _expandedFaction >= 0 ? MembersOf(snapshot, _expandedFaction) : null;
-        var diplomacy = _expandedFaction >= 0 ? player.FactionWindow.Diplomacy.Lines(snapshot, _expandedFaction) : [];
+        List<SeatListing>? expandedMembers = showMembers ? MembersOf(snapshot, _selectedFaction) : null;
+        var diplomacy = showMembers ? player.FactionWindow.Diplomacy.Lines(snapshot, _selectedFaction) : [];
         float expandedH = expandedMembers is not null ? CardHeight(expandedMembers.Count, diplomacy.Count, s) + rowGap : 0f;
         float contentH = factions.Count * (rowH + rowGap) + expandedH;
 
         ulong scrollId = KitMotion.Id(0x7300u);
+        if (target >= 0)
+        {
+            int index = factions.FindIndex(row => row.Faction == target);
+            if (index >= 0) canvas.Input.SetScroll(scrollId, index * (rowH + rowGap));
+        }
+
         float scroll = canvas.Input.Scroll(scrollId, listAreaR, contentH, viewHeight: innerR.Height, barPadY: 5f * s, barHitW: 14f * s);
 
         canvas.Renderer.PushClip(innerR);
@@ -208,7 +247,7 @@ internal sealed class OverviewFactionTab
             {
                 var row = factions[i];
                 bool isHuman = humanIds is not null && humanIds.Contains(row.Faction);
-                bool expanded = isHuman && _expandedFaction == row.Faction;
+                bool expanded = row.Faction >= 0 && _selectedFaction == row.Faction;
                 var rowR = new UiRect(innerR.X, y, innerR.Width, rowH);
 
                 if (rowR.Y + rowR.Height >= innerR.Y && rowR.Y <= innerR.Y + innerR.Height)
@@ -217,7 +256,7 @@ internal sealed class OverviewFactionTab
                     bool own = row.Faction == snapshot.Viewer.Faction;
                     var look = new RowLook(isHuman, expanded, own, memberCount, DiplomacySection.Tag(snapshot, row.Faction),
                         DiplomacySection.Shown(snapshot, row.Faction));
-                    if (DrawRelationRow(canvas, row, rowR, (i & 1) == 1, look, s)) _expandedFaction = expanded ? -1 : row.Faction;
+                    if (DrawRelationRow(canvas, row, rowR, (i & 1) == 1, look, s)) _selectedFaction = expanded ? -1 : row.Faction;
                 }
 
                 y += rowH + rowGap;
@@ -288,6 +327,15 @@ internal sealed class OverviewFactionTab
     {
         IReadOnlyList<FactionListRow> baseRows = player.FactionWindow.FactionRelations?.Invoke() ?? [];
         if (multiplayer) baseRows = player.FactionWindow.WithPlayerFactions(baseRows, snapshot, includeOwn: _onlyPlayerFactions);
+
+        // A visible character can be inspected before its faction enters the known list, including our own in solo play.
+        if ((!multiplayer || _selectedFaction != snapshot.Viewer.Faction)
+            && _selectedFaction >= 0 && !baseRows.Any(row => row.Faction == _selectedFaction)
+            && player.ShownFactionName(_selectedFaction) is { } name)
+        {
+            float relation = _selectedFaction == snapshot.Viewer.Faction ? 100f : player.StandingTo(_selectedFaction).Value;
+            baseRows = [.. baseRows, new FactionListRow(_selectedFaction, name, relation)];
+        }
 
         IReadOnlyList<FactionListRow> sorted = [.. baseRows.OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase)];
         var arranged = player.FactionWindow.ArrangeList?.Invoke(sorted) ?? sorted;
@@ -656,6 +704,8 @@ internal sealed class OverviewFactionTab
             else _color1 = pick.Rgb;
         }
 
+        UpdatePreviewColours(canvas.Motion.Time, pick.Active);
+
         // Bottom action row: Reset & Apply.
         float actionY = r.Y + r.Height - bottomH;
         string? saved = player.FactionWindow.FactionColour?.Invoke();
@@ -720,7 +770,7 @@ internal sealed class OverviewFactionTab
 
         _npcView.DrawBackdrop(canvas, viewR, s);
         var (reqW, reqH) = StageView.PixelSize(viewR);
-        player.FactionWindow.RequestDyePreview?.Invoke(_color1, _color2, _npcView.Yaw, reqW, reqH);
+        player.FactionWindow.RequestDyePreview?.Invoke(_previewColor1, _previewColor2, _npcView.Yaw, reqW, reqH);
         StageView.DrawPicture(canvas, player, viewR, s, FactionDyePreviewHost.NpcTextureName);
 
         var rollR = new UiRect(r.X, viewR.Y + viewR.Height + gap, r.Width, btnH);
@@ -811,6 +861,21 @@ internal sealed class OverviewFactionTab
     }
 
     /// <summary>
+    /// Hands the working colours to the previews: at once when the picker is not being dragged, else when they moved and
+    /// <see cref="PreviewDragInterval"/> has passed since the last recolour at UI clock <paramref name="time"/>.
+    /// </summary>
+    void UpdatePreviewColours(float time, bool dragging)
+    {
+        bool moved = _previewColor1 != _color1 || _previewColor2 != _color2;
+        if (!moved) return;
+        if (dragging && time - _previewRecolouredAt < PreviewDragInterval) return;
+
+        _previewColor1 = _color1;
+        _previewColor2 = _color2;
+        _previewRecolouredAt = time;
+    }
+
+    /// <summary>
     /// Synchronizes the picker's working colours from the player faction's saved colour on first open or external change.
     /// </summary>
     void SyncFactionColour(PlayerInterface player)
@@ -840,7 +905,7 @@ internal sealed class OverviewFactionTab
         MeitouPanelHelpers.DrawWarmWell(canvas, infoCardR, 4f);
 
         var (contracts, events) = player.FactionWindow.FactionInfo?.Invoke() ?? ([], []);
-        var lines = new List<PlayerInterface.HudLine>(contracts.Count + events.Count + 2);
+        var lines = new List<PlayerInterface.HudLine>(contracts.Count + events.Count + 3) { ThievesGuildLine(player) };
         if (contracts.Count > 0)
         {
             lines.Add(new(Loc.Tr("---Active Contracts---"), "", PlayerInterface.TitleColour));
@@ -854,6 +919,16 @@ internal sealed class OverviewFactionTab
             for (int i = 0; i < events.Count; i++) lines.Add(FactionWindow.InfoLine(events[i]));
 
         MeitouPanelHelpers.DrawPaperHudLines(canvas, KitMotion.Id(0x7320u), infoCardR, lines, fontSize: 12.5f, rowHeight: 22f, s, onPaper: false);
+    }
+
+    /// <summary>
+    /// The ledger's first line: whether the player has joined the Thieves Guild (a replica's comes with the contracts' answer).
+    /// </summary>
+    static PlayerInterface.HudLine ThievesGuildLine(PlayerInterface player)
+    {
+        if (player.Session.ThievesGuildMember) return new(Loc.Tr("Thieves Guild"), Loc.Tr("Member"));
+
+        return new(Loc.Tr("Thieves Guild"), Loc.Tr("Not a member"), ValueColour: PlayerInterface.GreyColour);
     }
 
     #endregion

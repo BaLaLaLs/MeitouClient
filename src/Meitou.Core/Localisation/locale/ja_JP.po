@@ -1245,6 +1245,39 @@ msgstr "最高速"
 msgid "Feedback"
 msgstr "フィードバック"
 
+msgid "Discord Rich Presence"
+msgstr "Discord Rich Presence"
+
+msgid "Share your region, combat, day and squad or player count on Discord."
+msgstr "地域、戦闘状況、日数、部隊の人数またはプレイヤー数をDiscordに表示します。"
+
+msgid "Character creation"
+msgstr "キャラクター作成中"
+
+msgid "In combat"
+msgstr "戦闘中"
+
+msgid "Singleplayer"
+msgstr "シングルプレイ"
+
+msgid "Exploring {1}"
+msgstr "{1}を探索中"
+
+msgid "{1} - 1 squad member"
+msgstr "{1} - 部隊1人"
+
+msgid "{1} - {2} squad members"
+msgstr "{1} - 部隊{2}人"
+
+msgid "Hosting a multiplayer game"
+msgstr "マルチプレイをホスト中"
+
+msgid "1 player - {1}"
+msgstr "プレイヤー1人 - {1}"
+
+msgid "{1} players - {2}"
+msgstr "プレイヤー{1}人 - {2}"
+
 msgid "Feedback button"
 msgstr "フィードバックボタン"
 
@@ -9551,11 +9584,14 @@ msgstr "取引を開いています..."
 msgid "Hide"
 msgstr "隠す"
 
+msgid "Per item"
+msgstr "アイテムごと"
+
 msgid "Dye all colourable player gear"
 msgstr "プレイヤー勢力の着色可能な装備をすべて染める"
 
-msgid "Player faction armour and backpacks whose material has a colour map take faction and character dyes even when their record has dont colorise set, such as Samurai Armour, Armoured Rags, Cargopants and standard backpacks. Off, items marked dont colorise stay undyed as in the game."
-msgstr "プレイヤー勢力の防具やバックパックのうち、マテリアルにカラーマップを持つものは、レコードに dont colorise が設定されていても勢力色やキャラクター色を反映します（侍の鎧、装甲ボロ服、カーゴパンツ、通常のバックパックなど）。オフにすると、dont colorise が付いたアイテムは原作どおり無着色のままになります。"
+msgid "Off follows the normal dye rules. Per item lets you enable dye on extra player gear with a colour map. On dyes it by default. Use the drop under the eye to override the default for everyone who sees the item."
+msgstr "オフでは通常の染色ルールに従います。アイテムごとでは、カラーマップのある他のプレイヤー装備も個別に染められます。オンではそれらも標準で染まります。目の下のしずくで変更すると、その装備を見る全員に反映されます。"
 
 msgid "Removed {1} from the market."
 msgstr "{1}を市場から取り下げました。"
@@ -11049,11 +11085,11 @@ msgstr "PvP・宣戦布告と同意"
 msgid "Declare war or propose peace with other clans from the Faction tab. Servers with Mutual War require both sides to agree, while a PvP Zone allows open combat without a war. Right-click a friendly player to offer a consensual pick-up instead of hostile kidnapping."
 msgstr "派閥タブから他のクランに宣戦布告や和平提案を行えます。相互戦争が有効なサーバーでは双方の同意が必要で、PvPゾーンでは宣戦布告なしで自由に戦闘できます。友好プレイヤーを右クリックすると、敵対的な拉致ではなく同意のもとで担ぐ提案ができます。"
 
-msgid "Boss Loot Claims"
-msgstr "ボス戦利品の優先権"
+msgid "Bosses"
+msgstr "ボス"
 
-msgid "Defeating a boss grants your faction and any Coalition allies an exclusive timed claim on its body and loot, preventing bystanders from snatching unique weapons and Meitou gear before the claim timer expires."
-msgstr "ボスを倒すと、自分の派閥と連合の味方に一定時間の独占ルート権が与えられ、タイマーが切れるまで第三者がユニーク武器やメイトウ装備を横取りするのを防ぎます。"
+msgid "By default, one fighter at a time can attack a boss in melee. If either side strays more than 500 m from the boss’s home, the boss and guards break off and run home, keeping their injuries and ignoring new fights. Servers can change both limits and enable respawns. Deal over half the total damage as a faction or Coalition to get temporary exclusive rights to loot or carry the fallen boss."
+msgstr "初期設定では、ボスに近接攻撃できるのは一度に1人です。どちらかがボスの拠点から500mを超えて離れると、ボスと護衛は戦闘を中断します。負傷はそのままで、帰還中は新たな戦闘に応じません。サーバーでは両方の制限を変更し、再出現を有効にできます。所属勢力または連合が総ダメージの半分を超えるダメージを与えると、一定時間、倒れたボスを運んだり所持品を奪ったりできるのはその勢力または連合だけです。"
 
 msgid "Chat, Channels & Proximity Voice"
 msgstr "チャット・チャンネル・近接ボイス"
@@ -11127,11 +11163,23 @@ msgstr "毎日の再入荷"
 msgid "A trader restocks 24 game hours after the first trade since its last restock."
 msgstr "商人は前回の再入荷後の最初の取引からゲーム内24時間後に再入荷します。"
 
+msgid "Attackers per boss"
+msgstr "ボス1体あたりの攻撃人数"
+
+msgid "Maximum number of melee attackers who can attack a boss at once."
+msgstr "ボス1体に同時に近接攻撃を仕掛けられる最大人数。"
+
 msgid "Boss respawn"
 msgstr "ボスの復活"
 
 msgid "A unique character dead or imprisoned for this many game hours is made again (0: never)."
 msgstr "ユニークキャラクターが死亡または投獄されてからこのゲーム内時間が経つと、新しく作られます（0: なし）。"
+
+msgid "Boss pursuit radius"
+msgstr "ボスの追跡範囲"
+
+msgid "How far bosses and their guards chase enemies from home in metres (0 for unlimited)."
+msgstr "ボスと護衛が敵を追って拠点から離れる距離をメートル単位で指定します（0で無制限）。"
 
 msgid "Boss guards"
 msgstr "ボスの護衛"
@@ -11174,6 +11222,12 @@ msgstr "町の占領なし"
 
 msgid "No town changes hands or falls, whatever happens to its leaders."
 msgstr "指導者に何が起きても、町の支配者が変わったり町が滅んだりしません。"
+
+msgid "NPC faction relations change"
+msgstr "NPC勢力間の関係が変化する"
+
+msgid "Fights and dialogue change the relations between NPC factions; off, they stay as they are."
+msgstr "戦闘や会話でNPC勢力同士の関係が変化します。オフの場合は現状のまま固定されます。"
 
 msgid "No boss assassination"
 msgstr "ボスの暗殺なし"
@@ -11493,6 +11547,9 @@ msgstr "存続中の町で減った一般の酒場新兵部隊は、指定のゲ
 msgid "Offer to spar"
 msgstr "手合わせを申し込む"
 
+msgid "Spar request pending"
+msgstr "模擬戦の返答待ち"
+
 msgid "Spar until knockout"
 msgstr "気絶するまで手合わせ"
 
@@ -11522,3 +11579,78 @@ msgstr "全勢力の部隊をハブ付近のリセット地点へ移動します
 
 msgid "New name"
 msgstr "別の名前"
+
+msgid "Warn or ban"
+msgstr "警告またはBAN"
+
+msgid "Warn"
+msgstr "警告"
+
+msgid "No warnings."
+msgstr "警告はありません。"
+
+msgid "{1} · not confirmed yet"
+msgstr "{1} · 未確認"
+
+msgid "Warnings"
+msgstr "警告一覧"
+
+msgid "Warnings of {1}"
+msgstr "{1}への警告"
+
+msgid "When"
+msgstr "日時"
+
+msgid "Warned by"
+msgstr "警告者"
+
+msgid "Confirmed"
+msgstr "確認済み"
+
+msgid "not yet"
+msgstr "未確認"
+
+msgid "The player was warned."
+msgstr "プレイヤーに警告しました。"
+
+msgid "Warn {1}? A window shows them the warning until they confirm it."
+msgstr "{1}に警告しますか？確認されるまで警告ウィンドウが表示されます。"
+
+msgid "I understand"
+msgstr "理解しました"
+
+msgid "You have been warned"
+msgstr "警告を受けました"
+
+msgid "Type \"{1}\" to close this warning."
+msgstr "「{1}」と入力するとこの警告を閉じられます。"
+
+msgid "Warned by {1} on {2}"
+msgstr "{1}による警告（{2}）"
+
+msgid "Thieves Guild"
+msgstr "盗賊ギルド"
+
+msgid "Not a member"
+msgstr "非メンバー"
+
+msgid "Ctrl-click a portrait to open its inventory."
+msgstr "Ctrlキーを押しながら顔アイコンをクリックすると所持品を開きます。"
+
+msgid "Unpin inventory"
+msgstr "所持品の固定を解除"
+
+msgid "Keep open when selecting another character"
+msgstr "別のキャラクターを選択しても開いたままにする"
+
+msgid "Allow non-Latin names"
+msgstr "ラテン文字以外も許可"
+
+msgid "Allow any script in faction and building names."
+msgstr "勢力名と建物名にすべての文字体系を許可します。"
+
+msgid "Faction names need at least 3 characters including a letter or digit."
+msgstr "勢力名は文字または数字を1つ以上含む3文字以上にしてください。"
+
+msgid "Use Latin letters, digits, spaces and punctuation only."
+msgstr "ラテン文字、数字、空白、句読記号のみ使用できます。"

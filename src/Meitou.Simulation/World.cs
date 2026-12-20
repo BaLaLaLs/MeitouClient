@@ -766,11 +766,29 @@ public sealed partial class World : IDisposable
     /// stays replaced.
     /// </summary>
     public bool NoTakeovers => Settings.Server?.NoTakeovers == true;
+
+    /// <summary>
+    /// The server's fixed NPC relations (Meitou, on by default on a server, <c>--npc-relations-change</c> turns it off; docs/simulation.md "Fixed
+    /// NPC relations"): no deed, witnessed crime or dialogue line changes the relation or the war of two factions no human plays
+    /// (<see cref="Factions.PlayerRelations"/>). Never in a single player's world.
+    /// </summary>
+    public bool FixedNpcRelations => Settings.Server is { NpcRelationsChange: false };
+
+    /// <summary>
+    /// Whether this character is a registered boss outside player control.
+    /// </summary>
+    internal bool IsNpcBoss(int target) => Characters.Cold(target) is { IsPlayer: false } && Uniques.IsBoss(Characters.IdOf(target));
+
     /// <summary>
     /// The server's no boss assassination (<c>--no-boss-assassination</c>, Meitou, off by default; docs/simulation.md "No boss assassination"):
     /// the stealth knock-out and kidnap chances against a boss are 0 (<see cref="Carrying.CarrySystem.BossImmune"/>); off, as in the game.
     /// </summary>
     public bool NoBossAssassination => Settings.Server?.NoBossAssassination == true;
+    /// <summary>
+    /// Pursuit limits for resident bosses and their guards, refreshed with the population.
+    /// </summary>
+    internal BossLeash BossLeash { get; } = new();
+
     /// <summary>
     /// The server's boss guards factor (<c>--boss-guards</c>, Meitou; docs/simulation.md "Boss guards"): what a living boss's guards at home are
     /// multiplied by (<see cref="Population.BossGuards"/>); 1: as in the game.

@@ -76,6 +76,11 @@ public sealed record ServerScaling
     public bool PerPlayerVendorCats { get; init; }
 
     /// <summary>
+    /// Maximum simultaneous melee attackers per NPC boss, independent of race and ordinary attack slots.
+    /// </summary>
+    public int BossAttackSlots { get; init; } = 1;
+
+    /// <summary>
     /// A unique character dead or imprisoned for this many game hours is made again, and its old body is a unique no more (<c>--boss-respawn</c>;
     /// docs/simulation.md "Boss respawn"); 0, the default: never, as in the game. From 0 to <see cref="MaxBossRespawnHours"/>.
     /// </summary>
@@ -85,6 +90,16 @@ public sealed record ServerScaling
     /// The most <see cref="BossRespawnHours"/> may be (engine choice: 100 game days).
     /// </summary>
     public const float MaxBossRespawnHours = 2400;
+
+    /// <summary>
+    /// Maximum pursuit distance from the boss's building in metres, also the server default.
+    /// </summary>
+    public const float MaxBossLeash = 500;
+
+    /// <summary>
+    /// Pursuit radius in metres for resident bosses and their guards. Zero allows unrestricted pursuit.
+    /// </summary>
+    public float BossLeash { get; init; } = MaxBossLeash;
 
     /// <summary>
     /// What the guards of a living boss at home are multiplied by (<c>--boss-guards</c>; docs/simulation.md "Boss guards"): each guard squad is
@@ -153,6 +168,12 @@ public sealed record ServerScaling
     /// takeovers"): a boss's death leaves its town as it is.
     /// </summary>
     public bool NoTakeovers { get; init; }
+
+    /// <summary>
+    /// Deeds, witnessed crimes and dialogue change the relations between two factions no human plays, as in the original
+    /// (<c>--npc-relations-change</c>; docs/simulation.md "Fixed NPC relations"). Off by default: on a server those relations stay as they are.
+    /// </summary>
+    public bool NpcRelationsChange { get; init; }
 
     /// <summary>
     /// No boss is knocked out from behind or kidnapped in its sleep (<c>--no-boss-assassination</c>; docs/simulation.md "No boss assassination"):
@@ -438,9 +459,10 @@ public sealed record ServerScaling
     public float CameraLeash { get; init; } = 2250;
 
     /// <summary>
-    /// The lowest and highest value a server's character or squad limit may hold (1 to 256, matching the game's Advanced sliders).
+    /// The lowest and highest value a player faction, squad size or squad count limit may hold (1 to 2048), on a server and in the game's Advanced
+    /// sliders alike.
     /// </summary>
-    public const int MinCharacterCap = 1, MaxCharacterCap = 256;
+    public const int MinCharacterCap = 1, MaxCharacterCap = 2048;
 
     /// <summary>
     /// Default characters per player in a faction in Clans mode (<see cref="CharactersPerPlayer"/>).
@@ -527,6 +549,11 @@ public sealed record ServerScaling
     /// Disable consensual sparring between clans.
     /// </summary>
     public bool NoSparring { get; init; }
+
+    /// <summary>
+    /// Allows new faction and building names in any script.
+    /// </summary>
+    public bool AllowNonLatinNames { get; init; }
 
     /// <summary>
     /// The character cap of a human faction played by <paramref name="seats"/> human seats in Clans mode (<see cref="CharactersPerPlayer"/> each,

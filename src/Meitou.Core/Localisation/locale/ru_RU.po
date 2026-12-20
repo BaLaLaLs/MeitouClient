@@ -1245,6 +1245,39 @@ msgstr "Самая быстрая скорость"
 msgid "Feedback"
 msgstr "Отзыв"
 
+msgid "Discord Rich Presence"
+msgstr "Discord Rich Presence"
+
+msgid "Share your region, combat, day and squad or player count on Discord."
+msgstr "Показывать в Discord регион, участие в бою, день и численность отряда или количество игроков."
+
+msgid "Character creation"
+msgstr "Создание персонажа"
+
+msgid "In combat"
+msgstr "В бою"
+
+msgid "Singleplayer"
+msgstr "Одиночная игра"
+
+msgid "Exploring {1}"
+msgstr "Исследование региона {1}"
+
+msgid "{1} - 1 squad member"
+msgstr "{1} - в отряде 1 человек"
+
+msgid "{1} - {2} squad members"
+msgstr "{1} - численность отряда {2}"
+
+msgid "Hosting a multiplayer game"
+msgstr "Принимает сетевую игру"
+
+msgid "1 player - {1}"
+msgstr "1 игрок - {1}"
+
+msgid "{1} players - {2}"
+msgstr "Игроков {1} - {2}"
+
 msgid "Feedback button"
 msgstr "Кнопка отзыва"
 
@@ -9557,11 +9590,14 @@ msgstr "Открытие обмена..."
 msgid "Hide"
 msgstr "Скрыть"
 
+msgid "Per item"
+msgstr "Для каждого предмета"
+
 msgid "Dye all colourable player gear"
 msgstr "Окрашивать всё окрашиваемое снаряжение игрока"
 
-msgid "Player faction armour and backpacks whose material has a colour map take faction and character dyes even when their record has dont colorise set, such as Samurai Armour, Armoured Rags, Cargopants and standard backpacks. Off, items marked dont colorise stay undyed as in the game."
-msgstr "Броня и рюкзаки фракции игрока, у материала которых есть карта цветов, принимают окраску фракции и персонажа даже при включённом флаге dont colorise, например Доспехи самурая, Бронированные лохмотья, Штаны-карго и обычные рюкзаки. При выключении предметы с dont colorise остаются неокрашенными, как в оригинальной игре."
+msgid "Off follows the normal dye rules. Per item lets you enable dye on extra player gear with a colour map. On dyes it by default. Use the drop under the eye to override the default for everyone who sees the item."
+msgstr "Выкл. — обычные правила окраски. Для каждого предмета — можно красить и другое снаряжение игрока с картой цвета. Вкл. — оно окрашивается по умолчанию. Выбор с помощью капли под глазом виден всем, кто видит предмет."
 
 msgid "Removed {1} from the market."
 msgstr "Объявление о продаже {1} снято с рынка."
@@ -11057,11 +11093,11 @@ msgstr "PvP, объявление войны и согласие"
 msgid "Declare war or propose peace with other clans from the Faction tab. Servers with Mutual War require both sides to agree, while a PvP Zone allows open combat without a war. Right-click a friendly player to offer a consensual pick-up instead of hostile kidnapping."
 msgstr "Объявляйте войну или предлагайте мир другим кланам во вкладке «Фракция». На серверах с взаимной войной нужно согласие обеих сторон, а в PvP-зоне бой открыт без объявления войны. Нажмите ПКМ по союзнику, чтобы предложить поднять его по согласию вместо похищения."
 
-msgid "Boss Loot Claims"
-msgstr "Право на добычу с боссов"
+msgid "Bosses"
+msgstr "Боссы"
 
-msgid "Defeating a boss grants your faction and any Coalition allies an exclusive timed claim on its body and loot, preventing bystanders from snatching unique weapons and Meitou gear before the claim timer expires."
-msgstr "Победа над боссом даёт вашей фракции и союзникам по коалиции временное исключительное право на его тело и добычу, не позволяя посторонним забрать уникальное оружие и снаряжение Мэйто до истечения таймера."
+msgid "By default, one fighter at a time can attack a boss in melee. If either side strays more than 500 m from the boss’s home, the boss and guards break off and run home, keeping their injuries and ignoring new fights. Servers can change both limits and enable respawns. Deal over half the total damage as a faction or Coalition to get temporary exclusive rights to loot or carry the fallen boss."
+msgstr "По умолчанию в ближнем бою босса может атаковать только один боец за раз. Если кто-то из противников отойдёт от дома босса дальше чем на 500 м, босс и охрана побегут домой. Ранения сохраняются, а по пути они не вступают в новые бои. На сервере можно изменить оба ограничения и включить возрождение. Если ваша фракция или коалиция нанесёт больше половины всего урона, некоторое время только вы сможете обыскать или унести поверженного босса."
 
 msgid "Chat, Channels & Proximity Voice"
 msgstr "Чат, каналы и голосовой чат по близости"
@@ -11135,11 +11171,23 @@ msgstr "Ежедневное пополнение"
 msgid "A trader restocks 24 game hours after the first trade since its last restock."
 msgstr "Торговец пополняет товар через 24 игровых часа после первой сделки с последнего пополнения."
 
+msgid "Attackers per boss"
+msgstr "Атакующих на босса"
+
+msgid "Maximum number of melee attackers who can attack a boss at once."
+msgstr "Сколько бойцов могут одновременно атаковать одного босса в ближнем бою."
+
 msgid "Boss respawn"
 msgstr "Возрождение боссов"
 
 msgid "A unique character dead or imprisoned for this many game hours is made again (0: never)."
 msgstr "Уникальный персонаж, мёртвый или пленённый столько игровых часов, создаётся заново (0: никогда)."
+
+msgid "Boss pursuit radius"
+msgstr "Радиус преследования боссами"
+
+msgid "How far bosses and their guards chase enemies from home in metres (0 for unlimited)."
+msgstr "На сколько метров боссы и их охрана могут удаляться от базы в погоне за врагами (0 без ограничений)."
 
 msgid "Boss guards"
 msgstr "Охрана боссов"
@@ -11182,6 +11230,12 @@ msgstr "Без захвата городов"
 
 msgid "No town changes hands or falls, whatever happens to its leaders."
 msgstr "Ни один город не переходит в другие руки и не гибнет, что бы ни случилось с его правителями."
+
+msgid "NPC faction relations change"
+msgstr "Отношения фракций НИП меняются"
+
+msgid "Fights and dialogue change the relations between NPC factions; off, they stay as they are."
+msgstr "Бои и диалоги меняют отношения между фракциями НИП; если выключено, они остаются прежними."
 
 msgid "No boss assassination"
 msgstr "Без убийства боссов"
@@ -11501,6 +11555,9 @@ msgstr "Опустевшие обычные отряды рекрутов в б�
 msgid "Offer to spar"
 msgstr "Предложить спарринг"
 
+msgid "Spar request pending"
+msgstr "Ожидание ответа на вызов"
+
 msgid "Spar until knockout"
 msgstr "Спарринг до нокаута"
 
@@ -11530,3 +11587,78 @@ msgstr "Перемещает отряды всех фракций в точку 
 
 msgid "New name"
 msgstr "Другое имя"
+
+msgid "Warn or ban"
+msgstr "Предупредить или забанить"
+
+msgid "Warn"
+msgstr "Предупредить"
+
+msgid "No warnings."
+msgstr "Предупреждений нет."
+
+msgid "{1} · not confirmed yet"
+msgstr "{1} · ещё не подтверждено"
+
+msgid "Warnings"
+msgstr "Предупреждения"
+
+msgid "Warnings of {1}"
+msgstr "Предупреждения игрока {1}"
+
+msgid "When"
+msgstr "Когда"
+
+msgid "Warned by"
+msgstr "Кто предупредил"
+
+msgid "Confirmed"
+msgstr "Подтверждено"
+
+msgid "not yet"
+msgstr "ещё нет"
+
+msgid "The player was warned."
+msgstr "Игрок получил предупреждение."
+
+msgid "Warn {1}? A window shows them the warning until they confirm it."
+msgstr "Предупредить {1}? Окно будет показывать предупреждение, пока игрок его не подтвердит."
+
+msgid "I understand"
+msgstr "Я понимаю"
+
+msgid "You have been warned"
+msgstr "Вы получили предупреждение"
+
+msgid "Type \"{1}\" to close this warning."
+msgstr "Введите «{1}», чтобы закрыть это предупреждение."
+
+msgid "Warned by {1} on {2}"
+msgstr "Предупреждение от {1}, {2}"
+
+msgid "Thieves Guild"
+msgstr "Гильдия воров"
+
+msgid "Not a member"
+msgstr "Не состоит"
+
+msgid "Ctrl-click a portrait to open its inventory."
+msgstr "Ctrl + щелчок по портрету открывает инвентарь."
+
+msgid "Unpin inventory"
+msgstr "Открепить инвентарь"
+
+msgid "Keep open when selecting another character"
+msgstr "Оставлять открытым при выборе другого персонажа"
+
+msgid "Allow non-Latin names"
+msgstr "Разрешить имена не на латинице"
+
+msgid "Allow any script in faction and building names."
+msgstr "Разрешить любую письменность в названиях фракций и зданий."
+
+msgid "Faction names need at least 3 characters including a letter or digit."
+msgstr "В названии фракции должно быть не менее 3 символов, включая хотя бы одну букву или цифру."
+
+msgid "Use Latin letters, digits, spaces and punctuation only."
+msgstr "Используйте только латинские буквы, цифры, пробелы и знаки препинания."

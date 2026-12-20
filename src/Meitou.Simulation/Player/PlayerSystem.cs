@@ -10,8 +10,8 @@ namespace Meitou.Simulation.Player;
 
 /// <summary>
 /// The faction tab's rename (<c>FUN_1404923d0</c>, docs/game/ui-screens.md "Faction tab"): a name no faction has yet becomes the player faction's
-/// name; a taken one is refused with "This faction name already exists" (an empty name is refused too, <b>engine choice</b>: the original's
-/// empty-name rule is <b>Unknown</b>).
+/// name; a taken one is refused with "This faction name already exists".
+/// Meitou also applies <see cref="PlayerNames"/>.
 /// </summary>
 public sealed record RenameFactionCommand(string Name) : SimCommand;
 
@@ -128,6 +128,13 @@ public sealed class PlayerSystem(PopulationData? data = null) : ITickSystem, ITa
         string name = text;   // FUN_1404923d0 keeps the text as typed (no trim)
         if (name.Length > FactionNameLength) name = name[..FactionNameLength];
         if (!faction.Exists || name == PlayerFactionName(faction)) return;
+
+        if (PlayerNames.FactionError(world, name) is { } error)
+        {
+            world.Post(faction, error);
+            return;
+        }
+
         // FUN_1402e7950: any other faction already named so. (The faction's own old name is free again.)
         if (ClanMembership.NameTaken(world, data?.Relations, name, faction))
         {
@@ -160,6 +167,27 @@ public sealed class PlayerSystem(PopulationData? data = null) : ITickSystem, ITa
         faction.FactionColour = next;
 
         RedyeFactionMembers(world, faction, oldEffective, newEffective);
+    }
+
+    /// <summary>
+    /// Applies a choice only while the same gear is still worn by a member of the issuing faction.
+    /// </summary>
+    void ApplyItemDye(World world, PlayerSeat seat, SetItemDye dye)
+    {
+        if (data is null || !world.Characters.TryResolveNext(dye.Character, out int slot)) return;
+        if (world.Characters.Cold(slot) is not { IsPlayer: true, Animal: null, Inventory: { } inventory } target) return;
+        if (!seat.Faction.Includes(target) || !InventoryCommands.IsHideableSlot(dye.Section)) return;
+
+        // The inventory window counts bag contents in its indices.
+        var item = inventory.Shown().FirstOrDefault(entry => entry.Index == dye.Index).Item;
+        if (item is null || !inventory.Items.Contains(item)) return;
+        if (item.Section != dye.Section || item.Record != dye.Record || item.DyeEnabled == dye.Enabled) return;
+        if (data.Db.Find(item.Record) is not { } record || !Meitou.Data.Gameplay.ItemColours.CanDye(data.Db, record, item.MaterialId)) return;
+
+        item.DyeEnabled = dye.Enabled;
+        if (dye.Enabled && seat.Faction.FactionColour is { Length: > 0 } colour) item.ColourId = colour;
+
+        _assembly?.RefreshLook(target);
     }
 
     /// <summary>
@@ -419,6 +447,9 @@ public sealed class PlayerSystem(PopulationData? data = null) : ITickSystem, ITa
                 {
                     world.Post(seat.Faction, "Cannot arrange inventory: the items do not fit.");
                 }
+                break;
+            case SetItemDye dye:
+                ApplyItemDye(world, seat, dye);
                 break;
             case Items.SetSlotHidden toggle:
                 if (table.TryResolveNext(toggle.Character, out int targetSlot)

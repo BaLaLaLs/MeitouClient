@@ -29,13 +29,15 @@ static class ServerConfigFile
         ("--send-rate", true), ("--motd", true), ("--freeze-offline", false), ("--no-offline-raids", false), ("--offline-cages-open", false),
         ("--force-camera-leash", false), ("--no-camera-leash", false), ("--free-building-moves", false),
         ("--local-hidden-slots", false), ("--shared-hidden-slots", false),
+        ("--allow-non-latin-names", false),
         ("--mutual-war", false), ("--pvp-zone", true), ("--learn-in-place", false), ("--interaction-time", true), ("--bed-heal-rate", true),
         ("--bedroll-heal-rate", true), ("--nav-prebake", true),
         ("--nav-prebake-radius", true), ("--ragdoll-proxy", true), ("--animation-proxy", true), ("--vendor-respawn", false),
-        ("--daily-restock", false), ("--per-player-vendor-cats", false), ("--boss-respawn", true), ("--boss-guards", true),
+        ("--daily-restock", false), ("--per-player-vendor-cats", false),
+        ("--boss-attack-slots", true), ("--boss-respawn", true), ("--boss-leash", true), ("--boss-guards", true),
         ("--boss-guard-respawn", true), ("--nest-respawn", true), ("--loot-respawn", true),
         ("--unique-respawn", true), ("--bar-recruit-respawn", true), ("--reclaim-notice", true), ("--no-landlords", false), ("--no-meitou-chat-highlight", false),
-        ("--blueprint-recovery", true), ("--no-takeovers", false), ("--no-boss-assassination", false),
+        ("--blueprint-recovery", true), ("--no-takeovers", false), ("--npc-relations-change", false), ("--no-boss-assassination", false),
         ("--no-player-shops", false), ("--no-feedback-saves", false), ("--max-houses-per-town", true), ("--chat-local-radius", true),
         ("--no-voice", false), ("--voice-radius", true),
         ("--characters-per-player", true), ("--coop-faction-size", true), ("--coop-squad-size", true), ("--coop-max-squads", true),
@@ -51,11 +53,16 @@ static class ServerConfigFile
     /// </summary>
     public static string[] Prepend(string[] args)
     {
-        if (!args.Contains("--server") || args.Contains("--stop-with-host")) return args;
+        if (!IsDedicated(args)) return args;
         if (UserConfig.FindFile(FileName) is not { } file) return args;
 
         return [.. Read(file, args), .. args];
     }
+
+    /// <summary>
+    /// Whether <paramref name="args"/> start a dedicated server: <c>--server</c>, not a server the Host game window started (<c>--stop-with-host</c>).
+    /// </summary>
+    public static bool IsDedicated(string[] args) => args.Contains("--server") && !args.Contains("--stop-with-host");
 
     /// <summary>
     /// The launch options <paramref name="file"/> sets, in its order, but those <paramref name="given"/> on the command line.

@@ -93,7 +93,8 @@ public abstract class ClientSession : ISessionView, IDisposable
     public virtual WorldSnapshot ServerSnapshot => CurrentSnapshot;
 
     /// <summary>
-    /// The link's latency as one line for the debug overlay (the round trip and how far the picture is held back); null for a session with no link.
+    /// The link's latency as one line (the round trip and how far the picture is held back); null for a session with no link. The fps counter
+    /// shows the round trip by itself (<see cref="RoundTripSeconds"/>).
     /// </summary>
     public virtual string? NetStatusText => null;
 
@@ -282,6 +283,11 @@ public abstract class ClientSession : ISessionView, IDisposable
     /// faction, with the faction names as <paramref name="factionName"/> gives them; a replica asks the server and shows the last answer.
     /// </summary>
     public abstract (IReadOnlyList<FactionInfoLine> Contracts, IReadOnlyList<FactionInfoLine> Events) FactionInfo(Func<int, string?> factionName);
+
+    /// <summary>
+    /// Whether the player is in the Thieves Guild (the Faction tab's Information); a replica shows the last <see cref="FactionInfo"/> answer's.
+    /// </summary>
+    public virtual bool ThievesGuildMember => false;
 
     /// <summary>
     /// The Luckyren blood setting the host hands the simulation; on a replica a server rule, so a write is ignored.

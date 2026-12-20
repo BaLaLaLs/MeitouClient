@@ -81,6 +81,12 @@ static class ClanMembership
         }
 
         string typed = Typed(name);
+        if (typed.Length > 0 && PlayerNames.FactionError(world, typed) is { } error)
+        {
+            world.Post(command, error);
+            return;
+        }
+
         if (typed.Length > 0 && NameTaken(world, data.Relations, typed))
         {
             world.Post(command, Loc.Tr("A faction named {1} exists already.", typed));
@@ -133,6 +139,9 @@ static class ClanMembership
     /// </summary>
     internal static string FreeName(World world, PopulationData data, string stem, PlayerFaction? except = null)
     {
+        // A nickname or the host's translation can contain another script. Never block a join over the generated name.
+        if (PlayerNames.FactionError(world, stem) is not null) stem = "Faction";
+
         string name = stem;
         for (int n = 2; NameTaken(world, data.Relations, name, except); n++) name = $"{stem} {n}";
 
@@ -313,6 +322,8 @@ static class ClanMembership
         var from = seat.Faction;
         bool wasSolo = from != target && world.Players.SeatsOf(from) <= 1 && world.Players.HumanMembersOf(from) <= 1;
         var movers = wasSolo ? AllMovable(world, seat, from) : Movers(world, data, seat, accept, accept.Characters);
+        var selected = seat.Selection.ToArray();
+
         Release(world, seat);
         world.Players.MoveSeat(seat, target);
         world.Players.Invites.RemoveHeldBy(seat.Id);
@@ -322,8 +333,12 @@ static class ClanMembership
         var (brought, firstSquad) = JoinIntoTarget(world, data, target, movers);
         if (brought.Count < movers.Count) world.Post(target, Loc.Tr("Not every character could join {1}.", FactionLabel(data, target)));
 
-        seat.Selection.AddRange(brought);
-        seat.Squad = firstSquad?.Id ?? -1;
+        // A solo merge brings even distant workers. Only the player's selection should receive the next order.
+        seat.Selection.AddRange(selected.Intersect(brought));
+        seat.Squad = seat.Selection.Count > 0
+            ? SquadManagement.SquadOf(world, seat.Selection[0])
+            : firstSquad?.Id ?? -1;
+
         SquadManagement.KeepActive(world);
     }
 
