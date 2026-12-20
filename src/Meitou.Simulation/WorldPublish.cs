@@ -112,6 +112,11 @@ public sealed partial class World
     readonly Population.MapSquads _mapSquads = new();
 
     /// <summary>
+    /// Population and occupation figures for world map tooltips (<see cref="WorldSnapshot.MapPlacePopulations"/>).
+    /// </summary>
+    readonly Population.MapPlacePopulations _mapPlacePopulations = new();
+
+    /// <summary>
     /// The containers a take by the player's faction would steal from (<see cref="WorldSnapshot.TheftContainers"/>), kept between publishes.
     /// </summary>
     readonly Crime.TheftContainerView _theftContainers = new();
@@ -199,6 +204,7 @@ public sealed partial class World
         var table = Characters;
         var state = table.Previous;
         var viewer = Player;
+        _production?.EnsureDoorBuildings(this);
         var facts = SharedFacts();
         var buffer = Array.Find(_snapshotRing, b => b != _shownBuffer && b != _previousBuffer && b != _olderBuffer)!;
 
@@ -483,6 +489,7 @@ public sealed partial class World
             Outposts = _production?.OutpostView(this) ?? [],
             WorkSites = _production?.WorkSitesView(this) ?? [],
             MapSquads = _mapSquads.Published(this),
+            MapPlacePopulations = _mapPlacePopulations.Published(this),
             Smiths = _production?.SmithsView(this) ?? Snapshot.Smiths,
         };
     }
@@ -1121,7 +1128,7 @@ public sealed partial class World
         s.HostileToPlayer = cold is not null
             && CharacterFacts.HostileToPlayer(this, faction.Index, f.Talk?.Memory, relations, f.Aggro?.SensesOf(i), i, cold, s.FightsPlayer);
         s.InPlayerBuilding = IsDownedNpc(i) && cold!.Faction != faction.Index
-            && _production?.InPlayerBuilding(this, state[i].Position, faction.Index) == true;
+            && _production?.InPublishedBuilding(state[i].Position, faction.Index) == true;
 
         s.OwnAppearance = cold is { OwnAppearance: not null } && HideSlotsFor(s, faction, i)
             ? cold.DrawnOwnAppearance(ModFaults)

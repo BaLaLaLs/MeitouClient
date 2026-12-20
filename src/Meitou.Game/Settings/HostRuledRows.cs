@@ -37,6 +37,7 @@ static class HostRuledRows
         ["Builders finish free upgrades"] = r => r.CoveredUpgradeFix,
         ["Freed slaves stay free"] = r => r.FreedSlaveFix,
         ["Sleepers stay in bed"] = r => r.SleepersStayFix,
+        ["Repair beds for skeletons"] = r => r.RepairBedsFix,
         ["Reorder research freely"] = r => r.ResearchOrderFix,
         ["Animal bodyguards keep following"] = r => r.AnimalStayCloseFix,
         ["Animals get out of bed to fight"] = r => r.AnimalBedFix,
@@ -50,9 +51,19 @@ static class HostRuledRows
         ["Copper drills"] = r => r.CopperDrills,
         ["Research town buildings"] = r => r.StockBuildings,
         ["Talk across shop counters"] = r => r.CounterTalk,
+        ["Keep group speed in combat"] = r => r.KeepGroupSpeedInCombat,
         ["Drop from loot"] = r => r.DropFromLoot,
+        ["Item rotation"] = r => r.RotateItems,
         ["Loot into backpack"] = r => r.TakeIntoBackpack,
         ["luckyren Mode"] = r => r.Luckyren,
+    };
+
+    /// <summary>
+    /// The choices the world rules carry, with the server's selected index for each.
+    /// </summary>
+    static readonly Dictionary<string, Func<WorldRules, int>> CarriedChoices = new()
+    {
+        ["Dye all colourable player gear"] = r => (int)r.DyeAllGear,
     };
 
     /// <summary>
@@ -94,6 +105,9 @@ static class HostRuledRows
     {
         if (row.Toggle is { } carried && Carried.TryGetValue(row.Label, out var side))
             return Locked(row) with { Toggle = carried with { Get = () => side(rules), Set = _ => { } } };
+
+        if (row.Choice is { } choice && CarriedChoices.TryGetValue(row.Label, out var pick))
+            return Locked(row) with { Choice = choice with { Current = () => pick(rules), Choose = _ => { }, Disabled = _ => true } };
 
         return Kept.Contains(row.Label) || IsSkillXp(row) ? Locked(row) : row;
     }

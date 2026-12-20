@@ -23,8 +23,9 @@ DLSS off for the run and falls back to TAA. **Observed** (#2630): NGX can refuse
 `slEvaluateFeature` returns ok, only logging "[sl.dlss] NGX evaluate feature failed", and the unwritten output showed a stale picture
 under the interface; that log error counts as a failed call. TAA zeroes NaN/Inf
 in its inputs and output: GLSL `max` need not drop NaN (AMD keeps it), and one in the history spreads.
-For FSR/DLSS the merged velocity kernel zeroes them in the scene colour in place and in the motion
-(Observed: the FSR fallback on an RX 9070 XT still flickered without it).
+For FSR/DLSS the merged velocity kernel zeroes them in the scene colour in place
+(**Observed**: the FSR fallback on an RX 9070 XT still flickered without it).
+Every motion writer (camera, meshes, characters, grass and clouds) uses `MotionCamera.Glsl` to zero vectors with no valid previous projection or outside the finite half-float range before storage.
 
 Game/viewer builds and publishes copy the Streamline/DLSS DLLs and FSR's `amd_fidelityfx_vk.dll` that
 are present in `MEITOU_DLSS_PATH` (else the older `MEITOU_STREAMLINE_PATH`) or the git-ignored root `dlss-runtime/`;
@@ -220,8 +221,10 @@ NVIDIA's DLSS-G through Streamline 2.14.16 (Windows; `Upscalers/DlssFrameGenerat
 - **Loaded with the mode off** (**Observed**, play bench idle/orbit/pan, 2560x1440 window at render scale 1.0, GPU-bound, RTX 4070, 3 interleaved pairs,
   2026-11-08): mean frame 11.2 / 12.7 / 11.6 ms not loaded against 11.4 / 13.0 / 10.8 loaded with the mode off: +0.2-0.3 ms at most, within noise;
   the render thread's `driver-wait` +0.14 ms (Reflex). Under CPU-bound frames (1920x1080 at 0.67) run-to-run noise (±50%) hid any difference.
-- **Pointer:** with any frame generation the game's pointer is the window's cursor (its image cropped from its sheet at the drawn size, hot spot
-  on the mouse; `FrameGenerationSetup.SystemPointer`), not drawn in the interface: there it reaches the screen a held-back frame late and is interpolated.
+- **Pointer:** with any frame generation the game's pointer is the window's cursor (each pointer's image cropped from its sheet at the drawn size,
+  hot spot on the mouse, its GLFW cursor handle cached once; `FrameGenerationSetup.SystemPointer`), not drawn in the interface: there it reaches
+  the screen a held-back frame late and is interpolated. While a locked camera orbit holds the pointer stationary, it is drawn in place on the
+  interface layer and hover repicking pauses so no OS cursor updates run during rotation.
 - **Observed** (headless device, RTX 4070, Streamline 2.14.16, 2026-11-08): DLSS-G, Reflex and PCL report supported; together with DLSS they ask
   for 1 graphics and 2 compute queues, 1.3 `synchronization2`, and device extensions including `VK_NV_optical_flow` and `VK_NV_low_latency2`.
   The list leaves out `VK_KHR_present_id`, which `VK_NV_low_latency2` requires (validation error): `VulkanDevice` adds it, with its feature, when
@@ -328,7 +331,8 @@ targets; the Metal panel's Ground-truth occlusion row. The Metal side of the blu
   deferred lighting shader: the occlusion scales the environment's diffuse light and its specular occlusion, the bounce through `ao_on_bounce`; the sun and
   emissive terms are added untouched). With the GI resolve the sun is written apart for GTAO (`OcclusionWantsSunApart`, the contact shadows' circuit when
   the sun is not traced); the traced or contact sun pass is drawn subtracted before the multiply and added after it, so the scene ends as
-  `(colour - sun) x occlusion + sun`. Without the GI resolve or with the sun shadows Off the sun stays in the colour and is occluded with it.
+  `(colour - sun) x occlusion + sun`. With the traced sun both backends draw that in one pass (`GtaoShaders.ApplyTracedSun`, blended
+  `sun x (1 - occlusion) + colour x occlusion`). Without the GI resolve or with the sun shadows Off the sun stays in the colour and is occluded with it.
   **Observed** (Howler Maze, 09:36, clear, same build with and without, run noise 1 / 255): under bushes and grass the sunlit ground brightens by up to
   30 / 255; open sand, whose occlusion is near 1, does not change.
 - **Quality** (`--gtao-quality`, the "Ambient occlusion quality" slider, also the SSAO's taps): 0 half size, 2 x 4; 1 half size, 3 x 6 (default); 2 render size, 3 x 6. Full size remakes the occlusion's targets at that size.

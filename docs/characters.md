@@ -116,6 +116,9 @@ CHARACTER records (merged load order) that name a body file, 60 point at type 15
 legacy layouts (types 5, 8, 9, 10, 13: the `.body` files and three `.bod2`), and 2 at files that don't ship
 (`Crow Face.bod2`, `Cat.bod2`). Observed fields (Ruka.bod2, Beep.bod2):
 
+**Observed** in `rebirth.mod` (CHARACTER `51333-rebirth.mod`, read from the record fields): Bugmaster has an empty
+`body` and `shaved` is false. His record supplies neither a fixed body file nor a requirement to be bald.
+
 Legacy body files (**Verified**, decompile): the game's loader (`FUN_1406c0b50`) reads formats 8 to 17, a body load (`FUN_1406c3a70`) takes the
 file's first record of type 66 and lays it over a default appearance (`FUN_140072c50`: `Hair Colour`, `Hair Saturation`, `Hair Brightness` 50,
 `Age` 25, `head` empty), then `FUN_1400765e0` erases the old keys (floats `a`, `b`, `c`, `blue 1`, `green 1`, `brightness 1`, `contrast 1`,
@@ -125,6 +128,8 @@ file whose record is type 15 (the `.body` files, `humax`, `humin`) has no type 6
 with a type 66 record (format 13: `oldman` (Crumblejon), `Default`, `Ethal`, `Jaffar28`, `Mr Logan `, `Sing`, `Steyerfast`) keep their sliders,
 beard and hair style; Crumblejon's saturation 0 and brightness 168 give white hair (#1436). Meitou: `AppearanceFile.Read` (`FcsLegacyReader`),
 hair sliders missing from a body at 50 (`CharacterAppearance.HairColourOf`).
+**Observed** in Crumblejon's `oldman.bod2` (format 13 fields, #3105): `Posture` 55.44, `Neck position` 64.05,
+`Shoulder set` 87.3, `hair style` string `2628-clothes_v2.mod`, `beard` string `2614-clothes_v2.mod`.
 
 | Kind | Fields |
 | --- | --- |

@@ -52,6 +52,12 @@ sealed class GameOptions
     public bool SharedHiddenSlots { get; set; }
 
     /// <summary>
+    /// How player faction gear marked <c>dont colorise</c> handles dyes on this server (<c>--dye-all-gear</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.DyeAllGear"/>): <c>per-item</c> by default.
+    /// </summary>
+    public Data.Gameplay.GearDyeMode DyeAllGear { get; set; } = Simulation.ServerScaling.Default.DyeAllGear;
+
+    /// <summary>
     /// Human factions harm each other only at a war both declared (<c>--mutual-war</c>, with --listen; docs/simulation.md "Mutual war").
     /// </summary>
     public bool MutualWar { get; set; }
@@ -399,6 +405,11 @@ sealed class GameOptions
     /// null: the default (off).
     /// </summary>
     public bool? ReleaseNormalSpeed;
+
+    /// <summary>
+    /// Whether a dedicated server halves the simulation rate under sustained load. Enabled unless explicitly disabled.
+    /// </summary>
+    public bool? Slowshift;
     /// <summary>
     /// <c>--rcon-port</c>: with <c>--listen</c> and <c>MEITOU_RCON_PASSWORD</c>, the TCP port the Source RCON listener accepts on; null: disabled.
     /// </summary>
@@ -440,6 +451,24 @@ sealed class GameOptions
     /// Administration listener address, loopback by default.
     /// </summary>
     public string? AdminBind;
+
+    /// <summary>
+    /// Admin password from <c>meitou.server.json</c> (<c>adminPassword</c>), never from the command line; null when unset.
+    /// <see cref="ServerHubHost.AdminPasswordVariable"/> overrides it.
+    /// </summary>
+    public string? AdminPassword;
+
+    /// <summary>
+    /// Source RCON password from <c>meitou.server.json</c> (<c>rconPassword</c>), never from the command line; null when unset.
+    /// <see cref="Multiplayer.RconServer.PasswordVariable"/> overrides it.
+    /// </summary>
+    public string? RconPassword;
+
+    /// <summary>
+    /// Host token from <c>meitou.server.json</c> (<c>hostToken</c>), never from the command line; null when unset.
+    /// <see cref="ServerHubHost.HostTokenVariable"/> overrides it.
+    /// </summary>
+    public string? HostToken;
     /// <summary>
     /// <c>--title-notice</c>: a text the title shows in a message box when it opens (a connection that failed explains itself there).
     /// </summary>
@@ -632,6 +661,11 @@ sealed class GameOptions
     /// </summary>
     public string? PlayBench;
     /// <summary>
+    /// <c>--play-sweep &lt;file&gt;</c>: the play bench runs this sweep file's tiers, views and switches instead of its script (PlaySweep); read and
+    /// checked while the options are parsed.
+    /// </summary>
+    internal DevTools.SweepFile? Sweep;
+    /// <summary>
     /// <c>--benchmark &lt;tier&gt;</c>: the launcher benchmark at this QualityTiers preset (docs/bench.md "Launcher benchmark"); null: not one.
     /// </summary>
     public int? Benchmark;
@@ -694,6 +728,7 @@ sealed class GameOptions
           --utf8-names               file and mod names as UTF-8 on Windows too, as on Linux and macOS (multiplayer sessions across systems)
           --server                   the world scales as a dedicated server's for many players (with --no-gpu; docs/simulation.md "Server scaling")
           --listen <port>            with --server --no-gpu: accept replica clients on this port, over UDP unless --transport says otherwise (docs/replication.md "Transport and fan-out")
+          --slowshift <on|off>       dedicated server: switch to 15 ticks per game second under sustained load (default on)
           --send-rate <n>            with --listen: sends to the clients a second, at every game speed (default 15)
           --freeze-offline           Suspend offline factions and protect their characters and buildings.
           --no-offline-raids         Prevent hostile campaigns against offline factions.
@@ -703,6 +738,7 @@ sealed class GameOptions
           --free-building-moves      with --server: clients may move buildings with the build gizmo past half their size, as their setting says
           --local-hidden-slots       only your faction sees slots as hidden (default: reveal gear to enemies and in PvP zones)
           --shared-hidden-slots      hide slots for everyone even in PvP
+          --dye-all-gear <mode>      player gear dye mode: off, per-item or on (default per-item)
           --no-player-shops          disable multiplayer shop counters
           --no-feedback-saves        with --listen: players' feedback reports never carry the server's save
           --mutual-war               with --listen: a war needs both factions to declare it; factions not at war cannot attack or rob each other
@@ -800,7 +836,9 @@ sealed class GameOptions
                                      a container, doors, a pick-up, path requests, a walk, a fight, loot, the panels, a horizon view, the overview), every frame measured
                                      (frame, update, world tick steps and systems, render stages, GPU stages, collections); writes frames.csv and summary.md there and
                                      quits; frame limit and vsync off (a later --vsync turns vsync on); MEITOU_BENCH_ONLY=a,b keeps those segments;
-                                     works with --renderer metal too (GPU time per frame, no GPU stages)
+                                     works with --renderer metal too (GPU time per frame, no GPU stages); the saved settings are read, not written
+          --play-sweep <file>        with --play-bench: instead of the script, the sweep file's tiers at its views, each settled then measured, and its
+                                     switches flipped from the tier's value and back; writes sweep.csv and attribution.csv too
           --metal-gpu-budget <MB>    Metal: the memory guard's GPU allocation ceiling for this run (over MEITOU_METAL_GPU_BUDGET_MB, the launcher's setting;
                                      default a third of the Mac's memory, 5120 to 10240)
           --benchmark <tier> --benchmark-out <dir> [--benchmark-scenario <id>] [--load <save>]
@@ -871,6 +909,8 @@ sealed class GameOptions
             g.MeitouMainMenu = false;
         }
         CheckBenchmark(g);
+        if (g.Sweep is not null && (g.PlayBench is null || g.Benchmark is not null))
+            throw new ArgumentException("--play-sweep needs --play-bench <dir> and no --benchmark");
         CheckNetwork(g);
         return (g, rest.ToArray());
     }
@@ -924,11 +964,15 @@ sealed class GameOptions
         if (g.Listen is not null && !g.Server) throw new ArgumentException("--listen needs --server");
         if (g.Listen is null && (g.SendRate is not null || g.PlayerMode is not null))
             throw new ArgumentException("--send-rate and --player-mode need --listen <port>");
+        if (g.Slowshift is not null && (g.Listen is null || g.StopWithHost))
+            throw new ArgumentException("--slowshift requires a dedicated server with --listen");
+
         if (g.StopWithHost && g.Listen is null) throw new ArgumentException("--stop-with-host needs --listen <port>");
         if (g.MutualWar && g.Listen is null) throw new ArgumentException("--mutual-war needs --listen <port>");
         if (g.PvpZone is not null && g.Listen is null) throw new ArgumentException("--pvp-zone needs --listen <port>");
         if ((g.MaxPlayers > 0 || g.PauseWhenEmpty || g.ReleaseNormalSpeed is not null) && g.Listen is null)
             throw new ArgumentException("--max-players, --pause-when-empty and --release-normal-speed need --listen <port>");
+
         CheckListing(g);
         CheckListeners(g);
         if (g.Bots > 0 && g.Connect is null) throw new ArgumentException("--bots needs --connect <host:port>");
@@ -1067,6 +1111,9 @@ sealed class GameOptions
             case "--shared-hidden-slots":
                 g.LocalHiddenSlots = false;
                 g.SharedHiddenSlots = true;
+                break;
+            case "--dye-all-gear":
+                g.DyeAllGear = ParseGearDyeMode(Next());
                 break;
             case "--no-player-shops":
                 g.NoPlayerShops = true;
@@ -1224,6 +1271,9 @@ sealed class GameOptions
                 break;
             case "--pause-when-empty":
                 g.PauseWhenEmpty = true;
+                break;
+            case "--slowshift":
+                g.Slowshift = ParseOnOff(Next(), "--slowshift");
                 break;
             case "--release-normal-speed":
                 g.ReleaseNormalSpeed = ParseOnOff(Next(), "--release-normal-speed");
@@ -1432,6 +1482,7 @@ sealed class GameOptions
             LimitBuildingMoves = !FreeBuildingMoves && !StopWithHost,
             LocalHiddenSlots = LocalHiddenSlots,
             SharedHiddenSlots = SharedHiddenSlots,
+            DyeAllGear = DyeAllGear,
             LearnInPlace = LearnInPlace,
             VendorRespawn = VendorRespawn,
             DailyRestock = DailyRestock,
@@ -1496,6 +1547,17 @@ sealed class GameOptions
         "towns" => Simulation.Navigation.NavPrebakeSet.Towns,
         "all" => Simulation.Navigation.NavPrebakeSet.All,
         _ => throw new ArgumentException("--nav-prebake must be none, towns or all"),
+    };
+
+    /// <summary>
+    /// Parses <c>--dye-all-gear</c>'s value: <c>off</c>, <c>per-item</c> or <c>on</c>.
+    /// </summary>
+    static Data.Gameplay.GearDyeMode ParseGearDyeMode(string value) => value switch
+    {
+        "off" => Data.Gameplay.GearDyeMode.Off,
+        "per-item" => Data.Gameplay.GearDyeMode.PerItem,
+        "on" => Data.Gameplay.GearDyeMode.On,
+        _ => throw new ArgumentException("--dye-all-gear must be off, per-item or on"),
     };
 
     /// <summary>
@@ -1651,6 +1713,9 @@ sealed class GameOptions
                 }
             case "--play-bench":
                 (g.PlayBench, g.FpsLimit, g.VSync) = (Next(), 0, false);
+                break;
+            case "--play-sweep":
+                g.Sweep = DevTools.SweepFile.Load(Next());
                 break;
             case "--benchmark":
                 {

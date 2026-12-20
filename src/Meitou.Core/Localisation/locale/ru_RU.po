@@ -9599,6 +9599,9 @@ msgstr "Окрашивать всё окрашиваемое снаряжени�
 msgid "Off follows the normal dye rules. Per item lets you enable dye on extra player gear with a colour map. On dyes it by default. Use the drop under the eye to override the default for everyone who sees the item."
 msgstr "Выкл. — обычные правила окраски. Для каждого предмета — можно красить и другое снаряжение игрока с картой цвета. Вкл. — оно окрашивается по умолчанию. Выбор с помощью капли под глазом виден всем, кто видит предмет."
 
+msgid "Off follows normal dye rules. Per item lets players enable dye on extra gear individually. On dyes it by default."
+msgstr "Выкл.: обычные правила окраски. Для каждого предмета: игроки могут включать окраску дополнительного снаряжения по отдельности. Вкл.: оно окрашивается по умолчанию."
+
 msgid "Removed {1} from the market."
 msgstr "Объявление о продаже {1} снято с рынка."
 
@@ -11662,3 +11665,60 @@ msgstr "В названии фракции должно быть не менее
 
 msgid "Use Latin letters, digits, spaces and punctuation only."
 msgstr "Используйте только латинские буквы, цифры, пробелы и знаки препинания."
+
+msgid "Repair beds for skeletons"
+msgstr "Ремонтные кровати для скелетов"
+
+msgid "Rescuers take skeletons to a free repair bed if possible. Otherwise they use a regular bed."
+msgstr "Спасатели по возможности укладывают скелетов на свободную ремонтную кровать. Если такой нет, используют обычную."
+
+msgid "Keep group speed in combat"
+msgstr "Сохранять скорость группы в бою"
+
+msgid "Characters set to Group keep pace with their group when they fight back or use Attack Move. Off lets them run at their own speed."
+msgstr "В режиме групповой скорости персонажи сохраняют темп группы при ответной атаке и движении с атакой. Если отключить, каждый бежит со своей скоростью."
+
+msgid "Interactive grass"
+msgstr "Интерактивная трава"
+
+msgid "bends under bodies"
+msgstr "приминается под телами"
+
+msgid "Grass parts and bends away under nearby characters and animals, then springs back."
+msgstr "Трава расступается и пригибается под ближайшими персонажами и животными, а затем выпрямляется."
+
+msgid "the game's grass sways only with the wind and passes straight through characters; Meitou parts and bends blades away under nearby characters and animals, then lets them spring back (docs/render-foliage.md \"Interactive grass\")"
+msgstr "трава в оригинальной игре колышется только от ветра и проходит сквозь персонажей; Meitou раздвигает и пригибает стебли под ближайшими персонажами и животными, а затем даёт им выпрямиться (docs/render-foliage.md \"Interactive grass\")"
+
+msgid "Fly the camera to {1} and select it."
+msgstr "Перелететь камерой к «{1}» и выбрать это здание."
+
+msgid "Out of camera range."
+msgstr "Вне зоны досягаемости камеры."
+
+msgid "NPCs"
+msgstr "НИП"
+
+msgid "Hide disabled mods"
+msgstr "Скрыть отключённые моды"
+
+msgid "Copy the current mod list"
+msgstr "Скопировать текущий список модов"
+
+msgid "Preview a shared mod list"
+msgstr "Просмотр полученного списка модов"
+
+msgid "No valid mod list on the clipboard."
+msgstr "В буфере обмена нет корректного списка модов."
+
+msgid "Volumetric haze day strength"
+msgstr "Сила объёмной дымки днём"
+
+msgid "Volumetric haze night strength"
+msgstr "Сила объёмной дымки ночью"
+
+msgid "Scale the volumetric haze's near dust and sun glow during the day."
+msgstr "Масштабировать ближнюю пыль и солнечное свечение объёмной дымки днём."
+
+msgid "Scale the volumetric haze's near dust and glow at night, faded in with night lighting."
+msgstr "Масштабировать ближнюю пыль и свечение объёмной дымки ночью, плавно переходя вместе с ночным освещением."

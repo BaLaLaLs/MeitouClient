@@ -765,11 +765,6 @@ sealed class GamePages(SettingsMenu menu)
         result.Add(new("Camera smoothing",
             "The camera's turn and tilt ease in and out (the game: always on). Off: they follow the mouse and the keys at once.",
             Toggle: new("Camera smoothing", () => menu.Config.CameraSmoothing, SetCameraSmoothing)));
-        result.Add(new("Loot into backpack",
-            "Picked-up and looted items go into the character's backpack first, then its slots and inventory (the game: only while the bag "
-            + "window is open).",
-            Toggle: new("Loot into backpack", () => menu.Config.TakeIntoBackpack,
-                v => menu.SetWorldSwitch(WorldSwitch.TakeIntoBackpack, v), OnOff: true)));
         HostRuledRows.Apply(result, menu.Player);
         var shown = Enum.GetValues<InputAction>().Where(a => a != InputAction.Quit && a != InputAction.ToggleFps).ToArray();
         var mods = menu.Bindings.ModActions;
@@ -976,7 +971,20 @@ sealed class GamePages(SettingsMenu menu)
     /// </summary>
     internal void FixesRows(List<SettingsMenu.Entry> result)
     {
-        // Bugs of the game as it ships; on fixes them, off plays as the game does.
+        WorldFixes(result);
+        BedAndJobFixes(result);
+        CharacterFixes(result);
+        DisplayFixes(result);
+        result.Add(GroundRow());
+        HostRuledRows.Apply(result, menu.Player);
+        result.Insert(0, menu.PageSidesEntry(result, "All fixes", "Every bug on this page as the game ships it, or every fix.", "fix"));
+    }
+
+    /// <summary>
+    /// Fixes for the world, raids and buildings.
+    /// </summary>
+    void WorldFixes(List<SettingsMenu.Entry> result)
+    {
         result.Add(new("Raids as written",
             "Raid and campaign data that builds on a base campaign counts the base's squads and follow-up campaigns once. "
             + "The game counts them twice, so inherited squads come up more often and follow-up raids are about twice as likely.",
@@ -1055,6 +1063,13 @@ sealed class GamePages(SettingsMenu menu)
             + "The game mirrors the bench's look point through the middle of the world map, so the sitter faces an unrelated direction.",
             Toggle: new("Bench facing", () => menu.Config.FixBenchFacing,
                 v => menu.SetWorldSwitch(WorldSwitch.BenchFacing, v), Remaster: true, OnOff: true)));
+    }
+
+    /// <summary>
+    /// Bed, inventory and job fixes.
+    /// </summary>
+    void BedAndJobFixes(List<SettingsMenu.Entry> result)
+    {
         result.Add(new("Beds used as seats",
             "A character sleeping on furniture that works as a seat, such as Bed (job), lies along the mattress as in a real bed. "
             + "The game seats it on the furniture's middle, so it lies across the foot of the bed.",
@@ -1143,11 +1158,22 @@ sealed class GamePages(SettingsMenu menu)
             + "In the game it still obeys, and a farm slave walks straight back into its cage, which locks behind it.",
             Toggle: new("Freed slaves stay free", () => menu.Config.FixFreedSlaves,
                 v => menu.SetWorldSwitch(WorldSwitch.FreedSlaves, v), Remaster: true, OnOff: true)));
+    }
+
+    /// <summary>
+    /// Character and squad behaviour fixes.
+    /// </summary>
+    void CharacterFixes(List<SettingsMenu.Entry> result)
+    {
         result.Add(new("Sleepers stay in bed",
             "Someone who went to bed sleeps through the night, also after you load a game, unless danger wakes them. "
             + "In the game a town leader with a throne gets up in the middle of the night to sit on it, and right away after a load.",
             Toggle: new("Sleepers stay in bed", () => menu.Config.FixSleepersStay,
                 v => menu.SetWorldSwitch(WorldSwitch.SleepersStay, v), Remaster: true, OnOff: true)));
+        result.Add(new("Repair beds for skeletons",
+            "Rescuers take skeletons to a free repair bed if possible. Otherwise they use a regular bed.",
+            Toggle: new("Repair beds for skeletons", () => menu.Config.FixRepairBeds,
+                v => menu.SetWorldSwitch(WorldSwitch.RepairBeds, v), Remaster: true, OnOff: true)));
         result.Add(new("Reorder research freely",
             "You can drag research in the queue to a new place even when something queued needs research you have not queued. "
             + "Research still cannot move ahead of queued research it needs. In the game such a queue cannot be reordered at all.",
@@ -1208,6 +1234,13 @@ sealed class GamePages(SettingsMenu menu)
             + "In the game they enslave them too. Arrests that end in slavery are not affected.",
             Toggle: new("Guards spare their own", () => menu.Config.CagesSpareOwn,
                 v => { menu.Config.CagesSpareOwn = v; menu.GameplayChanged?.Invoke(); }, Remaster: true, OnOff: true)));
+    }
+
+    /// <summary>
+    /// Rendering and interface fixes.
+    /// </summary>
+    void DisplayFixes(List<SettingsMenu.Entry> result)
+    {
         result.Add(new("Head turns back",
             "A character that turned its head toward what it was talking to or watching looks ahead again once it stops looking. "
             + "In the game the head stays turned until the next thing it looks at.",
@@ -1248,9 +1281,7 @@ sealed class GamePages(SettingsMenu menu)
             + "the camera, as damage numbers do. The game shows it at any distance, even over a base across the map.",
             Toggle: new("Floating text only nearby", () => menu.Config.FixFloaterRange,
                 v => menu.Player.FixFloaterRange = menu.Config.FixFloaterRange = v, Remaster: true, OnOff: true)));
-        result.Add(GroundRow());
-        HostRuledRows.Apply(result, menu.Player);
-        result.Insert(0, menu.PageSidesEntry(result, "All fixes", "Every bug on this page as the game ships it, or every fix.", "fix"));
+
     }
 
     /// <summary>
@@ -1324,6 +1355,10 @@ sealed class GamePages(SettingsMenu menu)
             "How many bolts and harpoons stay stuck in the ground and buildings, per kind of bolt; past it the one that flew longest disappears (the "
             + "game: 60).",
             Slider: HarpoonLimitSlider));
+        result.Add(new("Keep group speed in combat",
+            "Characters set to Group keep pace with their group when they fight back or use Attack Move. Off lets them run at their own speed.",
+            Toggle: new("Keep group speed in combat", () => menu.Config.KeepGroupSpeedInCombat,
+                v => menu.SetWorldSwitch(WorldSwitch.KeepGroupSpeedInCombat, v), Remaster: true, OnOff: true)));
         result.Add(new("Late dodges and blocks",
             "Balance change: a dodge or block that succeeds its roll but starts a moment late still works, "
             + "instead of failing as in the game. Makes skilled fighters much harder to wear down when several enemies attack at once.",
@@ -1572,7 +1607,7 @@ sealed class GamePages(SettingsMenu menu)
 
     /// <summary>
     /// The optional rows, off by default and in neither the all Faithful nor the all Meitou switch: the follow camera offset and item rotation
-    /// (after ErasmianFolly's Camera Tweaks and GetRotatedIdiot mods) and the hidden hats.
+    /// (after ErasmianFolly's Camera Tweaks and GetRotatedIdiot mods) plus backpack looting and hidden hats.
     /// </summary>
     void AddOptionalRows(List<SettingsMenu.Entry> result)
     {
@@ -1582,11 +1617,17 @@ sealed class GamePages(SettingsMenu menu)
             Toggle: new("Follow camera offset", () => menu.Config.FollowCameraOffset, v => menu.Config.FollowCameraOffset = v)));
         if (menu.Config.FollowCameraOffset) AddFollowCameraRows(result);
 
+        result.Add(new("Loot into backpack",
+            "Picked-up and looted items go into the character's backpack first, then its slots and inventory (the game: only while the bag "
+            + "window is open).",
+            Toggle: new("Loot into backpack", () => menu.Config.TakeIntoBackpack,
+                v => menu.SetWorldSwitch(WorldSwitch.TakeIntoBackpack, v), OnOff: true)));
+
         result.Add(new("Item rotation",
             "The Rotate item control (the middle mouse button by default, Controls page) turns the inventory item on the mouse a quarter, or the "
             + "item under the pointer in a character's grid, so long items fit across. Worn items are never turned. In the game items "
             + "cannot be turned. From ErasmianFolly's GetRotatedIdiot.",
-            Toggle: new("Item rotation", () => menu.Config.RotateItems, SetRotateItems)));
+            Toggle: new("Item rotation", () => menu.Config.RotateItems, v => menu.SetWorldSwitch(WorldSwitch.RotateItems, v))));
         result.Add(BuildMoveLimitRow());
         AddHideHatsRows(result);
         result.Add(new("Dye all colourable player gear",
@@ -1598,20 +1639,16 @@ sealed class GamePages(SettingsMenu menu)
     /// <summary>
     /// Existing enabled configurations retain automatic dye on player gear.
     /// </summary>
-    int DyeMode()
-    {
-        if (menu.Config.DyeAllPlayerGear) return 2;
-
-        return menu.Config.DyeGearPerItem ? 1 : 0;
-    }
+    int DyeMode() => (int)menu.Config.LocalGearDyeMode();
 
     /// <summary>
     /// Changes the default for extra player gear without altering saved item choices.
     /// </summary>
     void SetDyeMode(int mode)
     {
-        menu.Config.DyeGearPerItem = Data.Gameplay.ItemColours.PerItem = mode == 1;
-        menu.Config.DyeAllPlayerGear = Data.Gameplay.ItemColours.ColouriseAll = mode == 2;
+        menu.Config.DyeGearPerItem = mode == 1;
+        menu.Config.DyeAllPlayerGear = mode == 2;
+        if (!menu.Player.PlaysOnServer) Data.Gameplay.ItemColours.ApplyMode((Data.Gameplay.GearDyeMode)mode);
     }
 
     /// <summary>
@@ -1647,11 +1684,6 @@ sealed class GamePages(SettingsMenu menu)
             + "right of it. It shows less the farther the camera is.",
             Slider: FollowSideSlider, Depth: 1));
     }
-
-    /// <summary>
-    /// The Item rotation switch, into the config and the inventory windows.
-    /// </summary>
-    void SetRotateItems(bool on) => menu.Player.InventoryWindows.RotateItems = menu.Config.RotateItems = on;
 
     /// <summary>
     /// The Camera stays near your squads row (<see cref="UserConfig.CameraLeash"/>): shown on, greyed and tagged while the server holds this
@@ -1694,11 +1726,10 @@ sealed class GamePages(SettingsMenu menu)
     void SetLimitBuildMoveDistance(bool on) => menu.Player.LimitBuildMoveDistance = menu.Config.LimitBuildMoveDistance = on;
 
     /// <summary>
-    /// Restore defaults for the optional rows: all off, the follow camera's values as shipped.
+    /// Restores the local optional rows. Item rotation resets with the other world switches.
     /// </summary>
     internal void ResetOptional()
     {
-        SetRotateItems(false);
         SetLimitBuildMoveDistance(true);
         (menu.Config.FollowCameraOffset, menu.Config.FollowCameraHeadLock) = (false, false);
         (menu.Config.FollowCameraRaise, menu.Config.FollowCameraSide) = (FollowFocus.DefaultRaise, 0);

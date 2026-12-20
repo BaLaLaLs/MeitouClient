@@ -43,9 +43,9 @@ A row whose setting is read at start-up only (`SettingsMenu.RestartKeys`: HDR ou
 Overridden by host (`HostRuledRows`): while the game plays on a server (a joined one, or the server its own Host page started), the rows that set
 the world are greyed and tagged "Overridden by host", and a page's all switch leaves them alone: the world is the server's, made from the host's
 settings when the server started, and no client's settings reach it. They are the Gameplay page's rows, the simulation's fixes and changes on
-Fixes and Advanced, the offscreen world, the body rates, the faction limits, Loot into backpack and luckyren Mode. A switch the world rules carry
-(`WorldRules`, docs/replication.md "Server rules") shows the server's side; the other rows keep showing the player's own value, which no client
-is told the server's of. The camera leash (forced unless the server frees it or the player is an admin, `ClientSession.LeashForced`) and a
+Fixes and Advanced, the offscreen world, the body rates, the faction limits, Loot into backpack, Item rotation, Dye all colourable player gear and luckyren Mode.
+Switches and choices in `WorldRules` ([server rules](replication.md#server-rules)) show the server's value. Other rows show the player's own value because the
+server does not send its own. The camera leash (forced unless the server frees it or the player is an admin, `ClientSession.LeashForced`) and a
 dedicated server's building move limit carry the same tag, shown on.
 
 Options relating to a specific Meitou HUD widget (such as `CommandDock`'s `runSpeedLabels`, `InspectorDock`'s bar style/decorations, or `SquadDock`'s layout/edges) go next to that widget in HUD Edit Mode (`MeitouDockOption`, [meitou-ui](meitou-ui.md)), not in Settings -> Interface.
@@ -113,7 +113,8 @@ rows above its tabs:
   the scale; distances that follow a switch's side (Draw distances, Shadows) are multiples of that side's mark, so a tier reads
   the same in either look. Low is `--low-end` (`WorldOptions.LowEnd*`): also shadows and relief off, quarter-size particles, no
   anti-aliasing at 0.83 render scale. Low holds the costly look switches off (AO, light shafts, water, Meitou shadows, parallax,
-  displacement) without changing the preset; turning one on keeps it on at Low (`keepAtLow`), leaving Low gives them back. The
+  displacement) without changing the preset; turning one on keeps it on at Low (`keepAtLow`), leaving Low gives them back (parallax and
+  displacement, quality switches outside the look, as Low turned them off: `QualityTiers.ApplyLowOffOutsideLook`). The
   tier's name is saved (`graphicsPreset`); a saved name the settings do not sit at (one the launcher chose, or a tier whose
   switches changed with the build) is applied at start. The menu, the launcher's preset row and the launcher benchmark apply the same tables,
   so a tier is one set of values everywhere; the benchmark only adds its own controls (window, anti-aliasing, no ray queries below Ultra).
@@ -154,7 +155,8 @@ Low less. The distances and densities save under 0.3 ms even in the wide view (f
 Noise is about 0.3 ms either way; a scene's baseline that jumps (a stall) is dropped. Advanced and Fixes start
 with an all-Faithful / all-Meitou switch over their page's switches and two-mark sliders (luckyren Mode, Follow camera offset, Item rotation and Hide hats left out: optional, off by default).
 The modal pauses simulation and captures world input; wheel/PageUp/PageDown scroll, Tab/arrows
-focus/adjust, Enter activates. Binding capture rejects conflicting/reserved controls; Esc cancels,
+focus/adjust, Enter activates. Highlight accepts a standalone Alt on release so Alt chords still bind.
+Binding capture rejects conflicting/reserved controls; Esc cancels,
 Delete unbinds. Defaults and cache deletion ask first. The viewer retains its debug panel.
 Settings use 42px rows with a concise description for every setting, 14px labels,
 13px values/buttons and 11px hints, with a 17px label-to-description offset;

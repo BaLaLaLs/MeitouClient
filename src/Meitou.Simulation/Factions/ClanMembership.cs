@@ -207,7 +207,7 @@ static class ClanMembership
             return;
         }
 
-        long expires = world.Tick + (long)(ClanInvites.LifeSeconds / world.Settings.TickSeconds);
+        long expires = world.Tick + (long)(ClanInvites.LifeSeconds / world.TickSeconds);
         players.Invites.Add(new ClanInvite(seat.Id, target.Id, seat.Faction.Index, expires));
         world.Post(seat.Faction, Loc.Tr("Invited {1} to play {2}.", target.Name, FactionLabel(data, seat.Faction)));
         world.Post(target.Faction, Loc.Tr("{1} invited you to play {2}.", seat.Name, FactionLabel(data, seat.Faction)));
@@ -224,7 +224,7 @@ static class ClanMembership
     }
 
     /// <summary>
-    /// Kicks another member of <paramref name="seat"/>'s faction into a clan of their own (owner only), keeping completed research and known factions
+    /// Kicks another member of <paramref name="seat"/>'s faction into a clan of their own (owner only), keeping the faction's knowledge
     /// and bringing exclusively delegated living characters that are not selected by another player.
     /// </summary>
     static void Kick(World world, PopulationData data, PlayerSeat seat, ClanKickCommand kick)
@@ -247,8 +247,8 @@ static class ClanMembership
         if (Clans.Add(world, data, FreeId(data), shown) is not { } clan) return;
 
         var movers = KickMovers(world, data, other);
-        clan.Research.Set(data.Db, from.Research.Completed);
-        clan.KnownFactions = from.KnownFactions;
+        clan.InheritKnowledge(data, from);
+
         var squad = movers.Count > 0 ? Clans.Join(world, data, clan, movers) : null;
         Release(world, other);
         Move(world, other, clan, movers, squad);

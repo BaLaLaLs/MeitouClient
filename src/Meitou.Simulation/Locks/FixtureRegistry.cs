@@ -1008,7 +1008,7 @@ public sealed partial class FixtureRegistry
             _publishedDoorsKey = 0;
         }
         else if (f.Kind == FixtureKind.Bed) _bedSpots = null;
-        else if (f.Kind == FixtureKind.Cage) _publishedCages = null;
+        else if (f.Kind == FixtureKind.Cage) DropCageSpots();
         else if (f.Kind == FixtureKind.Training) _dummySpots = null;
     }
 
@@ -1451,8 +1451,17 @@ public sealed partial class FixtureRegistry
         _doorList = null;
         _gateList = null;
         _rackList = null;
-        _publishedCages = null;
+        DropCageSpots();
         _dummySpots = null;
+    }
+
+    /// <summary>
+    /// A moved, added or removed cage changes the published positions and the search areas it belongs to.
+    /// </summary>
+    void DropCageSpots()
+    {
+        _publishedCages = null;
+        if (!_cagesByArea.IsEmpty) _cagesByArea.Clear();
     }
 
     /// <summary>
@@ -1641,9 +1650,13 @@ public sealed partial class FixtureRegistry
         var table = world.Characters;
         if (IsFree(table, f)) return true;
 
+        // A frozen prisoner still holds the cage. A loaded claimant cannot displace it while ReleaseHeld cannot resolve it.
         var occupant = f.Occupant;
+        bool present = table.TryResolveNext(occupant, out int o);
+        if (!present && f.Kind == FixtureKind.Cage) return false;
+
         bool newer = HeldByMeitou(c);
-        bool occupantNewer = table.TryResolveNext(occupant, out int o) && table.Cold(o) is { } other && HeldByMeitou(other);
+        bool occupantNewer = present && table.Cold(o) is { } other && HeldByMeitou(other);
         if (newer == occupantNewer) return false;
 
         if (newer) ReleaseHeld(world, occupant);
@@ -1985,7 +1998,7 @@ public sealed partial class FixtureRegistry
         {
             if (d.Kind != FixtureKind.Door) continue;
             any = true;
-            if (d.DoorBroken || d.Motion is DoorMotion.Open or DoorMotion.Opening) return true;
+            if (d.OpenForEntry) return true;
         }
 
         return !any;
@@ -2102,6 +2115,17 @@ public sealed partial class FixtureRegistry
     const double ExSlaveHours = 96;
 
     /// <summary>
+    /// Approach a cage or pole on the floor used by the arrival check. Its origin can lie inside the obstacle or above a different floor.
+    /// Keep the origin for a missing node or one outside the stationary use range.
+    /// </summary>
+    internal static Vector3 CageApproach(World world, int slot, Fixture cage)
+    {
+        var from = world.Characters.Next[slot].Position;
+        var marker = world.Fixtures.FloorMarker(cage.Id, from, world.Walkability);
+        return marker is { } at && InReach(cage, at, moving: false) ? at : cage.Position;
+    }
+
+    /// <summary>
     /// Whether a character is at a cage to use it (goal 108's <c>isAtLocation</c> for a building, <c>AI::isWithinChoppingRange</c>
     /// <c>FUN_14059c6d0</c>:114-122, docs/game/buildings-production.md "Work distance"): its flat distance to the cage's position is below the
     /// functionality's <c>use range</c>, doubled while it is not moving, and it stands on the cage's floor (<see cref="OnCageFloor"/>).
@@ -2164,11 +2188,16 @@ public sealed partial class FixtureRegistry
     }
 
     /// <summary>
-    /// Whether <paramref name="id"/> is one of the fixture's occupants and still held there (alive in the table, its held state set and naming it).
+    /// Whether the fixture and the character still name each other. Freezing an offline clan hides its prisoners from targeting,
+    /// but a second arrest must not overwrite their cage's occupant.
     /// </summary>
-    public static bool Holds(CharacterTable table, Fixture f, CharacterId id) =>
-        !id.IsNone && f.Occupants.Contains(id) && table.TryResolveNext(id, out int s) && table.Cold(s) is { } held && held.InWhat == f.Id
-                && held.InSomething != HeldState.None;
+    public static bool Holds(CharacterTable table, Fixture f, CharacterId id)
+    {
+        if (id.IsNone || !f.Occupants.Contains(id)) return false;
+
+        bool present = f.Kind == FixtureKind.Cage ? table.TryResolveKept(id, out int slot) : table.TryResolveNext(id, out slot);
+        return present && table.Cold(slot) is { InSomething: not HeldState.None } held && held.InWhat == f.Id;
+    }
 
     /// <summary>
     /// The cage <paramref name="carrier"/> at <paramref name="at"/> puts a captive in (the original's finder <c>FUN_1408d0770</c>, economy.md 11.7,
@@ -2185,21 +2214,19 @@ public sealed partial class FixtureRegistry
         FindCageAmong(world, carrier, at, home, null, skip, occupied);
 
     /// <summary>
-    /// <see cref="FindCage"/> over the cages <paramref name="among"/> passes (null: every cage): a cheap read that leaves most cages out, such as
-    /// the carrier's town candidates (<see cref="CageCandidates"/>), asked before a cage's weight, occupants and doors are. The pick is
-    /// <see cref="FindCage"/>'s with <paramref name="among"/>'s failures added to <paramref name="skip"/>, as every test only reads.
+    /// <see cref="FindCage"/> over the carrier's <see cref="CageCandidates"/> when <paramref name="towns"/> is given, else over every cage.
     /// </summary>
-    internal Fixture? FindCageAmong(World world, CharacterCold carrier, Vector3 at, string? home, Func<Fixture, bool>? among,
-            Func<Fixture, bool>? skip, bool occupied = false)
+    internal Fixture? FindCageAmong(World world, CharacterCold carrier, Vector3 at, string? home, PopulationData? towns,
+        Func<Fixture, bool>? skip = null, bool occupied = false)
     {
         Fixture? best = null;
         float bestWeight = 0;
         int faction = carrier.Faction;
         bool police = false, policeKnown = false;
         var here = new Vector2(at.X, at.Z);
-        foreach (var f in Cages)
+        foreach (var f in CagesInReach(world, towns, carrier, at))
         {
-            if (among?.Invoke(f) == false) continue;
+            if (towns is not null && carrier.IsUnreachable(f.Id, world.Tick)) continue;
 
             bool own = faction >= 0 && f.Owner == faction;
             float w = CageWeight(here, f, own, home);
@@ -2225,18 +2252,17 @@ public sealed partial class FixtureRegistry
     /// Whether <see cref="FindCage"/> (a free cage, <paramref name="skip"/> as there) finds a cage: the first one that passes its tests answers, as the
     /// finder's best has a weight above 0 whatever it is.
     /// </summary>
-    public bool AnyCage(World world, CharacterCold carrier, Func<Fixture, bool>? skip = null) => AnyCageAmong(world, carrier, null, skip);
+    public bool AnyCage(World world, CharacterCold carrier, Func<Fixture, bool>? skip = null) => AnyCageAmong(world, carrier, default, null, skip);
 
     /// <summary>
-    /// <see cref="AnyCage"/> over the cages <paramref name="among"/> passes (null: every cage): a cheap read that leaves most cages out, such as
-    /// the carrier's town candidates (<see cref="CageCandidates"/>), asked before a cage's occupants and doors are. The answer is
-    /// <see cref="AnyCage"/>'s with <paramref name="among"/>'s failures added to <paramref name="skip"/>, as every test only reads.
+    /// <see cref="AnyCage"/> over the carrier's <see cref="CageCandidates"/> when <paramref name="towns"/> is given, else over every cage.
     /// </summary>
-    internal bool AnyCageAmong(World world, CharacterCold carrier, Func<Fixture, bool>? among, Func<Fixture, bool>? skip)
+    internal bool AnyCageAmong(World world, CharacterCold carrier, Vector3 at, PopulationData? towns, Func<Fixture, bool>? skip)
     {
-        foreach (var f in Cages)
+        foreach (var f in CagesInReach(world, towns, carrier, at))
         {
-            if (among?.Invoke(f) != false && Admits(world, carrier, f, occupied: false, skip)) return true;
+            if (towns is not null && carrier.IsUnreachable(f.Id, world.Tick)) continue;
+            if (Admits(world, carrier, f, occupied: false, skip)) return true;
         }
 
         return false;
@@ -2330,7 +2356,7 @@ public sealed partial class FixtureRegistry
 
     /// <summary>
     /// <see cref="FindBed(World, int, FactionRelations?, Func{Fixture, bool}?, Func{Fixture, bool}?)"/> evaluating registered bed-node eligibility
-    /// (<see cref="CanUseBed"/>) for <paramref name="sleeperSlot"/> (the carried body when a carrier searches for a bed to lay it in).
+    /// (<see cref="CanUseBed"/>) for <paramref name="sleeperSlot"/>. With the repair bed fix a carrier tries repair beds first for a robot.
     /// </summary>
     internal Fixture? FindBedFor(World world, int slot, int sleeperSlot, FactionRelations? relations, Func<Fixture, bool>? skip = null,
         Func<Fixture, bool>? refuse = null)
@@ -2338,15 +2364,34 @@ public sealed partial class FixtureRegistry
         var table = world.Characters;
         if (table.Cold(slot) is not { } c) return null;
         if (c is { InSomething: HeldState.Bed, InWhat: { } inBed } && Find(inBed) is { } own) return own;
+
+        Fixture? Search(int function) => c.IsPlayer
+            ? FindPlayerBed(world, slot, sleeperSlot, c, function, relations, skip, refuse)
+            : FindBedNpc(world, slot, sleeperSlot, c, function, skip, refuse);
+
+        if (slot != sleeperSlot && world.RepairBedsFix && table.Cold(sleeperSlot)?.Race is { IsRobot: true })
+        {
+            if (Search(TownBuildings.SkeletonBedFunction) is { } repair) return repair;
+        }
+
+        return Search(TownBuildings.BedFunction);
+    }
+
+    /// <summary>
+    /// Rank usable player beds of the requested function, keeping the first bed on a tie.
+    /// </summary>
+    Fixture? FindPlayerBed(World world, int slot, int sleeperSlot, CharacterCold c, int function, FactionRelations? relations,
+        Func<Fixture, bool>? skip, Func<Fixture, bool>? refuse)
+    {
+        var table = world.Characters;
         var at = table.Next[slot].Position;
-        if (!c.IsPlayer) return FindBedNpc(world, slot, sleeperSlot, c, skip, refuse);
         Fixture? best = null;
         float bestWeight = 0, r2 = BedSearchRange * BedSearchRange;
         var regions = world.SystemOf<LockSystem>()?.Regions;
         bool filtered = world.BedFilters.Active;
         foreach (var f in _all)
         {
-            if (f.Kind != FixtureKind.Bed || f.Bed.Function != TownBuildings.BedFunction || f.Owner < 0) continue;
+            if (f.Kind != FixtureKind.Bed || f.Bed.Function != function || f.Owner < 0) continue;
             int tenant = world.Players.InnRentals.TenantOfSite(f.Building);
             float weight = tenant >= 0
                 ? (tenant == c.Faction ? 0.5f : 0)
@@ -2433,12 +2478,13 @@ public sealed partial class FixtureRegistry
     /// bed within <see cref="BedSearchRange"/> that these rules or <paramref name="refuse"/> refuse is asked too and, admitted, is a candidate as
     /// the town's beds are (the nearest wins, after the home's).
     /// </summary>
-    Fixture? FindBedNpc(World world, int slot, int sleeperSlot, CharacterCold c, Func<Fixture, bool>? skip, Func<Fixture, bool>? refuse)
+    Fixture? FindBedNpc(World world, int slot, int sleeperSlot, CharacterCold c, int function,
+        Func<Fixture, bool>? skip, Func<Fixture, bool>? refuse)
     {
         var table = world.Characters;
         var squad = world.Squads.Find(c.SquadId);
         var at = table.Next[slot].Position;
-        bool Usable(Fixture f) => f.Kind == FixtureKind.Bed && f.Bed.Function == TownBuildings.BedFunction && IsFree(table, f)
+        bool Usable(Fixture f) => f.Kind == FixtureKind.Bed && f.Bed.Function == function && IsFree(table, f)
                 && CanUseBed(world, sleeperSlot, f) && Reachable(world, f, c.Faction) && skip?.Invoke(f) != true;
         if (squad?.HomeBuilding is { } home)
         {

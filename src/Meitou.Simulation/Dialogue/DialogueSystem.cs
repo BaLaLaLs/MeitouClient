@@ -255,8 +255,8 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
     readonly DialogueOrders _orders;
 
     /// <summary>
-    /// The open player conversations, by the seat whose window shows them (<see cref="Conversation.Seat"/>); a seat has at most one, and an NPC is
-    /// in the window of one seat at a time (<see cref="Start"/>).
+    /// The open player conversations, by the seat whose window shows them (<see cref="Conversation.Seat"/>); a seat has at most one, and a
+    /// non-trader NPC is in the window of one seat at a time (<see cref="Start"/>).
     /// </summary>
     readonly SortedDictionary<int, Conversation> _opens = [];
     /// <summary>
@@ -385,6 +385,17 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
         /// The seat whose window shows the conversation (<see cref="PlayerSeat.Id"/>); 0 for a bubble, which has no window.
         /// </summary>
         public int Seat { get; init; }
+
+        /// <summary>
+        /// The desk and talker whose bail list opens in this window after action 43 ends the conversation.
+        /// </summary>
+        public (CharacterId Npc, CharacterId Player)? BailAfter;
+
+        /// <summary>
+        /// Prisoners indexed by the choices in this seat's bail window, null for a regular conversation.
+        /// </summary>
+        public CharacterId[]? BailList { get; init; }
+
         /// <summary>
         /// The Talk menu's dry run of the pick: conditions post no messages.
         /// </summary>
@@ -629,6 +640,18 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
     Conversation? OpenOf(int seat) => _opens.GetValueOrDefault(seat);
 
     /// <summary>
+    /// Keeps the participants in open player conversations on the server's full clock even if they move apart.
+    /// </summary>
+    internal void GatherParticipants(HashSet<CharacterId> participants)
+    {
+        foreach (var talk in _opens.Values)
+        {
+            participants.Add(talk.Npc);
+            participants.Add(talk.Player);
+        }
+    }
+
+    /// <summary>
     /// The open conversation whose NPC is <paramref name="who"/>, in any seat's window, or null.
     /// </summary>
     Conversation? OpenWithNpc(CharacterId who) => _opens.Values.FirstOrDefault(o => o.Npc == who);
@@ -645,9 +668,10 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
 
     /// <summary>
     /// Whether a conversation of <paramref name="seat"/> with <paramref name="npc"/> cannot open now: the seat's window is taken, or the NPC is in the
-    /// window of another seat (it is busy for the others until that conversation ends).
+    /// window of another seat when <paramref name="shared"/> is false (a non-trader NPC is busy for the others until that conversation ends).
     /// </summary>
-    internal bool WindowBusy(int seat, CharacterId npc) => _opens.ContainsKey(seat) || OpenWithNpc(npc) is not null;
+    internal bool WindowBusy(int seat, CharacterId npc, bool shared = false) =>
+        _opens.ContainsKey(seat) || !shared && OpenWithNpc(npc) is not null;
 
     /// <summary>
     /// The seat whose window a conversation of <paramref name="c"/> with <paramref name="player"/> is in: its own for an open one, else the first seat
@@ -719,8 +743,8 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
     /// <summary>
     /// Fires <paramref name="ev"/> at <paramref name="npc"/> with <paramref name="player"/> as its target and opens the conversation
     /// (docs/game/dialogue.md "Player conversation"); <paramref name="playerStarted"/>: a player character's talk order opens it.
-    /// <paramref name="seat"/> is the seat whose window shows it (-1: <see cref="NearestCameraSeat"/>); an NPC that is in the window of another seat
-    /// does not open one.
+    /// <paramref name="seat"/> is the seat whose window shows it (-1: <see cref="NearestCameraSeat"/>); a non-trader NPC that is in the window of
+    /// another seat does not open one.
     /// </summary>
     internal void Start(World world, CharacterId npc, CharacterId player, int ev, bool quiet = false, bool playerStarted = false, int seat = -1)
     {
@@ -754,7 +778,7 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
             return;
         }
 
-        if (OpenWithNpc(npc) is { } busy && busy.Seat != owner)
+        if (OpenWithNpc(npc) is { } busy && busy.Seat != owner && !(ev == DialogueEvents.PlayerTalkToMe && Trades(world, n)))
         {
             world.DialogueLines.Line(world, "talk", $"{pair}: not opened, it talks to seat {busy.Seat}");
             return;
@@ -997,7 +1021,7 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
     void Choose(World world, Conversation c, int index)
     {
         if ((uint)index >= (uint)c.Choices.Count) return;
-        if (_bailList is not null)
+        if (c.BailList is not null)
         {
             ChooseBail(world, c, index);
             return;
@@ -1054,7 +1078,7 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
 
     /// <summary>
     /// Ends the open conversation <paramref name="c"/> (<c>FUN_140674830</c>): the event counter and its time, the speaker squad's memory of the
-    /// partner; nobody's AI is reset. Opens the seat's character trading window (if queued) and seat 0's bail list.
+    /// partner; nobody's AI is reset. Opens the seat's queued character trading window or bail list.
     /// </summary>
     void End(World world, Conversation c)
     {
@@ -1065,11 +1089,8 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
         if (c.Seat == 0) _view = null;
 
         // the bail list closing: the conversation was counted already
-        if (c.Seat == 0 && _bailList is not null)
-        {
-            _bailList = null;
-            return;
-        }
+        if (c.BailList is not null) return;
+
         var key = (c.Npc, c.Event);
         var (count, _) = _counters.GetValueOrDefault(key);
         _counters[key] = (count + 1, world.GameHours);
@@ -1078,7 +1099,7 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
             && world.Characters.Cold(n) is { SquadId: >= 0 } nc)
             Memory.Remember(world, nc.SquadId, c.Player, MemoryTag.None);
 
-        if (c.Seat == 0) OpenBail(world);
+        OpenBail(world, c);
 
         _characterTrading.OpenCharacterTrade(world, c.Seat);
     }

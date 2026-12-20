@@ -9593,6 +9593,9 @@ msgstr "プレイヤー勢力の着色可能な装備をすべて染める"
 msgid "Off follows the normal dye rules. Per item lets you enable dye on extra player gear with a colour map. On dyes it by default. Use the drop under the eye to override the default for everyone who sees the item."
 msgstr "オフでは通常の染色ルールに従います。アイテムごとでは、カラーマップのある他のプレイヤー装備も個別に染められます。オンではそれらも標準で染まります。目の下のしずくで変更すると、その装備を見る全員に反映されます。"
 
+msgid "Off follows normal dye rules. Per item lets players enable dye on extra gear individually. On dyes it by default."
+msgstr "オフでは通常の染色ルールに従います。アイテムごとでは、プレイヤーが他の装備も個別に染色を有効にできます。オンでは標準で染まります。"
+
 msgid "Removed {1} from the market."
 msgstr "{1}を市場から取り下げました。"
 
@@ -11654,3 +11657,60 @@ msgstr "勢力名は文字または数字を1つ以上含む3文字以上にし�
 
 msgid "Use Latin letters, digits, spaces and punctuation only."
 msgstr "ラテン文字、数字、空白、句読記号のみ使用できます。"
+
+msgid "Repair beds for skeletons"
+msgstr "スケルトンには修理ベッドを優先"
+
+msgid "Rescuers take skeletons to a free repair bed if possible. Otherwise they use a regular bed."
+msgstr "スケルトンを救助するときは、空いている修理ベッドに運びます。使える修理ベッドがなければ通常のベッドに運びます。"
+
+msgid "Keep group speed in combat"
+msgstr "戦闘中もグループ速度を維持"
+
+msgid "Characters set to Group keep pace with their group when they fight back or use Attack Move. Off lets them run at their own speed."
+msgstr "移動速度がグループのキャラクターは、反撃時や攻撃移動時も仲間と足並みをそろえます。オフにすると各自の速度で走ります。"
+
+msgid "Interactive grass"
+msgstr "インタラクティブ草"
+
+msgid "bends under bodies"
+msgstr "体に合わせてしなる"
+
+msgid "Grass parts and bends away under nearby characters and animals, then springs back."
+msgstr "近くのキャラクターや動物の下で草が分かれてしなり、通過後に元へ戻ります。"
+
+msgid "the game's grass sways only with the wind and passes straight through characters; Meitou parts and bends blades away under nearby characters and animals, then lets them spring back (docs/render-foliage.md \"Interactive grass\")"
+msgstr "原作の草は風で揺れるだけでキャラクターをすり抜けます。Meitouでは近くのキャラクターや動物の下で草を分けてしならせ、その後しなり戻します (docs/render-foliage.md \"Interactive grass\")"
+
+msgid "Fly the camera to {1} and select it."
+msgstr "{1}へカメラを移動して選択します。"
+
+msgid "Out of camera range."
+msgstr "カメラの到達範囲外です。"
+
+msgid "NPCs"
+msgstr "NPC"
+
+msgid "Hide disabled mods"
+msgstr "無効なMODを隠す"
+
+msgid "Copy the current mod list"
+msgstr "現在のMODリストをコピー"
+
+msgid "Preview a shared mod list"
+msgstr "共有されたMODリストを確認"
+
+msgid "No valid mod list on the clipboard."
+msgstr "クリップボードに有効なMODリストがありません。"
+
+msgid "Volumetric haze day strength"
+msgstr "日中のボリューメトリックヘイズの強さ"
+
+msgid "Volumetric haze night strength"
+msgstr "夜間のボリューメトリックヘイズの強さ"
+
+msgid "Scale the volumetric haze's near dust and sun glow during the day."
+msgstr "日中のボリューメトリックヘイズの近距離の砂埃と太陽の輝きを調整します。"
+
+msgid "Scale the volumetric haze's near dust and glow at night, faded in with night lighting."
+msgstr "夜間のボリューメトリックヘイズの近距離の砂埃と輝きを調整します（夜間照明に合わせて切り替わります）。"

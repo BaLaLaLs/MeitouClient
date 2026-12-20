@@ -871,7 +871,11 @@ internal sealed class MeitouBuildWindow
         float titlePx = 15f * s;
         float headH = 22f * s;
         string shownName = ShownText.Record(building.Id, building.Name);
-        string fittedTitle = canvas.Renderer.FitText(shownName, innerW - stepperW - (hasVariants ? 6f * s : 0f), titlePx);
+        float titleWidth = innerW - stepperW - (hasVariants ? 6f * s : 0f);
+        string fittedTitle = canvas.Renderer.FitText(shownName, titleWidth, titlePx);
+        var titleRect = new UiRect(r.X + pad, y, titleWidth, headH);
+        if (fittedTitle != shownName && canvas.Input.Hovers(titleRect)) canvas.Input.SetTooltip(titleRect, shownName);
+
         canvas.Renderer.DrawText(fittedTitle, r.X + pad, y + (headH - canvas.Renderer.LineHeight(titlePx)) * 0.5f, titlePx, t.PaperLight);
 
         if (hasVariants && group is not null)
@@ -1132,20 +1136,25 @@ internal sealed class MeitouBuildWindow
         var t = canvas.Tokens;
         canvas.Well(r, 5f);
 
+        int floor = player.Floor?.Get() ?? 0;
+        var (minFloor, maxFloor) = player.Floor?.Bounds() ?? (0, 0);
+        bool atMin = floor <= minFloor;
+        bool atMax = floor >= maxFloor;
+
         float btnW = 24f * s;
         var dnR = new UiRect(r.X + 3f * s, r.Y + 3f * s, btnW, r.Height - 6f * s);
         var upR = new UiRect(r.X + r.Width - btnW - 3f * s, r.Y + 3f * s, btnW, r.Height - 6f * s);
         var midR = new UiRect(dnR.X + dnR.Width + 2f * s, r.Y, upR.X - (dnR.X + dnR.Width) - 4f * s, r.Height);
 
-        if (canvas.ForgedButton(IdFloorDown, dnR, "-", fontSize: 12f)) player.Floor?.Step(-1);
-        if (canvas.ForgedButton(IdFloorUp, upR, "+", fontSize: 12f)) player.Floor?.Step(1);
+        if (canvas.ForgedButton(IdFloorDown, dnR, "-", disabled: atMin, fontSize: 12f, silent: true))
+            CommandDock.StepFloor(player, floor, minFloor, maxFloor, -1);
+        if (canvas.ForgedButton(IdFloorUp, upR, "+", disabled: atMax, fontSize: 12f, silent: true))
+            CommandDock.StepFloor(player, floor, minFloor, maxFloor, 1);
 
-        var (hov, _, clicked, _, rClicked) = canvas.Input.Interact(IdFloorLabel, midR, null, focusable: false);
-        int floor = player.Floor?.Get() ?? 0;
-        string floorText = canvas.Renderer.FitText(Loc.Tr("Floor {1}", floor), MathF.Max(12f * s, midR.Width - 4f * s), 12f * s);
-        canvas.DrawCenteredText(floorText, midR, 12f * s, hov ? t.PaperLight : t.Main);
-        if (clicked) player.Floor?.Step(1);
-        else if (rClicked) player.Floor?.Step(-1);
+        var (hov, _, clicked, _, rClicked) = canvas.Input.Interact(IdFloorLabel, midR, null, focusable: false, silent: true);
+        CommandDock.DrawFloorLabel(canvas, midR, floor, 12f * s, 4f * s, s, hov ? t.PaperLight : t.Main);
+        if (clicked) CommandDock.StepFloor(player, floor, minFloor, maxFloor, 1);
+        else if (rClicked) CommandDock.StepFloor(player, floor, minFloor, maxFloor, -1);
     }
 
     /// <summary>

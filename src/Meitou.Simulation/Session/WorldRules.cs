@@ -1,3 +1,4 @@
+using Meitou.Data.Gameplay;
 using Meitou.Simulation.Bodies;
 
 namespace Meitou.Simulation.Session;
@@ -28,6 +29,11 @@ public sealed record WorldRules
     /// Whether other factions see hidden gear in PvP (<see cref="World.PvpHiddenSlots"/>).
     /// </summary>
     public bool PvpHiddenSlots { get; init; }
+
+    /// <summary>
+    /// How player faction gear marked <c>dont colorise</c> handles dyes on this server (<see cref="ServerScaling.DyeAllGear"/>).
+    /// </summary>
+    public GearDyeMode DyeAllGear { get; init; }
 
     /// <summary>
     /// The server sends no feedback saves (<see cref="ServerScaling.NoFeedbackSaves"/>).
@@ -145,6 +151,11 @@ public sealed record WorldRules
     public bool SleepersStayFix { get; init; }
 
     /// <summary>
+    /// <see cref="World.RepairBedsFix"/>.
+    /// </summary>
+    public bool RepairBedsFix { get; init; }
+
+    /// <summary>
     /// <see cref="World.ResearchOrderFix"/>.
     /// </summary>
     public bool ResearchOrderFix { get; init; }
@@ -210,6 +221,11 @@ public sealed record WorldRules
     public bool StockBuildings { get; init; }
 
     /// <summary>
+    /// <see cref="World.KeepGroupSpeedInCombat"/>.
+    /// </summary>
+    public bool KeepGroupSpeedInCombat { get; init; }
+
+    /// <summary>
     /// <see cref="World.TakeIntoBackpack"/>.
     /// </summary>
     public bool TakeIntoBackpack { get; init; }
@@ -218,6 +234,11 @@ public sealed record WorldRules
     /// <see cref="World.DropFromLoot"/>.
     /// </summary>
     public bool DropFromLoot { get; init; }
+
+    /// <summary>
+    /// <see cref="World.RotateItems"/>.
+    /// </summary>
+    public bool RotateItems { get; init; }
 
     /// <summary>
     /// <see cref="World.Luckyren"/>.
@@ -280,6 +301,7 @@ public sealed record WorldRules
         LimitBuildingMoves = world.Settings.Server?.LimitBuildingMoves == true,
         LocalHiddenSlots = world.LocalHiddenSlots,
         PvpHiddenSlots = world.PvpHiddenSlots,
+        DyeAllGear = world.ServerDyeAllGear ?? GearDyeMode.Off,
         NoFeedbackSaves = world.Settings.Server?.NoFeedbackSaves == true,
         VoiceChat = world.Settings.Server?.VoiceChat == true,
         VoiceRadius = world.Settings.Server is { VoiceChat: true } srv ? srv.VoiceRadius : 0,
@@ -301,6 +323,7 @@ public sealed record WorldRules
         CoveredUpgradeFix = world.CoveredUpgradeFix,
         FreedSlaveFix = world.FreedSlaveFix,
         SleepersStayFix = world.SleepersStayFix,
+        RepairBedsFix = world.RepairBedsFix,
         ResearchOrderFix = world.ResearchOrderFix,
         AnimalStayCloseFix = world.AnimalStayCloseFix,
         AnimalBedFix = world.AnimalBedFix,
@@ -314,8 +337,10 @@ public sealed record WorldRules
         CarryUnstoredOutput = world.CarryUnstoredOutput,
         CopperDrills = world.CopperDrills,
         StockBuildings = world.StockBuildings,
+        KeepGroupSpeedInCombat = world.KeepGroupSpeedInCombat,
         TakeIntoBackpack = world.TakeIntoBackpack,
         DropFromLoot = world.DropFromLoot,
+        RotateItems = world.RotateItems,
         Luckyren = world.Luckyren,
         StorageLevelsApply = world.StorageLevelsApply,
         LearnInPlace = world.LearnInPlace,

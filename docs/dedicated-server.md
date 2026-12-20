@@ -76,11 +76,19 @@ gives is skipped, so the command line wins. A switch set in the file cannot be t
 a file that is not JSON (comments and trailing commas are allowed) ends the start with exit code 2. A server the Host game window starts
 (`--stop-with-host`) does not read it. In the image, `--listen 27015` is always given, so the file's `listen` is skipped.
 
-Keys: `listen`, `listenBind`, `transport`, `playerMode`, `maxPlayers`, `public`, `serverName`, `publicPort`, `pauseWhenEmpty`, `releaseNormalSpeed`, `sendRate`, `motd`, `freezeOffline`,
-`allowNonLatinNames`, `noOfflineRaids`, `offlineCagesOpen`, `forceCameraLeash`, `noCameraLeash`, `freeBuildingMoves`, `localHiddenSlots`, `sharedHiddenSlots`, `mutualWar`, `pvpZone`, `learnInPlace`,
-`interactionTime`, `bedHealRate`, `bedrollHealRate`, `navPrebake`, `navPrebakeRadius`, `ragdollProxy`, `animationProxy`, `vendorRespawn`, `dailyRestock`, `perPlayerVendorCats`, `bossAttackSlots`, `bossRespawn`, `bossLeash`, `bossGuards`, `bossGuardRespawn`,
+**Slowshift** defaults on. Set `"slowshift": false` or pass `--slowshift off` to keep 30 simulation steps per game second under load.
+The dedicated host targets 15 after three seconds above 33.3 ms of smoothed work per tick and tries 30 again after three seconds below 26.7 ms.
+Each 15 Hz step advances 1/15 game second. A standing 2x vote is reconsidered immediately and can run at up to 30 steps per real second.
+Pause and the network send rate are unchanged. See [server scaling](simulation.md#server-scaling) for recovery after a failed attempt.
+
+Keys: `listen`, `listenBind`, `transport`, `playerMode`, `maxPlayers`, `public`, `serverName`, `publicPort`, `pauseWhenEmpty`, `releaseNormalSpeed`, `slowshift`, `sendRate`, `motd`, `freezeOffline`,
+`allowNonLatinNames`, `noOfflineRaids`, `offlineCagesOpen`, `forceCameraLeash`, `noCameraLeash`, `freeBuildingMoves`, `localHiddenSlots`, `sharedHiddenSlots`, `dyeAllGear`, `mutualWar`, `pvpZone`, `learnInPlace`,
+`interactionTime`, `bedHealRate`, `bedrollHealRate`, `navPrebake`, `navPrebakeRadius`, `ragdollProxy`, `animationProxy`, `vendorRespawn`, `dailyRestock`,
+`perPlayerVendorCats`, `bossAttackSlots`, `bossRespawn`, `bossLeash`, `bossGuards`, `bossGuardRespawn`,
 `nestRespawn`, `lootRespawn`, `uniqueRespawn`, `barRecruitRespawn`, `reclaimNotice`, `noLandlords`, `noMeitouChatHighlight`, `blueprintRecovery`, `noTakeovers`, `npcRelationsChange`, `noBossAssassination`, `noPlayerShops`,
-`noFeedbackSaves`, `maxHousesPerTown`, `chatLocalRadius`, `noVoice`, `voiceRadius`, `charactersPerPlayer`, `coopFactionSize`, `coopSquadSize`, `coopMaxSquads`, `maxCoalitionFactions`, `bossLootClaimSeconds`, `noSparring`, `warOpenReinforcements`, `adminPort`, `adminBind`, `rconPort`, `rconBind` ([launch options](launch-options.md)).
+`noFeedbackSaves`, `maxHousesPerTown`, `chatLocalRadius`, `noVoice`, `voiceRadius`, `charactersPerPlayer`, `coopFactionSize`, `coopSquadSize`, `coopMaxSquads`, `maxCoalitionFactions`, `bossLootClaimSeconds`, `noSparring`, `warOpenReinforcements`, `adminPort`, `adminBind`, `adminPassword`, `rconPort`, `rconBind`, `rconPassword`, `hostToken` ([launch options](launch-options.md)).
+
+`adminPassword`, `rconPassword` and `hostToken` (strings) are file-only (no command-line flags, so they are not logged or exposed in process arguments); `MEITOU_ADMIN_PASSWORD`, `MEITOU_RCON_PASSWORD` and `MEITOU_HOST_TOKEN` override them when set and non-empty.
 
 ```json
 { "playerMode": "clans", "maxPlayers": 8, "freezeOffline": true, "interactionTime": 0.5, "motd": "Welcome!" }
@@ -92,7 +100,7 @@ and a string for a switch ended the start with exit code 2; with `--stop-with-ho
 
 ## Web administration
 
-Set `MEITOU_ADMIN_PASSWORD` and add `--admin-port 8080` to a dedicated `--server --no-gpu --listen` run.
+Set `MEITOU_ADMIN_PASSWORD` (or `adminPassword` in `meitou.server.json`) and add `--admin-port 8080` to a dedicated `--server --no-gpu --listen` run.
 Open `http://127.0.0.1:8080/` and sign in as `admin` with that password. HTTP Basic sends credentials in clear text.
 Keep the default loopback binding and use an SSH tunnel for remote access. In Docker use `--admin-bind 0.0.0.0`
 with `-p 127.0.0.1:8080:8080` on a trusted container network. Framework-dependent builds require the ASP.NET Core 11 runtime.
@@ -126,7 +134,7 @@ Live server stats, below the charts and collapsed until opened, shows the server
 `GET /api/live` every second; the server samples once a second between ticks only while asked (the first request gets `204` and starts it),
 so a closed panel costs nothing. Rates are over the last five seconds.
 - **Characters**, as the last tick counted them: simulated (alive in it and not dormant); stepped last tick (took a turn); the
-  [far cadence](simulation.md#far-cadence) tiers, as how often each steps (a dormant character counts in its tier); dormant (in a zone that is
+  [far cadence](simulation.md#far-cadence) tiers, grouped by update period, excluding dormant characters; dormant (in a zone that is
   not loaded); left out (of players who are away or still joining, which no tick takes). And everyone in the world now.
 - **World**: active zones, loaded towns, squads, the buildings players built (`BuildingRegistry`), items on the ground.
 - **Tick**: the smoothed tick time, ticks a second, game speed, worker threads, and the last `tickprof` line's window as ms a tick by phase
@@ -154,7 +162,7 @@ shutdown. An exhausted queue or repeated database errors can lose events and are
 `RconTargets.cs` in the same folder.
 
 A standard Valve Source RCON TCP listener (`mcrcon`, `rcon-cli`, game-server panels) enabled on `--server --listen` when both `--rcon-port <port>`
-(or `rconPort` in `meitou.server.json`) and `MEITOU_RCON_PASSWORD` are set. Binds to `127.0.0.1` by default (`--rcon-bind` / `rconBind` changes the
+(or `rconPort` in `meitou.server.json`) and `MEITOU_RCON_PASSWORD` (or `rconPassword` in `meitou.server.json`) are set. Binds to `127.0.0.1` by default (`--rcon-bind` / `rconBind` changes the
 bind IP; Source RCON sends its password in plaintext, so expose it only over loopback, SSH tunnel or VPN). Up to 8 concurrent connections, 5-minute
 idle timeout, and per-IP brute-force lockout (5 wrong passwords lock the IP for 5 minutes, matching the F10 admin login). Commands execute on the
 frame thread. The web console runs the same commands:

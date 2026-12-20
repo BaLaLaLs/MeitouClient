@@ -133,9 +133,10 @@ sealed partial class PlayerInterface
     internal UiPainter? SettingsPainter => UiPainter;
 
     /// <summary>
-    /// The viewed floor of the interior view (the host's): read for the HUD's floor text, stepped by its arrows.
+    /// The viewed floor of the interior view (the host's): read for the HUD's floor text, stepped by its arrows, and bounded by the active open
+    /// buildings' floor range.
     /// </summary>
-    public (Func<int> Get, Action<int> Step)? Floor { get; set; }
+    public (Func<int> Get, Action<int> Step, Func<(int Min, int Max)> Bounds)? Floor { get; set; }
 
     /// <summary>
     /// The interface is drawn and takes input (F7 and the cinema's clean picture hide it).
@@ -1599,7 +1600,7 @@ sealed partial class PlayerInterface
 
         if (SquadWindows.SquadTabClick(c)) return;
         if (!NativeMeitouHud && ChatPanel.TryClick(c)) return;
-        if (!NativeMeitouHud && Exchange.TryClickBanner(c)) return;
+        if (!NativeMeitouHud && (Exchange.TryClickBanner(c) || TownShops.TryClickBanner(c))) return;
         if (!NativeMeitouHud && CarryOffers.TryClickBanner(c)) return;
         if (c.Action.StartsWith("faithful:", StringComparison.Ordinal))
         {

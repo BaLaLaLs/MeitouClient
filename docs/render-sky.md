@@ -82,9 +82,15 @@ side is untested on a Mac, the `-p:MeitouMetal=true` build passes).
   across Medium to Extreme with zero Vulkan validation errors.
 - **Near dust.** From the eye to the ramp's start a thin dust with the haze's density there times 2 (`near`), its own glow (g 0.88). Unshadowed `volRays` (g 0.98, reach 500) is omitted so the sun never shines through occluding ridges or clouds (shadowed sun shafts are drawn by `LightShaftShaders`). Sun glow: Henyey-Greenstein g 0.92 through the column's own shadow (scale height 5000), the sun's irradiance `pi * 2 * sunColour * w`
   times the disc's share above the horizon.
+- **Day and night strength.** `Volumetric haze day strength` and `Volumetric haze night strength` (`SkyRenderer.VolumetricHazeDayStrength`,
+  `SkyRenderer.VolumetricHazeNightStrength`, 0 to 3x, defaults 0.2 day / 1 night, shown under `Volumetric haze` when Meitou) scale `NearDust` and
+  `SunScale` together, blended across the same night cutoff as night ambient light and exposure (`1 - clamp(sunY * 5, 0, 1)`: full night from the
+  horizon down, full day from `sunY = 0.2` up). Changing either updates the LUT parameters without extra fragment shader cost.
 - **Colour.** The sky light is solved per direction so the medium has the game's fog colour K (`hazeTarget` at D along the ray, the horizon ray below the horizon,
   mixed with `horizonClouds`) at D, the glow capped to fit under K with one factor; the weather branch is solved so the mix is K eased into the weather colour. So the far
-  colour is the game's and only the shape and the glow differ. `atmoSkyVolume` blends the sky into the same horizon medium without unshadowed rays.
+  colour is the game's and only the shape and the glow differ. `atmoSkyVolume` blends the sky into the same horizon medium without unshadowed rays,
+  and skips the medium where it blends in none of it (rays above 0.22 in clear weather): **Observed** (M6, Metal, 1080p, High, the water's
+  reflected sky) the water stage 0.1 to 0.2 ms less at the sea, coast and lake views ([water](render-water.md#register-pressure)).
 - **Not ported.** The traced sun-share (`volRays`, handled by `LightShaftShaders` instead), the storm's clumps, the lamps' shafts,
   the water-plane distance rules. The haze strength (`uAtmoAltitude.y`, Meitou 0.93, KN 1) scales the ramp as before.
 - **Cost (Observed).** 2560 x 1440, `--fps-limit 0`, Howler Maze at 9:35, Meitou High-like settings, `gpu-times 400`, alternated off/on five times each after the GPU clocks settled:

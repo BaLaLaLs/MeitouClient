@@ -162,6 +162,18 @@ public interface IJobSource
 }
 
 /// <summary>
+/// A contributor that can reuse the chooser's switch and repertoire checks. A trip checked outside the list walk still uses
+/// <see cref="IJobSource.CanRun"/> and checks both itself.
+/// </summary>
+internal interface IEligibleJobSource : IJobSource
+{
+    /// <summary>
+    /// Checks job <paramref name="k"/> immediately after the chooser admitted its type.
+    /// </summary>
+    DecisionCheck CanRunEligible(World world, int slot, int k);
+}
+
+/// <summary>
 /// An engine job contributor whose finders a server's decision look runs as a look round (docs/simulation.md "Look rounds"): before the look, on the
 /// state at its start, for the characters whose turn it is; the contributor's <see cref="IJobSource.CanRun"/> then reads the answers in the look.
 /// </summary>
@@ -414,6 +426,11 @@ public sealed class DecisionSystem
     }
 
     /// <summary>
+    /// A pending request from an order or the character's mind needs a step before the next periodic decision.
+    /// </summary>
+    internal static bool NeedsReplan(CharacterCold cold) => cold.Replan || cold.Ai is { Replan: true };
+
+    /// <summary>
     /// <see cref="Request(CharacterCold)"/> for the character at <paramref name="slot"/>, if any.
     /// </summary>
     public static void Request(World world, int slot)
@@ -468,6 +485,11 @@ public sealed class DecisionSystem
     /// The characters a server's look rounds run for (<see cref="BeginRounds"/>).
     /// </summary>
     readonly List<int> _roundSlots = [];
+
+    /// <summary>
+    /// One flag per awake slot, written in disjoint blocks before any job contributors run.
+    /// </summary>
+    bool[] _roundEligible = [];
     /// <summary>
     /// The job contributors whose look round is open (<see cref="BeginRounds"/> to <see cref="EndRounds"/>).
     /// </summary>
@@ -501,12 +523,17 @@ public sealed class DecisionSystem
     internal LadderPick? OrderStep(ChooserRow? row) => Ladder.Orders(_steps, row);
 
     /// <summary>
+    /// A standalone look outside the scheduled phases has no partition list.
+    /// </summary>
+    internal void Look(World world) => Look(world, Enumerable.Range(0, world.Characters.HighWater).Where(i => Stepping(world, i) is not null).ToArray());
+
+    /// <summary>
     /// The serial look (the schedule step, after the systems'): a player character's saved queue is restored; then every character a source
     /// concerns (<see cref="Concerns"/>) whose chooser is due (<see cref="Due"/>) gets this tick's row: the order step's own pops run
     /// (<see cref="PlayerOrders.Prepare"/>), then its sources are asked (<see cref="Ask"/>). The replan bit is used up here: what asks later in the
     /// tick is seen at the next look.
     /// </summary>
-    internal void Look(World world)
+    internal void Look(World world, ReadOnlyMemory<int> awake)
     {
         var table = world.Characters;
         if (_rows.Length < table.HighWater) Array.Resize(ref _rows, Math.Max(table.HighWater, _rows.Length * 2));
@@ -516,8 +543,8 @@ public sealed class DecisionSystem
         bool round = world.Settings.Server is not null;
         try
         {
-            if (round) BeginRounds(world, every);
-            for (int i = 0; i < table.HighWater; i++)
+            if (round) BeginRounds(world, every, awake);
+            foreach (int i in awake.Span)
             {
                 if (Stepping(world, i) is not { } cold) continue;
                 if (Decides(cold) && Saving.OrderSave.Pending(cold)) Saving.OrderSave.Restore(world, i, cold);
@@ -561,9 +588,9 @@ public sealed class DecisionSystem
     /// <summary>
     /// A server's look rounds (docs/simulation.md "Look rounds"; never a single player's): every job contributor that runs its finders as one
     /// (<see cref="ILookRoundSource"/>) does so for the characters a source concerns at the look's start whose think's turn falls on this tick
-    /// (<see cref="TurnTick"/>). One asked outside its turn, or concerned only once a lower slot's look ran, has its finders run in the look.
+    /// (<see cref="World.ThinkTurn"/>). One asked outside its turn, or concerned only once a lower slot's look ran, has its finders run in the look.
     /// </summary>
-    void BeginRounds(World world, int every)
+    void BeginRounds(World world, int every, ReadOnlyMemory<int> awake)
     {
         _roundSources.Clear();
         foreach (var source in _jobs.Values)
@@ -574,10 +601,22 @@ public sealed class DecisionSystem
         if (_roundSources.Count == 0) return;
 
         _roundSlots.Clear();
-        for (int i = 0; i < world.Characters.HighWater; i++)
+        if (_roundEligible.Length < awake.Length) Array.Resize(ref _roundEligible, Math.Max(awake.Length, _roundEligible.Length * 2));
+
+        const int block = 256;
+        world.ParallelFor((awake.Length + block - 1) / block, World.ParallelFromJobs, job =>
         {
-            if (Stepping(world, i) is { } cold && Concerns(cold) && TurnTick(world, i, every)) _roundSlots.Add(i);
-        }
+            var slots = awake.Span;
+            int end = Math.Min((job + 1) * block, slots.Length);
+            for (int k = job * block; k < end; k++)
+            {
+                int i = slots[k];
+                _roundEligible[k] = world.ThinkTurn(i, every) && world.Characters.Cold(i) is { } cold && Concerns(cold);
+            }
+        });
+
+        for (int k = 0; k < awake.Length; k++)
+            if (_roundEligible[k]) _roundSlots.Add(awake.Span[k]);
 
         foreach (var round in _roundSources) round.BeginLook(world, _roundSlots);
     }
@@ -607,12 +646,7 @@ public sealed class DecisionSystem
     /// Whether the character's think's turn runs the chooser this tick (the AI's period anchored at tick + slot, as the think's; engine:
     /// <see cref="TurnAsks"/>).
     /// </summary>
-    static bool Turn(World world, int slot, CharacterCold cold, int every) => TurnTick(world, slot, every) && TurnAsks(world, slot, cold);
-
-    /// <summary>
-    /// Whether the character's think's turn falls on this tick (the AI's period anchored at tick + slot, as the think's).
-    /// </summary>
-    static bool TurnTick(World world, int slot, int every) => (world.Tick + slot) % every < world.StepTicks(slot);
+    static bool Turn(World world, int slot, CharacterCold cold, int every) => world.ThinkTurn(slot, every) && TurnAsks(world, slot, cold);
 
     /// <summary>
     /// Whether the chooser is asked for the character outside its think's turn, as the original's update replans: its replan bit or its mind's, an
@@ -622,7 +656,7 @@ public sealed class DecisionSystem
     /// </summary>
     static bool Asked(World world, int slot, CharacterCold cold)
     {
-        if (cold.Replan || cold.OrderWins || cold.Ai is { Replan: true }) return true;
+        if (cold.OrderWins || NeedsReplan(cold)) return true;
         if (FollowDefence.Due(world, slot, cold) || InventoryPause.WaitOver(world, cold)) return true;
 
         return Ai.OrderStep.Asks(world, slot, cold, paused: false);
@@ -1229,7 +1263,9 @@ public sealed class DecisionSystem
             var last = DecisionCheck.No("cannot run");
             if (primary is not null)
             {
-                var check = primary.CanRun(world, slot, k);
+                var check = primary is IEligibleJobSource eligible
+                    ? eligible.CanRunEligible(world, slot, k)
+                    : primary.CanRun(world, slot, k);
                 if (check.Can)
                 {
                     if (!urgent || primaryUrgent)

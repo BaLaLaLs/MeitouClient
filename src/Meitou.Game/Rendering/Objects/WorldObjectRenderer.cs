@@ -1857,6 +1857,9 @@ public sealed unsafe partial class WorldObjectRenderer : IObjectSpace, IDisposab
     /// </summary>
     internal InteriorVolume? ContainerFor(string parent, Vector3 near) => _streamer.Rooms.ContainerFor(parent, near);
 
+    /// <inheritdoc/>
+    InteriorVolume? IObjectSpace.ContainerFor(string parent, Vector3 near) => ContainerFor(parent, near);
+
     /// <summary>
     /// Whether a building's mask meshes cut: it has some, they do not hold its own ground while <see cref="KeepHeldGround"/>, and the building is
     /// drawn (one still streaming in would open a hole in the ground with no floor over it, <see cref="Arriving"/>).
@@ -1992,7 +1995,8 @@ public sealed unsafe partial class WorldObjectRenderer : IObjectSpace, IDisposab
     /// </summary>
     ObjectStreamer.InteriorAnswer InteriorOf(ObjectStreamer.Instance inst)
     {
-        var at = inst.Transform.Translation;
+        // A raised gate can reach the floor above. Testing that pose hides the leaf before DrawReal can pose it closed again.
+        var at = inst.Placed.DoorIndex >= 0 ? inst.Placed.Transform.Translation : inst.Transform.Translation;
         if (inst.Interior is { } known && known.Version == _streamer.InteriorVersion && known.At == at) return known;
 
         return inst.Interior = InteriorAnswerAt(at, inst.Placed.ContainerId, inst.Placed.OutsideWhenUncovered);

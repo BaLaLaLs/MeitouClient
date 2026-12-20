@@ -116,6 +116,18 @@ tangents (`wall_light1.mesh` Spotlight and `Indoor_Gas-Lamp.mesh`, **Verified** 
 mapping stays gated on tangents. In Hub and Stack at noon no lamp building has an EMISSIVE material
 (**Observed**: the switch changes no pixel there).
 
+### Ceiling fixtures
+
+**Verified** (merged base records via `meitou-tools record`, string ID search across `gamedata.base` and the base mods):
+Ceiling Lamp uses `indoor_lamp2_part` (DEFAULT). Ceiling Fan Lamp uses `indoor_lamp3_part` and `indoor_lamp3_fan_part` (both DUAL).
+Each fixed part places `indoor_lamp_light` at (0, −6, 0). The separate Ceiling Fan (867-gamedata.base) places it on
+`fan ceiling blades` at the origin. The EMISSIVE part `Ceiling Fan Lamp_BULB` (64226-Newwworld.mod) occurs only at its definition.
+The LIGHT builder (`FUN_140815420`, decompiled) creates an Ogre light without attaching a mesh.
+
+**Observed** (KenshiHarness, 1.0.65, both fixtures side by side in a powered Small Shack at 00:08 and 05:28): both light the room.
+From below, neither the socket under the shade nor the fan hub shows a glowing bulb. Switching the Ceiling Lamp off and on
+darkens and brightens the top of the shade while its underside stays dark.
+
 ### Carried lanterns
 
 **Verified** (merged data, probe 2026-10-20; decompiled where an address is given) unless marked:
@@ -145,6 +157,10 @@ mapping stays gated on tangents. In Hub and Stack at noon no lamp building has a
 
 ## Effects on buildings
 
+- **Damage** (**Verified**, 1.0.68 decompile): the building walk (`FUN_140553dc0`) attaches a pooled `Effect` directly
+  (`FUN_14040a3a0`, `FUN_14040a100`, `FUN_1400f9300`). Its on/off update (`FUN_1405626a0`) starts or stops that particle effect.
+  There is no [local weather handler](weather.md#effects-on-characters) (`EffectHandler` slot 7, `FUN_1401020e0`) applying
+  gas or burning to nearby characters, even when the same EFFECT record deals damage as a weather unit.
 - **Data** (**Verified**, merged base game, `meitou-tools particles effects` "building effect" lines): EFFECT instances sit on
   BUILDING Campfire and Cooking Pit (`small- fire1_small`) and on BUILDING_PARTs: torches (`small- fire2_torch`, Holy torches),
   furnace smoke, generator smoke/sparks, stone processor and windmill sparks, Peeler blood, Droid streetlight jet. None has a `sound`.

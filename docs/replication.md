@@ -72,7 +72,9 @@ A send makes the parts of all its seats together (`ReplicationParts.CountFaction
 `FactionOf` and `SeatOf` at a time. **Faction parts**: the squads and the two head counts of every faction come from one pass over the squads and one over
 the characters (`FactionCensus`, with the predicates `SquadManagement.PlayerSquads`, `FactionHeads` and `CappedHeads` use: the single player's publish counts
 its one faction through it too), the faction shops' keepers (`TradeSystem.FactionShopOf`) and the sleepers in each faction's buildings are grouped once per
-publish instead of tested for every faction, and a faction's hostile row is kept while the relations do not change (`FactionViewCache.HostileRowOf`).
+publish instead of tested for every faction. `FactionViewCache` refreshes hostility and standings in one pass per affected row.
+Each array stays shared until its values change. Relation edits invalidate the source and mirrored human row, treaties both sides,
+coalition changes the affected members, and a reset or faction roster change all rows.
 `PrepareFactions` makes the factions' views whose makers keep caches (`World.CachedFactionViewsOf`) one after the other as one batch
 (`FactionViewBatch`, open while they are made: the world does not change in
 it), so what they are made from alike is made once for the send and each faction's member picked out of it: the standing crafting stations
@@ -87,8 +89,7 @@ These views stay on the tick thread, in faction order: their makers keep caches 
 the world's workers while the tick thread waits (`World.ParallelFor`, a faction on one worker, from `World.ParallelFromJobs` factions; fewer run on the tick
 thread in order): its views that only read (`World.ScanFaction`: the led and independent squads, the tutorial facts with lists of the job's own, the seats'
 selections, the allies' map pins and the pings; the single player's publish makes them through it too, after the others), its singled-out characters' fills
-and its friendly machines (`FinishFaction`), and the capture's reads of it, the sneakers it may see, its
-seats' details and the zones round its characters (`ReplicationCapture.ReadFactions`). A worker reads the tick's state as the publish's own fills do, the
+and its friendly machines (`FinishFaction`). A worker reads the tick's state as the publish's own fills do, the
 publish's characters, the relations and the parts made before it starts (`MakeShared` makes every part made on first use that it reads), and writes its own
 faction's result alone; the results are put together on the tick thread in faction order, so a capture is the same whatever the thread count.
 **Seat parts**: each seat's facts, trade and views are made one after the other on the tick thread (the talk facts change the dialogue's dice and put
@@ -269,7 +270,7 @@ answer for any seat); `ISnapshotSource.Publish(world)` keeps its signature (its 
 | `BuildingsRevision` | Public | construction registry |  |
 | `NestBuildings` | Public | nest buildings |  |
 | `NestMeshes` | Public | nest buildings |  |
-| `NestBuildingsRevision` | Public | nest buildings |  |
+| `NestBuildingsRevision` | Public | nest buildings | World-wide. Clients track the visible building and debris lists independently as zones change. |
 | `Ruins` | Public | fixtures |  |
 | `RuinsRevision` | Public | fixtures |  |
 | `EmptiedHouses` | Public | fixtures |  |
@@ -278,6 +279,7 @@ answer for any seat); `ISnapshotSource.Publish(world)` keeps its signature (its 
 | `OwnedTowns` | Faction | level towns where the faction owns a house (`OwnedTownsView`) |  |
 | `WorkSites` | Public | the sites named by every human character's jobs |  |
 | `MapSquads` | Public | platoons and contract squads involving any human faction |  |
+| `MapPlacePopulations` | Public | town, camp and outpost population, resident factions and occupiers for map tooltips |  |
 | `GroundItems` | Public | ground items |  |
 | `Containers` | Public | fixtures |  |
 | `TheftContainers` | Public | containers whose owner is no human faction's: a take by a human faction steals from them | the containers that may steal are picked again when the fixture lists, a container's owner, the roster or the faction table move; their buildings' residents are asked every publish; the same set while each building answers as before (`TheftContainerView`) |
@@ -339,7 +341,7 @@ answer for any seat); `ISnapshotSource.Publish(world)` keeps its signature (its 
 | `ArrivalResult` | Seat | `DialogueSystem.ArrivalResult`: the serial of the arrival banter's last try and whether the host forgets the group | the system keeps one result for the world; neutral null (`ArrivalForget(serial)` answers as `World.ArrivalForget`) |
 | `Prospected` | Seat | `World.ProspectedOf` of the viewer's seat: the last prospecting that seat ordered | neutral null |
 | `PointedVerbs` | Seat | `World.VerbFactsOf(selection's last member by slot, pointed NPC)`, asked once in `ViewerFactsOf` | neutral null; `VerbFactsOf(target)` answers for the pointed character only |
-| `Standings` | Faction | the faction's `FactionRelations` row to every faction of the table: value, ally, hostile | neutral empty; rebuilt when `FactionRelations.Changes` moves, the same list while its values are unchanged |
+| `Standings` | Faction | the faction's `FactionRelations` row to every faction of the table: value, ally, hostile | neutral empty; checked when the row's `StandingVersion` changes |
 | `StandingsRevision` | Faction | counts the changes of the faction's row |  |
 | `FactionFormation` | Faction | `SquadAiKeys.FormationOf` of the faction | neutral 0 (RANDOM, which is also the fallback) |
 | `HaulReach` | Faction | `PlayerFaction.HaulReach`: the faction's Haul to storage | neutral Private |
@@ -470,7 +472,8 @@ Game assemblies.
    list, and refuses the command when the list names some and none is the seat's or the command names one. This is for the commands whose handlers do not scope by the seat (found by reading each
    handler): `AttackOrder` (also reset: `Source`, `Row`, `Job`, `Cause`, `Resumes`, the engine's own fields), `StopCommand`, `StandUpCommand`, `InPlayEditorOpened`, `ShowInventoryCommand`,
    `ProspectOrder`, `DismissCommand`, `TakeOffShacklesOrder`, `ReadMapItem`, `ArrangeInventory`, `RotateItem`, `QuickMoveItem` (and its `Into`), `PutInMachine`, `TakeFromMachine`, `LiftItem`, `MoveJob`,
-   `RemoveJob`, `EditCharacter` (also `AnyCharacter` cleared). A site the seat's faction does not own (`world.Buildings`) refuses `CancelSite`, `PauseSite` and
+   `RemoveJob`, `EditCharacter` (also `AnyCharacter` cleared). With Item rotation off the server refuses both `RotateItem` and `RotateHeld`.
+   A site the seat's faction does not own (`world.Buildings`) refuses `CancelSite`, `PauseSite` and
    `SetMachinePower`; `QueueCraft`, `CancelCraft`, `MoveCraft`, `RepeatCrafts` and `ArrangeMachine` also pass on a site marked for
    [public use](simulation.md#public-use), and `ArrangeMachine` on the seat's open container. Positions and rotations must be finite and within 1,000,000 (`MoveOrder` and its points, `FocusCommand`, `NewSquadCommand`,
    `MoveBuilding`, each plan of `PlaceBuildings`); `PlaceBuildings` has at most 64 plans, `ShowContainers` 16 sites, `MoveCraft.Expected` is not null.
@@ -633,7 +636,10 @@ the same seat again). Code: `src/Meitou.Game/Host/Replica/`.
   an admin's Shift+click on a speed button forces it (`SetTimeScale.Forced`, which `CommandGate` clears from a connection that is no admin's): the clock follows it over every
   other vote, in either mode, until the admin Shift+clicks it again, clicks another speed plainly, logs out of admin, or leaves. Otherwise, in `SharedCoop` the
   slowest requested speed, paused while any seat holds pause (a seat that leaves stops asking); in `FreeClans` the voters must agree: the
-  slowest speed among the players who voted (one who asked nothing or took the vote back does not count; 1x while nobody voted) and only an admin pauses (`CommandGate` takes the pause out of anyone else's `SetTimeScale`, keeping its speed); 1x while nobody is present. With `--release-normal-speed on` (default `off`), a seat's non-forced 1x vote is withdrawn automatically after 30 unpaused seconds while its faction has no living character in combat or under immediate melee threat (the timer resets while fighting and freezes while paused). A speed the load leaves nothing of is stepped down (`LoadSpeedLimit`, engine choice): a world whose tick takes T ms runs at most 1000 / T ticks a second, so once T times the speed button below is a tick's 33.3 ms or more the clock runs at that button (2x falls to 1x from 33.3 ms a tick, 5x to 2x from 16.7 ms), an admin's forced speed too, and goes back up under 80% of that mark; a speed just asked for is stepped down at once, a change of load only after it has held 3 unpaused seconds, so a save's hitch does not move it. The votes stay as cast (the buttons count them; the lit one is the speed that runs), and a player with no vote who pauses asks for the speed the votes set, not the held one. The operator's `speed` is not stepped down. With `--pause-when-empty` the clock stops (speed 0, so the paused interface step still seats a joiner) while no remote seat is present
+  slowest speed among the players who voted (one who asked nothing or took the vote back does not count; 1x while nobody voted) and only an admin pauses (`CommandGate` takes the pause out of anyone else's `SetTimeScale`, keeping its speed); 1x while nobody is present. With `--release-normal-speed on` (default `off`), a seat's non-forced 1x vote is withdrawn automatically after 30 unpaused seconds while its faction has no living character in combat or under immediate melee threat (the timer resets while fighting and freezes while paused). **Observed** in `LoadSpeedLimit`. The server steps down even a forced vote when the next lower speed already fills the tick budget.
+  At 30 Hz, 2x falls to 1x at 33.3 ms per step and 5x falls to 2x at 16.7 ms. At 15 Hz these thresholds double.
+  A new vote or a cadence change reevaluates the requested speed immediately. Otherwise a change must hold for three unpaused seconds,
+  with recovery below 80% of the threshold. The votes stay as cast (the buttons count them; the lit one is the speed that runs), and a player with no vote who pauses asks for the speed the votes set, not the held one. The operator's `speed` is not stepped down. With `--pause-when-empty` the clock stops (speed 0, so the paused interface step still seats a joiner) while no remote seat is present
   (`PlayerRoster.AnyPresent`) and runs again at its last speed when one is, in either mode. The replica reads speed and pause from `snapshot.Clock`. `ClockView.Votes` lists each present seat's request (seat, the player's name, paused,
   speed, forced): the speed buttons of both HUDs count the players asking for each and name them in the tooltip (the forced button's count on a
   red chip, every button's tooltip naming the forcing admin, an admin's telling the Shift+click), and the PAUSED banner (the original HUD's
@@ -873,6 +879,10 @@ before, or whose revision did not move (`NestBuildings`, `NestMeshes`, `Ruins`, 
 shortcuts off). A character object is trusted unchanged when it is the same object in two sends at most `TrustedPublishGap` (2) publishes apart (the snapshot ring refills an object after
 three publishes, `World.PublishSerial` counts them); sends further apart compare bytes.
 
+**Town interiors.** `TownChanges` tracks the composed `EmptiedHouses` and `Ruins` lists by reference. Entering a zone can bring a purchased or
+remodelled house into view while the global revisions stay unchanged. The renderer must then remove the old layout's furniture, including beds
+that have no matching fixture on the server.
+
 **Level-local records.** A zone, level or interior database holds records defined by the level itself (the placements of ruins and emptied houses, level building states), which exist in no
 base or mod database a replica loads (`GameRecord.IsLocal`, `GameDatabase.LocalRecords`). A `GameRecord` on the wire is the string id behind a bit; a local one is sent whole instead (the
 bit, the file that defines it, its modified-by name and its `FcsRecord` through the record codec) and a replica makes it with `GameRecord.Local`, so a replica resolves every record it is sent
@@ -972,19 +982,22 @@ Version 73 moves the last prospecting result (`WorldSnapshot.Prospected`) from t
 Version 74 adds the host's tick time to the clock (`ClockMode.TickMs`).
 Version 77 adds moderators' warnings (`HostRequestKind.Warn`, `QueryKind.HostWarnings`, `ServerMessage.Warning` 11, `ClientMessage.WarningSeen` 13; "Moderation").
 Version 78 adds the Thieves Guild membership byte after the `FactionInfo` answer's lists.
+Version 79 adds the host's Item rotation setting (`WorldRules.RotateItems`).
+Version 80 adds the server's equipment dye mode (`WorldRules.DyeAllGear`).
+Version 82 carries the host's Advanced combat speed setting (`WorldRules.KeepGroupSpeedInCombat`).
 The version is the hello's first field after the magic, so a hub reads it from a hello of any version and rejects another with which side is older ("the game is older than the server's
 (protocol 11, the server's 12): update the game to the server's version"). A hello of another schema, or with no valid name, or (where the hub checks mods) with another mod hash, or with
 no key, is rejected. The frame header's flags byte (`FrameFlags`) has one bit, `Reset`: the frame is made of
 keyframes for a client that holds no baseline (its first, after a resync, after a
 world load); `ReplicaLink` drops frames after one it could not apply until the next `Reset` frame.
 
-**Joining** (`SeatJoiner`, on the tick thread in `ReplicationHub.Frame`). A proven connection has an identity ("Identity"). A remote seat (1 and up; seat 0 is never given) that holds the identity
-is the client's: a reconnect, any other connection on that seat is closed, and the seat takes the name the hello gave now. Otherwise the hub enqueues the host's own `SeatJoinCommand` with that
+**Joining** (`SeatJoiner`, on the tick thread in `ReplicationHub.Frame`). A proven connection resolves its saved member ("Identity"). A remote seat (1 and up) that holds the member
+is reused on reconnect, closing the old connection and taking the new name. A guest cannot replace a connected host. Otherwise the hub enqueues the host's own `SeatJoinCommand` with that
 `PlayerId` and `PlayerName` (clan id a free `clan_<n>`, clan name the name cut to 32 characters, the start the game was begun with) as seat 0 (docs/simulation.md "Players": in `SharedCoop` the seat plays the player faction, in `FreeClans` a clan is founded and started for it), and seats the client once the roster has it,
 except that the host's connection ("Host and join") on a world loaded from a save names the player faction as its clan id, so in `FreeClans` too the host plays the save's own party
 as it stands, with no creation (a binding from an earlier session still wins);
-replying with the `Welcome`. A client not seated within `JoinTimeout` (15 s) is rejected. With `HubSettings.MaxPlayers` above 0 (`--max-players`, the Host window's *Max players*, at most `MostPlayers` 200), a client other than the host's is rejected
-("the server is full") when that many other players (identities seated, or joining with their seat asked for) are already in, its own identity left out: a reconnect
+replying with the `Welcome`. A client not seated within `JoinTimeout` (15 s outside recovery) is rejected. With `HubSettings.MaxPlayers` above 0 (`--max-players`, the Host window's *Max players*, at most `MostPlayers` 200), a client other than the host's is rejected
+("the server is full") when that many other players (members seated, waiting for recovery or with a seat requested) are already in, its own identity left out: a reconnect
 takes its seat back while its dropped connection still holds it, and two new players in one pump cannot both take the last place. The replica shows the refusal and does not
 retry. `MaxClients` (256) caps the connections before any hello. `HubSettings.Mode` (`--player-mode`) puts the roster in a mode before the first join while the host holds
 the only seat. A new world (a load, a new game) keeps every connection and sends each client back to joining with its join timeout restarted (`HubClient.JoiningSince`; the
@@ -1003,13 +1016,11 @@ and clears its `ViewPosition` unless another connection holds the seat. A factio
 (`OfflineSleepers`, `PlayerRoster.PresentSeatsOf`), and a reconnect clears `Away`, which wakes it at the next population check.
 
 **Send** (`HubSender`, `FanOut`). The host calls `ReplicationHub.Frame(world)` once per loop frame after the world's ticks, on the thread that ticks the world. The hub sends
-`ServerScaling.SendRate` times a real second (default 15; `--send-rate`) at every game speed: sends are 30 x speed / rate ticks apart
-(at least 1: 2 at 1x, 4 at 2x, 10 at 5x; `HubSender.TicksPerSend`), so the sends, their encodes and their bytes
-do not grow with the speed. A send is due at a tick that may be a fraction and goes with the first published tick at or past it; the next is due an interval after
-that due tick, not after the send (`NextDue`), so a send a tick late, or an interval of no whole ticks, does not lower the rate. The speed is the one asked for
-(`ClockMode.Speed`): a server that cannot keep it sends less often. **Observed** (a dedicated `--no-gpu` server on a new game, its loop at 30 frames a second, one replica on
-loopback, the speed set by the operator's `speed`): the `hub` line counted 150 sends in each 10 s at 1x, 2x and 5x, and the replica's `latency net` buffer stayed between 79 and 101 ms
-through both speed changes. For a due send the hub takes the capture of the publish on the tick thread
+at most once per new published tick, targeting `ServerScaling.SendRate` updates per real second (default 15, `--send-rate`) independently of game speed.
+`HubSender` uses monotonic deadlines, carries fractional lateness into the next interval and drops missed intervals after a stall.
+It starts the schedule up to half a tick early to tolerate scheduler jitter around a tick boundary.
+A manually stepped world without a host clock uses simulation seconds. Under [sustained load](simulation.md#server-scaling) the dedicated host
+services the hub after each 1x tick. For a due send the hub takes the capture of the publish on the tick thread
 (`ReplicationCapture.Take`, "Capture and encode" below; the seats in play only) and hands its encode and fan-out to a worker as one job; a send that falls due while the last job still runs is
 skipped (the next send is made against the last one that was). The tick thread takes the finished send over at its next frame (`HubSender.Collect`), so the hub's `Epoch` and the last send it
 resends are the last finished one's.
@@ -1033,10 +1044,10 @@ A worker (`FanOutThreads`, 1 to 4 threads) builds each client's frame from the s
 The send must not touch the world once `Encode` returns: its lazy keyframes are built by the workers while the world ticks on, and `Resend` asks an older send again.
 
 **Capture and encode** (**Engine**; `ReplicationCapture`, `ReplicationSend.Encode(capture, previous, newEpoch, parallelFor)`). What the tick thread does for a send is its capture: the
-`ReplicationParts` of the last publish with their lazy parts made (`Freeze`: the characters by zone, the public machines, their sites and zones), the part of each faction and seat in play, the stealth
-masks (`StealthMasks.Find` reads the sneakers' watcher lists), the sneakers each faction may see (copies) and the zones round each faction's characters. Within it the world's workers
-fill the characters the seats and the factions single out and make each faction's reads while the tick thread waits ([Per-seat publish](#per-seat-publish)). The encode reads nothing of the world after
-it: the zone, spatial, global and overlay streams, their deltas against the send before and the tables are made from the capture by the job on a worker, through the thread pool on at most
+`ReplicationParts` of the last publish with the public machines, their sites and zones frozen, the parts of the factions and seats in play,
+the seat membership for details and the stealth masks (`StealthMasks.Find` reads the sneakers' watcher lists). The world's workers fill the characters the seats
+and factions single out ([Per-seat publish](#per-seat-publish)). The encoder groups published characters by zone on demand and calculates each faction's
+visible sneakers, details and nearby zones from captured data. It reads no live world state for these calculations. All the zone, spatial, global and overlay streams, their deltas against the send before and the tables are made from the capture by the job on a worker, through the thread pool on at most
 `HubSettings.EncodeThreads` threads (default half the processors, 1 to 4), beside the next ticks. What the encode reads that a tick changes is the snapshot ring's character objects: a buffer of the ring
 is refilled by the fourth publish after its own (docs/simulation.md "Snapshots"), while `World.PublishSerial` still counts the third, so the job checks `ReplicationCapture.IsIntact` (the counter at
 most 2 past the capture's) before it starts and after its last read, and abandons the send otherwise (`HubStats.Abandoned`; the next send is made against the last good one and carries the abandoned send's events too: `WorldEventCollector.Reopen`
@@ -1142,6 +1153,8 @@ Every run kept 256 to 297 frames/s with no failed frame, no closed link and no d
 ## Animations on a replica
 
 **Engine.** With `ServerScaling.AnimationProxy` (on by default; `--animation-proxy off` disables it), a `--server` runs only gameplay-coupled animation steps (`DrawYaw` for `SightMap`, `Strafing` for fight footwork, relocating root motion, `HoldsStill` and posture end timers `FinishStandUp`/`FinishCrouch`/`FinishBedExit`) and publishes compact `CharacterSnapshot.AnimationIntent` (`Public`) with `Animations` empty. `ReplicaAnimations` (`ReplicaSession.Animations`) runs `AnimationSystem.StepRemote` locally per character before `ReplicaRagdolls` and `ReplicaDerivedEvents`, populating `Animations` from the snapshot and intent.
+A humanoid get-up sets intent bit 14 and uses the inactive technique's progress field for clip seconds (negative during ragdoll blending).
+The replica follows that clock even if the entire knockout fell between snapshots (#3083).
 
 ## Ragdolls on a replica
 
@@ -1339,9 +1352,15 @@ Code: `src/Meitou.Game/Host/Replica/` (`SeatEcho`, `ReplicaTimeline`, `ReplicaSe
   **Observed** on a mid-game SharedCoop save in the South Wetlands, 22 characters given 20 alternating moves about a second apart.
   A Release server and replica ran without a GPU. Timing validation then ordinary search on the same worker for each proposal with Linux thread CPU time
   gave 11.72 ms for validation plus the 11 fallbacks and 15.30 ms for 341 fresh searches. This excludes unproposed requests, networking and client work.
+- **NPC movement** (**Observed** in `NpcMotion`). After repeated positions, a replica spreads the next movement over the observed gap of up to
+  six logical ticks. This affects the visual offset only. It never extrapolates beyond the server position. Players, combatants, carried or downed
+  characters, special poses and jumps over 100 units bypass smoothing. A world change clears the history.
 - **Picture timeline** (`ReplicaTimeline`): the session keeps the newest 12 frames (`ReplicaConnection.Recent`) and shows the tick `Delay` behind the newest instead of always the newest pair. The timeline holds an
-  anchor (a server tick and the time the link's fastest frames put it at; a frame sooner than the anchor says moves it at once, a later one by 5 % of its lateness; a pause, a stall or a speed change over 0.5 s
-  sets it again) and reads the tick to show off it, never going back. `Delay` is the send interval (the gap between the newest two frames, or a longer gap lately fading by a tenth a frame:
+  anchor at the fastest arrivals, following earlier frames at once and later ones by 5% of their lateness. The shown tick never goes backwards or past the newest tick.
+  `ReplicaRate` fits arrival time against tick number over at least one second and four intervals. Correcting anchor drift leaves that measurement intact.
+  An interruption over 0.5 s beyond the expected gap restarts the fit. A pause, speed change or repeated tick starts over at the requested rate.
+  A rate correction over 12% discards the old clock's accumulated jitter and resets the anchor.
+  `Delay` is the send interval (the gap between the newest two frames, or a longer gap lately fading by a tenth a frame:
 a paced client's frames come every 2nd or 3rd send, by turns, [Pacing](#pacing); a new anchor starts it at one send of the welcome's `SendRate`) plus the margin: the margin follows the jitter, the lateness of frames against the anchor (a peak that fades by a
   fifth a second), above a 20 ms dead band, up to one round trip (at most 0.3 s), rising at once and falling slowly. With no jitter it is the one send interval the picture was behind before. Each frame is taken as the
   shown one once and in order (ragdolls, ground, derived effects, clocks), including the ones the picture skips; a world's epoch change starts the timeline again; a same-tick republish (a paused world's
@@ -1385,12 +1404,12 @@ of 720; `--net-delay 0 / 100 / 100`, `--net-jitter 0 / 40 / 80`): before 542 / 5
 (`Hello`, `Proof`), `HubAllowlist.cs`, `src/Meitou.Game/Multiplayer/PlayerKeyFile.cs`.
 
 - **Name, identity, seat, faction.** The hello's name is shown to players only: two players may share one, and a player keeps their seat and faction under another. The
-  identity is who the player is: the seat (`PlayerSeat.PlayerId`), a kick, the allowlist and the saved bindings (docs/formats/save.md "Clans") name it. A seat's number is
+  login governs moderation and the allowlist. The seat (`PlayerSeat.PlayerId`) and saved roles use the original member id. A seat's number is
   given again on a load; the identity finds its faction again. Only the host and the admins see identities ("Moderation"): the seat views every client gets leave
   them out and a clan's id is a free `clan_<n>`, never the identity (a Steam player's is their SteamID64). A clan founded on joining is named `<player>'s Faction`,
   numbered when another faction has the name.
 - **Key.** Each game has an ECDSA P-256 key pair (`PlayerKey`), made on its first join and kept as PKCS#8 in `<data folder>/multiplayer/player.key` (mode 600 where there
-  are file modes; never sent, logged or put in feedback). The game logs its identity at the first join. A new or lost file is a new player. A file that cannot be read
+  are file modes; never sent, logged or put in feedback). The game logs its identity at the first join. A new file is a new direct login. A file that cannot be read
   gives the run a key of its own and is left as it is. Bots and tests give each link a key of its own.
 - **Key on Wine.** .NET's ECDSA on Windows is CNG's ncrypt only; Proton's Wine has ncrypt for RSA alone, so there it can neither make, read nor verify a
   P-256 key (0x80090029, NTE_NOT_SUPPORTED, on the first join). `PlayerKeyAlgorithm` checks once whether the system's ECDSA makes, writes, reads, signs
@@ -1401,17 +1420,22 @@ of 720; `--net-delay 0 / 100 / 100`, `--net-jitter 0 / 40 / 80`): before 542 / 5
 - **Proof.** The hello carries the public key (SubjectPublicKeyInfo). A hello the hub takes is answered with a `Challenge` (32 random bytes, a new one per connection);
   the client signs `Meitou join proof\0` and the challenge with SHA-256 and sends the signature in `Proof`. A signature that does not verify against the hello's key is
   rejected ("the player key's proof is wrong"), so a proof recorded on one connection is no good on another. Then the identity is `steam_<id>` when the transport
-  vouches for the peer (`IConnection.PeerIdentity`: the Steam user Steam's networking authenticated, "Steam"), else `key_` and the first 16 bytes of the key's SHA-256
+  vouches for the peer (`IConnection.PeerIdentity`: the Steam user Steam's networking authenticated, "Steam") or the local host proves the host token
+  on a Steam game’s loopback listener (server’s own Steam id). Otherwise it is `key_` and the first 16 bytes of the key's SHA-256
   in hex. A kicked or banned identity is refused ("Moderation"), then the allowlist is checked, then the client joins ("Joining"). A client not proven within `JoinTimeout` is rejected.
 - **Allowlist** (`HubAllowlist`): while `<data folder>/multiplayer/allowlist.txt` of the server's game exists, only the identities it lists join (one a line, text after
   `#` and blank lines ignored; read again when the file changed; a file that cannot be read lets nobody in); the host's connection always joins. A refused player is told
   their identity to give the host. The players window's Allow (`HostRequestKind.Allow`, a seat's identity) adds a player of the world with their name as the comment, making
   the file when there is none. A direct player's identity is their key file: a reinstall or another PC is a new identity, which the host has to allow again.
-- **Recovery** (`HostRequestKind.GiveFaction`, `SeatFactionCommand`, `FactionRecovery`): a player back with a new key (a lost file, another PC, Steam instead of
-  direct) gets a new clan, and their old one is left with the old key's seat, away. The players window's "Give a faction" (the host's; the faction picked from the human factions no
-  present seat plays, the player from the list in the original look or a picker of the connected players in the Meitou UI; asked first) gives the faction to the
-  player: their binding moves to it and their seat onto it as it stands, its first squad's leader selected and its sleepers woken; the faction is told "The host gave
-  this faction to <name>." The faction they left keeps its characters; other identities bound to the given faction keep their binding. **Verified** (2026-12-12,
+- **Host transfers** (**Observed** in `HubInbound.Proof`, `SeatJoiner` and `MemberLogins`). A Steam join proves both the account and the local key.
+  A lone direct binding in an older save keeps its member id. Otherwise Steam is the member for a new pair. Both logins then take the same seat,
+  roles and faction on this world. Distinct existing members and existing pairs stay separate. A direct join alone cannot establish a link.
+- **Recovery** (**Observed** in `PlayersWindow`, `HubHost` and `SessionCommands.Give`). In **Esc → Players**, the host can select themselves or a
+  guest, choose a faction nobody present plays, then confirm **Give**. Other bindings and the previous faction’s characters stay intact.
+  In Clans, open Players before an unrecognized guest connects. With a vacant clan, the guest appears as **Waiting** for up to 30 seconds.
+  Giving a faction now binds them before creation. Otherwise normal joining resumes three seconds after the last roster poll or at the limit.
+  Bound players and servers without a watching host join immediately.
+  **Verified** (2026-12-12,
   Windows, a `--server --no-gpu` clans game, a host client drawn `--headless` in the Meitou UI, a `--connect` player): the player's key file deleted, they rejoined as a
   new seat on a new clan; Give put that seat on their old clan with its binding; their next connection took the seat on it again.
 - **Transport.** UDP and TCP carry everything in the clear: an eavesdropper reads the game and an on-path attacker can change it or take over a connection after its
@@ -1501,7 +1525,8 @@ Seat 0 belongs to the server and never counts. One connected teammate keeps a sh
 Whatever the rules, the characters of players who are not there leave the world (docs/simulation.md "Logging off").
 
 - `freezeOffline` suspends characters during simulation and target resolution, restoring them before publication. Construction,
-  door damage, machine work, farm growth and power consumption pause even with another player nearby.
+  door damage, machine work, farm growth and power consumption pause even with another player nearby. Natural deposits outside a player town remain
+  mineable when the last miner's faction goes offline.
 - `noOfflineRaids` independently prevents hostile campaigns from targeting offline factions. Active raids retreat on their next manager update.
 - `offlineCagesOpen` (`--offline-cages-open`): an offline faction's locked cages, poles and peelers do not hold other factions' player characters
   ([offline cages](simulation.md#server-scaling)); server only: clients see the cage unlocked.
@@ -1512,6 +1537,10 @@ Whatever the rules, the characters of players who are not there leave the world 
   distance* setting does, which the client shows on and greyed (`WorldRules.LimitBuildingMoves`, protocol 43; the client clamps its drags,
   the server does not check `MoveBuilding`). `freeBuildingMoves` (`--free-building-moves`) leaves each client to its own setting; a server the
   Host game window starts (`--stop-with-host`) never limits them.
+- `dyeAllGear` (`--dye-all-gear <off|per-item|on>`, default `per-item`) sets how extra player gear marked `dont colorise` handles dyes for
+  every client (`WorldRules.DyeAllGear`, protocol 80; *Dye all colourable player gear* is shown greyed and tagged "Overridden by host"):
+  `per-item` lets players enable dye per item while leaving extra gear undyed by default, `on` dyes it by default, and `off` honours
+  `dont colorise` (and the server rejects enabling dye on exempt gear).
 - `mutualWar` (`--mutual-war`) turns [mutual war](simulation.md#mutual-war) on at each world the server starts (`HubSettings.MutualWar`, a
   `MutualWarCommand` once per world); the host menu's Mutual war (`HostRequestKind.SetMutualWar`, `on` or `off`) switches it while playing.
 - `pvpZone` (`--pvp-zone <names>`, needs `--listen`; default Bast, `off` for none) names the biome groups of the [PvP zone](simulation.md#pvp-zone)

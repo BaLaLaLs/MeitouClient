@@ -332,6 +332,8 @@ open amounts (`DoorPoses.Open`, by placement id and index); `DrawReal` poses a d
 `DoorLeaf.LocalOffset` ([motion](game/locks.md#doors)) along the axes of the part's collision box (`DoorFrame`, the first box of its
 `xml collision`, PhysX Z-up mapped to the part's Y-up), in world units, when its amount changed. Colour and shadow passes see the moved leaf; the GI acceleration structures take
 the instance transform only when they gather instances (not checked for leaves in motion).
+The holder and floor checks use the leaf's closed placement (`InteriorOf`) so a raised gate reaching another floor cannot hide itself before
+`DrawReal` applies the closing pose.
 The interior view's floor never hides a door part (`WorldObjectRenderer.InteriorHidden`). **Verified** (probe over the base game's BUILDING `doors`): 15 of
 47 door entries have a leaf part with `building floor` 1 (Storm Houses A-H, the shacks, the swamp houses), so hiding by floor left their doorway empty at
 floor 0 (issue #170). In the game a door is a building of its own (`Building::createPhysical` makes one per entry).
@@ -409,7 +411,10 @@ so no GI, traced sun or contact sun), the objects' colour and solid programs, th
 the foliage meshes' colour programs (`FoliageColourPrograms`), the impostors' colour programs (`ImpostorDraw.VariantOf`)
 and the characters' world colour program (not a portrait's) are swapped for ones built with `LIGHTING_LEAN` (`LeanLighting`,
 `AtmosphereShaders.kenshiLight`): the shadow lookup, the traced-sun share and the probe reads are compiled out; the lamps, sky, haze and reflections'
-surface target stay. Decided each frame (`WorldFrame.PrepareTracedSun`), made the first frame it applies; A/B `lean-lighting`.
+surface target stay. Decided each frame (`WorldFrame.PrepareTracedSun`), made the first frame it applies; A/B `lean-lighting`. Metal's probes
+(`MetalProbeGi`, made wherever the GPU traces rays) count as none while they neither light, resolve nor trace: their `uGiParams` is then x 0 and
+of z only the reflections' bit, what the lean programs keep. **Observed** (M6, Metal, 1080p, Low, a new game at 10.8 h, the terrain's resolve
+alone built lean): terrain 2.05 -> 1.74 ms at a sea view, 2.36 -> 1.97 on a coast, 2.13 -> 1.73 at a lake, 2.41 -> 2.00 on desert ground.
 **Observed** (2026-11-23, Iris Xe, `--low-end` 1920x1080 at scale 0.83, a test scene's spot, camera 800 units off, paired A/B): objects 6.79 -> 5.69 ms,
 GPU frame 21.2 -> 19.7; 10 pixels differ, by 1 / 255. With the terrain too: terrain 4.97 -> 4.50 ms there, 9.43 -> 7.98 from the viewer's default
 distance (GPU 16.0 -> 14.4; 193 scattered pixels differ, as the dust's from run to run). Play bench idle (one run each): GPU 18.1 -> 17.0 ms, 53 -> 56 fps. Stripping the paths one by one in separate runs: the shadow lookup and the probe and traced paths

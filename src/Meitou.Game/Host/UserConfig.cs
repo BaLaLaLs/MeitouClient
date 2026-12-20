@@ -987,6 +987,11 @@ sealed class UserConfig
     /// reign").
     /// </summary>
     public bool FixSleepersStay { get; set; } = true;
+
+    /// <summary>
+    /// Prefer free repair beds for rescued robots on the Fixes page.
+    /// </summary>
+    public bool FixRepairBeds { get; set; } = true;
     /// <summary>
     /// A research queue entry can be dragged while a queued research waits on one that is neither finished nor queued, or stands ahead of the one it
     /// needs (Fixes settings, <see cref="Simulation.World.ResearchOrderFix"/>; off: such a queue refuses every drop, as the game does;
@@ -1166,7 +1171,12 @@ sealed class UserConfig
     /// </summary>
     public bool ShiftPanBoost { get; set; } = true;
     /// <summary>
-    /// Picked-up and looted items go into the backpack first (Controls settings, an on / off switch; off by default, as in the game;
+    /// Keep player characters at their group's pace during combat, including retaliation and Attack Move (Advanced settings).
+    /// </summary>
+    public bool KeepGroupSpeedInCombat { get; set; } = true;
+
+    /// <summary>
+    /// Picked-up and looted items go into the backpack first (Advanced settings, an on / off switch; off by default, as in the game;
     /// <c>World.TakeIntoBackpack</c>).
     /// </summary>
     public bool TakeIntoBackpack { get; set; }
@@ -1341,6 +1351,14 @@ sealed class UserConfig
     /// Allow extra player gear to be dyed individually, starting undyed.
     /// </summary>
     public bool DyeGearPerItem { get; set; }
+
+    /// <summary>
+    /// The local player's equipment dye mode (<see cref="DyeAllPlayerGear"/>, <see cref="DyeGearPerItem"/>).
+    /// </summary>
+    internal Data.Gameplay.GearDyeMode LocalGearDyeMode() =>
+        DyeAllPlayerGear ? Data.Gameplay.GearDyeMode.On
+        : DyeGearPerItem ? Data.Gameplay.GearDyeMode.PerItem
+        : Data.Gameplay.GearDyeMode.Off;
     /// <summary>
     /// The second and third speed buttons' (and keys') game speeds (Advanced settings; the game's 2 and 5 by default; <see
     /// cref="Meitou.Simulation.Session.SimulationClock.SetFastSpeeds"/>).

@@ -19,38 +19,66 @@ sealed class CadenceZones
     public int LongestPeriod { get; private set; } = 1;
 
     /// <summary>
-    /// The most ticks one step can cover: the longest period, or on a server the far period plus the middle one less a tick, since a far character
-    /// promoted to middle just before its far turn waits for its next middle turn.
+    /// Allow a change of tier just before a turn. A busy server also allows transitions to a longer period when a character stops walking.
     /// </summary>
     public int LongestStep { get; private set; } = 1;
 
     /// <summary>
+    /// Middle period of the current pass, including the dedicated host's pressure adjustment.
+    /// </summary>
+    int _middlePeriod;
+
+    /// <summary>
+    /// Whether the dedicated host is reducing nonessential work this tick.
+    /// </summary>
+    internal bool Busy { get; private set; }
+
+    /// <summary>
+    /// Periods in logical ticks for NPCs normally kept at full speed by players and cameras.
+    /// </summary>
+    internal const int WalkingTicks = 3, VisibleTicks = 6, IdleTicks = 10;
+
+    /// <summary>
+    /// During recovery allow a character still waiting for its first normal turn to catch up from its last slower turn.
+    /// </summary>
+    (long Until, int Limit) _recovery;
+
+    /// <summary>
     /// Whether the cadence runs, and sets <see cref="LongestPeriod"/> and <see cref="LongestStep"/>. A single player's world needs a camera and a
-    /// <see cref="WorldSettings.FarTickPeriod"/> above 1; a server's world needs neither, only a tier slower than every tick.
+    /// <see cref="WorldSettings.FarTickPeriod"/> above 1. Servers also need fight marks for the slower background decision clock.
     /// </summary>
     public bool Active(World world)
     {
         if (world.Settings.Server is { } server)
         {
-            LongestPeriod = Math.Max(MidPeriod(server), FarPeriod(server));
-            LongestStep = Math.Min(FarPeriod(server) + MidPeriod(server) - 1, byte.MaxValue);
-            return LongestPeriod > 1;
+            int previous = LongestPeriod;
+            Busy = world.ReduceBackgroundWork && server.FarTicks > 1;
+            LongestPeriod = Period(server.FarTicks, 30);
+            _middlePeriod = Math.Min(Period(server.MidTicks, 15), LongestPeriod);
+
+            if (previous > LongestPeriod) _recovery = (world.Tick + previous, LongestStep);
+
+            LongestStep = Math.Min(LongestPeriod + (Busy ? LongestPeriod : _middlePeriod) - 1, byte.MaxValue);
+            if (world.Tick < _recovery.Until) LongestStep = Math.Max(LongestStep, _recovery.Limit);
+
+            return LongestPeriod > 1 || world.ReduceBackgroundWork;
         }
 
+        Busy = false;
         LongestPeriod = Math.Max(world.Settings.FarTickPeriod, 1);
         LongestStep = LongestPeriod;
         return LongestPeriod > 1 && world.ViewPosition is not null;
     }
 
     /// <summary>
-    /// The middle tier's period in ticks, within the byte a step's ticks are kept in.
+    /// Distant steps slow under pressure. A period of one disables skipping and stays one.
     /// </summary>
-    static int MidPeriod(ServerScaling server) => Math.Clamp(Math.Min(server.MidTicks, server.FarTicks), 1, byte.MaxValue);
+    int Period(int ticks, int minimum)
+    {
+        if (ticks <= 1) return 1;
 
-    /// <summary>
-    /// The far tier's period in ticks, within the byte a step's ticks are kept in.
-    /// </summary>
-    static int FarPeriod(ServerScaling server) => Math.Clamp(server.FarTicks, 1, byte.MaxValue);
+        return Math.Clamp(ticks, Busy ? minimum : 1, byte.MaxValue);
+    }
 
     #endregion
 
@@ -60,6 +88,16 @@ sealed class CadenceZones
     /// The led player characters' reach: <see cref="World.PlayerNearRadius"/> round each.
     /// </summary>
     readonly ProximityGrid _ledReach = new();
+
+    /// <summary>
+    /// A 15 m interaction buffer around led characters. Also covers approaches before a dialogue, trade or melee action starts.
+    /// </summary>
+    readonly ProximityGrid _contacts = new();
+
+    /// <summary>
+    /// Explicit partners of player actions outside the contact buffer. Handles include slot generations.
+    /// </summary>
+    readonly HashSet<CharacterId> _partners = [];
 
     /// <summary>
     /// The led player characters' wider reach, <see cref="ServerScaling.MidRadius"/> (server only).
@@ -93,18 +131,12 @@ sealed class CadenceZones
     ServerScaling? _server;
 
     /// <summary>
-    /// The far tier's period: that of everyone beyond a view or a led character in a single player's world.
-    /// </summary>
-    int _farPeriod;
-
-    /// <summary>
     /// Reads the tick's zones from the last tick's state: the led characters, the views (the camera, and a server's seats'), the loaded towns and
     /// the fights.
     /// </summary>
     public void Gather(World world)
     {
         _server = world.Settings.Server;
-        _farPeriod = _server is { } server ? FarPeriod(server) : LongestPeriod;
 
         GatherLedCharacters(world);
         GatherViews(world);
@@ -123,6 +155,8 @@ sealed class CadenceZones
         var table = world.Characters;
         var prev = table.Previous;
         float mid = _server is { } server ? server.MidRadius : 0;
+        _contacts.Clear();
+        _partners.Clear();
         _ledReach.Clear();
         _midReach.Clear();
 
@@ -130,12 +164,39 @@ sealed class CadenceZones
         {
             if (!prev[i].Alive || table.Cold(i) is not { IsPlayer: true } cold || !world.Led(cold)) continue;
 
+            if (Busy)
+            {
+                _contacts.Add(prev[i].Position, 150);
+                _partners.Add(cold.TreatTarget);
+                _partners.Add(cold.CarryTarget);
+                _partners.Add(cold.Freeing);
+                _partners.Add(cold.FollowOrder);
+            }
+
             _ledReach.Add(prev[i].Position, World.PlayerNearRadius);
             if (_server is not null) _midReach.Add(prev[i].Position, mid);
         }
 
+        if (Busy) GatherPartners(world);
+
+        _contacts.Build();
         _ledReach.Build();
         _midReach.Build();
+    }
+
+    /// <summary>
+    /// Keep player interaction targets at full speed beyond the contact radius.
+    /// </summary>
+    void GatherPartners(World world)
+    {
+        world.SystemOf<Dialogue.DialogueSystem>()?.GatherParticipants(_partners);
+        world.SystemOf<Trading.TradeSystem>()?.GatherTraders(_partners);
+
+        foreach (var seat in world.Players.Seats)
+        {
+            if (!seat.OpenLoot.IsNone) _partners.Add(seat.OpenLoot);
+            if (!seat.OpeningLoot.IsNone) _partners.Add(seat.OpeningLoot);
+        }
     }
 
     /// <summary>
@@ -232,9 +293,41 @@ sealed class CadenceZones
     /// </summary>
     public CadenceTier TierOf(int slot, Vector3 at, CharacterCold? cold, World world)
     {
+        if (_server is not null && cold is { IsPlayer: false } && Ai.DecisionSystem.NeedsReplan(cold)) return CadenceTier.Near;
+
+        if (Busy) return BusyTier(slot, at, cold, world);
         if (IsNear(slot, at, cold, world)) return CadenceTier.Near;
 
         return _server is not null && IsMiddle(at) ? CadenceTier.Middle : CadenceTier.Far;
+    }
+
+    /// <summary>
+    /// Keep direct interactions at full cadence. A camera alone no longer forces an entire town to take a step every tick.
+    /// </summary>
+    CadenceTier BusyTier(int slot, Vector3 at, CharacterCold? cold, World world)
+    {
+        if (cold is null || cold.InCombat || Fighting(slot)) return CadenceTier.Near;
+        if (!cold.Carrying.IsNone || !cold.CarriedBy.IsNone || _partners.Contains(cold.Id)) return CadenceTier.Near;
+        if (_contacts.Covers(at)) return CadenceTier.Near;
+
+        // A sleeping squad keeps the usual rule for waking in view.
+        if (cold.IsPlayer)
+        {
+            if (!world.Squads.IsDormant(cold.SquadId) || IsNear(slot, at, cold, world)) return CadenceTier.Near;
+
+            return IsMiddle(at) ? CadenceTier.Middle : CadenceTier.Far;
+        }
+
+        ref readonly var row = ref world.Characters.Previous[slot];
+        bool moving = row.Velocity != Vector3.Zero || (row.Flags & (ushort)Movement.MoveFlags.AnyPath) != 0;
+        // Recheck the bed and job every tick so leaving either immediately restores the ordinary schedule.
+        if (!moving && cold.InSomething == Locks.HeldState.Bed) return CadenceTier.Far;
+        if (!moving && row.Task == (byte)Movement.CharacterTask.Operate && _towns.Covers(at)) return CadenceTier.IdleTown;
+        if (moving && _ledReach.Covers(at)) return CadenceTier.Walking;
+        if (!moving && row.Task == (byte)Movement.CharacterTask.Idle && _towns.Covers(at)) return CadenceTier.IdleTown;
+        if (IsNear(slot, at, cold, world)) return CadenceTier.Visible;
+
+        return IsMiddle(at) ? CadenceTier.Middle : CadenceTier.Far;
     }
 
     /// <summary>
@@ -243,8 +336,11 @@ sealed class CadenceZones
     public int PeriodOf(CadenceTier tier) => tier switch
     {
         CadenceTier.Near => 1,
-        CadenceTier.Middle when _server is { } server => MidPeriod(server),
-        _ => _farPeriod,
+        CadenceTier.Walking => WalkingTicks,
+        CadenceTier.Visible => VisibleTicks,
+        CadenceTier.IdleTown => IdleTicks,
+        CadenceTier.Middle when _server is not null => _middlePeriod,
+        _ => LongestPeriod,
     };
 
     /// <summary>
@@ -259,8 +355,13 @@ sealed class CadenceZones
         bool gigantic = cold?.Race is { Gigantic: true };
         if ((gigantic ? _giantViewReach : _viewReach).Covers(at) || world.SeatEyes.Sees(at, gigantic)) return true;
 
-        return _server is not null && _fightingStamp[slot] == _fightStamp;
+        return Fighting(slot);
     }
+
+    /// <summary>
+    /// A server combatant or target marked this tick, excluding slots created after the cadence pass.
+    /// </summary>
+    internal bool Fighting(int slot) => _server is not null && (uint)slot < (uint)_fightingStamp.Length && _fightingStamp[slot] == _fightStamp;
 
     /// <summary>
     /// Whether a character not near is middle tier: within <see cref="ServerScaling.MidRadius"/> of a led player character or inside a loaded town.

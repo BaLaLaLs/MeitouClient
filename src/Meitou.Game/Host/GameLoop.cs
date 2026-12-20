@@ -190,10 +190,11 @@ sealed class GameLoop(GameHost host)
     Vector2? _appliedHeadlessMouse;
 
     /// <summary>
-    /// Rotating pins the pointer. Windows and macOS put it back after every move (HoldPointer); Linux locks it (GLFW's disabled cursor), because
-    /// putting it back over-counts the movement there: - Wayland: the pointer is never put back (glfwSetCursorPos is unavailable), so each move
-    /// counts the whole distance from the start. - X11 (native and XWayland): moves are counted more than once and the pointer jitters (Observed
-    /// 2026-10-25). While locked, the game treats the pointer as at <see cref="_orbitAnchor"/>.
+    /// Rotating pins the pointer. Windows and Linux lock it (GLFW's disabled cursor), while macOS puts it back after every move (HoldPointer).
+    /// On Windows, putting it back with SetCursorPos on every WM_MOUSEMOVE spams OS cursor updates inside DoEvents (especially with a visible
+    /// cursor under frame generation and high-polling-rate mice) and pins against screen edges; on Linux it over-counts movement (Wayland ignores
+    /// glfwSetCursorPos; X11 and XWayland double-count and jitter, Observed 2026-10-25). While locked, the game treats the pointer as at
+    /// <see cref="_orbitAnchor"/>.
     /// </summary>
     bool _lockOrbit;
     /// <summary>
@@ -373,8 +374,8 @@ sealed class GameLoop(GameHost host)
 
         ShutDown(spikeGc);
 
-        // A benchmark whose script did not finish (the window closed) wrote no result.json.
-        if (host.GameOptions.Benchmark is not null && !host.PlayBench.Completed) return 1;
+        // A benchmark whose script did not finish (the window closed) wrote no result.json; a sweep that did not (or could not start) is cut short.
+        if ((host.GameOptions.Benchmark is not null || host.GameOptions.Sweep is not null) && !host.PlayBench.Completed) return 1;
         return host.AgentChannel.ControlExitCode;
     }
 
@@ -421,7 +422,7 @@ sealed class GameLoop(GameHost host)
     }
 
     /// <summary>
-    /// Sizes the window while hidden, starts the loading screen (or the Faithful splash) and shows the window with the first loading frame in it.
+    /// Sizes the window while hidden and starts the loading screen or the Faithful splash.
     /// </summary>
     void ShowWindow()
     {
@@ -437,28 +438,41 @@ sealed class GameLoop(GameHost host)
         // setting turns it off).
         if (host.Loader.Screen is { Faithful: true } && host.Config.SplashScreens && host.OpensOnTitle(interactive: true) && !_headless)
             host.Loader.Screen.StartSplash();
-        // The first loading frame is in the swapchain when the window shows, and on screen before the splash closes. Not on Wayland: a window gets
-        // its shell role when it shows, and a buffer attached to the surface before that makes the compositor drop the client ("attached a buffer
-        // before configure event"), so there the window shows first and takes the compositor's configure before anything is drawn. --hidden-window:
-        // drawn and presented as usual, never shown (an unattended run).
-        if (_window is null) { }
-        else if (host.WorldOptions.HiddenWindow) host.Loader.LoadingFrame();
-        else if (_window.Native?.Wayland is not null)
-        {
-            Reveal(_window);
-            _window.DoEvents();
-        }
-        else
-        {
-            host.Loader.LoadingFrame();
-            Reveal(_window);
-        }
+
+        PrepareFirstPresent();
         host.Loader.LoadingFrame();
         host.Splash?.Dispose();
 
         // On Windows GLFW's full screen shows the window itself, before the first frame and without focus: borderless until it shows, then the
         // Exclusive mode.
         if (exclusiveLater) _screen!.Apply(ScreenMode.Exclusive, monitor, followWindow: false);
+    }
+
+    /// <summary>
+    /// Normally the first loading frame is ready when the window shows. Wayland must configure the surface first, and Windows Radeon full
+    /// screen starts with the window visible so the swapchain never presents across the hidden-to-visible transition.
+    /// </summary>
+    void PrepareFirstPresent()
+    {
+        if (_window is null) return;
+
+        if (host.WorldOptions.HiddenWindow)
+        {
+            host.Loader.LoadingFrame();
+            return;
+        }
+
+        // Wayland drops a client that attaches a buffer before configure. On Windows the RX 5500 XT crashed in QueuePresent during startup (#3135).
+        bool radeonFullScreen = OperatingSystem.IsWindows() && _savedFullScreen && _display.Device.IsAmd;
+        if (_window.Native?.Wayland is not null || radeonFullScreen)
+        {
+            Reveal(_window);
+            _window.DoEvents();
+            return;
+        }
+
+        host.Loader.LoadingFrame();
+        Reveal(_window);
     }
 
     /// <summary>
@@ -796,6 +810,20 @@ sealed class GameLoop(GameHost host)
             (_cinemaHolds, _tourFollows) = (true, true);
             return true;
         };
+        // A Market house focus flies smoothly to the building's position without switching character follow on.
+        host.Player.FlyToPosition = at =>
+        {
+            if (host.Duel.IsDuel || host.Session.Camera.IsFree || _cinema.Playing || _cinema.Recording) return false;
+
+            float ground = new Vector2(at.X - host.Camera.Target.X, at.Z - host.Camera.Target.Z).Length();
+            if (ground < 1f) return false;
+
+            host.Player.Follow = null;
+            _tour.HopSeconds = SquadTour.PointHopSeconds(ground, host.Config.CharacterFlightSeconds);
+            _tour.Fly(host.Camera, at);
+            (_cinemaHolds, _tourFollows) = (true, false);
+            return true;
+        };
         // Pressing the member again while the flight is under way (a triple tap) cuts straight to the end of it.
         host.Player.SkipFlight = id =>
         {
@@ -849,7 +877,7 @@ sealed class GameLoop(GameHost host)
             if (_keyboards.Count > 0) _keyboards[0].ClipboardText = text;
             else if (_headless) _headlessClipboard = text;
         };
-        _lockOrbit = OperatingSystem.IsLinux();
+        _lockOrbit = OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
         foreach (var kb in _keyboards) ConnectKeyboard(kb);
         foreach (var mouse in _mice) ConnectMouse(mouse);
     }
@@ -868,6 +896,7 @@ sealed class GameLoop(GameHost host)
             {
                 _highlightHeld = false;
                 host.Session.Input.ReleaseAll();
+                ReleaseOrbitLock(_mice.FirstOrDefault());
                 _itemLabelGrab?.Update(false);
                 host.Player.GroundItemPicks.LabelPress = null;
             }
@@ -1045,6 +1074,7 @@ sealed class GameLoop(GameHost host)
             if (KeyMap.Map(k) is { } key)
             {
                 host.Session.Input.SetKey(key, false);
+                _panel?.KeyUp(key);
                 host.Player.Build.BuildKeyUp(key);
             }
             if (_itemLabelGrab is { Active: true } && !ItemLabelModifierHeld()) _itemLabelGrab.Update(false);
@@ -1135,7 +1165,7 @@ sealed class GameLoop(GameHost host)
         {
             if (ModalKeyOf(k) is not { } menuKey) return false;
             if (!host.DebugMenu.DebugMenuTakesText && !DebugMenu.DebugMenuTakesKey(menuKey)) return false;
-            host.DebugMenu.DebugMenuKey(menuKey);
+            host.DebugMenu.DebugMenuKey(menuKey, _shiftDown);
             return true;
         }
         // The pick & collision inspector's menu (opened from F10's Tools row, DebugMenu): while open it takes every key, like F10's (before the game
@@ -1262,7 +1292,7 @@ sealed class GameLoop(GameHost host)
         bool ctrl = CtrlDown(keyboard);
         bool cameraKey = host.Input.CameraKeyAllowed(k);
 
-        if (cameraKey && k == SilkKey.KeypadDivide && !host.Duel.IsDuel)
+        if (host.Input.SquadTourKey(k))
         {
             ToggleSquadTour();
             return;
@@ -1573,7 +1603,7 @@ sealed class GameLoop(GameHost host)
             _lastMouse = p;
             return;
         }
-        bool hold = _lastMouse is not null && host.Input.MouseLook();
+        bool hold = _windowFocused && _lastMouse is not null && host.Input.MouseLook();
         host.Player.MouseMove(Pixels(hold ? _lastMouse!.Value : p));
         if (host.Player.UiCapturesPointer || host.Player.ModalOpen)
         {
@@ -1721,7 +1751,7 @@ sealed class GameLoop(GameHost host)
         // Edge scrolling (the game's default): the pointer at the edge of the window pans the camera, unless something else has the pointer.
         host.Session.Camera.Settings.EdgeScroll = host.Config.EdgeScroll != false;
         bool edgeOff = host.Transitions.Covered || host.TitleScreen.TitleVisible || _panel?.Modal == true || host.AgentChannel.InterfaceHidden
-            || _cinemaHolds || _cinema.EditorVisible;
+            || _cinemaHolds || _cinema.EditorVisible || _orbitAnchor is not null;
         host.Session.Camera.Strategy.EdgePointer = edgeOff ? null : _window is null ? null : WindowPointer.InWindow(_window);
         host.CameraSync.UpdateCameraLeash(_cinemaHolds || _tour.Active);
         if (host.LocalWorld is { } world)
@@ -1803,8 +1833,7 @@ sealed class GameLoop(GameHost host)
     void PlaceSceneCameras()
     {
         // A flight puts the focus on where it lands from the first frame (the towns there populate during the flight), not on the arc.
-        host.CameraSync.SendFocus(_tour.Active && _tour.Current is { } landing && TourPosition(landing) is { } landingAt ? landingAt
-            : _cinemaHolds ? host.Camera.Target : null);
+        host.CameraSync.SendFocus(_tour.Destination(TourPosition) ?? (_cinemaHolds ? host.Camera.Target : null));
         if (!_cinemaHolds) host.Sandbox.SandboxFollowCamera();
         if (!_cinemaHolds) host.Sandbox.FollowCamera();
         if (!_cinemaHolds) host.CharacterEditor.EditorCamera();
@@ -1854,14 +1883,11 @@ sealed class GameLoop(GameHost host)
         FeedHeadlessMouse();
         host.DevConsoleHost.PumpPendingSay();
         StepControlPointer();
-        // Rotation over on Linux: the pointer is let go where it was locked, in the cursor mode it had before, and before its position is read
-        // (still locked, GLFW reports its virtual position, and the pointer was drawn there for a frame). The next move starts afresh.
-        if (_orbitAnchor is not null && !host.Input.MouseLook())
-        {
-            _orbitAnchor = null;
-            _lastMouse = null;
-            if (pointerMouse is not null) pointerMouse.Cursor.CursorMode = _windowCursor = _cursorBeforeOrbit;
-        }
+        // Rotation over (or focus/modal took the window): release the locked pointer back to its prior cursor mode before its position is read
+        // (while still locked, GLFW reports its virtual position). The next move starts afresh.
+        if (_orbitAnchor is not null && (!host.Input.MouseLook() || !_windowFocused || _panel?.Modal == true || host.Transitions.Covered))
+            ReleaseOrbitLock(pointerMouse);
+        host.Player.PointerPanel.Orbiting = _orbitAnchor is not null;
         var pointerAt = _headless ? host.DevConsoleHost.HeadlessMouse ?? Vector2.Zero : pointerMouse is null ? Vector2.Zero
             : Pixels(_orbitAnchor ?? pointerMouse.Position);
         host.DevConsoleHost.ConsolePointer = pointerAt;
@@ -1877,6 +1903,21 @@ sealed class GameLoop(GameHost host)
             && (!_photo.Active || !_photo.PanelShown || host.Input.OrbitHeld());
         Outline(takeFile, highlighting, pointerWorld);
         return new FramePointer(pointerMouse, pointerAt, pointerWorld, freeLook);
+    }
+
+    /// <summary>
+    /// Releases a locked orbit pointer back to its prior cursor mode and, on Windows, back onto the exact pixel where rotation started.
+    /// </summary>
+    void ReleaseOrbitLock(Silk.NET.Input.IMouse? pointerMouse)
+    {
+        if (_orbitAnchor is not { } anchor) return;
+
+        _orbitAnchor = null;
+        _lastMouse = null;
+        if (pointerMouse is null) return;
+
+        pointerMouse.Cursor.CursorMode = _windowCursor = _cursorBeforeOrbit;
+        if (OperatingSystem.IsWindows()) pointerMouse.Position = anchor;
     }
 
     /// <summary>
@@ -2305,11 +2346,14 @@ sealed class GameLoop(GameHost host)
     void DrawPointer(Vector2D<int> size, FramePointer pointer)
     {
         if (_overlay is null || pointer.Mouse is not { } pointerMouse) return;
+
         bool freeLook = pointer.FreeLook;
+        bool lockedOrbit = _orbitAnchor is not null;
         bool byWindow = _frameGen is { Wanted: true } && !host.Config.HardwareMouse && !freeLook;
-        var cursorMode = _orbitAnchor is not null ? Silk.NET.Input.CursorMode.Disabled
+        var cursorMode = lockedOrbit ? Silk.NET.Input.CursorMode.Disabled
             : (host.Config.HardwareMouse || byWindow) && !freeLook ? Silk.NET.Input.CursorMode.Normal : Silk.NET.Input.CursorMode.Hidden;
         if (cursorMode != _windowCursor) pointerMouse.Cursor.CursorMode = _windowCursor = cursorMode;
+
         string pointerName = pointer.OverWorld && !_photo.Active ? host.Player.PointerPanel.PointerName : "arrow";
         bool crosshair = pointer.OverWorld && !_photo.Active && host.Player.WorldMap.PlacingPinCursor;
         bool enhanced = host.Config.HardwareMouse && host.Config.EnhancedHardwareMouse && !freeLook;
@@ -2317,15 +2361,21 @@ sealed class GameLoop(GameHost host)
             && (pointer.OverWorld ? host.Player.PointerPanel.PointsAtClickable(pointerName) : _panel?.OverClickable(pointer.At) == true);
         if (byWindow)
         {
-            _systemPointer.Show(pointerMouse.Cursor, host.Player, pointerName);
+            if (lockedOrbit) host.Player.PointerPanel.DrawPointer(pointerName, pointer.At, size.X, size.Y);
+            else _systemPointer.Show(_window, pointerMouse.Cursor, host.Player, pointerName);
             return;
         }
-        var standard = enhanced && crosshair ? Silk.NET.Input.StandardCursor.Crosshair
-            : hand ? Silk.NET.Input.StandardCursor.Hand
-            : Silk.NET.Input.StandardCursor.Default;
-        _systemPointer.Standard(pointerMouse.Cursor, standard);
+
+        if (!lockedOrbit)
+        {
+            var standard = enhanced && crosshair ? Silk.NET.Input.StandardCursor.Crosshair
+                : hand ? Silk.NET.Input.StandardCursor.Hand
+                : Silk.NET.Input.StandardCursor.Default;
+            _systemPointer.Standard(_window, pointerMouse.Cursor, standard);
+        }
+
         if (!host.Config.HardwareMouse && !freeLook) host.Player.PointerPanel.DrawPointer(pointerName, pointer.At, size.X, size.Y);
-        else if (enhanced && !crosshair) host.Player.PointerPanel.DrawPointerBeside(pointerName, LivePointer(pointer.At), size.X, size.Y);
+        else if (enhanced && !crosshair && !lockedOrbit) host.Player.PointerPanel.DrawPointerBeside(pointerName, LivePointer(pointer.At), size.X, size.Y);
     }
 
     /// <summary>
@@ -2725,6 +2775,7 @@ sealed class GameLoop(GameHost host)
         _headlessTarget?.Dispose();
         host.TitleScreen.DisposeTitleScene();
         host.Gpu.Dispose();
+        _systemPointer.Dispose();
         _silkInput?.Dispose();
     }
 

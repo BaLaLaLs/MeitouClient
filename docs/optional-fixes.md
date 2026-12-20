@@ -81,6 +81,12 @@ original's behaviour), or is to get one.
   ([no room](game/buildings-production.md#material-delivery)).
 - **Fix** (Fixes page `Builders keep what they fetch`, on by default): [hauling](game/buildings-production.md#hauling).
 
+## Repair beds for skeletons (#3060)
+
+- **Original** (**Observed**, [bed search](game/locks.md#beds)): the automatic search considers regular beds only.
+- **Fix** (on by default, host setting `FixRepairBeds`): carriers try eligible repair beds first for a robot, then regular beds. A repair bed alone
+  can enable a robot rescue. Explicit bed orders and characters choosing their own beds are unchanged.
+
 ## Leaders get up from bed to reign (#1670)
 
 - **Original** (**Verified**, decompile and the data): a package leader with a throne scores 255 Reigning at 1.0 (desire AI slot 67 and the
@@ -277,6 +283,8 @@ original's behaviour), or is to get one.
   on individual pieces with a colour map. On shows dye on all such player gear by default. Normally dyeable gear starts enabled in all modes.
   The drop below the inventory eye toggles dye on that item. Its explicit choice (`meitou dye`) travels with it and overrides client defaults
   for everyone who sees it, including when PvP reveals hidden gear. The eye still controls whether the gear itself is visible.
+  On servers, `--dye-all-gear <off|per-item|on>` (`dyeAllGear` in `meitou.server.json`, default `per-item`) overrides this setting for every
+  client (`WorldRules.DyeAllGear`, shown as "Overridden by host"), and `off` blocks enabling dye on `dont colorise` items server-side.
   A config file from before 0.28.1 whose `fixColouriseAll` (the switch's earlier name, on by default) is on
   has the setting turned on when it is read (`UserConfig.MigrateDyeAllGear`, layout 9; #2690).
 

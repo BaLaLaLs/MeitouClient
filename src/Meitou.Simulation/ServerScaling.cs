@@ -1,3 +1,4 @@
+using Meitou.Data.Gameplay;
 using Meitou.Simulation.Navigation;
 
 namespace Meitou.Simulation;
@@ -47,6 +48,12 @@ public sealed record ServerScaling
     public bool SharedHiddenSlots { get; init; }
 
     /// <summary>
+    /// How player faction gear marked <c>dont colorise</c> handles dyes on this server (<c>--dye-all-gear</c>):
+    /// <see cref="GearDyeMode.PerItem"/> by default (all colourable gear can be dyed when enabled per item).
+    /// </summary>
+    public GearDyeMode DyeAllGear { get; init; } = GearDyeMode.PerItem;
+
+    /// <summary>
     /// Blueprints and map items are read in place for the reader's faction and never move (docs/game/loot-recovery.md "Learn in place").
     /// </summary>
     public bool LearnInPlace { get; init; }
@@ -63,6 +70,21 @@ public sealed record ServerScaling
     /// <c>vendors refresh time</c> from each fill, as in the game.
     /// </summary>
     public bool DailyRestock { get; init; }
+
+    /// <summary>
+    /// Former trader time limit switch retained for mods built against 0.39.1. Shared traders ignore it.
+    /// </summary>
+    public bool TraderTimeLimit { get; init; }
+
+    /// <summary>
+    /// Former trading allowance in seconds, retained for mod compatibility and ignored by shared traders.
+    /// </summary>
+    public int TraderTimeSeconds { get; init; } = 60;
+
+    /// <summary>
+    /// Former trading window in seconds, retained for mod compatibility and ignored by shared traders.
+    /// </summary>
+    public int TraderWindowSeconds { get; init; } = 300;
 
     /// <summary>
     /// The game hours from a shop's first trade to its restock with <see cref="DailyRestock"/>.

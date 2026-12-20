@@ -261,6 +261,10 @@ sealed partial class GameHost(
     /// The posed bodies' water wakes.
     /// </summary>
     internal WaterWakes Wakes = null!;
+    /// <summary>
+    /// Nearby characters and animals parting grass blades.
+    /// </summary>
+    internal GrassBenders GrassBenders = null!;
 
     /// <summary>
     /// The character editor's host side.
@@ -404,6 +408,7 @@ sealed partial class GameHost(
         Splashes = new(this);
         Trails = new(this);
         Wakes = new(this);
+        GrassBenders = new(this);
 
         CharacterEditor = new(this);
         FactionDyePreview = new(this);
@@ -621,6 +626,12 @@ sealed partial class GameHost(
     }
 
     /// <summary>
+    /// Applies the active equipment dye mode: the connected server's rule while playing on a server, otherwise the player's local setting.
+    /// </summary>
+    internal void SyncGearDyeMode() =>
+        Data.Gameplay.ItemColours.ApplyMode(Replica is not null ? Session.CurrentSnapshot.Rules.DyeAllGear : Config.LocalGearDyeMode());
+
+    /// <summary>
     /// Notifies the Metal platform split after a new world settled.
     /// </summary>
     internal void NotifyWorldSettled() => OnWorldSettled();
@@ -794,7 +805,7 @@ sealed partial class GameHost(
     }
 
     /// <summary>
-    /// The start opens on the title (no start, save, sandbox or duel was asked for).
+    /// Both backends open the title for a preview or an interactive launch without a chosen world or server connection.
     /// </summary>
     internal bool OpensOnTitle(bool interactive)
     {

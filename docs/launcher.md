@@ -112,6 +112,8 @@ mirrors on request or verification failure. Older upstream or local executables 
 - Building it locally needs the platform's native toolchain: the MSVC C++ build tools on Windows (with `vswhere.exe` on `PATH`),
   `clang` and `zlib1g-dev` on Linux, Xcode on macOS.
 
+Settings → Interface scale adjusts the launcher from 75% to 150% of the desktop scale in 5% steps. Ctrl+0 resets it to 100%.
+
 ## Self-update (Velopack)
 
 - `launcher-release.yml` packs the launcher with `vpk pack` (Velopack, MIT; `vpk` version = the `Velopack` package version) on each
@@ -207,7 +209,7 @@ the launcher share them. The launcher still runs the game from that folder and p
 unset variable, or one that is not a fully qualified path (a Linux path under Proton), means the home folder. Versions from before the variable
 keep their saves and caches in the home folder. `--cache-root` and the `MEITOU_*_CACHE` variables still override the caches' place. The game
 gets the Kenshi folder through `KENSHI_PATH`. On macOS, **Vulkan** gets `DYLD_LIBRARY_PATH` pointing at the
-launcher's `vulkan/` folder (symlinks to `libvulkan.1.dylib` and `libMoltenVK.dylib`, with the sources found under Homebrew) plus the
+launcher's `vulkan/` folder (both names for the Vulkan loader and a link to MoltenVK when available) plus the
 MoltenVK setting ([macos-port](macos-port.md#running)); Play refuses with a `brew install` hint when no loader is found. Keeping the
 loader in its own folder avoids putting all of Homebrew's `libjpeg`/`libpng` on the game's dyld path. **Metal** gets neither and is
 started with `--renderer metal`.
@@ -442,6 +444,9 @@ interpolated string, which no translation could match.
   its description and its folder. The description's Steam BBCode is drawn (`BbCodeView`: headings, bold, italic, underline, strike,
   links, lists, quotes, code, rules, tables, spoilers, noparse); unknown or unmatched tags stay literal, only http(s) links open and
   `[img]` is a link, never fetched.
+- **Hide disabled mods** persists in `launcher.json`. Hidden rows stay in the load order and are skipped by selection and move controls.
+- **Copy** shares the current list as text (`Meitou mods v1`, then one `+ name` or `- name` per line). **Paste** previews the local order and missing
+  names before applying. **Undo** restores the pre-import list until the next import, mod refresh or launcher restart.
 - **Save current preset** updates the selected preset. **Save as preset** saves under a typed name. Both capture the full load order
   and enabled flags, including hidden rows.
 - A preset is a named, ordered list of names with enabled flags. Applying one reorders the list. Mods the preset doesn't name go

@@ -35,6 +35,8 @@ GUI executable attaches a caller's console; folder prompt creates its own when n
 Native splash precedes Vulkan (Windows only); worker loading and render-thread GPU steps keep the window
 responsive. Both backends draw the start's loading frames through `ILoadingCanvas` (`LoadingHost.LoadingFrame`): Vulkan's swapchain, or
 Metal's context frame until its boot ends (docs/metal-backend.md).
+Windows full screen on AMD shows the window before creating the first swapchain, avoiding presentation while hidden. **Observed** (#3135,
+RX 5500 XT): four startup crashes in `vkQueuePresentKHR` during the initial loading frames.
 On Wayland the window is shown and its first configure taken before the first loading frame is presented: a buffer attached before the shell role makes the compositor drop the client (**Verified** natively on KDE Wayland, GLFW 3.4). Full screen at start shows the window before going full screen there: GLFW ignores showing a full-screen window, and on Wayland (unlike X11) going full screen while hidden never maps it (**Verified** KDE Plasma, GLFW 3.4, PR #77). Scene transitions draw loading between stages, wait on asynchronous results, and
 preserve world on failure. Gameplay warm-up waits for nearby population, terrain, scenery, character
 assets and used textures (including deferred loads), then <40ms frames for0.5s (max5s for frame pacing). Once the content was ready, a frame
@@ -255,8 +257,9 @@ secondary jobs. [Native API](renderer-native.md).
 Single-sample jittered HDR reconstruction, separate near/far depth, unjittered reflection/shadows.
 **Observed** (RTX 4090, shared with other processes): Streamline returns result 39 (`eWarnOutOfVRAM`, with the log line "Exceeded VRAM budget") from `slEvaluateFeature` when the card runs short of memory; the call still records and runs. Meitou took it for a failure, freed DLSS under the recorded frame and the next fence wait said `ErrorDeviceLost` (seen after 30 DLSS/off toggles with other games on the card). Now result 39 counts as success (logged once), and a real failure retires the upscaler at the start of the next frame, not under the frame that holds its commands. 60 toggles with enough memory never failed and did not grow the memory in use (the `vram` control command).
 FSR Vulkan SDK1.1.4 runtime DLL; Streamline2.14.16 manual hook, initialize before Vulkan, request
-features and proxy present; when it reports DLSS unsupported (any non-NVIDIA GPU) it is shut down at
-once. **Observed** (#55, RX 6600): on AMD `slInit` still loads `sl.common`, whose Vulkan hooks warn
+features and proxy present. Both NGX and Streamline check the selected Vulkan driver's ID before attaching.
+On other drivers Streamline shuts down before `slSetVulkanInfo` can install hooks. On NVIDIA's proprietary driver
+it shuts down if the DLSS support check fails. **Observed** (#55, RX 6600): on AMD `slInit` still loads `sl.common`, whose Vulkan hooks warn
 "NOT supported". On Linux DLSS goes through NVIDIA's NGX client library and the DLSS model, beside the
 executable or in `MEITOU_DLSS_PATH` ([post](render-post.md)). Bottom-up images require matching clip matrices/presentation.
 Vendor DLLs are not committed; paths/packaging/licensing: [notices](../THIRD_PARTY_NOTICES.md).

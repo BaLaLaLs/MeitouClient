@@ -246,6 +246,10 @@ public sealed partial class MainWindow : Window
         NightlyBox.IsChecked = config.IncludePrereleases;
         AutoUpdateBox.IsChecked = config.AutoUpdateLauncher;
         AutoUpdateBox.IsEnabled = _updater.IsInstalled;
+
+        HideDisabledMods.IsChecked = config.HideDisabledMods;
+        SetLauncherScale(config.LauncherScale);
+        AddHandler(KeyDownEvent, ResetScale, RoutingStrategies.Tunnel);
     }
 
     /// <summary>
@@ -1276,6 +1280,8 @@ public sealed partial class MainWindow : Window
     /// </summary>
     async void LoadMods()
     {
+        _beforeImport = null;
+        UndoImport.IsVisible = false;
         int load = ++_modsLoad;
         _modsReady = false;
         UpdateSaveCurrentPreset();
@@ -1313,7 +1319,10 @@ public sealed partial class MainWindow : Window
         {
             row.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(ModRow.Enabled)) ModListChanged();
+                if (e.PropertyName != nameof(ModRow.Enabled)) return;
+                if (_config.HideDisabledMods && !_checksSuspended) ApplyModFilters();
+
+                ModListChanged();
             };
         }
 
@@ -1440,7 +1449,12 @@ public sealed partial class MainWindow : Window
     /// <summary>
     /// Updates visibility when the compatibility filter changes.
     /// </summary>
-    void ModFilter_Click(object? sender, RoutedEventArgs e) => ApplyModFilters();
+    void ModFilter_Click(object? sender, RoutedEventArgs e)
+    {
+        _config.HideDisabledMods = HideDisabledMods.IsChecked == true;
+        _config.Save();
+        ApplyModFilters();
+    }
 
     /// <summary>
     /// Shows only rows passing the search and compatibility filters, with an empty message when no rows pass.
@@ -1451,7 +1465,7 @@ public sealed partial class MainWindow : Window
         bool hidePlugins = HideIncompatiblePlugins?.IsChecked == true;
 
         foreach (var row in _mods)
-            row.IsShown = (!hidePlugins || !row.HasIncompatiblePlugin) && row.Matches(search);
+            row.IsShown = (!_config.HideDisabledMods || row.Enabled) && (!hidePlugins || !row.HasIncompatiblePlugin) && row.Matches(search);
 
         if (ModListBox?.SelectedItems is { } selected)
         {
@@ -2296,6 +2310,101 @@ public sealed partial class MainWindow : Window
     #region Presets
 
     /// <summary>
+    /// The load order before the last clipboard import, valid until the installation is refreshed.
+    /// </summary>
+    List<PresetMod>? _beforeImport;
+
+    /// <summary>
+    /// Captures hidden rows too, as saved presets do.
+    /// </summary>
+    List<PresetMod> CurrentMods() => [.. _mods.Select(m => new PresetMod { Name = m.Name, Enabled = m.Enabled })];
+
+    /// <summary>
+    /// Copies the active order and switches without paths, files or launcher settings.
+    /// </summary>
+    async void CopyMods_Click(object? sender, RoutedEventArgs e)
+    {
+        if (!ModsReady() || GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+
+        try
+        {
+            await clipboard.SetValueAsync(DataFormat.Text, SharedModList.Format(CurrentMods()));
+            Status(Tr("Copied to the clipboard."));
+        }
+        catch (Exception ex)
+        {
+            Status(Tr("Could not write the preset: {1}", ex.Message));
+        }
+    }
+
+    /// <summary>
+    /// Shows the resulting list before applying it through the regular preset path.
+    /// </summary>
+    async void PasteMods_Click(object? sender, RoutedEventArgs e)
+    {
+        if (!ModsReady() || GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+
+        string? text;
+        try
+        {
+            text = await clipboard.TryGetTextAsync();
+        }
+        catch (Exception ex)
+        {
+            Status(Tr("Could not read the mods: {1}", ex.Message));
+            return;
+        }
+
+        if (SharedModList.Parse(text) is not { } incoming)
+        {
+            Status(Tr("No valid mod list on the clipboard."));
+            return;
+        }
+
+        int load = _modsLoad;
+        var order = ResolveOrder(incoming.Select(m => (m.Name, m.Enabled)), out var missing, includeDisabled: true);
+        if (missing.Count == incoming.Count)
+        {
+            Status(NotOnDisk(missing).Trim());
+            return;
+        }
+
+        if (!await ConfirmImport(order, missing)) return;
+        if (load != _modsLoad || !ModsReady()) return;
+
+        _beforeImport = CurrentMods();
+        UndoImport.IsVisible = true;
+        InstallOrder(order);
+    }
+
+    /// <summary>
+    /// Shows the ordered switches, including disabled local extras and unavailable entries.
+    /// </summary>
+    Task<bool> ConfirmImport(List<(ModRow Row, bool Enabled)> order, List<string> missing)
+    {
+        var rows = order.Select(item => new PresetMod { Name = item.Row.Name, Enabled = item.Enabled });
+        var preview = new ScrollViewer
+        {
+            MaxHeight = Math.Min(360, Bounds.Height * 0.45),
+            Content = Wrapped(SharedModList.Lines(rows) + "\n" + NotOnDisk(missing)),
+        };
+
+        return ChooseAsync(Tr("Preview a shared mod list"), [preview], [(Tr("Cancel"), false), (Tr("Apply"), true)], cancel: false);
+    }
+
+    /// <summary>
+    /// Restores the order and enabled flags from before the last import.
+    /// </summary>
+    void UndoImport_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_beforeImport is not { } previous || !ModsReady()) return;
+
+        ApplyOrder(previous.Select(m => (m.Name, m.Enabled)));
+        _beforeImport = null;
+        UndoImport.IsVisible = false;
+    }
+
+    /// <summary>
     /// Fills the preset box, by name, selecting <paramref name="select"/>.
     /// </summary>
     void RefreshPresets(string? select = null)
@@ -2351,7 +2460,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     void SavePreset(ModPreset preset)
     {
-        preset.Mods = [.. _mods.Select(m => new PresetMod { Name = m.Name, Enabled = m.Enabled })];
+        preset.Mods = CurrentMods();
         _config.Save();
         Status(Tr("Preset '{1}' saved.", preset.Name));
     }
@@ -2374,38 +2483,59 @@ public sealed partial class MainWindow : Window
     /// </remarks>
     List<string> ApplyOrder(IEnumerable<(string Name, bool Enabled)> order)
     {
+        var ordered = ResolveOrder(order, out var missing);
+        InstallOrder(ordered);
+
+        return missing;
+    }
+
+    /// <summary>
+    /// Resolves a local load order without changing it so the preview matches what Apply installs.
+    /// </summary>
+    List<(ModRow Row, bool Enabled)> ResolveOrder(IEnumerable<(string Name, bool Enabled)> order, out List<string> missing, bool includeDisabled = false)
+    {
         var byName = _mods.ToDictionary(m => m.Name, StringComparer.Ordinal);
-        var ordered = new List<ModRow>();
-        var missing = new List<string>();
+        var ordered = new List<(ModRow, bool)>();
+        missing = [];
+
+        foreach (var (name, enabled) in order)
+        {
+            if (byName.Remove(name, out var row)) ordered.Add((row, enabled));
+            else if (enabled || includeDisabled) missing.Add(name);
+        }
+
+        foreach (var row in _mods)
+        {
+            if (byName.ContainsKey(row.Name)) ordered.Add((row, false));
+        }
+
+        return ordered;
+    }
+
+    /// <summary>
+    /// Applies a resolved order while dependencies and visibility are suspended, then refreshes both once.
+    /// </summary>
+    void InstallOrder(List<(ModRow Row, bool Enabled)> ordered)
+    {
         _checksSuspended = true;
         try
         {
-            foreach (var (name, enabled) in order)
-            {
-                if (byName.Remove(name, out var row))
-                {
-                    row.Enabled = enabled;
-                    ordered.Add(row);
-                }
-                else if (enabled) missing.Add(name);
-            }
-            foreach (var row in _mods.Where(m => byName.ContainsKey(m.Name)))
-            {
-                row.Enabled = false;
-                ordered.Add(row);
-            }
             _mods.Clear();
-            foreach (var row in ordered) _mods.Add(row);
+            foreach (var (row, enabled) in ordered)
+            {
+                row.Enabled = enabled;
+                _mods.Add(row);
+            }
         }
         finally
         {
             _checksSuspended = false;
         }
         ShowModSort();
+        ApplyModFilters();
         ShowDependencyProblems();
         ShowPortPairs();
         SaveMods();
-        return missing;
     }
 
     /// <summary>
@@ -3111,6 +3241,40 @@ public sealed partial class MainWindow : Window
     {
         _config.LaunchAsSteamKenshi = SteamBox.IsChecked == true;
         _config.Save();
+    }
+
+    /// <summary>
+    /// Applies a launcher-only multiplier on top of the desktop DPI.
+    /// </summary>
+    void SetLauncherScale(int percent)
+    {
+        _config.LauncherScale = Math.Clamp(percent, 75, 150);
+        double factor = _config.LauncherScale / 100d;
+        LauncherContent.LayoutTransform = new Avalonia.Media.ScaleTransform(factor, factor);
+        ScaleValue.Text = _config.LauncherScale + "%";
+    }
+
+    /// <summary>
+    /// Adjusts the live preview and remembers it across launches.
+    /// </summary>
+    void Scale_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control { Tag: string tag } || !int.TryParse(tag, out int step)) return;
+
+        SetLauncherScale(step == 0 ? 100 : _config.LauncherScale + step);
+        _config.Save();
+    }
+
+    /// <summary>
+    /// Restores the default even when the Settings page no longer fits.
+    /// </summary>
+    void ResetScale(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.D0 or Key.NumPad0) || e.KeyModifiers != KeyModifiers.Control) return;
+
+        SetLauncherScale(100);
+        _config.Save();
+        e.Handled = true;
     }
 
     /// <summary>

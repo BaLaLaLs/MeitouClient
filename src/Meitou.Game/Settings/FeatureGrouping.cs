@@ -84,6 +84,7 @@ sealed class FeatureGrouping(SettingsMenu menu)
         new("Far impostors", "Far impostors", ["Impostor distance (F7 Meitou)", "Large impostor distance (F7 Meitou)",
             WorldFrame.ImpostorBudgetSlider]),
         new(WorldFrame.GrassCoverSwitch, WorldFrame.GrassCoverSwitch, []),
+        new("Interactive grass", "Interactive grass", []),
         new(WorldFrame.NearTreeFadeSwitch, WorldFrame.NearTreeFadeSwitch, [WorldFrame.NearTreeFadeDistanceSlider]),
 
         // Objects
@@ -104,7 +105,8 @@ sealed class FeatureGrouping(SettingsMenu menu)
         new("Full-body IK", "Full-body IK", []),
 
         // Sky & weather
-        new("Haze", "Haze", ["Haze strength (1 = game)", WorldFrame.HazeDistanceSlider, "Volumetric haze"]),
+        new("Haze", "Haze", ["Haze strength (1 = game)", WorldFrame.HazeDistanceSlider, "Volumetric haze",
+            WorldFrame.VolumetricHazeDayStrengthSlider, WorldFrame.VolumetricHazeNightStrengthSlider]),
         new("Clouds", "Clouds", [WorldFrame.CloudHeightSlider, "Cloud shadows", "Cloud shadows in fog"]),
         new("High Altitude Clouds", "High Altitude Clouds", WorldFrame.HighCloudSliders),
         new("Weather particles", WorldFrame.ParticleSliders[0], [WorldFrame.ParticleSliders[1]]),

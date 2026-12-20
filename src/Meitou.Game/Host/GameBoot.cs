@@ -301,6 +301,7 @@ sealed class GameBoot(GameHost host, NewGameStart? start) : IDisposable
 
         float? rendererlessRange = host.Gpu is null ? GameplaySettings.NpcRange(host.Install) : null;
         host.Session.NearReach = () => NearReach(rendererlessRange);
+        host.SyncGearDyeMode();
     }
 
     /// <summary>
@@ -474,7 +475,6 @@ sealed class GameBoot(GameHost host, NewGameStart? start) : IDisposable
         host.Player.BuildingSelection.DeselectBuildings = host.Config.DeselectBuildings;
         host.Player.BoxSelectInspects = host.Config.BoxSelectInspects;
         host.Player.AttackMove = host.Config.AttackMove;
-        host.Player.InventoryWindows.RotateItems = host.Config.RotateItems;
         host.Player.InventoryWindows.AutoOpenBags = host.Config.AutoOpenBags;
         GearBlood.KeptStains = host.Config.KeptStains;
         BigHeadMode.Enabled = host.Config.BigHeadMode;
@@ -515,7 +515,7 @@ sealed class GameBoot(GameHost host, NewGameStart? start) : IDisposable
             host.ActiveObjects?.ClosedBuildingHit(origin, direction, distance, drawn, ownInside);
         host.Player.Picking.ShownInteriorHit = (origin, direction, distance) => host.ObjectSpace?.ShownInteriorHit(origin, direction, distance);
 
-        host.Player.Floor = (() => host.Interiors.ViewedFloorValue, host.Interiors.StepFloor);
+        host.Player.Floor = (() => host.Interiors.ViewedFloorValue, host.Interiors.StepFloor, () => host.Interiors.FloorBounds);
         host.Player.StealthView.HiddenInWorld = host.Interiors.HiddenIndoors.Contains;
         host.Player.StealthView.InClosedBuilding = host.Interiors.InClosedHull;
         host.Player.StealthView.DrawnHead = id => host.ActiveCharacters?.BonePosition(host.Characters.DrawKey(id), "Bip01 Head");

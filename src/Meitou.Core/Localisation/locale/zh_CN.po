@@ -10408,6 +10408,9 @@ msgstr "为玩家派系所有可染色装备上色"
 msgid "Off follows the normal dye rules. Per item lets you enable dye on extra player gear with a colour map. On dyes it by default. Use the drop under the eye to override the default for everyone who sees the item."
 msgstr "关闭时遵循常规染色规则。选择逐件设置后，可为其他带颜色贴图的玩家装备单独开启染色。开启时默认也为这些装备染色。点击眼睛下方的水滴可更改该物品的设置，所有能看到物品的人都会看到更改。"
 
+msgid "Off follows normal dye rules. Per item lets players enable dye on extra gear individually. On dyes it by default."
+msgstr "关闭时遵循常规染色规则。选择逐件设置后，玩家可为额外装备单独开启染色。开启时默认染色。"
+
 msgid "Removed {1} from the market."
 msgstr "已将{1}从市场下架。"
 
@@ -12467,3 +12470,60 @@ msgstr "派系名称至少需要3个字符，且须包含至少一个字母或�
 
 msgid "Use Latin letters, digits, spaces and punctuation only."
 msgstr "只能使用拉丁字母、数字、空格和标点符号。"
+
+msgid "Repair beds for skeletons"
+msgstr "优先将骨人送到修理床"
+
+msgid "Rescuers take skeletons to a free repair bed if possible. Otherwise they use a regular bed."
+msgstr "救援时，若有可用的空闲修理床，就将骨人送到修理床上。否则使用普通床。"
+
+msgid "Keep group speed in combat"
+msgstr "战斗中保持队伍速度"
+
+msgid "Characters set to Group keep pace with their group when they fight back or use Attack Move. Off lets them run at their own speed."
+msgstr "移动速度设为队伍的角色在反击或攻击移动时也会跟上队伍的步伐。关闭后，角色会以各自的速度奔跑。"
+
+msgid "Interactive grass"
+msgstr "交互草丛"
+
+msgid "bends under bodies"
+msgstr "随身体弯折"
+
+msgid "Grass parts and bends away under nearby characters and animals, then springs back."
+msgstr "草叶会在附近的角色与动物经过时分开并弯折，随后回弹直立。"
+
+msgid "the game's grass sways only with the wind and passes straight through characters; Meitou parts and bends blades away under nearby characters and animals, then lets them spring back (docs/render-foliage.md \"Interactive grass\")"
+msgstr "原版草叶只随风摆动并直接穿过角色；Meitou会让附近角色与动物脚下的草叶分开弯折，并在离开后回弹直立 (docs/render-foliage.md \"Interactive grass\")"
+
+msgid "Fly the camera to {1} and select it."
+msgstr "将镜头飞向{1}并选中它。"
+
+msgid "Out of camera range."
+msgstr "超出镜头范围。"
+
+msgid "NPCs"
+msgstr "NPC"
+
+msgid "Hide disabled mods"
+msgstr "隐藏已禁用的模组"
+
+msgid "Copy the current mod list"
+msgstr "复制当前模组列表"
+
+msgid "Preview a shared mod list"
+msgstr "预览分享的模组列表"
+
+msgid "No valid mod list on the clipboard."
+msgstr "剪贴板中没有有效的模组列表。"
+
+msgid "Volumetric haze day strength"
+msgstr "日间体积雾霾强度"
+
+msgid "Volumetric haze night strength"
+msgstr "夜间体积雾霾强度"
+
+msgid "Scale the volumetric haze's near dust and sun glow during the day."
+msgstr "调整白天体积雾霾的近处薄尘与太阳光晕强度。"
+
+msgid "Scale the volumetric haze's near dust and glow at night, faded in with night lighting."
+msgstr "调整夜间体积雾霾的近处薄尘与光晕强度，随夜间光照平滑过渡。"

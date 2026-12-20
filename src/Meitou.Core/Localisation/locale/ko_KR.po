@@ -9593,6 +9593,9 @@ msgstr "플레이어 세력의 염색 가능한 장비 모두 염색"
 msgid "Off follows the normal dye rules. Per item lets you enable dye on extra player gear with a colour map. On dyes it by default. Use the drop under the eye to override the default for everyone who sees the item."
 msgstr "끄면 기본 염색 규칙을 따릅니다. 아이템별로 설정하면 색상 맵이 있는 다른 플레이어 장비도 개별적으로 염색할 수 있습니다. 켜면 해당 장비도 기본으로 염색됩니다. 눈 아래 물방울로 변경하면 장비를 보는 모든 사람에게 적용됩니다."
 
+msgid "Off follows normal dye rules. Per item lets players enable dye on extra gear individually. On dyes it by default."
+msgstr "끄면 기본 염색 규칙을 따릅니다. 아이템별로 설정하면 플레이어가 추가 장비의 염색을 개별적으로 켤 수 있습니다. 켜면 기본으로 염색됩니다."
+
 msgid "Removed {1} from the market."
 msgstr "{1}을(를) 시장에서 내렸습니다."
 
@@ -11654,3 +11657,60 @@ msgstr "세력 이름은 글자나 숫자를 하나 이상 포함하여 3자 이
 
 msgid "Use Latin letters, digits, spaces and punctuation only."
 msgstr "라틴 문자, 숫자, 공백, 문장 부호만 사용하세요."
+
+msgid "Repair beds for skeletons"
+msgstr "스켈레톤 구조 시 수리 침대 우선"
+
+msgid "Rescuers take skeletons to a free repair bed if possible. Otherwise they use a regular bed."
+msgstr "구조자는 가능하면 스켈레톤을 비어 있는 수리 침대로 옮깁니다. 사용할 수 있는 수리 침대가 없으면 일반 침대를 사용합니다."
+
+msgid "Keep group speed in combat"
+msgstr "전투 중 그룹 속도 유지"
+
+msgid "Characters set to Group keep pace with their group when they fight back or use Attack Move. Off lets them run at their own speed."
+msgstr "이동 속도를 그룹으로 설정한 캐릭터는 반격하거나 공격 이동할 때도 그룹의 속도에 맞춥니다. 끄면 각자 자신의 속도로 달립니다."
+
+msgid "Interactive grass"
+msgstr "상호작용 잔디"
+
+msgid "bends under bodies"
+msgstr "몸에 따라 휘어짐"
+
+msgid "Grass parts and bends away under nearby characters and animals, then springs back."
+msgstr "가까운 캐릭터와 동물 아래에서 풀이 갈라지고 휘어졌다가 다시 일어납니다."
+
+msgid "the game's grass sways only with the wind and passes straight through characters; Meitou parts and bends blades away under nearby characters and animals, then lets them spring back (docs/render-foliage.md \"Interactive grass\")"
+msgstr "원작의 풀은 바람에만 흔들리며 캐릭터를 그대로 통과합니다. Meitou는 가까운 캐릭터와 동물 아래에서 풀잎을 갈라지고 휘어지게 한 뒤 다시 서게 합니다 (docs/render-foliage.md \"Interactive grass\")"
+
+msgid "Fly the camera to {1} and select it."
+msgstr "카메라를 {1}(으)로 이동하고 선택합니다."
+
+msgid "Out of camera range."
+msgstr "카메라 범위 밖입니다."
+
+msgid "NPCs"
+msgstr "NPC"
+
+msgid "Hide disabled mods"
+msgstr "비활성화된 모드 숨기기"
+
+msgid "Copy the current mod list"
+msgstr "현재 모드 목록 복사"
+
+msgid "Preview a shared mod list"
+msgstr "공유된 모드 목록 미리 보기"
+
+msgid "No valid mod list on the clipboard."
+msgstr "클립보드에 유효한 모드 목록이 없습니다."
+
+msgid "Volumetric haze day strength"
+msgstr "낮 볼류메트릭 안개 강도"
+
+msgid "Volumetric haze night strength"
+msgstr "밤 볼류메트릭 안개 강도"
+
+msgid "Scale the volumetric haze's near dust and sun glow during the day."
+msgstr "낮 동안 볼류메트릭 안개의 근거리 먼지와 태양 빛 번짐을 조절합니다."
+
+msgid "Scale the volumetric haze's near dust and glow at night, faded in with night lighting."
+msgstr "밤 동안 볼류메트릭 안개의 근거리 먼지와 빛 번짐을 조절하며, 야간 조명과 함께 전환됩니다."

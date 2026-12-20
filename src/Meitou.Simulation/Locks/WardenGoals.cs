@@ -82,10 +82,8 @@ internal sealed class WardenGoals(LockSystem locks) : IRoundLook<WardenGoals.War
     {
         if (round) _round.Begin();
 
-        for (int s = 0; s < world.Characters.HighWater; s++)
+        foreach (int s in world.SlowTurns(LookEveryTicks))
         {
-            if (!world.Turn(s, LookEveryTicks)) continue;
-
             if (round && Minded(world, s) is not null) _round.Take(s);
             else LookAt(world, s);
         }
@@ -191,7 +189,9 @@ internal sealed class WardenGoals(LockSystem locks) : IRoundLook<WardenGoals.War
         var table = world.Characters;
         var at = table.Next[jailer].Position;
         int town = jc.Ai?.Squad.Ai?.Town ?? -1;
-        foreach (var f in world.Fixtures.Cages)
+        var cages = world.Fixtures.Cages;
+        var candidates = town >= 0 && ReferenceEquals(cages, _indexedCages) ? _townCages![town] : cages;
+        foreach (var f in candidates)
         {
             if (f.Owner != jc.Faction || town >= 0 && f.Site != town || FixtureRegistry.IsFree(table, f)) continue;
             if (!Data.World.WorldLayout.WithinOneZone(at.X, at.Z, f.Position.X, f.Position.Z) || f.Occupant == table.IdOf(jailer)) continue;
@@ -236,7 +236,7 @@ internal sealed class WardenGoals(LockSystem locks) : IRoundLook<WardenGoals.War
         DoorsOf(world, s, c, board) is { } building && FirstDoor(world, building, NeedsLock) is { } door ? PlanTarget.OfFixture(door.Id, door.Position) : default;
 
     /// <summary>
-    /// 86's finder <c>FUN_1408cb360</c> (<b>Verified</b>): in the building as for 155, the first door in index order neither broken nor open; with none
+    /// 86's finder <c>FUN_1408cb360</c> (<b>Verified</b>): as for 155, the first door in index order neither broken, open nor opening; with none
     /// in its home, the squad's house flag is cleared (<paramref name="unlock"/>: that home, for the look's keep to clear).
     /// </summary>
     static PlanTarget DoorToOpen(World world, int s, CharacterCold c, Blackboard board, out string? unlock)
@@ -292,9 +292,9 @@ internal sealed class WardenGoals(LockSystem locks) : IRoundLook<WardenGoals.War
     static bool NeedsLock(Fixture door) => door.Lock is not { EffectivelyLocked: true } || door.DoorBroken || door.Motion == DoorMotion.Open;
 
     /// <summary>
-    /// A door the opening-up finder takes: neither broken nor open.
+    /// A door the opening-up finder takes: neither broken, open nor opening.
     /// </summary>
-    static bool NeedsOpening(Fixture door) => !door.DoorBroken && door.Motion != DoorMotion.Open;
+    static bool NeedsOpening(Fixture door) => !door.OpenForEntry;
 
     /// <summary>
     /// A cage the warden's finder takes: someone is held in it and its lock is not effectively locked. A pure read of the occupant's cold state, which
@@ -314,11 +314,27 @@ internal sealed class WardenGoals(LockSystem locks) : IRoundLook<WardenGoals.War
     readonly LookRound<WardenLook> _round = new();
 
     /// <summary>
+    /// Registry list used for the last town index. A change to cage membership replaces the list.
+    /// </summary>
+    IReadOnlyList<Fixture>? _indexedCages;
+
+    /// <summary>
+    /// Cages in registry order grouped by immutable town site. Ownership and occupancy are read live.
+    /// </summary>
+    ILookup<int, Fixture>? _townCages;
+
+    /// <summary>
     /// The round of the turns taken: the cage list made on the tick thread, the proposals on the workers, the grants in slot order.
     /// </summary>
     void RunRound(World world)
     {
-        _ = world.Fixtures.Cages;
+        var cages = world.Fixtures.Cages;
+        if (!ReferenceEquals(cages, _indexedCages))
+        {
+            _townCages = cages.ToLookup(static f => f.Site);
+            _indexedCages = cages;
+        }
+
         _round.Run(world, this);
     }
 

@@ -206,8 +206,45 @@ static class FoliageShaders
     static string F(float v) => v.ToString("0.0######", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
+    /// Shared interactive grass bend lookup and top-vertex arc offset (<see cref="FoliageGrassBend"/>), used by both <see cref="GrassVertex"/> and
+    /// <see cref="GrassMotionVertex"/> so colour, depth-first and temporal motion passes compute identical blade motion.
+    /// </summary>
+    const string GrassBendFunctions = """
+
+        uniform vec4 uGrassBendWindow;           // xy = world centre, zw = toroidal centre UV
+        uniform vec4 uGrassBendParams;           // x = half reach (0 = off/idle), y = 1 / span, z = 1 / fadeBand
+        uniform sampler2D uGrassBendMap;         // rg = current bend, ba = previous frame bend
+        vec4 sampleGrassBend(vec2 rootXz)
+        {
+            if (uGrassBendParams.x <= 0.0) return vec4(0.0);
+            vec2 rel = rootXz - uGrassBendWindow.xy;
+            float edge = max(abs(rel.x), abs(rel.y));
+            if (edge >= uGrassBendParams.x) return vec4(0.0);
+            float fade = clamp((uGrassBendParams.x - edge) * uGrassBendParams.z, 0.0, 1.0);
+            vec2 uv = rel * uGrassBendParams.y + uGrassBendWindow.zw;
+            return textureLod(uGrassBendMap, uv, 0.0) * fade;
+        }
+        vec3 grassTopOffset(vec2 rootXz, float height, float phase, vec2 bend)
+        {
+            float bendLen2 = dot(bend, bend);
+            float bendAmt = bendLen2 > 1e-6 ? min(sqrt(bendLen2), 1.0) : 0.0;
+            vec3 delta = vec3(uSway * sin(phase + rootXz.x * uFrequency) * (1.0 - 0.7 * bendAmt), 0.0, 0.0);
+            if (bendLen2 > 1e-6)
+            {
+                vec2 dir = bend / sqrt(bendLen2);
+                float capped = min(height, 18.0);
+                delta.xz += dir * (capped * 0.85 * bendAmt);
+                delta.y -= capped * (0.55 * bendAmt * bendAmt);
+            }
+            return delta;
+        }
+
+        """;
+
+    /// <summary>
     /// The blades' vertex stage: quads built from <c>gl_VertexID</c> around each blade instance (two at right angles with <c>uCross</c>), the top
-    /// edge swaying along X, the blade sinking into the ground over the last fifth of the range, and the aerial perspective per vertex.
+    /// edge swaying along X and parting away from nearby bodies (<see cref="FoliageGrassBend"/>), the blade sinking into the ground over the last
+    /// fifth of the range, and the aerial perspective per vertex.
     /// </summary>
     /// <remarks>The aerial perspective is linear in the colour (<c>atmoApply</c> mixes), so it is evaluated per vertex as a multiply and an add:
     /// grass covers much of the screen.</remarks>
@@ -225,6 +262,7 @@ static class FoliageShaders
         uniform float uRange;                    // the grass layer's range
         uniform float uDense;                    // how far every blade draws (FoliageGrassShaders, the cull, thins the pages past it)
         uniform float uFogDistance;
+        """ + GrassBendFunctions + """
         out vec3 vHazeMul;
         out vec3 vHazeAdd;
         out vec3 vWorld;
@@ -252,7 +290,7 @@ static class FoliageShaders
             // The blade's own offsets, then its root less the eye (exact): projected relative to the eye (docs/renderer-native.md "Render origin").
             vec3 o = side * (u - 0.5) * width + vec3(0.0, (1.0 - v) * height, 0.0);
             vWetPos = o + fract(root * 0.371) * 7.0;   // the blade's own place before it sways: where its drops sit (wetFoliage)
-            if (v == 0.0) o.x += uSway * sin(uTime + root.x * uFrequency);
+            if (v == 0.0) o += grassTopOffset(root.xz, height, uTime, sampleGrassBend(root.xz).xy);
             float dist = distance(uEye.xz, root.xz);
             o.y -= height * clamp(5.0 * dist / uRange - 4.0, 0.0, 1.0);   // grows out of the ground over the last fifth of the range
             vec3 p = root + o;
@@ -369,6 +407,7 @@ static class FoliageShaders
         uniform float uPageSize;
         uniform float uTime, uPreviousTime, uFrequency, uSway, uRange, uDense;
         uniform vec3 uEye;
+        """ + GrassBendFunctions + """
         out vec2 vUv;
         out vec4 vNow;
         out vec4 vPrevious;
@@ -391,8 +430,9 @@ static class FoliageShaders
             vec3 q = p;
             if (v == 0.0)
             {
-                p.x += uSway * sin(uTime + root.x * uFrequency);
-                q.x += uSway * sin(uPreviousTime + root.x * uFrequency);
+                vec4 bendBoth = sampleGrassBend(root.xz);
+                p += grassTopOffset(root.xz, height, uTime, bendBoth.xy);
+                q += grassTopOffset(root.xz, height, uPreviousTime, bendBoth.zw);
             }
             float sink = height * clamp(5.0 * distance(uEye.xz, root.xz) / uRange - 4.0, 0.0, 1.0);
             p.y -= sink;
@@ -418,7 +458,7 @@ static class FoliageShaders
         uniform vec2 uNearPlanes;
         uniform vec2 uJitterNdc;
         out vec4 fragColour;
-        """ + DepthConvention.Glsl + """
+        """ + DepthConvention.Glsl + MotionCamera.Glsl + """
         void main()
         {
             if (texture(uSprite, vUv).a < 0.6) discard;
@@ -426,8 +466,8 @@ static class FoliageShaders
             if (depthIsSky(stored)) discard;
             float zs = depthViewZ(stored, uNearPlanes), zf = depthViewZ(gl_FragCoord.z, uNearPlanes);
             if (abs(zs - zf) > 0.002 * zs + 0.05) discard;
-            vec2 now = vNow.xy / vNow.w - uJitterNdc, previous = vPrevious.xy / vPrevious.w;
-            fragColour = vec4((now - previous) * 0.5, 0.0, 0.0);
+            vec2 now = vNow.xy / vNow.w - uJitterNdc;
+            fragColour = vec4(motionUv(now, vPrevious, vec2(0.0)), 0.0, 0.0);
         }
         """;
 

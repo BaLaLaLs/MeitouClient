@@ -33,10 +33,20 @@ sealed class BuildingSync(GameHost host)
     /// </summary>
     World? _navPreparedFor;
     /// <summary>
-    /// The snapshot's <see cref="WorldSnapshot.BuildingsRevision"/> and <see cref="WorldSnapshot.NestBuildingsRevision"/> last diffed; -1 diffs the
-    /// next snapshot.
+    /// The revision of the player buildings last shown.
     /// </summary>
-    long _buildingsRevision = -1, _nestBuildingsRevision = -1;
+    long _buildingsRevision = -1;
+
+    /// <summary>
+    /// The camp buildings last shown. Each client sees its own zones, which can change without a new server revision.
+    /// </summary>
+    IReadOnlyList<BuildingSnapshot>? _nestBuildings;
+
+    /// <summary>
+    /// The debris list for the visible zones, independent of the buildings list.
+    /// </summary>
+    IReadOnlyList<NestMesh>? _nestMeshes;
+
     /// <summary>
     /// What the overlays were last told, by instance id: the sites and nest buildings shown, as of their last snapshot.
     /// </summary>
@@ -99,13 +109,19 @@ sealed class BuildingSync(GameHost host)
         host.TownChanges.UpdateEmptiedHouses(snapshot);
         host.ShopSigns.Update(snapshot);
         UpdateFoliageTowns(snapshot);
-        if (snapshot.BuildingsRevision != _buildingsRevision || snapshot.NestBuildingsRevision != _nestBuildingsRevision)
+        if (snapshot.BuildingsRevision != _buildingsRevision || !ReferenceEquals(snapshot.NestBuildings, _nestBuildings))
         {
             DiffBuildings(snapshot);
-            if (snapshot.NestBuildingsRevision != _nestBuildingsRevision) DiffNestMeshes(snapshot);
             _buildingsRevision = snapshot.BuildingsRevision;
-            _nestBuildingsRevision = snapshot.NestBuildingsRevision;
+            _nestBuildings = snapshot.NestBuildings;
         }
+
+        if (!ReferenceEquals(snapshot.NestMeshes, _nestMeshes))
+        {
+            DiffNestMeshes(snapshot);
+            _nestMeshes = snapshot.NestMeshes;
+        }
+
         host.CorpseFlies.UpdateCorpseFlies();
         UpdateLampPower(snapshot);
         host.GroundItemSync.UpdateGroundItems(snapshot);
@@ -151,10 +167,10 @@ sealed class BuildingSync(GameHost host)
     /// </summary>
     IReadOnlyList<Simulation.Production.OutpostSnapshot>? _foliageOutposts;
     /// <summary>
-    /// The navmesh, database (and its version, which the outposts' range is read from) and player faction <see cref="_foliageOutposts"/> were given
+    /// The navmesh, database (and its version, which the outposts' range is read from) <see cref="_foliageOutposts"/> were given
     /// with: a change of any gives the towns again.
     /// </summary>
-    (Simulation.Navigation.NavSystem? Nav, Meitou.Data.GameDatabase? Db, int DbVersion, int Faction) _foliageKey;
+    (Simulation.Navigation.NavSystem? Nav, Meitou.Data.GameDatabase? Db, int DbVersion) _foliageKey;
 
     /// <summary>
     /// Gives the navmesh the player's outposts as towns that keep <c>avoid towns</c> foliage away, then the foliage renderer the navmesh's list, so
@@ -170,37 +186,35 @@ sealed class BuildingSync(GameHost host)
     }
 
     /// <summary>
-    /// Gives <paramref name="nav"/> the snapshot's outposts as towns (centre, the template's <c>no-foliage range</c>, owned by the player's faction
-    /// or not). A new list whose towns are the same (only a grid's power moved) is not given again.
+    /// Every outpost is player-owned for foliage, as in SaveNavSeed. The simulation's resource nodes and every clan's view must agree
+    /// on the mineable rocks. A change to power or ownership alone leaves the layout in place.
     /// </summary>
     void UpdateNavFoliageTowns(Simulation.Navigation.NavSystem nav, Meitou.Data.GameDatabase db, WorldSnapshot snapshot)
     {
-        int player = snapshot.Viewer.Faction;
-        var key = (nav, db, db.Version, player);
+        var key = (nav, db, db.Version);
         bool sameKey = key == _foliageKey;
         if (sameKey && ReferenceEquals(snapshot.Outposts, _foliageOutposts)) return;
 
-        bool sameTowns = sameKey && _foliageOutposts is { } before && SameFoliageTowns(before, snapshot.Outposts, player);
+        bool sameTowns = sameKey && _foliageOutposts is { } before && SameFoliageTowns(before, snapshot.Outposts);
         (_foliageOutposts, _foliageKey) = (snapshot.Outposts, key);
         if (sameTowns) return;
 
         float range = FoliageWorld.OutpostRange(db);
-        nav.SetPlayerTowns([.. snapshot.Outposts.Select(o => new FoliageTown(new Vector2(o.Position.X, o.Position.Z), range, o.Owner == player))]);
+        nav.SetPlayerTowns([.. snapshot.Outposts.Select(o => new FoliageTown(new Vector2(o.Position.X, o.Position.Z), range, Owned: true))]);
     }
 
     /// <summary>
-    /// Whether <paramref name="before"/> and <paramref name="now"/> give the same foliage towns: the same centres on the ground and the same
-    /// ownership by <paramref name="player"/>, in order.
+    /// Whether the outpost centres on the ground match in order.
     /// </summary>
     static bool SameFoliageTowns(IReadOnlyList<Simulation.Production.OutpostSnapshot> before,
-        IReadOnlyList<Simulation.Production.OutpostSnapshot> now, int player)
+        IReadOnlyList<Simulation.Production.OutpostSnapshot> now)
     {
         if (before.Count != now.Count) return false;
 
         for (int k = 0; k < now.Count; k++)
         {
             var (a, b) = (before[k], now[k]);
-            if (a.Position.X != b.Position.X || a.Position.Z != b.Position.Z || (a.Owner == player) != (b.Owner == player)) return false;
+            if (a.Position.X != b.Position.X || a.Position.Z != b.Position.Z) return false;
         }
 
         return true;
@@ -435,7 +449,8 @@ sealed class BuildingSync(GameHost host)
         ShownBuildings.Clear();
         _constructionLook.Clear();
         _buildingsRevision = -1;
-        _nestBuildingsRevision = -1;
+        _nestBuildings = null;
+        _nestMeshes = null;
         _shownNestMeshes.Clear();
         if (host.ObjectSpace is { } objects) objects.Construction = null;
     }
@@ -705,7 +720,7 @@ sealed class BuildingSync(GameHost host)
             StaticPlacementsIn = zone => footprints.PlacementsIn(zone).Where(b => Pickable(b.BuildingId)),
             StaticAlong = (origin, direction, length) => footprints.Along(origin, direction, length).Where(b => Pickable(b.Placement.BuildingId)),
             FloorAlong = GhostFloorAlong,
-            ParentFloor = (id, floor) => host.ObjectSpace?.InteriorFor(id, ruins: true) is { } room ? PlacementFloor(room, floor) : null,
+            ParentFloor = ParentFloorFor,
             SnapNodeFloorAt = (building, at) => host.ObjectSpace?.InteriorFor(building, ruins: true)?.FloorAt(at),
             Readout = Readout,
             Foreign = OtherPlayersBuilding,
@@ -746,6 +761,16 @@ sealed class BuildingSync(GameHost host)
     }
 
     /// <summary>
+    /// The floor and structural collision of the building <paramref name="parent"/> (site id or level instance id) nearest to
+    /// <paramref name="position"/>, or null when no interior volume is loaded for it.
+    /// </summary>
+    Building.GhostFloor? ParentFloorFor(string parent, Vector3 position, int floor)
+    {
+        var room = host.ObjectSpace?.InteriorFor(parent, ruins: true) ?? host.ObjectSpace?.ContainerFor(parent, position);
+        return room is null ? null : PlacementFloor(room, floor);
+    }
+
+    /// <summary>
     /// The same collision and floor queries for previews under the cursor and in the queue.
     /// </summary>
     Building.GhostFloor PlacementFloor(InteriorVolume room, int floor) =>
@@ -754,7 +779,14 @@ sealed class BuildingSync(GameHost host)
             Structure = room.StructureCuts,
             Roof = room.RoofCuts,
             FloorY = room.KnowsCover ? (x, z) => room.HighestFloorUpTo(x, z, floor) : null,
+            SupportY = room.KnowsCover ? at => FloorSupport(room, at) : null,
         };
+
+    /// <summary>
+    /// The supporting floor height under <paramref name="at"/> in <paramref name="room"/>, falling back to terrain for interior-terrain buildings.
+    /// </summary>
+    float? FloorSupport(InteriorVolume room, Vector3 at) =>
+        room.SurfaceUnder(at)?.Y ?? (room.InteriorTerrain ? host.ActiveGround(at.X, at.Z) : null);
 
     /// <summary>
     /// Whether a level building is drawn as a ruin: a town's override, else the placement's own flag or its level state's (as the object renderer

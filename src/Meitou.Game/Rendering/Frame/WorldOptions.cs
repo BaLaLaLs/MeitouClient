@@ -406,6 +406,16 @@ sealed class WorldOptions
     /// </summary>
     public bool VolumetricHaze = true;
 
+    /// <summary>
+    /// Volumetric haze near dust and sun glow strength during the day (<c>SkyRenderer.VolumetricHazeDayStrength</c>).
+    /// </summary>
+    public float VolumetricHazeDayStrength = Enhancements.MeitouVolumetricHazeDayStrength;
+
+    /// <summary>
+    /// Volumetric haze near dust and glow strength at night (<c>SkyRenderer.VolumetricHazeNightStrength</c>).
+    /// </summary>
+    public float VolumetricHazeNightStrength = Enhancements.MeitouVolumetricHazeNightStrength;
+
     #endregion
 
     #region Weather and effects

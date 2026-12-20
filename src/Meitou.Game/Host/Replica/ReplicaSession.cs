@@ -184,8 +184,13 @@ public sealed class ReplicaSession : ClientSession
     /// </summary>
     readonly WalkPrediction _walk = new();
 
+    /// <summary>
+    /// Spreads a visible NPC's less frequent steps over the intervening pictures.
+    /// </summary>
+    readonly NpcMotion _npcMotion = new();
+
     /// <inheritdoc/>
-    public override Vector3 VisualOffset(CharacterId id) => _walk.OffsetOf(id);
+    public override Vector3 VisualOffset(CharacterId id) => _walk.OffsetOf(id) + _npcMotion.Offset(id, _alpha);
 
     /// <summary>
     /// The frame the interface and the effects read: the server's with the echo.
@@ -477,8 +482,11 @@ public sealed class ReplicaSession : ClientSession
 
             if (frame.Epoch != _fedEpoch) _timeline.Reset();
 
-            var mode = frame.Current.Clock.Mode;
-            _timeline.Arrived(frame.Tick, frame.ArrivedAt, frame.Current.Clock.IsPaused ? 0 : mode.Speed, _connection.Pings.Rtt);
+            // The timeline uses nominal 30 Hz ticks. A slowshift tick covers twice as much game time at the same voted speed.
+            var clock = frame.Current.Clock;
+            double seconds = clock.TickSeconds > 0 ? clock.TickSeconds : 1 / ReplicaTimeline.TicksPerSecond;
+            double rate = clock.IsPaused ? 0 : clock.Mode.Speed / (seconds * ReplicaTimeline.TicksPerSecond);
+            _timeline.Arrived(frame.Tick, frame.ArrivedAt, rate, _connection.Pings.Rtt);
             (_fedSequence, _fedEpoch) = (frame.Sequence, frame.Epoch);
         }
     }
@@ -531,6 +539,7 @@ public sealed class ReplicaSession : ClientSession
         if (latest.Epoch != _cameraEpoch) FollowNewWorld(latest);
         else if (latest.Current.Viewer.Faction != _cameraFaction) FollowNewFaction(latest.Current);
 
+        _npcMotion.Take(_frame.Previous, _frame.Current);
         TakeClock(latest.Current.Clock);
         _details.Remember(latest.Current);
         SettleVote(latest.Current);
@@ -552,6 +561,7 @@ public sealed class ReplicaSession : ClientSession
         _pinnedCharacters = [];
         _prediction = null;
         _walk.Clear();
+        _npcMotion.Clear();
         (_asked, _withdrawn) = (null, false);
         FollowNewFaction(latest.Current);
     }

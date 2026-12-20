@@ -231,7 +231,20 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// <summary>
     /// The action waiting for a key or button to bind; null when none.
     /// </summary>
-    internal InputAction? Rebinding;
+    internal InputAction? Rebinding
+    {
+        get;
+        set
+        {
+            _highlightAlt = null;
+            field = value;
+        }
+    }
+
+    /// <summary>
+    /// An Alt press while rebinding Highlight. Releasing it alone restores the original binding, another key makes a chord.
+    /// </summary>
+    Key? _highlightAlt;
     /// <summary>
     /// The open drop-down; null when none.
     /// </summary>
@@ -914,7 +927,8 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
                 or "Reflections" => "Water & reflections",
             "Ground parallax" or "Ground displacement (tessellation)" or "Ground trails" or "Ground normal maps" or "Ground blend" or WorldFrame.RockSmoothingSwitch
                 or WorldFrame.SimpleTerrainSwitch => "Terrain",
-            "Foliage ranges" or "Foliage levels" or "Far impostors" or WorldFrame.GrassCoverSwitch or WorldFrame.NearTreeFadeSwitch => "Vegetation",
+            "Foliage ranges" or "Foliage levels" or "Far impostors" or WorldFrame.GrassCoverSwitch or WorldFrame.NearTreeFadeSwitch
+                or "Interactive grass" => "Vegetation",
             "Haze" or "Volumetric haze" or "Night air" or "Night sky" or "Clouds" or "Cloud shadows" or "Cloud shadows in fog" or "High Altitude Clouds"
                 or "Fog" or "Lit dust" or WorldFrame.WetWorldSwitch => "Sky & weather",
             "Tone map and grade" or "Adaptive exposure" or "Night grading" or "Dithering" => "Colour",
@@ -945,7 +959,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         if (S("Foliage") || S("Large foliage") || S("Medium foliage") || S("Small foliage") || S("Grass") || S("Impostor") || S("Large impostor")
             || label == WorldFrame.NearTreeFadeDistanceSlider)
             return "Vegetation";
-        if (S("Haze") || label == WorldFrame.HazeDistanceSlider || label == WorldFrame.CloudHeightSlider
+        if (S("Haze") || S("Volumetric haze") || label == WorldFrame.HazeDistanceSlider || label == WorldFrame.CloudHeightSlider
             || WorldFrame.HighCloudSliders.Contains(label) || WorldFrame.ParticleSliders.Contains(label))
             return "Sky & weather";
         if (S("Tone map") || S("Hybrid") || S("Grading") || S("Night grading") || S("Adaptive exposure")) return "Colour";
@@ -1117,6 +1131,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
             WorldFrame.GtaoQualitySlider => occlusion != 0 && SwitchOn("Ambient occlusion"),
             WorldFrame.ShaftStrengthSlider or WorldFrame.ShaftAirSlider or WorldFrame.ShaftAirDawnSlider
                 or WorldFrame.ShaftQualitySlider => SwitchOn("Light shafts"),
+            WorldFrame.VolumetricHazeDayStrengthSlider or WorldFrame.VolumetricHazeNightStrengthSlider => SwitchOn("Volumetric haze"),
             WorldFrame.PlanetshineStrengthSlider => SwitchOn("Planetshine"),
             _ when WorldFrame.HighCloudSliders.Contains(label) => SwitchOn("High Altitude Clouds"),
             WorldFrame.WaterClaritySlider or WorldFrame.FarWaterClaritySlider or WorldFrame.WaterClearDistanceSlider or WorldFrame.WaveScaleSlider
@@ -2042,6 +2057,9 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// </summary>
     void RebindKey(InputAction action, Key key)
     {
+        bool altAlone = (_heldModifiers & ~KeyModifiers.Alt) == 0 && IsHighlightAlt(action, key);
+        _highlightAlt = altAlone ? key : null;
+
         if (key == Key.Escape) Rebinding = null;
         else if (key == Key.Delete || key == Key.Backspace)
         {
@@ -2051,6 +2069,20 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         }
         else if (IsModifier(key)) return;
         else SetBinding(action, _heldModifiers != KeyModifiers.None ? Binding.Of(key).With(_heldModifiers) : key);
+    }
+
+    /// <summary>
+    /// The original Highlight binding can use either Alt key on its own.
+    /// </summary>
+    static bool IsHighlightAlt(InputAction action, Key key) =>
+        action == InputAction.Highlight && key is Key.LeftAlt or Key.RightAlt;
+
+    /// <summary>
+    /// Complete a standalone Alt binding only if no chord key followed its press in this capture.
+    /// </summary>
+    internal void KeyUp(Key key)
+    {
+        if (Modal && Rebinding is { } action && _highlightAlt == key) SetBinding(action, key);
     }
 
     /// <summary>
@@ -2106,6 +2138,8 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     {
         if (binding.IsMouse && InputBindings.IsBuildMap(action)) return "Build keys take a key, not a mouse button. Choose a key, or Esc to cancel.";
         if (binding.IsMouse) return null;
+
+        if (!binding.IsChord && IsHighlightAlt(action, binding.Key)) return null;
 
         bool reserved = InputBindings.Reserved(binding)
             || (binding.IsChord && InputBindings.HostChord(binding))

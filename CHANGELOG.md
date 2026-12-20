@@ -5,6 +5,95 @@ notes and refuses to release a version without one: add a `## vX.Y.Z` section be
 `### Category` subheadings (as in `v0.37.0`, e.g. `### Multiplayer`, `### Gameplay and controls`, `### Graphics and loading`) rather
 than inline `Category:` prefixes.
 
+## v0.40.0
+
+### Multiplayer
+
+- Protocol 82 requires servers and players to update together.
+- When you leave a faction or are kicked, your new clan keeps the towns the faction had discovered and explored.
+- Several players can talk to the same trader and shop at once. Everyone sees the same stock, and items on another player's cursor are reserved.
+- Removed the trader time limit and the `--trader-time-limit`, `--trader-time-seconds` and `--trader-window-seconds` server options.
+- Servers can set `adminPassword`, `rconPassword` and `hostToken` in `meitou.server.json`. Non-empty environment variables take precedence.
+- Busy servers spend less time updating NPCs and sending world changes, with fewer stalls during construction and town loading.
+- NPC movement looks smoother between updates. The server stats panel now groups active characters by how often they update.
+- Relations can now show all factions, player factions only or NPC factions only (#2821).
+- Prisoners under offline protection keep their cages reserved (#3122).
+- Mineable rocks stay visible at other clans' outposts (#3107).
+- Crossing zone boundaries now refreshes nest structures and debris (#3129) and clears old furniture from emptied or remodelled homes (#3133).
+
+### Gameplay and controls
+
+- Group speed now carries through combat, pursuit and Attack Move by default. Hosts can turn off Keep group speed in combat in Advanced (#2733).
+- Fighters waiting for an attack slot now defend against sweeping blows (#3123).
+- Characters now reach cages and feeding poles on the correct floor (#3129).
+- Fixed routes through doorways where a wide landing prevented characters from entering or leaving (#3132).
+- Shopkeepers no longer interrupt doors that are already opening when they unlock a building (#3113).
+- Building effects no longer inflict gas or burn damage on nearby characters (#3119).
+- Rooftop farms can now be selected at roof level (#3131).
+
+### Interface
+
+- Map tooltips now show population counts, resident factions and hostile occupiers in both Faithful and Meitou UI.
+- The Market's Show button moves the camera to a house and selects it when it's within camera range (#2759).
+- Hover over a shortened building title in Meitou UI to see its full name (#2961).
+- In Give Item, Tab and Shift+Tab cycle through matching names without changing quantity or quality (#3010).
+- Loot into backpack moved from Controls to Advanced, next to Item rotation (#3109).
+
+### Graphics and performance
+
+- Interactive grass bends under nearby characters and animals and springs back as they pass. It's off on Low and in Faithful (#2388).
+- Raised gates stay visible as they close, even when the raised gate reaches another floor (#3110).
+- Reduced the cost of lighting rooms with lamps (#3114) and prevented character lighting requests from piling up (#3136).
+- Improved indirect lighting on moving views and stopped hair from interfering with skin lighting (#3126).
+- Reduced flicker from invalid motion data when using temporal upscaling (#3111).
+- Fixed crashes during global illumination and ray tracing updates.
+- Fixed full-screen startup crashes on Windows Radeon systems and stopped DLSS hooks from loading on unsupported drivers (#3135).
+- On macOS, joining a server from the launcher now skips the Metal title screen (#3128).
+
+### Launcher (released separately)
+
+- Copy and paste mod load orders, preview missing mods before applying and undo the last import (#3068).
+- Hide disabled mods without losing their place in the load order. Moving enabled mods skips hidden entries (#2984).
+- Adjust interface scale from 75% to 150% in Settings. Ctrl+0 resets it to 100% (#3009).
+- Fixed a macOS startup conflict between Vulkan loaders (#3106).
+
+## v0.39.1
+
+### Multiplayer
+
+- Protocol 80 requires servers and players to update together.
+- Hosts now control Item rotation and faction dye rules (`--dye-all-gear`: `off`, `per-item` default, or `on`), shown as Overridden by host.
+- Servers can cap time per player and shop with `--trader-time-limit`, `--trader-time-seconds` (60) and `--trader-window-seconds` (300) (#3075).
+- Smoother multiplayer under server load with real-time snapshot pacing and lower background AI, faction and job costs.
+- Characters no longer stay stuck lying down when a brief knockout ends between server updates (#3083).
+- Prisoner bail dialogue choices now open for the player who started the conversation (#3090).
+- Wilderness resource deposits stay usable after the previous miner goes offline (#3053).
+- The trade sound now plays only for the trading player and only when a deal succeeds (#3051).
+- Multiplayer health bars and tooltips now show translated body part names (#3037).
+
+### Gameplay and controls
+
+- Turning in wanted player captives at bounty desks or rival cages now pays out their bounty, and paying bail clears the booking faction's bounty.
+- Rescuers now prefer repair beds for skeletons, controlled by the new default-on "Repair beds for skeletons" Fixes setting (#3060).
+- Outpost dialogues such as the Crab Tournament now trigger reliably based on the speaker's outpost town (#3085).
+- Building interaction spot previews now show on repaired town houses, multi-floor rooms, wall tops and exterior snaps.
+- Buying empty bags places them into an open backpack before using other inventory slots (#3063).
+- Right-clicking worn shackles in an inventory now opens the shackle action menu (#3067).
+- Shift-clicking Attack All now assigns the Attack Enemies job (#3091).
+- Highlight can now be bound to standalone Alt without breaking Alt key combinations (#3080).
+- Numpad `/` bindings now take precedence over the squad camera tour (#3098).
+
+### Interface and mods
+
+- Meitou UI floor buttons now follow the active building's floor range (#3121).
+- Unreadable Workshop or local mod folders are skipped instead of stopping mod discovery (#3024).
+
+### Graphics and performance
+
+- Reduced GPU cost for water, terrain and sky rendering, including half-precision shader math on Metal (#3112).
+- Quality presets now scale water grid size (256 Low/Medium, 512 High, 1024 Ultra) and enable water surface shadows on Ultra (#3112).
+- Switching away from the Low quality preset now restores ground parallax and displacement (#3112).
+
 ## v0.39.0
 
 ### Multiplayer

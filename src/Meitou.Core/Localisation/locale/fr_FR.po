@@ -9596,6 +9596,9 @@ msgstr "Teindre tout l'équipement colorable du joueur"
 msgid "Off follows the normal dye rules. Per item lets you enable dye on extra player gear with a colour map. On dyes it by default. Use the drop under the eye to override the default for everyone who sees the item."
 msgstr "Désactivé applique les règles habituelles. Par objet permet de teindre d’autres équipements du joueur dotés d’une carte de couleurs. Activé les teint par défaut. La goutte sous l’œil change ce choix pour tous ceux qui voient l’objet."
 
+msgid "Off follows normal dye rules. Per item lets players enable dye on extra gear individually. On dyes it by default."
+msgstr "Désactivé applique les règles habituelles. Par objet permet aux joueurs d’activer la teinture sur d’autres équipements pièce par pièce. Activé les teint par défaut."
+
 msgid "Removed {1} from the market."
 msgstr "{1} retirée du marché."
 
@@ -11658,3 +11661,60 @@ msgstr "Le nom de faction doit compter au moins 3 caractères, dont une lettre o
 
 msgid "Use Latin letters, digits, spaces and punctuation only."
 msgstr "Utilisez uniquement des lettres latines, des chiffres, des espaces et des signes de ponctuation."
+
+msgid "Repair beds for skeletons"
+msgstr "Lits de réparation pour les squelettes"
+
+msgid "Rescuers take skeletons to a free repair bed if possible. Otherwise they use a regular bed."
+msgstr "Les secouristes déposent les squelettes dans un lit de réparation libre si possible. Sinon, ils utilisent un lit ordinaire."
+
+msgid "Keep group speed in combat"
+msgstr "Garder la vitesse du groupe au combat"
+
+msgid "Characters set to Group keep pace with their group when they fight back or use Attack Move. Off lets them run at their own speed."
+msgstr "En mode Groupe, les personnages gardent le rythme du groupe quand ils ripostent ou avancent en attaquant. Si cette option est désactivée, chacun court à son rythme."
+
+msgid "Interactive grass"
+msgstr "Herbe interactive"
+
+msgid "bends under bodies"
+msgstr "se couche sous les corps"
+
+msgid "Grass parts and bends away under nearby characters and animals, then springs back."
+msgstr "L'herbe s'écarte et se plie sous les personnages et animaux proches, puis se redresse."
+
+msgid "the game's grass sways only with the wind and passes straight through characters; Meitou parts and bends blades away under nearby characters and animals, then lets them spring back (docs/render-foliage.md \"Interactive grass\")"
+msgstr "l'herbe du jeu ne bouge qu'au vent et traverse les personnages ; Meitou écarte et plie les brins sous les personnages et animaux proches avant de les laisser se redresser (docs/render-foliage.md \"Interactive grass\")"
+
+msgid "Fly the camera to {1} and select it."
+msgstr "Faire voler la caméra vers {1} et le sélectionner."
+
+msgid "Out of camera range."
+msgstr "Hors de portée de la caméra."
+
+msgid "NPCs"
+msgstr "PNJ"
+
+msgid "Hide disabled mods"
+msgstr "Masquer les mods désactivés"
+
+msgid "Copy the current mod list"
+msgstr "Copier la liste actuelle des mods"
+
+msgid "Preview a shared mod list"
+msgstr "Aperçu de la liste de mods partagée"
+
+msgid "No valid mod list on the clipboard."
+msgstr "Le presse-papiers ne contient aucune liste de mods valide."
+
+msgid "Volumetric haze day strength"
+msgstr "Intensité de la brume volumétrique de jour"
+
+msgid "Volumetric haze night strength"
+msgstr "Intensité de la brume volumétrique de nuit"
+
+msgid "Scale the volumetric haze's near dust and sun glow during the day."
+msgstr "Règle la poussière proche et le halo solaire de la brume volumétrique en journée."
+
+msgid "Scale the volumetric haze's near dust and glow at night, faded in with night lighting."
+msgstr "Règle la poussière proche et la lueur de la brume volumétrique la nuit, fondue avec l'éclairage nocturne."

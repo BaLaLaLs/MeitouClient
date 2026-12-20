@@ -216,6 +216,16 @@ public sealed class LauncherConfig
     public string Language { get; set; } = "en_GB";
 
     /// <summary>
+    /// Whether the Mods page hides disabled rows.
+    /// </summary>
+    public bool HideDisabledMods { get; set; }
+
+    /// <summary>
+    /// Launcher interface size as a percentage of the system scale.
+    /// </summary>
+    public int LauncherScale { get; set; } = 100;
+
+    /// <summary>
     /// An installed launcher applies its own update at startup and restarts into it.
     /// </summary>
     public bool AutoUpdateLauncher { get; set; } = true;

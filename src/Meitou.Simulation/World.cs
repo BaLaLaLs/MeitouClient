@@ -181,6 +181,11 @@ public sealed partial class World : IDisposable
     readonly PhaseSlots _phaseSlots = new();
 
     /// <summary>
+    /// Slot turns shared by serial slow-world sweeps of the same period. Includes empty slots so stale picks can be cleared.
+    /// </summary>
+    readonly SlowTurnIndex _slowTurns = new();
+
+    /// <summary>
     /// The far cadence's step columns (<see cref="RefreshCadence"/>): per slot, the ticks this tick's step covers and the tick of its last step.
     /// </summary>
     readonly Cadence.CadenceSteps _steps = new();
@@ -191,7 +196,7 @@ public sealed partial class World : IDisposable
     /// <summary>
     /// The characters stepping each tick (near), every few ticks (middle) and every many (far) at the last <see cref="RefreshCadence"/>.
     /// </summary>
-    readonly int[] _tierCounts = new int[3];
+    readonly int[] _tierCounts = new int[Enum.GetValues<Cadence.CadenceTier>().Length];
 
     /// <summary>
     /// Per system, built once when it is added: which parallel phases it implements and the delegates that run them (no closure per tick).
@@ -247,7 +252,7 @@ public sealed partial class World : IDisposable
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(walkability);
         Settings = settings;
-        SteeringFilter = CombatSteering.FilterWeights(settings.TickSeconds);
+        SetTickSeconds(settings.TickSeconds);
         GameHours = settings.StartHours;
         Walkability = walkability;
         Players = new PlayerRoster(Player);
@@ -268,7 +273,6 @@ public sealed partial class World : IDisposable
         _dialogues = this._systems.OfType<Dialogue.IDialogueSource>().FirstOrDefault();
         _ragdolls = this._systems.OfType<Ragdolls.IRagdollSource>().FirstOrDefault();
         _hasGoalSources = this._systems.OfType<IGoalSource>().Any();
-        Claims.Configure(settings.TickSeconds);
         _hookHolders =
         [
             CombatHitObservers, CombatHitFilters, TradePriceFilters, TradeObservers, CombatSpeedFilters, ArmourFilters,
@@ -633,6 +637,11 @@ public sealed partial class World : IDisposable
     /// get up from bed to reign").
     /// </summary>
     public bool SleepersStayFix { get; set; } = true;
+
+    /// <summary>
+    /// Carriers try a repair bed first for a robot. See docs/optional-fixes.md.
+    /// </summary>
+    public bool RepairBedsFix { get; set; } = true;
     /// <summary>
     /// A research queue drop is refused only when it puts a research ahead of a queued prerequisite that stood ahead of it, so an unqueued
     /// prerequisite or a queue already out of order no longer blocks every drop (Fixes settings, Meitou, #1703, #1861;
@@ -817,6 +826,11 @@ public sealed partial class World : IDisposable
     public bool PvpHiddenSlots => Settings.Server is { LocalHiddenSlots: false, SharedHiddenSlots: false };
 
     /// <summary>
+    /// The server's equipment dye mode (<see cref="ServerScaling.DyeAllGear"/>); null outside a server.
+    /// </summary>
+    public Data.Gameplay.GearDyeMode? ServerDyeAllGear => Settings.Server?.DyeAllGear;
+
+    /// <summary>
     /// The registers of tracked item copies items leaving the world are told to (<see cref="Trading.ItemsGone"/>), made at the first.
     /// </summary>
     internal Trading.ICopyRegister[]? CopyRegisters { get; set; }
@@ -865,6 +879,11 @@ public sealed partial class World : IDisposable
     /// </summary>
     public bool AnimalsEatLimbs { get; set; } = true;
     /// <summary>
+    /// Keep player characters at their group's pace during combat, including retaliation and Attack Move (Advanced settings).
+    /// </summary>
+    public bool KeepGroupSpeedInCombat { get; set; } = true;
+
+    /// <summary>
     /// The player's pick-ups and right-click takes out of loot, containers and storage go into the character's backpack first, then its slots and
     /// grid (Controls settings, off by default as in the game, where only an open bag window does that).
     /// </summary>
@@ -874,6 +893,12 @@ public sealed partial class World : IDisposable
     /// settings, Meitou, on by default); off, it goes back, as in the game (docs/game/ui-screens.md "Over no window").
     /// </summary>
     public bool DropFromLoot { get; set; } = true;
+
+    /// <summary>
+    /// Players may turn a held item or a grid item in place (Advanced → Item rotation, off by default). Existing items keep their orientation.
+    /// </summary>
+    public bool RotateItems { get; set; }
+
     /// <summary>
     /// A player's worker taking a machine's output or a bench's finished items to a storage carries as many as the storage has room for (Advanced
     /// settings, Meitou, on by default; <see cref="Production.ProductionSystem"/>'s storage load); off, 5 per trip, as the game does
@@ -1518,8 +1543,7 @@ public sealed partial class World : IDisposable
     /// </summary>
     public const float PlayerNearRadius = 1500;
     /// <summary>
-    /// How many characters are near (step every tick), middle (every <see cref="ServerScaling.MidTicks"/> ticks) and far at the last tick's
-    /// cadence, in that order (all zero while it is off; the play bench's tier columns).
+    /// Active characters by cadence tier, starting with near, middle and far. All zero when cadence is off.
     /// </summary>
     public ReadOnlySpan<int> TierCounts => _tierCounts;
     /// <summary>
@@ -1541,6 +1565,36 @@ public sealed partial class World : IDisposable
     /// when skipped. A slot the tick has not seen yet (outside a tick) steps.
     /// </summary>
     public int StepTicks(int slot) => _steps.Ticks(slot);
+
+    /// <summary>
+    /// Dedicated host input, set between frames under sustained pressure. Player actions, direct interactions and combat keep the base clock.
+    /// </summary>
+    internal bool ReduceBackgroundWork { get; set; }
+
+    /// <summary>
+    /// A non-urgent search runs on the background NPC clock. <see cref="Turn"/> covers every tick since the last distant step.
+    /// </summary>
+    internal bool RoutineTurn(int slot, int every) => RoutineDue(slot, every, Tick - slot);
+
+    /// <summary>
+    /// The chooser and the serial look that feeds it use the same turn, offset in the opposite direction to the searches.
+    /// </summary>
+    internal bool ThinkTurn(int slot, int every) => RoutineDue(slot, every, Tick + slot);
+
+    /// <summary>
+    /// A look every N ticks on the 15 Hz background clock takes 2N world ticks. Only read the character's state on an otherwise skipped turn.
+    /// </summary>
+    bool RoutineDue(int slot, int every, long phase)
+    {
+        int step = StepTicks(slot);
+        if (!Due(phase, every, step)) return false;
+        if (!ReduceBackgroundWork || Due(phase, 2L * every, step)) return true;
+
+        if (_zones.Busy && _steps.FullRate(slot)) return true;
+
+        return _zones.Fighting(slot) || Characters.Cold(slot) is not { IsPlayer: false, InCombat: false, Carrying.IsNone: true };
+    }
+
     /// <summary>
     /// The game seconds a stepping slot's step covers this tick: the systems' <c>dt</c> for it.
     /// </summary>
@@ -1552,12 +1606,22 @@ public sealed partial class World : IDisposable
     /// (<see cref="StepTicks"/>): a near character exactly on its turn, a far one at its first step after it, a skipped one never. So a far character
     /// keeps the sweep's rate whatever the period divides (docs/simulation.md "Far cadence").
     /// </summary>
-    public bool Turn(int slot, int every)
+    public bool Turn(int slot, int every) => Due(Tick - slot, every, StepTicks(slot));
+
+    /// <summary>
+    /// Materialize a period once on the tick thread after cadence classification. Later systems may have spawned additional slots.
+    /// </summary>
+    internal List<int> SlowTurns(int every) => _slowTurns.For(this, every);
+
+    /// <summary>
+    /// A period may be twice the configured number of ticks on the background NPC clock.
+    /// </summary>
+    static bool Due(long phase, long every, int step)
     {
-        long since = (Tick - slot) % every;
+        long since = phase % every;
         if (since < 0) since += every;
 
-        return since < StepTicks(slot);
+        return since < step;
     }
 
     /// <summary>
@@ -1578,11 +1642,23 @@ public sealed partial class World : IDisposable
     /// <summary>
     /// The game seconds of one tick.
     /// </summary>
-    public float TickSeconds => Settings.TickSeconds;
+    public float TickSeconds { get; private set; }
     /// <summary>
-    /// The combat smoothing window and decay for this world's fixed tick length, shared by both axes and all fighters.
+    /// The combat smoothing window and decay for this world's current tick length, shared by both axes and all fighters.
     /// </summary>
-    internal (int Count, float Ratio) SteeringFilter { get; }
+    internal (int Count, float Ratio) SteeringFilter { get; private set; }
+
+    /// <summary>
+    /// Change the duration of subsequent steps between ticks. Already published clock views retain their original duration.
+    /// </summary>
+    internal void SetTickSeconds(float seconds)
+    {
+        if (TickSeconds == seconds) return;
+
+        TickSeconds = seconds;
+        SteeringFilter = CombatSteering.FilterWeights(seconds);
+        Claims.Configure(seconds);
+    }
     /// <summary>
     /// The snapshot the last tick published, and the one before it (for interpolating); <see cref="WorldSnapshot.Empty"/> before.
     /// </summary>
@@ -1879,7 +1955,7 @@ public sealed partial class World : IDisposable
         SystemOf<Ai.AiSystem>()?.RevalidateSeats(this);
 
         // The chooser's serial look, after the systems' (the minds they give), before the think reads it.
-        Decisions.Look(this);
+        Decisions.Look(this, _phaseSlots.AllAwake);
         prof?.Part("decision look");
         prof?.Lap(TickProfile.Schedule);
     }
@@ -1978,6 +2054,9 @@ public sealed partial class World : IDisposable
     /// </summary>
     void RunSlowWorld(TickProfile? prof)
     {
+        if (Settings.Server is not null && _slowTurns.Prepare(this)) prof?.Lap(TickProfile.SlowWorld);
+
+
         for (int k = 0; k < _systems.Count; k++)
         {
             if (GuardSerial(k))
@@ -2306,6 +2385,9 @@ public sealed partial class World : IDisposable
         _tierCounts[(int)Cadence.CadenceTier.Near] = tally.Near;
         _tierCounts[(int)Cadence.CadenceTier.Middle] = tally.Middle;
         _tierCounts[(int)Cadence.CadenceTier.Far] = tally.Far;
+        _tierCounts[(int)Cadence.CadenceTier.Walking] = tally.Walking;
+        _tierCounts[(int)Cadence.CadenceTier.Visible] = tally.Visible;
+        _tierCounts[(int)Cadence.CadenceTier.IdleTown] = tally.IdleTown;
         FarSkipped = tally.Skipped;
     }
 

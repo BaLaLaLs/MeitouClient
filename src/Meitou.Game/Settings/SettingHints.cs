@@ -81,6 +81,8 @@ static class SettingHints
         "Ambient occlusion quality" => "Samples of the shading in creases: lower is cheaper and noisier.",
         "Haze strength" => "Scale the amount of atmospheric haze.",
         "Full haze distance" => "Where the haze is complete: farther shows more land.",
+        "Volumetric haze day strength" => "Scale the volumetric haze's near dust and sun glow during the day.",
+        "Volumetric haze night strength" => "Scale the volumetric haze's near dust and glow at night, faded in with night lighting.",
         "Cloud height" => "How high the clouds' base sits above the ground.",
         "Altocumulus amount" => "Controls the coverage of the thicker Altocumulus clouds.",
         "Altocumulus density" => "Controls the density (thickness/visibility) of the Altocumulus clouds.",
@@ -198,6 +200,7 @@ static class SettingHints
             + "Off: as the original.",
         WorldFrame.TracedGrassSwitch => "Grass casts ray-traced shadows on the ground: the larger part of the traced shadows' cost in grassland.",
         WorldFrame.GrassCoverSwitch => "Thin grass stays visible far away instead of fading out. Off: as the original.",
+        "Interactive grass" => "Grass parts and bends away under nearby characters and animals, then springs back.",
         WorldFrame.NearTreeFadeSwitch => "Trees within the fade distance of the camera fade out round the middle of the view (off by default in "
             + "photo mode). Off: as the original.",
         "Metal on buildings" => "Plate, tanks and machinery read as metal; rust and paint stay matte.",

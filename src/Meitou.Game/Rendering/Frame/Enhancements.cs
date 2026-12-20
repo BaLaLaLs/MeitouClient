@@ -68,6 +68,11 @@ public static class Enhancements
     public const float MeitouHazeStrength = 0.93f;
 
     /// <summary>
+    /// The Meitou <c>volhaze</c> switch's default day and night strength multipliers on the volumetric haze's near dust and sun glow.
+    /// </summary>
+    public const float MeitouVolumetricHazeDayStrength = 0.2f, MeitouVolumetricHazeNightStrength = 1f;
+
+    /// <summary>
     /// The Meitou <c>planetshine</c> switch's strength: a multiple of the physical value (<see cref="Meitou.Data.World.Planetshine"/>; the Tab slider
     /// moves it). The physical light is a hundredth of a percent to a fifth of a percent of the game's noon sun, against a game night ambient that is
     /// a quarter of the noon sun's: 60 brings the planet's light on a face turned to it to about the ambient's level at the brightest part of the
@@ -596,6 +601,10 @@ public static class Enhancements
             "the game plays animations flat regardless of ground slope, so feet sink into hillsides and float on stairs; Meitou adapts feet, "
                 + "legs, pelvis, torso and animal bodies procedurally to terrain slopes, stairs and floors for any animation (visual only; "
                 + "docs/character-renderer.md \"Full-body IK and terrain alignment\")"),
+        new("grassbend", "Interactive grass", "off", "bends under bodies",
+            () => Foliage.GrassBend.Enabled, v => Foliage.GrassBend.Enabled = v,
+            "the game's grass sways only with the wind and passes straight through characters; Meitou parts and bends blades away under nearby "
+                + "characters and animals, then lets them spring back (docs/render-foliage.md \"Interactive grass\")"),
     ];
 
     #endregion

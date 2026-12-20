@@ -176,6 +176,7 @@ sealed class WorldFrameRunner(GameHost host)
         host.BloodDecals.UpdateBlood();
         host.Trails.UpdateTrails();
         host.Wakes.UpdateWakes();
+        host.GrassBenders.UpdateGrassBenders();
         host.Splashes.UpdateSplashes(aspect);
         host.Modding.UpdateModsFrame();
         StageClock.Lap(StageClock.Blood, "blood marks");
@@ -245,6 +246,7 @@ sealed class WorldFrameRunner(GameHost host)
     internal void StepSessionRequests(double frameDt)
     {
         host.SyncReplicaEpoch();
+        host.SyncGearDyeMode();
         host.News.Pump();
         host.FeedbackCapture.HandleFeedback();   // a replica sends feedback too, the server's save with it
 
