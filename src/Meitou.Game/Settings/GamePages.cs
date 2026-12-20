@@ -559,6 +559,10 @@ sealed class GamePages(SettingsMenu menu)
                 "How far horizontally from your characters other players' overhead name tags show in multiplayer. Off hides them.",
                 Slider: PlayerTagRangeSlider, Depth: 1));
         }
+        result.Add(new("Show mod information",
+            "The mods an item or building comes from, shown at the bottom of the item tooltip and the building description.",
+            Toggle: new("Show mod information", () => menu.Config.ShowModInformation,
+                v => menu.Player.ShowModInformation = menu.Config.ShowModInformation = v, OnOff: true)));
         result.Add(new("Highlight idle portraits",
             "Highlights a squad member's portrait when the character is idle with no active task.",
             Toggle: new("Highlight idle portraits", () => menu.Config.HighlightIdlePortraits,

@@ -936,7 +936,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     {
         bool S(string prefix) => label.StartsWith(prefix, StringComparison.Ordinal);
 
-        if (label == WorldFrame.SunShadowsChoice || S("Shadow")) return "Lighting";
+        if (label == WorldFrame.SunShadowsChoice || label == WorldFrame.SunSizeSlider || S("Shadow")) return "Lighting";
         if (WorldFrame.ChoiceSliders.Contains(label) || S("Ambient") || S("Night ambient") || S("Light shafts") || S("Planetshine"))
             return "Lighting";
         if (S("Water") || S("Far water") || label == WorldFrame.ReflectionRangeSlider || label == WorldFrame.ReflectionSamplesSlider)
@@ -2181,7 +2181,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         ArmOutKickChanged?.Invoke(true);
         Config.FixTurretAssault = true;
         TurretAssaultChanged?.Invoke(true);
-        Config.FixHeadTurnBack = false;
+        Config.FixHeadTurnBack = true;
         Config.FixArmourClipping = Rendering.Characters.ArmourClipFix.Enabled = true;
         Config.KeepInfoPanel = true;
         Player.FixLockpickLabel = Config.FixLockpickLabel = true;
@@ -2245,6 +2245,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         Config.GraphicsWindowDock = GraphicsDockMode.Normal;
         Window.ResetPosition();
         Player.ShowNames = Config.ShowNames = true;
+        Player.ShowModInformation = Config.ShowModInformation = true;
         Player.PlayerTagRange = Config.PlayerTagRange = UserConfig.DefaultPlayerTagRange;
         Player.PortraitBar.HighlightIdlePortraits = Config.HighlightIdlePortraits = false;
         Player.FeedbackButtonInPlay = Config.FeedbackButton = true;

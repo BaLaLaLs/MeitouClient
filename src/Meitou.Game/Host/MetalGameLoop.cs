@@ -998,7 +998,8 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
                 SkinShading = host.WorldOptions.SkinShading, SkinRaces = host.Config.SkinRaces, EnhancedIcons = host.WorldOptions.MeitouIcons,
                 PoseClock = () => host.RealTime.Elapsed.TotalSeconds,
                 PoseModifiers = host.Modding?.Mods?.PoseModifiers,
-                MotionClock = () => host.Session.Clock.GameSeconds + host.Session.SimulationAlpha * host.Session.Simulation.TickSeconds,
+                SoakClock = () => host.Session.ShownGameSeconds,
+                MotionClock = () => host.Session.ShownGameSeconds + (host.Photo?.MotionSeconds ?? 0),
             };
             _worldGpu.Characters = _characters;
             Console.WriteLine("metal     characters ready (population draw list)");
@@ -3157,15 +3158,9 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         // The duel restarts between ticks when Backspace asks or its measured lap ends; its sun then holds at the lap's hour.
         if (_hud is not null) host.Duel.DuelFrame(false);
         AdvanceTicks(dt);
-        if (_hud is not null)
-        {
-            host.News.Pump();
-            host.FeedbackCapture.HandleFeedback();
-            host.Saves.HandleSaves(dt);
-            host.NewGame.HandleNewGame();
-            host.NewGame.HandleMainMenu();
-            host.Servers.Step();
-        }
+
+        if (_hud is not null) host.FrameRunner.StepSessionRequests(dt);
+
         host.Transitions.StepSceneLoad();
         host.Transitions.AdvanceSkyArrival(dt);
         _bench.Lap(2);
@@ -3514,7 +3509,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// </summary>
     void PrepareTitleEffects()
     {
-        host.Gpu.GameHours = host.Session.Clock.HoursSinceStart;
+        host.Gpu.GameHours = host.Session.ShownHoursSinceStart;
         host.BloodDecals.UpdateBlood();
         host.Trails.UpdateTrails();
         host.Wakes.UpdateWakes();

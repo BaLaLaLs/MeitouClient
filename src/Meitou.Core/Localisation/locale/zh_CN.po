@@ -1288,6 +1288,9 @@ msgstr "开关所选角色的被动指令。"
 msgid "Turn the Jobs order of the selection on or off."
 msgstr "开关所选角色的工作指令。"
 
+msgid "Right click turns off every job, even those that keep running while this is off."
+msgstr "右键关闭所有工作，包括此项关闭时仍会继续的工作。"
+
 msgid "Turn the Ranged order of the selection on or off."
 msgstr "开关所选角色的远程指令。"
 
@@ -4427,6 +4430,12 @@ msgstr "界面缩放"
 
 msgid "The size of the whole interface: text, buttons and windows (100%: as the window's height makes it)."
 msgstr "整个界面的大小：文字、按钮和窗口（100%：由窗口高度决定）。"
+
+msgid "Show mod information"
+msgstr "显示模组信息"
+
+msgid "The mods an item or building comes from, shown at the bottom of the item tooltip and the building description."
+msgstr "物品或建筑来自哪些模组，显示在物品提示和建筑说明的末尾。"
 
 msgid "Show names"
 msgstr "显示名字"
@@ -12323,3 +12332,6 @@ msgstr "为所有玩家开启一个全新世界，保留所有玩家派系及选
 
 msgid "Moves every faction's squads to the reset point near The Hub. Helpful if squads are stuck or mods changed terrain."
 msgstr "将所有派系的小队移至枢纽镇附近的重置点。适用于小队卡住或模组修改了地形的情况。"
+
+msgid "New name"
+msgstr "换个名字"

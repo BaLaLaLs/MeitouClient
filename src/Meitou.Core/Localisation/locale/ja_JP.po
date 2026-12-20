@@ -3225,6 +3225,12 @@ msgstr "小さなものが表面に触れるところの短くくっきりした
 msgid "Shoulder"
 msgstr "肩"
 
+msgid "Show mod information"
+msgstr "MOD情報を表示"
+
+msgid "The mods an item or building comes from, shown at the bottom of the item tooltip and the building description."
+msgstr "アイテムや建物の由来となるMODを、アイテムのツールチップと建物の説明の末尾に表示します。"
+
 msgid "Show names"
 msgstr "名前を表示"
 
@@ -3756,6 +3762,9 @@ msgstr "選択中のキャラクターの位置維持命令をオン・オフし
 
 msgid "Turn the Jobs order of the selection on or off."
 msgstr "選択中のキャラクターの仕事命令をオン・オフします。"
+
+msgid "Right click turns off every job, even those that keep running while this is off."
+msgstr "右クリックで、これがオフでも続く仕事を含め、すべての仕事を止めます。"
 
 msgid "Turn the Passive order of the selection on or off."
 msgstr "選択中のキャラクターのパッシブ命令をオン・オフします。"
@@ -11510,3 +11519,6 @@ msgstr "全プレイヤー向けに新しいワールドを開始し、すべて
 
 msgid "Moves every faction's squads to the reset point near The Hub. Helpful if squads are stuck or mods changed terrain."
 msgstr "全勢力の部隊をハブ付近のリセット地点へ移動します。部隊がスタックした場合やMODで地形が変わった場合に便利です。"
+
+msgid "New name"
+msgstr "別の名前"

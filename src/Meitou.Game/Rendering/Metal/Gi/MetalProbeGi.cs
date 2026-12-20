@@ -387,10 +387,10 @@ internal sealed unsafe class MetalProbeGi : IProbeGi
     /// </summary>
     public void FinishScene(Post.IWorldPostChain post, WorldLamps? lamps, uint skinTable)
     {
-        if (post is not MetalPostChain chain || !_updated) return;
+        if (post is not MetalPostChain chain || _scene.Top is null) return;
 
         if (lamps is not null) chain.RunLampShadows(_scene, lamps, SceneToEye, skinTable);
-        chain.RunCharacterOcclusion(this);
+        if (_updated) chain.RunCharacterOcclusion(this);
     }
 
     /// <summary>
@@ -812,11 +812,7 @@ internal sealed unsafe class MetalProbeGi : IProbeGi
     /// </summary>
     void BindSampled(MTLComputeCommandEncoder e, MetalProgram program, int binding, SampledTexture sampled)
     {
-        var (texture, sampler) = _ctx.Sampled(sampled);
-        e.SetTexture(texture, (ulong)binding);
-
-        int slot = program.SamplerSlot(binding);
-        if (slot >= 0) e.SetSamplerState(sampler, (ulong)slot);
+        program.BindSampled(e, binding, _ctx.Sampled(sampled));
     }
 
     /// <summary>

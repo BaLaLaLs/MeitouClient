@@ -3225,6 +3225,12 @@ msgstr "작은 물체가 표면에 닿는 곳의 짧고 선명한 태양 그림�
 msgid "Shoulder"
 msgstr "어깨"
 
+msgid "Show mod information"
+msgstr "모드 정보 표시"
+
+msgid "The mods an item or building comes from, shown at the bottom of the item tooltip and the building description."
+msgstr "아이템이나 건물이 어떤 모드에서 왔는지, 아이템 툴팁과 건물 설명 맨 아래에 표시합니다."
+
 msgid "Show names"
 msgstr "이름 표시"
 
@@ -3756,6 +3762,9 @@ msgstr "선택한 캐릭터의 위치 고수 명령을 켜거나 끕니다."
 
 msgid "Turn the Jobs order of the selection on or off."
 msgstr "선택한 캐릭터의 작업 명령을 켜거나 끕니다."
+
+msgid "Right click turns off every job, even those that keep running while this is off."
+msgstr "우클릭하면 이것이 꺼져 있어도 계속되는 작업까지 모든 작업을 끕니다."
 
 msgid "Turn the Passive order of the selection on or off."
 msgstr "선택한 캐릭터의 수동 명령을 켜거나 끕니다."
@@ -11510,3 +11519,6 @@ msgstr "모든 플레이어를 위해 새 월드를 시작하며, 모든 플레�
 
 msgid "Moves every faction's squads to the reset point near The Hub. Helpful if squads are stuck or mods changed terrain."
 msgstr "모든 세력의 부대를 허브 근처의 초기화 지점으로 이동합니다. 부대가 끼였거나 모드로 지형이 바뀐 경우 유용합니다."
+
+msgid "New name"
+msgstr "새 이름"

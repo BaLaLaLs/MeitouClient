@@ -20,7 +20,7 @@ as the member's default). An overlay lists only the characters (and the views) w
 the default, the note says so (`Activity`, `IsTrader`). `CharacterSnapshot.CloneNeutral` is the one place that resets a snapshot's non-public
 members to neutral; the fills that follow write every non-public member again.
 
-Counts: `CharacterSnapshot` 118 members (Public 79, Faction 2, Seat 34, Derived 2, Host 1); `WorldSnapshot` 98 (Public 53, Faction 20, Seat 24, Derived 0, Host 1), `Tick` and `Characters` included. Every member is
+Counts: `CharacterSnapshot` 118 members (Public 79, Faction 2, Seat 34, Derived 2, Host 1); `WorldSnapshot` 98 (Public 53, Faction 19, Seat 25, Derived 0, Host 1), `Tick` and `Characters` included. Every member is
 classified.
 
 **Verified** by a headless server world loaded from a mid-game save with 7 seats (the host's and 6 clan seats; a selection on every seat, a pointed NPC,
@@ -337,17 +337,17 @@ answer for any seat); `ISnapshotSource.Publish(world)` keeps its signature (its 
 | `ModExtras` | Public | `Extras` as bytes through the codecs the mods registered (`ModSnapshotExtras.Encode`, docs/modding.md "Networked snapshot extras") | made by a server's world only (`WorldSettings.Server`); empty in a single player's |
 | `Viewer` | Seat | `SeatView`: seat id, faction index, id and shown name, `Exists`, money, creation state and races, `InstantMove` and the other debug switches, `Mode` (`PlayerMode`), `PropertyOffers` (the property offers the seat's faction made or was made, `PropertyOffer`, docs/simulation.md "Property transfer"), `Invites` (the clan invitations the seat gave or holds, `ClanInvite`), `PeaceOffers` and `CarryOffers` (pick-up offers involving the faction, `CarryOffer`) | neutral `SeatView.None` (faction -1, no game). The faction's money and switches travel with the seat's overlay; the same object while unchanged |
 | `ArrivalResult` | Seat | `DialogueSystem.ArrivalResult`: the serial of the arrival banter's last try and whether the host forgets the group | the system keeps one result for the world; neutral null (`ArrivalForget(serial)` answers as `World.ArrivalForget`) |
+| `Prospected` | Seat | `World.ProspectedOf` of the viewer's seat: the last prospecting that seat ordered | neutral null |
 | `PointedVerbs` | Seat | `World.VerbFactsOf(selection's last member by slot, pointed NPC)`, asked once in `ViewerFactsOf` | neutral null; `VerbFactsOf(target)` answers for the pointed character only |
 | `Standings` | Faction | the faction's `FactionRelations` row to every faction of the table: value, ally, hostile | neutral empty; rebuilt when `FactionRelations.Changes` moves, the same list while its values are unchanged |
 | `StandingsRevision` | Faction | counts the changes of the faction's row |  |
 | `FactionFormation` | Faction | `SquadAiKeys.FormationOf` of the faction | neutral 0 (RANDOM, which is also the fallback) |
 | `HaulReach` | Faction | `PlayerFaction.HaulReach`: the faction's Haul to storage | neutral Private |
-| `Prospected` | Faction | `World.Prospected` when its `ProspectReport.Faction` (the prospector's human faction) is the viewer's | neutral null |
 | `TutorialFacts` | Faction | the faction's own characters (`PublishTutorialFacts`, `PlayerFaction.Includes`) | neutral all false |
 | `SeatSelections` | Faction | `SeatSelection` (seat, the player's name, a copy of `Selection`) of each present seat of the faction that selects characters, a server's seat 0 (no client's) left out | neutral empty, and empty in a game of one seat |
 
 Types the tables reach that gained a member with them: `SquadView.Leader` (the squad's leader, in `PlayerSquads` and `IndependentSquads`) and
-`BountyLine.FactionIndex` (the faction's place in the faction list, -1 when not known; the faction name string stays), `ProspectReport.Faction`.
+`BountyLine.FactionIndex` (the faction's place in the faction list, -1 when not known; the faction name string stays), `ProspectReport.Faction`, `ProspectReport.Seat`.
 
 ## Wire format
 
@@ -968,6 +968,7 @@ Version 66 adds `WorldRules.CarryUnstoredOutput` back.
 Version 67 adds a coalition's sent invitations (`SeatView.CoalitionInvitesSent`) and `CoalitionWithdrawInviteCommand` (271).
 Version 68 adds the seat flag of a boss kept from assassination (`CharacterSnapshot.BossImmune`).
 Version 72 adds host save import (`HostRequestKind.Import`).
+Version 73 moves the last prospecting result (`WorldSnapshot.Prospected`) from the faction overlay to the ordering seat's, and adds `ProspectReport.Seat` and the order bit `CharacterOrders.AllJobsOff`.
 The version is the hello's first field after the magic, so a hub reads it from a hello of any version and rejects another with which side is older ("the game is older than the server's
 (protocol 11, the server's 12): update the game to the server's version"). A hello of another schema, or with no valid name, or (where the hub checks mods) with another mod hash, or with
 no key, is rejected. The frame header's flags byte (`FrameFlags`) has one bit, `Reset`: the frame is made of
@@ -1344,6 +1345,7 @@ a paced client's frames come every 2nd or 3rd send, by turns, [Pacing](#pacing);
   interface change) is shown at once. `ReplicaSession.Take` makes a frame the shown one only when the picture moves to it: **Observed** before this change, with the replica's ragdolls on, `AdvanceSimulation` took
   the newest frame again every game frame (the pair it made was never the connection's own object), so `Previous` was the frame just shown, the picture was not interpolated and a character moved in 15 Hz
   steps (in the walk probe below: 540-560 of 720 frames with no movement, a step of 6 units in the others).
+- **Visual clock** (`ReplicaVisualClock`, `ClientSession.ShownGameSeconds` / `ShownTotalHours` / `ShownTickPosition`): advances smoothly every display frame by `realDt x speed` (0 while paused) and slews gently (±25 % cap, snapping past 5 game s or on epoch change) towards the interpolated server snapshot pair, decoupling water (WaveWorks wind waves, shore breakers, underwater waves, ripples, laid foam, floating buoyancy, UV scroll), particles, wet surfaces, gear sway, character IK, head turning, heat haze, stars, sun/weather, lamp flicker, mod glows and debris from the server's send rate and network jitter. Camera leash anchors (`CameraSync.LeashAnchors`) and follow pivots read the interpolated drawn character position (`TrackedPosition` / `DrawnPosition`) after the replica timeline advances, and `StrategyCamera.Leash` keeps smoothed height following instead of snapping `_pivotY`. `GameHost.SyncReplicaEpoch` bumps `WorldEpoch` on server world reloads so character draw keys, buoyancy springs and traced caches reset.
 - **Debug**: Shift+F9's counter shows `ping <ms>  buffer <ms>` (the round trip, `Delay`) on a replica; the control channel's `latency net` replies the round trip, the jitter and the buffer.
 
 ### Testing under latency

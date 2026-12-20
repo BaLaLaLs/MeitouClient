@@ -172,6 +172,11 @@ sealed unsafe class MetalTracedCharacters(MetalContext ctx) : IDisposable
         public Vector3 GatheredAnchor;
 
         /// <summary>
+        /// Whether the character was indoors when its surfels were last gathered.
+        /// </summary>
+        public bool GatheredInterior;
+
+        /// <summary>
         /// Whether its vertices and light were cleared (before the first skinning: they hold no light yet).
         /// </summary>
         public bool Cleared;
@@ -261,6 +266,9 @@ sealed unsafe class MetalTracedCharacters(MetalContext ctx) : IDisposable
 
         if (_jobs.Count > 0) SkinAndFit(builds, people);
         PlanLight(people);
+
+        // The surfels record blits and dispatches into the frame's commands: the bottom levels' encoder may not be open on them.
+        builds.End();
         _surfels.Build(_frame);
         _surfels.Evict(_frame);
         _surfels.ReadCounts(_frame);
@@ -528,14 +536,17 @@ sealed unsafe class MetalTracedCharacters(MetalContext ctx) : IDisposable
         foreach (var (c, entry, _, skin) in _shown)
         {
             if (entry.Structure is null) continue;
-            if (!CharacterLightShaders.ShouldGather(c.Key, _frame, entry.Gathered, c.Anchor, entry.GatheredAnchor, c.Radius, c.Distance, skin))
+            bool interiorChanged = entry.Gathered >= 0 && entry.GatheredInterior != c.Interior;
+            if (!CharacterLightShaders.ShouldGather(c.Key, _frame, entry.Gathered, c.Anchor, entry.GatheredAnchor, c.Radius, c.Distance, skin,
+                    interiorChanged))
                 continue;
             float blend = CharacterLightShaders.BlendFactor(_frame, entry.Gathered, _frameSeconds,
-                Vector3.DistanceSquared(c.Anchor, entry.GatheredAnchor));
+                Vector3.DistanceSquared(c.Anchor, entry.GatheredAnchor), interiorChanged);
             if (AddLightJobs(c, entry, blend))
             {
                 entry.Gathered = _frame;
                 entry.GatheredAnchor = c.Anchor;
+                entry.GatheredInterior = c.Interior;
             }
         }
     }

@@ -3225,6 +3225,12 @@ msgstr "Ombre del sole brevi e nitide dove piccole cose toccano una superficie."
 msgid "Shoulder"
 msgstr "Spalla"
 
+msgid "Show mod information"
+msgstr "Mostra informazioni sui mod"
+
+msgid "The mods an item or building comes from, shown at the bottom of the item tooltip and the building description."
+msgstr "I mod da cui proviene un oggetto o un edificio, in fondo al suggerimento dell'oggetto e alla descrizione dell'edificio."
+
 msgid "Show names"
 msgstr "Mostra nomi"
 
@@ -3756,6 +3762,9 @@ msgstr "Attiva o disattiva l'ordine Mantieni posizione della selezione."
 
 msgid "Turn the Jobs order of the selection on or off."
 msgstr "Attiva o disattiva l'ordine Lavori della selezione."
+
+msgid "Right click turns off every job, even those that keep running while this is off."
+msgstr "Clic destro: disattiva tutti i lavori, anche quelli che continuano quando questo è disattivato."
 
 msgid "Turn the Passive order of the selection on or off."
 msgstr "Attiva o disattiva l'ordine Passivo della selezione."
@@ -11514,3 +11523,6 @@ msgstr "Avvia un nuovo mondo per tutti i giocatori, mantenendo tutte le fazioni 
 
 msgid "Moves every faction's squads to the reset point near The Hub. Helpful if squads are stuck or mods changed terrain."
 msgstr "Sposta le squadre di ogni fazione al punto di ripristino vicino a The Hub. Utile se le squadre sono bloccate o le mod hanno cambiato il terreno."
+
+msgid "New name"
+msgstr "Nuovo nome"

@@ -3225,6 +3225,12 @@ msgstr "Короткие резкие тени от солнца там, где 
 msgid "Shoulder"
 msgstr "Плечо"
 
+msgid "Show mod information"
+msgstr "Показывать сведения о модах"
+
+msgid "The mods an item or building comes from, shown at the bottom of the item tooltip and the building description."
+msgstr "Моды, из которых происходит предмет или здание, внизу подсказки предмета и описания здания."
+
 msgid "Show names"
 msgstr "Показывать имена"
 
@@ -3756,6 +3762,9 @@ msgstr "Включить или выключить приказ «Удержив
 
 msgid "Turn the Jobs order of the selection on or off."
 msgstr "Включить или выключить приказ «Работы» для выделенных."
+
+msgid "Right click turns off every job, even those that keep running while this is off."
+msgstr "Правый клик выключает все работы, даже те, что идут при выключенном приказе."
 
 msgid "Turn the Passive order of the selection on or off."
 msgstr "Включить или выключить приказ «Пассивно» для выделенных."
@@ -11518,3 +11527,6 @@ msgstr "Создаёт новый мир для всех игроков, сох�
 
 msgid "Moves every faction's squads to the reset point near The Hub. Helpful if squads are stuck or mods changed terrain."
 msgstr "Перемещает отряды всех фракций в точку сброса рядом с Хабом. Полезно, если отряды застряли или моды изменили ландшафт."
+
+msgid "New name"
+msgstr "Другое имя"
