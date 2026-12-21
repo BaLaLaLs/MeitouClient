@@ -376,7 +376,9 @@ or has a faction whose owner is not the host's seat or that has leaders
   the keys the original's writer gives the player's record of that kind (`GAMESTATE_TOWN` of an outpost, `GAMESTATE_BUILDING` of a site or house with
   `owner faction ID` the clan's, a site's machine keys, `meitou container` contents and `current shots`, `meitou taken over`, the rebuild site's keys
   and the doors' owners; the `meitou rock<i>` keys of `RockMachineSave`), read back by the same readers: a clan's buildings name their outpost by its
-  instance id (`meitou clan town`, never a number), its rocks the same, and a clan's level building is laid over the saved record of
+  instance id (`meitou clan town`, never a number), preserve `ForeignTown` / `NO_TOWN` in the `town` handle when in no outpost (legacy clan saves
+  without it restore outdoor sites outside level towns as `NO_TOWN`, detach foreign outdoor camp items from other clans' outposts and clamp inflated
+  outpost radii on load), its rocks the same, and a clan's level building is laid over the saved record of
   its key, which the original's files keep as the level's. The original's files hold none of them.
 - `squads.save`: an FCS save file of the clans' PLATOON records, numbered from 1, whose `faction stringID` is the clan's id and whose
   `content file` is `platoon/<name>.platoon` under `meitou-factions/`.
@@ -387,7 +389,11 @@ or has a faction whose owner is not the host's seat or that has leaders
 A capture writes a clan's platoons among the others and files them out last (`SaveGame.ShelveClanPlatoons`); a capture of a loaded save gets them
 back first (`SaveGame.AdoptClanPlatoons`), so the loaded records are updated, not remade. A handle in one side's records naming a character of the
 other side (carry partner, slave owner, order and job target, memory, stolen item's owner, uniques) is written as for a character that is not
-saved: the null handle, `carrying` cleared. A clan-owned slave is written with its state in the original's file as every slave (the `meitou slave owner`
+saved: the null handle, `carrying` cleared. **Engine** The sidecar's optional `carries` rows store each end separately
+(`character`, `partner` full handles and a `carrier` bool). Loading applies them to empty links before the usual mutual check (#3166).
+**Engine** Optional `joinedWith` rows pair a full `character` handle with the `player` id who brought it on joining. A row applies
+only to a player character in the faction that id is bound to. Seat-only identities do not persist.
+A clan-owned slave is written with its state in the original's file as every slave (the `meitou slave owner`
 key is left out for it, as for an owner outside the game data); its owner and owner character are the sidecar's `slaveOwners` row, found by the
 slave's handle and applied when the character is made. A contract's mission target or employer of the other side (an NPC squad a clan's
 character hired, an autonomous squad's contract) is a `contracts` row, laid over the record's null handle when the save's contract is read; a
@@ -826,8 +832,8 @@ PLATOON keys (**Verified**):
 - PLATOON `meitou vendor gone` (float, absolute game hours), `meitou vendor` (string, the lasting id of the vendor that went, 16 hex digits; [character
   ids](#character-ids)) and `meitou vendor record` (string, its CHARACTER): a shop waiting for a new vendor under the server's
   [vendor respawn](../simulation.md#vendor-respawn-meitou-only), written only while it waits.
-- PLATOON `meitou restock waits` (bool): a shop whose restock countdown waits for its first trade under the server's
-  [daily restock](../simulation.md#daily-restock-meitou-only), written only while it waits.
+- PLATOON `inventory refresh time` stores the absolute midnight for [daily restock](../simulation.md#daily-restock-meitou-only).
+  Legacy `meitou restock waits` schedules the next midnight on load and is removed on write.
 - PLATOON `meitou player purses` (string, a JSON object of faction string id to cats): each player faction's share of the shop's purse under the
   server's [per-player vendor cats](../simulation.md#per-player-vendor-cats-meitou-only), written only while a faction has one.
 

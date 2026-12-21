@@ -951,7 +951,7 @@ most 64 UTF-8 bytes, no control characters, the client's mod manifest hash or nu
 "Replica session"), `Query` (a question with a kind), `Ping` (a token and the client's round trip; "Responsiveness"), `KeepAlive`, `Resync`, `Bye`, from kind 33 the host's: `HostAuth`, `HostRequest`, `AdminAuth` (35) and `AdminLogout` (36; "Host and join"). Server to client: `Welcome` (seat, epoch, tick, `SendRate`), `Frame` (the frame of
 "Wire format" and the zone sections, after the kind byte), `Reject` (a reason; the link closes after it), `Reply` (an answer to a `Query`), `Pong` (the ping's token and the world's tick), `Challenge`
 (6: 32 random bytes; "Identity"), `ModManifest`
-(kind 16: the server's mod manifest, before the `Reject` of a client whose mods differ: "Mod parity"), from kind 33 `HostGrant`, `HostResult`, and `AdminGrant` (35; "Host and join"). The protocol is version 86
+(kind 16: the server's mod manifest, before the `Reject` of a client whose mods differ: "Mod parity"), from kind 33 `HostGrant`, `HostResult`, and `AdminGrant` (35; "Host and join"). The protocol is version 87
 (version 4's frames; `Ping`, `Pong`, `ModManifest`, the host's messages, the admin login and a character's `StoredSkills` detail added; `TutorialFacts`
 a faction member; the faction member `SeatSelections` and optional move routes; the identity: the hello's name and key, `Challenge`, `Proof`, host and admin proofs, the seats' names, no identity in the seat views; moderation: `Ban`, `Unban`, `Mute`, `Unmute`, `HostBans`; version 13: the chat messages and the seats' property offers; version 14: the war and peace commands and the seats' peace offers).
 Version 15 adds the forced camera leash to `WorldRules`. Version 16 adds `SeatView.Starter` for [first-join creation](simulation.md#players).
@@ -983,6 +983,9 @@ Version 80 adds the server's equipment dye mode (`WorldRules.DyeAllGear`).
 Version 82 carries the host's Advanced combat speed setting (`WorldRules.KeepGroupSpeedInCombat`).
 Version 83 adds faction ownership recovery (`HostRequestKind.RecoverOwnership`, host command 281).
 Version 86 adds the [admin pause shortcut](dedicated-server.md#server-config) setting (`WorldRules.AdminPauseKey`).
+Version 87 adds `SquadView.JoinedWithSeats` for the [clan leave picker](simulation.md#players). Only seat numbers travel, zero for
+unclaimed characters and -1 for a member without a seat. The list is null for a squad without claims. `SeatView.DepartedJoined` counts the viewer's
+departed characters that will also return.
 The version is the hello's first field after the magic, so a hub reads it from a hello of any version and rejects another with which side is older ("the game is older than the server's
 (protocol 11, the server's 12): update the game to the server's version"). A hello of another schema, or with no valid name, or (where the hub checks mods) with another mod hash, or with
 no key, is rejected. The frame header's flags byte (`FrameFlags`) has one bit, `Reset`: the frame is made of
@@ -1553,7 +1556,7 @@ Whatever the rules, the characters of players who are not there leave the world 
   [Learn in place](game/loot-recovery.md#learn-in-place)).
 - `vendorRespawn` (`--vendor-respawn`) gives a town shop a new vendor a game day after its own went ([vendor respawn](simulation.md#vendor-respawn-meitou-only));
   server only: clients see the new character.
-- `dailyRestock` (`--daily-restock`) restocks a trader 24 game hours after the first trade with it since its last restock
+- `dailyRestock` (`--daily-restock`) restocks NPC traders at midnight each game day
   ([daily restock](simulation.md#daily-restock-meitou-only)); server only: clients get the time left in the trade view (protocol 30).
 - `perPlayerVendorCats` (`--per-player-vendor-cats`) gives each player faction its own share of a trader's purse; off, all share one, as in the game
   ([per-player vendor cats](simulation.md#per-player-vendor-cats-meitou-only)); server only: the trade view carries the seat's amount.
@@ -1878,6 +1881,11 @@ name, the channel tooltip and Metal have not run against a live server; the cont
   relation as its tooltip; hidden at the least zoom, as squads are. No identities. A server without the kind leaves it unanswered and the map shows none.
 - **Ping**: the player's ping in the players list is the smoothed round trip its client reports in each `Ping` ("Responsiveness"; every 0.5 s), as the client measured it; `-` until the first.
   A client that sends no pings (the bots) shows `-`.
+- **Login protection** (#3167, engine rule). From seating until the first view update or accepted simulation command, the server suspends
+  returning characters for up to 120 real seconds. The client sends its first seat interest after loading and retries a busy send queue.
+  Keepalives, pings and queries do not release the hold. A disconnect clears it. Re-seating after a server load does not start it.
+  Characters already fighting, targeted in combat, carried, carrying another player, imprisoned or controlled by a ready teammate stay active. The loading player
+  still receives the suspended characters in snapshots. A starter uses the existing creation hold.
 - **Join and leave** (`SeatAnnouncer`, **Engine**): a seated client whose seat no other connection held writes a `players` joined line to the server's log;
   when that client's connection is culled (closed, stalled, idle, kicked) and no other holds its seat, it writes a `players` left line.
   A load re-seats the clients without logging them again; a connection that replaces another on its seat logs neither. No top-center HUD notice banner is

@@ -38,15 +38,21 @@ sealed class SeatJoiner(HubSettings settings, HubReplies replies, HubModeration 
     public void Step(World world, IReadOnlyList<HubClient> clients, int epoch, int sendRate)
     {
         SetMode(world);
-        foreach (var client in clients.Where(c => c.Phase == ClientPhase.Joining).ToList())
+        for (int i = 0; i < clients.Count; i++)
         {
+            var client = clients[i];
+            if (client.Phase != ClientPhase.Joining) continue;
             if (!Admit(world.Players, client, clients)) continue;
 
             if (FindSeat(world, client.MemberId!) is { } seat) Seat(world, client, seat, clients, epoch, sendRate);
             else if (!WaitForRecovery(world.Players, client, clients)) AskJoin(world, client);
         }
 
-        foreach (var client in clients.Where(c => c.Phase != ClientPhase.Active)) CheckTimeout(client);
+        for (int i = 0; i < clients.Count; i++)
+        {
+            var client = clients[i];
+            if (client.Phase != ClientPhase.Active) CheckTimeout(client);
+        }
     }
 
     /// <summary>
@@ -177,12 +183,17 @@ sealed class SeatJoiner(HubSettings settings, HubReplies replies, HubModeration 
         }
 
         if (!held && !client.Announced) SeatAnnouncer.Joined(world, seat);
+        bool joining = !client.Announced;
         client.Announced = true;
 
         seat.Away = false;
         world.SystemOf<Population.PopulationSystem>()?.WakeSleepers(world, seat.Faction);
         world.ReturnDeparted();
         Population.SessionCommands.EnsureCoopCreator(world);
+
+        // A server-side load re-seats existing clients without a new client loading screen.
+        if (joining && !OfflineProtection.Held(world, seat)) seat.LoadingView ??= new JoinHold(world, seat);
+
         client.Seat = seat;
         client.FactionIndex = seat.Faction.Index;
         client.NeedsResync = true;

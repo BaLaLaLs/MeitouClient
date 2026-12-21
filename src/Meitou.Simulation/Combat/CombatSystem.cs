@@ -854,6 +854,7 @@ public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner
 
         medical.KnockOut(KnockDownSeconds);
         tc.GettingUpUntil = 0;
+        tc.StaggeredUntil = 0;
     }
 
     /// <summary>
@@ -904,6 +905,7 @@ public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner
         ref var s = ref (between ? ref _write[a] : ref _read[a]);
         StartSlot(world, cold, ref s, t, target.Generation, picked, now);
         if (between) _read[a] = s;
+        _indexedTick = -1;
 
         // The fight's first path is asked for at once: the wait an idle or wandering character was in (3 to 10 s) is not the pursuit's repath timer
         // (PursuitSystem), and left in it the fighter stood there until it ran out.
@@ -1023,6 +1025,7 @@ public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner
 
             Drop(ref _read[slot], dead);
             Drop(ref _write[slot], dead);
+            _indexedTick = -1;
         }
 
         EndFight(table, slot);
@@ -1136,6 +1139,27 @@ public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner
             _indexedTick = world.Tick;
             _indexedSize = n;
         }
+
+        StandFromThreat(world);
+    }
+
+    /// <summary>
+    /// Standing up from staying low under an immediate melee threat within 40 (<c>Character::threadedUpdatePeriodic</c> <c>FUN_1405d00b0</c>
+    /// reading <c>+0x2b0</c>, <c>FUN_1404378f0</c>, <b>Verified</b>): clears <see cref="MedicalState.StayingLow"/> so <see cref="BeforeAct"/> runs
+    /// the posture 1 to 0 get-up (<see cref="BodyEvents.StoodUp"/>). Serial, before <see cref="BeforeAct"/>.
+    /// </summary>
+    void StandFromThreat(World world)
+    {
+        var table = world.Characters;
+        var next = table.Next;
+        for (int i = 0; i < table.HighWater; i++)
+        {
+            if (!next[i].Alive || table.Cold(i) is not { Medical: { StayingLow: true, Incapacitated: false, Crawling: false } medical } cold)
+                continue;
+            if (!cold.CarriedBy.IsNone || cold.InSomething != global::Meitou.Simulation.Locks.HeldState.None) continue;
+
+            if (ImmediateThreat(world, i)) medical.StayingLow = false;
+        }
     }
 
     /// <summary>
@@ -1245,12 +1269,14 @@ public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner
     /// </summary>
     void RepeatAssaults(World world)
     {
-        if (Crimes is null) return;
-
         var table = world.Characters;
-        for (int s = 0; s < table.HighWater; s++)
+        if (Crimes is null || (_indexedTick == world.Tick && _index.AttackerCount == 0 && _indexedSize == table.HighWater)) return;
+
+        int limit = Math.Min(table.HighWater, _read.Length);
+        for (int s = 0; s < limit; s++)
         {
-            if (!table.Next[s].Alive || table.Cold(s) is not { Running: { Task: CharacterTask.Attack, Row: TaskType.UnprovokedFocusedMeleeAttack } })
+            if (_read[s].TargetSlot < 0 || !table.Next[s].Alive) continue;
+            if (table.Cold(s) is not { Running: { Task: CharacterTask.Attack, Row: TaskType.UnprovokedFocusedMeleeAttack } })
                 continue;
 
             var fight = StateOf(table.IdOf(s));

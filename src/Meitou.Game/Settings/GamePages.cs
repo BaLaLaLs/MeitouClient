@@ -19,6 +19,11 @@ sealed class GamePages(SettingsMenu menu)
     #region Fields
 
     /// <summary>
+    /// The ground repair setting as named in both the Fixes page and multiplayer join errors.
+    /// </summary>
+    internal const string GroundLabel = "Holes and needles in the ground";
+
+    /// <summary>
     /// OpenAL Soft's prefix on every output's name, left out of the Output device row.
     /// </summary>
     const string OpenAlDevicePrefix = "OpenAL Soft on ";
@@ -774,7 +779,7 @@ sealed class GamePages(SettingsMenu menu)
             "The camera's turn and tilt ease in and out (the game: always on). Off: they follow the mouse and the keys at once.",
             Toggle: new("Camera smoothing", () => menu.Config.CameraSmoothing, SetCameraSmoothing)));
         HostRuledRows.Apply(result, menu.Player);
-        var shown = Enum.GetValues<InputAction>().Where(a => a != InputAction.Quit && a != InputAction.ToggleFps).ToArray();
+        var shown = Enum.GetValues<InputAction>().Where(SettingsMenu.CanEditBinding).ToArray();
         var mods = menu.Bindings.ModActions;
         foreach (var action in shown)
         {
@@ -1298,7 +1303,7 @@ sealed class GamePages(SettingsMenu menu)
     /// </summary>
     SettingsMenu.Entry GroundRow()
     {
-        const string label = "Holes and needles in the ground";
+        const string label = GroundLabel;
         var toggle = new Toggle(label, () => menu.Config.FixGround, v => menu.Config.FixGround = v, Remaster: true, OnOff: true);
         if (HeightmapRepair.Replaced)
         {

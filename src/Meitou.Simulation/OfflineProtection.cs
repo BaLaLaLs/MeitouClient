@@ -26,8 +26,7 @@ sealed class OfflineProtection
     readonly HashSet<int> _held = [];
 
     /// <summary>
-    /// Individual characters held while a joining cooperative player is customizing their own spawned squad(s), without freezing the rest of the
-    /// shared faction.
+    /// Individual characters held during cooperative creation or login, without freezing the rest of the shared faction.
     /// </summary>
     readonly HashSet<CharacterId> _heldCharacters = [];
 
@@ -117,7 +116,7 @@ sealed class OfflineProtection
 
     /// <summary>
     /// The clans of the seats <see cref="Held"/> now, plus the shared player faction while a new cooperative server waits for initial creation, and
-    /// the individual characters of any joining cooperative player's own unconfirmed squad(s).
+    /// unconfirmed cooperative characters and characters waiting for a returning player's view.
     /// </summary>
     void FindHeld(World world)
     {
@@ -127,6 +126,8 @@ sealed class OfflineProtection
             _held.Add(world.Players.Factions[0].Index);
         foreach (var seat in world.Players.Seats)
         {
+            seat.LoadingView?.Hold(world, seat, _heldCharacters);
+
             if (seat.CreationMembers is { Length: > 0 } members && !seat.OwnsFactionCreation)
             {
                 foreach (var id in members) _heldCharacters.Add(id);
@@ -157,24 +158,43 @@ sealed class OfflineProtection
     }
 
     /// <summary>
-    /// Suspends frozen, held and departed characters. Only the knockout clock runs offline. Creation holds stop it too.
+    /// Suspends frozen, held and departed characters. Only the knockout clock runs offline. Creation holds stop it too. Scans only player
+    /// characters, carried bodies, and explicitly held character ids rather than the whole character table.
     /// </summary>
     void Suspend(CharacterTable table, float seconds)
     {
-        for (int i = 0; i < table.HighWater; i++)
+        foreach (int i in table.Slots(ColdColumn.Player)) TrySuspendSlot(table, i, seconds);
+        foreach (int i in table.Slots(ColdColumn.Carried)) TrySuspendSlot(table, i, seconds);
+        if (_heldCharacters.Count > 0)
         {
-            if (!table.Previous[i].Alive || table.Cold(i) is not { } cold) continue;
-
-            bool held = _held.Contains(cold.Faction) || _heldCharacters.Contains(table.IdOf(i));
-            if (!held && !cold.Departed && !Frozen(cold.Faction)) continue;
-
-            if (!held && cold.Medical is { Dead: false, KnockedOut: true, KoTimer: > 0 } medical)
-                medical.AdvanceKnockoutTimer(seconds);
-
-            _slots.Add(i);
-            table.Suspend(i);
+            foreach (var id in _heldCharacters)
+                if (table.TryResolveNext(id, out int i)) TrySuspendSlot(table, i, seconds);
         }
     }
+
+    /// <summary>
+    /// Suspends slot <paramref name="i"/> when alive and matching an offline, held, departed, or carried-by-suspended rule.
+    /// </summary>
+    void TrySuspendSlot(CharacterTable table, int i, float seconds)
+    {
+        if (!table.Previous[i].Alive || table.Cold(i) is not { } cold) return;
+
+        bool held = _held.Contains(cold.Faction) || _heldCharacters.Contains(table.IdOf(i));
+        if (!held && !cold.Departed && !Frozen(cold.Faction) && !SuspendedCarrier(table, cold)) return;
+
+        if (!held && cold.Medical is { Dead: false, KnockedOut: true, KoTimer: > 0 } medical)
+            medical.AdvanceKnockoutTimer(seconds);
+
+        _slots.Add(i);
+        table.Suspend(i);
+    }
+
+    /// <summary>
+    /// Keep a carried NPC with its player even before offline departure. The carrier may already have been suspended this tick.
+    /// </summary>
+    bool SuspendedCarrier(CharacterTable table, CharacterCold body) =>
+        Population.OfflineDepartures.CarrierOf(table, body) is { } carrier
+        && (Frozen(carrier.Faction) || _held.Contains(carrier.Faction) || _heldCharacters.Contains(body.CarriedBy));
 
     /// <summary>
     /// Restores the suspended slots without advancing them.

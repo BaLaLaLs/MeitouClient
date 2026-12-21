@@ -769,18 +769,19 @@ public sealed class BodySystem(GameConstants constants, BodyOptions? options = n
     }
 
     /// <summary>
-    /// One sneaker's stealth XP (<c>FUN_1408586d0</c> calls <c>FUN_1408c65a0</c> when it is moving or has a pending crime): a mover with someone
-    /// about or watching, a sneaker standing still with a pending crime counts as observed, and at x0.1 for not moving (<b>Verified</b>; the building
-    /// trigger of the original is unresolved and not modelled).
+    /// One sneaker's stealth XP (<c>FUN_1408586d0</c> calls <c>FUN_1408c65a0</c> when someone is watched or sensed and the sneaker is moving or has a
+    /// pending crime): a mover with someone sensed or watching, a sneaker standing still with a pending crime counts as observed, and at x0.1 for not
+    /// moving (<b>Verified</b>; the building trigger of the original is unresolved and not modelled).
     /// </summary>
     void SneakXp(World world, int i, CharacterCold cold, CharacterStats stats, RaceData race, bool moving, float dt)
     {
         if (!moving && cold.Pending is null) return;
-        cold.StealthFactor = 1;   // the sneak XP step resets the hearing checks' exposure factor (FUN_1408c65a0)
         var exposure = PaidExposureOf(world, cold);
+        if (exposure == StealthExposure.Unobserved && !SomeoneAbout(world, i)) return;
+        cold.StealthFactor = 1;   // the sneak XP step resets the hearing checks' exposure factor (FUN_1408c65a0)
         // the 'observed' argument is forced by a pending crime
         if (cold.Pending is not null && exposure == StealthExposure.Unobserved) exposure = StealthExposure.Near;
-        if (exposure != StealthExposure.Unobserved || SomeoneAbout(world, i)) _xp.Sneaking(stats, race, exposure, dt, moving);
+        _xp.Sneaking(stats, race, exposure, dt, moving);
     }
 
     /// <summary>
@@ -805,41 +806,12 @@ public sealed class BodySystem(GameConstants constants, BodyOptions? options = n
     }
 
     /// <summary>
-    /// The state of <see cref="SomeoneAbout"/>'s grid query.
+    /// Someone the sneaker senses (<c>FUN_1408586d0</c>, <b>Verified</b>: <c>SensoryData</c> <c>numEnemies</c> + <c>numNeutrals</c> &gt;= 1):
+    /// reads the character's <see cref="Perception.SenseBlock"/> counts (<see cref="CharacterFacts.Senses"/>), respecting daylight, weather,
+    /// indoor sight cap, line of sight, and ally exclusion.
     /// </summary>
-    struct AboutScan
-    {
-        /// <summary>
-        /// The characters the query reads.
-        /// </summary>
-        public CharacterTable Table;
-        /// <summary>
-        /// The sneaker's slot and the player's faction.
-        /// </summary>
-        public int Self, PlayerFaction;
-        /// <summary>
-        /// Whether someone the sneaker senses was found.
-        /// </summary>
-        public bool Found;
-    }
-
-    /// <summary>
-    /// Someone the sneaker senses (the original's sensed enemies and neutrals, <b>engine stand-in</b>): a conscious, uncarried character not of the
-    /// player's faction within <see cref="AggroSystem.OutdoorSight"/>.
-    /// </summary>
-    static bool SomeoneAbout(World world, int slot)
-    {
-        var at = world.Characters.Next[slot].Position;
-        int sneakerFaction = world.Players.OfOrFirst(world.Characters.Cold(slot)).Index;
-        var scan = new AboutScan { Table = world.Characters, Self = slot, PlayerFaction = sneakerFaction };
-        world.Grid.Query(at.X, at.Z, AggroSystem.OutdoorSight, ref scan, static (int other, ref AboutScan st) =>
-        {
-            if (st.Found || other == st.Self || !st.Table.Previous[other].Alive || st.Table.Cold(other) is not { IsPlayer: false } c) return;
-            if (c.Faction == st.PlayerFaction || c.Medical is { Incapacitated: true } || !c.CarriedBy.IsNone) return;
-            st.Found = true;
-        });
-        return scan.Found;
-    }
+    static bool SomeoneAbout(World world, int slot) =>
+        CharacterFacts.Senses(world, slot) is { } b && b.Enemies + b.Neutrals > 0;
 
     /// <summary>
     /// XP outside combat (character-stats.md "Levelling"; the movement tick <c>FUN_1408c6660</c>): athletics while running, strength while carrying a
@@ -870,11 +842,6 @@ public sealed class BodySystem(GameConstants constants, BodyOptions? options = n
     const float MoveXpSpeed = 2;
 
     /// <summary>
-    /// The <c>malnourished</c> squads' hunger floors (<see cref="HungerFloor"/>), by squad id; filled from the parallel phase.
-    /// </summary>
-    readonly ConcurrentDictionary<int, float> _squadFloors = new();
-
-    /// <summary>
     /// The hunger level a character is kept at for free (character slot <c>0x348</c>, <c>FUN_1405c9ca0</c>, <b>Verified</b> decompile;
     /// docs/game/character-stats.md "Free food"): a slave 1; held in a cage or restraint, none when the player's faction holds it, else 2 (1.15 for
     /// an escaped slave); the player's faction none (-10); anyone else its squad's level, 3, or 1 + 1.2 x a random number once per squad for a
@@ -898,12 +865,14 @@ public sealed class BodySystem(GameConstants constants, BodyOptions? options = n
         if (db is null) return none;   // a world without data (tests, tools): nobody is fed for free
         if (cold.SquadId < 0 || world.Squads.Find(cold.SquadId) is not { } squad) return MedicalState.MaxHunger;
 
-        // A static factory with its argument: a capturing lambda would allocate a closure on every call (per character, per tick).
-        return _squadFloors.GetOrAdd(squad.Id, static (id, a) =>
-                a.Db.Find(a.Template)?.GetBool("malnourished") == true
-                    ? 1 + 1.2f * Rng.Float(Rng.Hash(a.Seed, (ulong)id, RngPurpose.Malnourished, 0))
-                    : MedicalState.MaxHunger,
-            (Db: db, Template: squad.TemplateId, world.Seed));
+        float cached = Volatile.Read(ref squad.MalnourishedFloor);
+        if (!float.IsNaN(cached)) return cached;
+
+        float floor = db.Find(squad.TemplateId)?.GetBool("malnourished") == true
+            ? 1 + 1.2f * Rng.Float(Rng.Hash(world.Seed, (ulong)squad.Id, RngPurpose.Malnourished, 0))
+            : MedicalState.MaxHunger;
+        Volatile.Write(ref squad.MalnourishedFloor, floor);
+        return floor;
     }
 
     /// <summary>

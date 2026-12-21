@@ -1556,17 +1556,22 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             SettingsMenu.MetalUiResolutionSlider,
         };
         var args = Environment.GetCommandLineArgs();
-        foreach (var slider in settingsValues.Sliders)
-            if (!RunOnly.Contains(slider.Label) && !metalDisplayKeys.Contains(slider.Label)
-                    && !WorldFrame.ChoiceSliders.Contains(slider.Label) && !GameLoop.TextureQualityOverridden(slider.Label, args)
-                    && host.Config.Graphics.TryGetValue(slider.Label, out float value))
-                slider.Set(Math.Clamp(value, slider.Min, slider.Max));
+        bool KeepSlider(string label) =>
+            RunOnly.Contains(label) || metalDisplayKeys.Contains(label) || GameLoop.TextureQualityOverridden(label, args);
+        bool skipSaved = host.GameOptions.LowEnd || host.GameOptions.BenchmarkBaseline || host.GameOptions.Benchmark is not null;
+        if (!skipSaved)
+        {
+            foreach (var slider in settingsValues.Sliders)
+                if (!KeepSlider(slider.Label) && !WorldFrame.ChoiceSliders.Contains(slider.Label)
+                        && host.Config.Graphics.TryGetValue(slider.Label, out float value))
+                    slider.Set(Math.Clamp(value, slider.Min, slider.Max));
 
-        // The switches as saved but those the command line sets, the technique choices after them, then the saved preset unless --meitou /
-        // --faithful chose switches, as the Vulkan loop (GameLoop.ApplySavedSwitches).
-        ApplySavedSwitches(settingsValues);
-        ApplySavedChoices(settingsValues);
-        if (!RunOnlySettings.SwitchesOnCommandLine(args)) settings.Tiers.ApplySavedPreset();
+            // The switches as saved but those the command line sets, the technique choices after them, then the saved preset unless --meitou /
+            // --faithful chose switches, as the Vulkan loop (GameLoop.ApplySavedSwitches).
+            ApplySavedSwitches(settingsValues);
+            ApplySavedChoices(settingsValues);
+            if (!RunOnlySettings.SwitchesOnCommandLine(args)) settings.Tiers.ApplySavedPreset(KeepSlider);
+        }
 
         if (host.GameOptions.Benchmark is { } tier)
             host.PlayBench.Applied = MetalBenchmark.ApplyTier(settings, settingsValues, tier);
@@ -1994,8 +1999,10 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     void HookKeyboard(Silk.NET.Input.IKeyboard keyboard)
     {
         Binding.CommandEdits = true;   // OnKeyDown takes Command as the editing modifier
+        KeyboardLabels.Connect(_window);
         keyboard.KeyDown += (keyboard, key, _) =>
         {
+            KeyboardLabels.Refresh();
             _heldMenuKey = Repeats(key) ? (keyboard, key, Stopwatch.GetTimestamp() + Stopwatch.Frequency / 2) : null;
             OnKeyDown(keyboard, key);
         };

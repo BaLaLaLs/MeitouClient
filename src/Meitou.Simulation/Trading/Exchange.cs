@@ -259,7 +259,7 @@ internal sealed class Exchange
         if (command.Price < 0 || command.Count < 0 || string.IsNullOrEmpty(command.Site) || string.IsNullOrEmpty(command.ItemRecord)) return;
         if (world.Buildings.Find(command.Site) is not { } site || PlayerShops.CounterOf(world, site, site.Owner) is null) return;
         if (world.Players.Factions.FirstOrDefault(f => f.Index == site.Owner && f.Exists) is not { } owner || seat.Faction != owner) return;
-        if (owner.Roles.Owner != seat.MemberKey && seat.Id != 0) return;
+        if (!Leadership.Owns(world, seat)) return;
         if (data.Db.Find(command.ItemRecord) is not { } record || !VendorList.IsItemType(record.Type)) return;
 
         if (!_shops.TryGetValue(site, out var counter) || counter.Owner != owner) _shops[site] = counter = new(owner);
@@ -486,10 +486,16 @@ internal sealed class Exchange
             return;
         }
 
+        if (owner == seat.Faction && !Leadership.Owns(world, seat))
+        {
+            world.Post(seat.Faction, Loc.Tr("Only the owner of your faction can do that."));
+            return;
+        }
+
         if (!_shops.TryGetValue(site, out var counter) || counter.Owner != owner) _shops[site] = counter = new(owner);
         var faction = seat.Faction;
         bool Valid(PlayerSeat s) => !Disabled && s.Faction == faction && site.Owner == owner.Index && world.Buildings.Find(id) == site
-            && PlayerShops.CounterOf(world, site, site.Owner) == stock && (owner != faction || owner.Roles.Owner == s.MemberKey);
+            && PlayerShops.CounterOf(world, site, site.Owner) == stock && (owner != faction || Leadership.Owns(world, s));
 
         if (!Valid(seat)) return;
 
@@ -743,7 +749,7 @@ sealed class Offer(PlayerFaction owner)
             var cold = world.Characters.Cold(id.Slot)!;
             if (_members.ContainsKey(id)) continue;
 
-            if (canOfferMoreMembers)
+            if (canOfferMoreMembers && Clans.CanTake(world.Characters, seat, id))
             {
                 var (brief, info) = DescribeCharacter(world, id);
                 add(ExchangeRowKind.OfferMember, cold.Name, Loc.Tr("Offer"), _ => AddMember(id, cold.Name), brief, "", 0, info, null);
@@ -1129,7 +1135,7 @@ sealed class Offer(PlayerFaction owner)
         var target = receiving.Owner;
         if (Signer is not { } seat || seat.Away || seat.Faction != owner || !owner.Roles.Leads(seat.MemberKey)) return false;
         if (!owner.Exists || owner.Money < Money || target.Money > long.MaxValue - Money) return false;
-        if (_members.Keys.Any(id => !Clans.Movable(world.Characters, seat, id))) return false;
+        if (_members.Keys.Any(id => !Clans.CanTake(world.Characters, seat, id))) return false;
         if (_members.Count > 0 && SquadManagement.FactionHeads(world, owner) <= _members.Count) return false;
         if (ClanMembership.Admitted(world, data, target, [.. _members.Keys]).Count != _members.Count) return false;
         if (_property.Any(p => PropertyScope.Of(world, p.Key, owner.Index)?.Fingerprint != p.Value.Key)) return false;

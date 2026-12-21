@@ -16,6 +16,14 @@ restart. Display and Graphics rows come from the launcher's catalogue (`Launcher
 value text, choices, impact, order), so the game and the [launcher](launcher.md#graphics) show them alike; the Tab panel slider
 only reads and writes the value.
 
+Controls opens on the keyboard and mouse Overview, followed by Key bindings. ANSI, ISO and JIS previews use `keyboardLayout` in `meitou.user.json`;
+Auto estimates the shape from the system region and active key labels, not hardware detection. GLFW supplies printable labels without changing binding IDs.
+Unsupported keys are disabled. Selecting a key or modifier combination shows registered game/mod actions, contexts and conflicts (not arbitrary mod callbacks).
+The overview search matches action, key and owner names; the category filter narrows the registered controls without hiding the keyboard.
+Edit and Assign a control reuse the binding editor's reserved-key and conflict checks, preserving other bindings. Delete/Backspace removes a binding; Esc cancels.
+Long drop-downs share the settings scrollbar. **Observed** at 1600 × 900: Space lists both contexts, and direct rebinding preserves other bindings and persists.
+Metal runtime untested.
+
 Search (`SettingsSearch`, the header box; a click or Ctrl+F focuses it): every row of every page but Mods whose name or hint holds each
 typed word (as written or translated) is listed, unfolded, under its page's name (Graphics > tab), with its live control and a mode's
 custom value. A row its effect hides is not found. The box (`TextField`) selects with Shift and the arrows / Home /
@@ -116,7 +124,8 @@ rows above its tabs:
   displacement) without changing the preset; turning one on keeps it on at Low (`keepAtLow`), leaving Low gives them back (parallax and
   displacement, quality switches outside the look, as Low turned them off: `QualityTiers.ApplyLowOffOutsideLook`). The
   tier's name is saved (`graphicsPreset`); a saved name the settings do not sit at (one the launcher chose, or a tier whose
-  switches changed with the build) is applied at start. The menu, the launcher's preset row and the launcher benchmark apply the same tables,
+  switches changed with the build) is applied at start, and `High` is applied when neither a preset nor any graphics setting
+  is saved yet (a fresh or reset config, matching the launcher's default). The menu, the launcher's preset row and the launcher benchmark apply the same tables,
   so a tier is one set of values everywhere; the benchmark only adds its own controls (window, anti-aliasing, no ray queries below Ultra).
   What no tier sets is listed with why in `QualityTiers.OutsideTiers` (the anti-aliasing method and its options: DLSS preset, FSR version, SMAA quality, sharpness; the player's by hardware
   and taste; settings that follow the hardware; taste and content; the distances' Faithful / Meitou base; savings on at
