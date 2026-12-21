@@ -142,7 +142,7 @@ sealed class UserConfig
     /// retyped or read with a new meaning, and convert older files in <see cref="Migrate"/>. A Tab panel slider whose numbering changes
     /// takes a new label instead (<c>WorldFrame.UpscalerSliders</c>), so its old value is not misread.
     /// </summary>
-    public const int CurrentVersion = 11;
+    public const int CurrentVersion = 12;
     /// <summary>
     /// The default of <see cref="CharacterFlightSeconds"/>, and the distance from the view a squad member must be past for a double click to
     /// fly there.
@@ -516,6 +516,11 @@ sealed class UserConfig
     /// The mods line at the bottom of an item tooltip and a building description (Interface settings, on by default).
     /// </summary>
     public bool ShowModInformation { get; set; } = true;
+
+    /// <summary>
+    /// Enable pin filters and Shift-click placement on the Faithful singleplayer map.
+    /// </summary>
+    public bool SingleplayerMapPins { get; set; }
     /// <summary>
     /// How far horizontally from the viewer's living characters another clan's overhead name tags show in multiplayer (Interface settings,
     /// <see cref="MinPlayerTagRange"/> … <see cref="MaxPlayerTagRange"/>; 0 hides them).
@@ -607,10 +612,10 @@ sealed class UserConfig
     /// </summary>
     public bool MeitouMainMenu { get; set; } = true;
     /// <summary>
-    /// The Meitou main menu's scene (Interface settings): off, Okran's Pride; on, where the player's squad was in the save Continue loads
-    /// (<see cref="Title.TitleSpots"/>). Read at boot. Off by default.
+    /// The Meitou main menu's scene (Interface settings): off, Okran's Pride; on, where the player's squad last played
+    /// (<see cref="Title.TitleSpots"/>). Read at boot. On by default.
     /// </summary>
-    public bool MainMenuSceneFromSave { get; set; }
+    public bool MainMenuSceneFromSave { get; set; } = true;
     /// <summary>
     /// The sky arrival's flight over a load during play (Meitou UI only), on by default.
     /// </summary>
@@ -1436,6 +1441,13 @@ sealed class UserConfig
     /// </summary>
     [BenchmarkNeutral]
     public string? ContinueSave { get; set; }
+
+    /// <summary>
+    /// The local player's last title region across singleplayer and multiplayer. Null until the first session ends.
+    /// </summary>
+    [BenchmarkNeutral]
+    public string? LastTitleRegion { get; set; }
+
     /// <summary>
     /// The code mods' settings the player changed (docs/modding.md "Settings"): mod id to setting key to the value as text; a default is not kept.
     /// </summary>
@@ -1858,6 +1870,9 @@ sealed class UserConfig
         if (from < 9) MigrateDyeAllGear(json);
         if (from < 10) MigrateEffectiveStats(json);
         if (from < 11) MigrateHeadTurnBack(json);
+
+        // Every old file wrote the scene choice, even when untouched. Take the new default once.
+        if (from < 12) json.Remove("mainMenuSceneFromSave");
     }
 
     /// <summary>

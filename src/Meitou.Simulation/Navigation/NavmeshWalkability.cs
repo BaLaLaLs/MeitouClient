@@ -365,7 +365,8 @@ public sealed partial class NavmeshWalkability : IWalkability
 
         // The edge's surface is the walker's as a layer's is (SurfaceNear): its plain snap could take a top beside the walker's floor (a stair's
         // parapet 18 above its steps, #1587) and lift it there. Past a floor's edge it is air.
-        if (!reachable && near && edges && w.TryEdgeHeight(x, z, nearY, EdgeTolerance, out float beside)
+        // Off the mesh the loop already tested this exact edge, including the air and reach checks.
+        if (!offMesh && !reachable && near && edges && w.TryEdgeHeight(x, z, nearY, EdgeTolerance, out float beside)
             && !OverAir(w, x, z, beside, nearY))
         {
             float s = SurfaceNear(w, x, z, beside, nearY);
@@ -675,14 +676,13 @@ public sealed partial class NavmeshWalkability : IWalkability
             return null;
 
         // The remembered point is the nearest to the goal asked for then. Within this goal's snap too it is the path's end; one that ended a path
-        // then says nothing of where a path to another point of the polygon ends, so that is searched for.
+        // then says nothing of where a path to another point of the polygon ends, so that is searched for. An unreachable goal needs no search.
         bool arrives = Arrives(w, hit.Nearest, to);
         if (hit.Arrived && !arrives) return null;
+        if (!arrives) return PathResult.ShutOff;
 
         var near = new NavQuery(w, Doors).FindPath(from, hit.Nearest, agent, null, out _);
-        if (!near.Found) return null;
-
-        return arrives ? FromWalker(from, near) : PathResult.ShutOff;
+        return near.Found ? FromWalker(from, near) : null;
     }
 
     /// <summary>

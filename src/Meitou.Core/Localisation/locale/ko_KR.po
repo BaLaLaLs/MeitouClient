@@ -2175,8 +2175,8 @@ msgstr "메인 메뉴 스타일"
 msgid "Main menu scene"
 msgstr "메인 메뉴 장면"
 
-msgid "The world scene behind the Meitou main menu: the default view, or where your squad was in the save Continue loads (the nearest of the title's views, else one in its region, else the default). Takes effect at the next start."
-msgstr "Meitou 메인 메뉴 뒤의 월드 장면: 기본 풍경, 또는 '계속'이 불러오는 저장에서 분대가 있던 곳(가장 가까운 타이틀 화면 풍경, 없으면 그 지역의 풍경, 없으면 기본값). 다음 실행부터 적용됩니다."
+msgid "Show Okran's Pride or the region where you last played in singleplayer or multiplayer. This does not change what Continue loads."
+msgstr "???? ?? ?? ?????? ??????? ????? ???? ??? ?????. ????? ???? ?? ??? ??? ????."
 
 msgid "Where you left off"
 msgstr "마지막으로 있던 곳"
@@ -3257,6 +3257,9 @@ msgstr "작은 물체가 표면에 닿는 곳의 짧고 선명한 태양 그림�
 
 msgid "Shoulder"
 msgstr "어깨"
+
+msgid "Show map pin filters and Shift-click to place pins in singleplayer. Both are always available in multiplayer."
+msgstr "??????? ?? ? ??? ???? Shift ?? ?? ? ???? ?? ?? ? ????. ???????? ? ??? ?? ??????."
 
 msgid "Show mod information"
 msgstr "모드 정보 표시"
@@ -9932,6 +9935,9 @@ msgstr "/ignore 이름 은 플레이어의 메시지를 숨기고, /unignore 이
 msgid "/help shows this list."
 msgstr "/help 는 이 목록을 보여 줍니다."
 
+msgid "/quicksave saves the players' quicksave, /quickload loads it, when the server allows it."
+msgstr "/quicksave는 플레이어의 빠른 저장을 저장하고, /quickload는 이를 불러옵니다. 서버가 허용할 때 사용할 수 있습니다."
+
 msgid "/announce text or /say text announces to every player as the server."
 msgstr "/announce 텍스트 또는 /say 텍스트 는 서버 이름으로 모든 플레이어에게 알립니다."
 
@@ -11271,6 +11277,30 @@ msgstr "피드백 저장 파일 없음"
 msgid "A player's feedback report never carries this game's save."
 msgstr "플레이어의 피드백 보고에 이 게임의 저장 파일이 포함되지 않습니다."
 
+msgid "Player quicksaves and quickloads"
+msgstr "플레이어의 퀵세이브와 퀵로드"
+
+msgid "Any player may /quicksave and /quickload the players' own save slot, only an admin's in Clans, each at most once a minute."
+msgstr "모든 플레이어가 /quicksave와 /quickload로 플레이어 전용 슬롯을 퀵세이브/퀵로드할 수 있습니다(클랜에서는 관리자만, 각각 1분당 최대 1회)."
+
+msgid "Quicksave successful."
+msgstr "퀵세이브가 성공했습니다."
+
+msgid "The server could not write its quicksave; the log says why."
+msgstr "서버가 퀵세이브를 저장하지 못했습니다. 로그에 원인이 있습니다."
+
+msgid "The server allows each quick command once a minute and one save or load at a time; try again in a moment."
+msgstr "서버는 각 퀵 명령을 1분에 한 번, 저장 또는 불러오기는 한 번에 하나만 허용합니다. 잠시 후 다시 시도하세요."
+
+msgid "The server is taking the request up."
+msgstr "서버가 요청을 처리하는 중입니다."
+
+msgid "The server has no player quicksave yet; type /quicksave first."
+msgstr "서버에 퀵세이브가 아직 없습니다. 먼저 /quicksave를 입력하세요."
+
+msgid "Only the server's admins can quicksave or quickload on a Clans server."
+msgstr "클랜 서버에서는 서버 관리자만 빠른 저장이나 빠른 로드을 사용할 수 있습니다."
+
 msgid "Freeze offline clans"
 msgstr "오프라인 클랜 동결"
 
@@ -11523,6 +11553,15 @@ msgstr "선택한 캐릭터와 함께 이 세력에 합류합니다."
 msgid "Target faction has no room; you will join without characters."
 msgstr "대상 세력에 자리가 없어 캐릭터 없이 합류합니다."
 
+msgid "Make {1} the owner of {2}? The previous owner becomes a leader."
+msgstr "{1} 님을 {2}의 소유자로 지정하시겠습니까? 기존 소유자는 지도자가 됩니다."
+
+msgid "Ownership transfer requested."
+msgstr "소유권 이전을 요청했습니다."
+
+msgid "That player cannot become the owner."
+msgstr "이 플레이어는 소유자가 될 수 없습니다."
+
 msgid "Make owner"
 msgstr "소유자 지정"
 
@@ -11714,3 +11753,9 @@ msgstr "낮 동안 볼류메트릭 안개의 근거리 먼지와 태양 빛 번�
 
 msgid "Scale the volumetric haze's near dust and glow at night, faded in with night lighting."
 msgstr "밤 동안 볼류메트릭 안개의 근거리 먼지와 빛 번짐을 조절하며, 야간 조명과 함께 전환됩니다."
+
+msgid "Volumetric haze (optional)"
+msgstr "볼류메트릭 안개 (선택)"
+
+msgid "Atmospheric haze strength, distance and optional volumetric scattering."
+msgstr "대기 안개의 강도, 거리 및 선택적 볼류메트릭 산란을 설정합니다."

@@ -68,6 +68,8 @@ static class Program
         if (args is [HardwareRecord.ProbeFlag, var probeFile, "--renderer", var probeRenderer])
             return HardwareRecord.WriteProbe(probeFile, probeRenderer.ToLowerInvariant());
         if (args is [BenchmarkSpec.ListFlag, var list]) return BenchmarkSpec.WriteList(list);
+        if (ServerConfigFile.IsServer(args) && Relaunch.StartServer(args) is { } serverExit) return serverExit;
+
         GameConsole.StartLog();
         RenderJobs.RaiseRenderThread();
         GameOptions game;
@@ -93,7 +95,6 @@ static class Program
         if (CheckScreenshotOptions(game, world) is { } screenshotExit) return screenshotExit;
         if (CheckNoGpuOptions(game, world) is { } noGpuExit) return noGpuExit;
         if (StartBenchmark(game, world) is { } benchmarkExit) return benchmarkExit;
-        PlaceDefaultView(game, world);
         var install = LocateInstall();
         if (install is null) return 1;
         if (game.Continue && ContinueSave(game, install) is { } continueExit) return continueExit;
@@ -105,19 +106,22 @@ static class Program
         // Steamworks must start before Vulkan creates its device so Steam can hook the renderer for Shift+Tab. Not for pictures or a
         // listing: those must not count as Kenshi play time or get the overlay.
         using var steam = StartSteam(install, game, world);
-        if (CheckSteamTransport(game) is { } steamExit) return steamExit;
         // A native splash at once, until the game window draws (docs/engine.md "Loading"); not for pictures, a listing or a hidden window.
         bool showSplash = world.Screenshot is null && !game.ListStarts && !world.HiddenWindow && !world.Headless;
         using var splash = showSplash ? SplashWindow.Show(install.DataDirectory) : null;
         // A play bench reads the saved settings but never writes them: what it changes for the run is not the player's.
         var config = game.Benchmark is null ? UserConfig.Load(readOnly: game.PlayBench is not null) : UserConfig.ForBenchmark();
+        if (PrepareJoin(game, world, config) is { } joinExit) return joinExit;
+        if (CheckSteamTransport(game) is { } steamExit) return steamExit;
+
+        PlaceDefaultView(game, world);
         Data.World.HeightmapRepair.Configure(install, config.FixGround);
         Rendering.Characters.ArmourClipFix.Enabled = config.FixArmourClipping;
         Data.Gameplay.ItemColours.ApplyMode(config.LocalGearDyeMode());
         Loc.Use(install);   // the language of settings.cfg: texts from locale/<code>/LC_MESSAGES/main.mo (docs/formats/localisation.md)
         Rendering.Ui.UiFontFallbacks.UseInstall(install.Root);   // Meitou mode draws Chinese, Japanese and Korean mod text (docs/formats/mygui.md)
         RestoreTextureQuality(args, game, world, config);
-        Title.TitleSpots.UseLastSave(game, world, install, config);
+        Title.TitleSpots.UseLastPlace(game, world, install, config);
         return RunGame(install, game, rest, world, config, splash);
     }
 
@@ -133,6 +137,29 @@ static class Program
         bool library = !world.Headless;
         bool online = !game.NoSteamOnline && (library || game.WantsSteamNetwork);
         return library || online ? SteamSession.TryStart(install, library, online) : null;
+    }
+
+    /// <summary>
+    /// Keeps a first interactive join for the title's name prompt, before resolving a lobby or connecting to a server.
+    /// </summary>
+    static int? PrepareJoin(GameOptions game, WorldOptions world, UserConfig config)
+    {
+        if (game.Connect is not { } address) return null;
+
+        game.PlayerId ??= config.Multiplayer?.PlayerId;
+        if (Simulation.Replication.Protocol.HubProtocol.IsPlayerId(game.PlayerId)) return null;
+
+        if (world.Headless || world.NoGpu || world.Screenshot is not null || game.NoPopulation)
+        {
+            Console.Error.WriteLine("--connect needs a valid --player-id or a saved multiplayer name.");
+            return 2;
+        }
+
+        game.PendingJoin = new(Relaunch.JoinOptions(game), address);
+        game.Connect = null;
+        game.Join = null;
+        game.Transport = null;
+        return null;
     }
 
     /// <summary>
@@ -369,7 +396,6 @@ static class Program
             return startExit;
         if (LoadStartSave(game, world, out var save) is { } loadExit) return loadExit;
         Replica.ReplicaConnection? replica = null;
-        game.PlayerId ??= config.Multiplayer?.PlayerId;   // a join plays as the Multiplayer window's name, an invite's too
         if (game.Connect is not null && Replica.ReplicaStart.Connect(install, game, dataPhase, world, out db, out replica) is { } connectExit)
             return Multiplayer.GameRelaunch.ReturnToTitle(connectExit, Replica.ReplicaStart.Failure);
 

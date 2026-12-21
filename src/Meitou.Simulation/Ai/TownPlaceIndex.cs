@@ -40,9 +40,60 @@ sealed class TownPlaceIndex(PopulationData data)
     readonly Dictionary<int, TownPlaces> _places = [];
 
     /// <summary>
+    /// First workplace in refresh order per key, shared by job reservations and parallel AI lookups.
+    /// </summary>
+    readonly Dictionary<string, TownBuilding> _workplaces = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// A layout changed or a town left the current pass.
+    /// </summary>
+    bool _workplacesChanged;
+
+    /// <summary>
     /// Structural inputs to the last classification, in placement order. Replaced building records invalidate even when their ids match.
     /// </summary>
     readonly Dictionary<int, PlaceState[]> _layouts = [];
+
+    /// <summary>
+    /// Walkability and terrain snapshot references under which each town's <see cref="TownPlaces.Posts"/> were last grounded, so unchanged towns
+    /// reuse their cached posts without re-running door rays.
+    /// </summary>
+    readonly Dictionary<int, PostCacheKey> _postKeys = [];
+
+    /// <summary>
+    /// Reference-compared inputs that determine a town's grounded <see cref="TownPlaces.Posts"/> once its building layout is unchanged.
+    /// </summary>
+    readonly struct PostCacheKey(IWalkability walkability, object? navWorld, object? doorGeometry, object? terrainPatches)
+    {
+        /// <summary>
+        /// The world's walkability instance.
+        /// </summary>
+        public readonly IWalkability Walkability = walkability;
+
+        /// <summary>
+        /// The immutable navmesh world snapshot, when backed by <see cref="Navigation.NavmeshWalkability"/>.
+        /// </summary>
+        public readonly object? NavWorld = navWorld;
+
+        /// <summary>
+        /// The door geometry reference, when backed by <see cref="Navigation.NavmeshWalkability"/>.
+        /// </summary>
+        public readonly object? DoorGeometry = doorGeometry;
+
+        /// <summary>
+        /// The immutable terrain patches list reference.
+        /// </summary>
+        public readonly object? TerrainPatches = terrainPatches;
+
+        /// <summary>
+        /// Whether every cached reference still matches <paramref name="other"/>.
+        /// </summary>
+        public bool Matches(in PostCacheKey other) =>
+            ReferenceEquals(Walkability, other.Walkability)
+            && ReferenceEquals(NavWorld, other.NavWorld)
+            && ReferenceEquals(DoorGeometry, other.DoorGeometry)
+            && ReferenceEquals(TerrainPatches, other.TerrainPatches);
+    }
 
     /// <summary>
     /// Per-building inputs that can change without replacing the placement.
@@ -149,21 +200,23 @@ sealed class TownPlaceIndex(PopulationData data)
     /// The workplace known by <paramref name="key"/> (<see cref="TownBuilding.Key"/>: a town building's <c>x.y:instance</c>, an outpost stand-in's
     /// site id) among the towns and outposts the last refresh looked at; null when none is.
     /// </summary>
-    public TownBuilding? FindWorkplace(string key)
+    public TownBuilding? FindWorkplace(string key) => key is null ? null : _workplaces.GetValueOrDefault(key);
+
+    /// <summary>
+    /// Publish once after a serial refresh. Preserve the first match, including town priority over outposts.
+    /// </summary>
+    void IndexWorkplaces()
     {
+        if (!_workplacesChanged) return;
+
+        _workplaces.Clear();
         foreach (var places in _places.Values)
-        {
-            foreach (var b in places.Workplaces)
-                if (b.Key == key) return b;
-        }
+            foreach (var building in places.Workplaces) _workplaces.TryAdd(building.Key, building);
 
         foreach (var work in _outposts.Values)
-        {
-            foreach (var b in work.All)
-                if (b.Key == key) return b;
-        }
+            foreach (var building in work.All) _workplaces.TryAdd(building.Key, building);
 
-        return null;
+        _workplacesChanged = false;
     }
 
     /// <summary>
@@ -195,11 +248,13 @@ sealed class TownPlaceIndex(PopulationData data)
     {
         _places.Clear();
         _layouts.Clear();
+        _postKeys.Clear();
         _realWork.Clear();
         var refresh = Begin(world, ai);
 
         refresh.AddTowns();
         AddOutpostsAndStandIns(world, ai, refresh.Shops);
+        IndexWorkplaces();
     }
 
     /// <summary>
@@ -213,6 +268,7 @@ sealed class TownPlaceIndex(PopulationData data)
         if (slice == 0 || _pass is null) StartPass(world, ai);
 
         _pass!.AddTowns(slice, slices);
+        IndexWorkplaces();
     }
 
     /// <summary>
@@ -224,6 +280,7 @@ sealed class TownPlaceIndex(PopulationData data)
         if (_pass is null) StartPass(world, ai);
 
         _pass!.AddPlaces(site);
+        IndexWorkplaces();
     }
 
     /// <summary>
@@ -241,6 +298,7 @@ sealed class TownPlaceIndex(PopulationData data)
     /// </summary>
     Refresher Begin(World world, AiSystem ai)
     {
+        _workplacesChanged = true;
         _outposts.Clear();
         _outpostShops.Clear();
         _outpostPlaces.Clear();
@@ -267,81 +325,83 @@ sealed class TownPlaceIndex(PopulationData data)
     }
 
     /// <summary>
-    /// The workplaces of each outpost a squad has as its town (<see cref="OutpostWorkplaces"/>), their sites noted in <paramref name="seen"/>.
+    /// Per-outpost lists gathered in a single pass over <see cref="Construction.BuildingRegistry.All"/> (<see cref="AddOutposts"/>).
+    /// </summary>
+    sealed class OutpostBuckets
+    {
+        /// <summary>
+        /// Workplaces in the outpost.
+        /// </summary>
+        public readonly List<TownBuilding> Work = [];
+
+        /// <summary>
+        /// Public interior buildings to wander in the outpost.
+        /// </summary>
+        public readonly List<TownBuilding> Wander = [];
+
+        /// <summary>
+        /// Wall gates in the outpost.
+        /// </summary>
+        public readonly List<TownBuilding> Gates = [];
+    }
+
+    /// <summary>
+    /// The workplaces (<see cref="OutpostWorkplaces"/>), wander/seat places (<see cref="Of(CampaignTown)"/>) and wall gates (<see cref="OutpostGates"/>)
+    /// of each outpost a squad has as its town, gathered in a single pass over <see cref="Construction.BuildingRegistry.All"/>, with their sites noted
+    /// in <paramref name="seen"/>.
     /// </summary>
     void AddOutposts(World world, AiSystem ai, HashSet<string> seen)
     {
+        Dictionary<int, OutpostBuckets>? buckets = null;
         foreach (var squad in world.Squads.All)
         {
             if (squad.Ai is not { Outpost: > 0 and var number } || _outposts.ContainsKey(number)) continue;
 
-            var all = new List<TownBuilding>();
-            foreach (var site in world.Buildings.All)
-            {
-                if (!site.Complete || site.Destroyed || ai.FunctionOf(site.Record) is not (>= 0 and var fn)) continue;
-                if ((WorkFunctions >> fn & 1) == 0 || !NeedsWork(world, site, fn)) continue;
-                if (Construction.TownLookup.PlayerTownOf(world, site)?.Number != number) continue;
+            buckets ??= [];
+            buckets.TryAdd(number, new OutpostBuckets());
+        }
 
-                all.Add(StandIn(site, fn));
+        if (buckets is null) return;
+
+        foreach (var site in world.Buildings.All)
+        {
+            if (!site.Complete || site.Destroyed) continue;
+            if (Construction.TownLookup.PlayerTownOf(world, site) is not { } town || !buckets.TryGetValue(town.Number, out var bucket)) continue;
+
+            int fn = ai.FunctionOf(site.Record);
+            if (fn >= 0 && (WorkFunctions >> fn & 1) != 0 && NeedsWork(world, site, fn))
+            {
+                bucket.Work.Add(StandIn(site, fn));
                 seen.Add(site.Id);
             }
 
+            if (site.Owner != town.Owner) continue;
+
+            var record = data.Db.Find(site.Record);
+            if (site.Public && site.Parent is null && !world.Fixtures.AllDoorsLocked(site.Id)
+                && record is not null && record.GetReferences("interior").Count > 0 && !IsWallOrGate(record))
+            {
+                bucket.Wander.Add(StandIn(site, fn));
+                seen.Add(site.Id);
+            }
+
+            if (record?.GetBool("is wall gate") == true)
+            {
+                bucket.Gates.Add(StandIn(site, fn));
+                seen.Add(site.Id);
+            }
+        }
+
+        foreach (var (number, bucket) in buckets)
+        {
+            var all = bucket.Work;
             _outposts[number] = (all, [.. all.Where(b => AiSystem.RealWork(world, b))]);
-            AddOutpostPlaces(world, ai, number, seen);
-            AddOutpostGates(world, ai, number, seen);
+
+            var byZone = bucket.Wander.GroupBy(b => b.Zone).ToDictionary(g => g.Key, g => g.ToArray());
+            var (seats, owners) = _outpostSeats.Of(world, number, seen);
+            _outpostPlaces[number] = None with { Wander = byZone, Seats = seats, SeatOwners = owners };
+            _outpostGates[number] = bucket.Gates;
         }
-    }
-
-    /// <summary>
-    /// The places of outpost <paramref name="number"/>, their sites noted in <paramref name="seen"/>: where its squads sit (its seat pieces,
-    /// <see cref="OutpostSeats"/>) and where they wander (37 Wandering town, <see cref="WanderIn"/>): its complete, standing, public buildings
-    /// of the outpost's owner (<see cref="InOutpost"/>) whose doors are not all locked (the AI-run squad keeps to the player's locks,
-    /// <see cref="SquadAutonomy.KeepsPlayerLocks"/>), that stand on their own (no furniture or machine placed in another) and have an interior,
-    /// no wall or gate, by zone in the
-    /// order of the player's buildings, each a stand-in known by its site id (<see cref="TownBuilding.RuntimeKey"/>). <b>Engine choice</b> (Meitou
-    /// only: the original plans no goals for the player's squads): a placed town's wanderer goes to a general node of a public building, and a
-    /// player-built building has no nodes, so the building itself is the target (<see cref="AiSystem"/>'s <c>TargetFor</c>), as an outpost's
-    /// shop is.
-    /// </summary>
-    void AddOutpostPlaces(World world, AiSystem ai, int number, HashSet<string> seen)
-    {
-        var wander = new List<TownBuilding>();
-        foreach (var site in world.Buildings.All)
-        {
-            bool standing = site.Complete && !site.Destroyed && site.Public && site.Parent is null;
-            if (!standing || !InOutpost(world, site, number)) continue;
-            if (world.Fixtures.AllDoorsLocked(site.Id) || data.Db.Find(site.Record) is not { } record) continue;
-            if (record.GetReferences("interior").Count == 0 || IsWallOrGate(record)) continue;
-
-            wander.Add(StandIn(site, ai.FunctionOf(site.Record)));
-            seen.Add(site.Id);
-        }
-
-        var byZone = wander.GroupBy(b => b.Zone).ToDictionary(g => g.Key, g => g.ToArray());
-        var (seats, owners) = _outpostSeats.Of(world, number, seen);
-        _outpostPlaces[number] = None with { Wander = byZone, Seats = seats, SeatOwners = owners };
-    }
-
-    /// <summary>
-    /// The wall gates of outpost <paramref name="number"/> (<see cref="OutpostGates"/>), their sites noted in <paramref name="seen"/>: its
-    /// complete, standing buildings of the outpost's owner (<see cref="InOutpost"/>) with <c>is wall gate</c> (the flag a placed town's gate is
-    /// known by, <see cref="TownBuilding.IsGate"/>), in the order of the player's buildings, each a stand-in known by its site id, whose doors the
-    /// player's door fixtures name (<see cref="Locks.FixtureRegistry.RegisterPlayerBuilding"/>). Their guards stand on the outpost's side
-    /// (<see cref="GatePost.Inside"/>).
-    /// </summary>
-    void AddOutpostGates(World world, AiSystem ai, int number, HashSet<string> seen)
-    {
-        var gates = new List<TownBuilding>();
-        foreach (var site in world.Buildings.All)
-        {
-            if (!site.Complete || site.Destroyed || !InOutpost(world, site, number)) continue;
-            if (data.Db.Find(site.Record)?.GetBool("is wall gate") != true) continue;
-
-            gates.Add(StandIn(site, ai.FunctionOf(site.Record)));
-            seen.Add(site.Id);
-        }
-
-        _outpostGates[number] = gates;
     }
 
     /// <summary>
@@ -532,8 +592,10 @@ sealed class TownPlaceIndex(PopulationData data)
 
             foreach (int site in _gone)
             {
+                index._workplacesChanged = true;
                 index._places.Remove(site);
                 index._layouts.Remove(site);
+                index._postKeys.Remove(site);
                 index._realWork.Remove(site);
             }
         }
@@ -577,7 +639,7 @@ sealed class TownPlaceIndex(PopulationData data)
             foreach (var b in buildings)
                 if (b.ResidentsTemplate.Length > 0) Note(b, ai.TemplateOf(b.ResidentsTemplate).Template);
 
-            var layout = Layout(site, buildings);
+            var (layout, layoutChanged) = Layout(site, buildings);
             var stock = new Dictionary<TownBuilding, ulong>(ReferenceEqualityComparer.Instance);
             foreach (var b in layout.Shops) stock[b] = index.StockOf(world, b, _counters.GetValueOrDefault(b.Key));
 
@@ -590,14 +652,27 @@ sealed class TownPlaceIndex(PopulationData data)
                 if (!owners.ContainsKey(b)) owners[b] = ai.BuildingOwner(world, b, townFaction);
             }
 
-            index._places[site] = layout with { Stock = stock, SeatOwners = owners, Posts = TownPosts(buildings) };
+            var nav = Navigation.NavmeshWalkability.Of(world.Walkability);
+            var postKey = new PostCacheKey(world.Walkability, nav?.World, nav?.DoorGeometry, world.Terrain.Patches);
+            IReadOnlyList<SeatClaim> posts;
+            if (!layoutChanged && index._postKeys.TryGetValue(site, out var prevKey) && prevKey.Matches(in postKey))
+            {
+                posts = layout.Posts;
+            }
+            else
+            {
+                posts = TownPosts(buildings);
+                index._postKeys[site] = postKey;
+            }
+
+            index._places[site] = layout with { Stock = stock, SeatOwners = owners, Posts = posts };
             index._realWork[site] = [.. layout.Workplaces.Where(b => AiSystem.RealWork(world, b))];
         }
 
         /// <summary>
         /// Keep the public zone groups, seat indices and building lists while their ordered inputs match exactly.
         /// </summary>
-        TownPlaces Layout(int site, IReadOnlyList<TownBuilding> buildings)
+        (TownPlaces Places, bool Changed) Layout(int site, IReadOnlyList<TownBuilding> buildings)
         {
             bool changed = !index._layouts.TryGetValue(site, out var states) || states.Length != buildings.Count;
             if (changed) index._layouts[site] = states = new PlaceState[buildings.Count];
@@ -613,9 +688,10 @@ sealed class TownPlaceIndex(PopulationData data)
                 states![i] = state;
             }
 
-            if (!changed && index._places.TryGetValue(site, out var previous)) return previous;
+            if (!changed && index._places.TryGetValue(site, out var previous)) return (previous, false);
 
-            return Classify(states!);
+            index._workplacesChanged = true;
+            return (Classify(states!), true);
         }
 
         /// <summary>

@@ -2175,8 +2175,8 @@ msgstr "Hauptmenüstil"
 msgid "Main menu scene"
 msgstr "Hauptmenü-Szene"
 
-msgid "The world scene behind the Meitou main menu: the default view, or where your squad was in the save Continue loads (the nearest of the title's views, else one in its region, else the default). Takes effect at the next start."
-msgstr "Die Weltszene hinter dem Meitou-Hauptmenü: die Standardansicht oder der Ort, an dem dein Trupp in dem Spielstand war, den Weiter lädt (die nächstgelegene Ansicht des Titelbildschirms, sonst eine in seiner Region, sonst die Standardansicht). Wirkt ab dem nächsten Start."
+msgid "Show Okran's Pride or the region where you last played in singleplayer or multiplayer. This does not change what Continue loads."
+msgstr "Zeige Okrans Stolz oder die Region, in der du zuletzt im Einzel- oder Mehrspielermodus gespielt hast. Das hat keinen Einfluss darauf, welchen Spielstand du mit Weiter l?dst."
 
 msgid "Where you left off"
 msgstr "Wo du aufgehört hast"
@@ -3257,6 +3257,9 @@ msgstr "Kurze scharfe Sonnenschatten, wo kleine Dinge eine Oberfläche berühren
 
 msgid "Shoulder"
 msgstr "Schulter"
+
+msgid "Show map pin filters and Shift-click to place pins in singleplayer. Both are always available in multiplayer."
+msgstr "Zeigt im Einzelspieler die Kartenfilter an und erlaubt das Setzen von Markierungen per Umschalt-Klick. Im Mehrspieler ist beides immer verf?gbar."
 
 msgid "Show mod information"
 msgstr "Mod-Informationen anzeigen"
@@ -9935,6 +9938,9 @@ msgstr "/ignore Name blendet die Nachrichten eines Spielers aus, /unignore Name 
 msgid "/help shows this list."
 msgstr "/help zeigt diese Liste."
 
+msgid "/quicksave saves the players' quicksave, /quickload loads it, when the server allows it."
+msgstr "/quicksave speichert den Schnellspeicherstand der Spieler, /quickload lädt ihn, wenn der Server dies erlaubt."
+
 msgid "/announce text or /say text announces to every player as the server."
 msgstr "/announce Text oder /say Text verkündet allen Spielern als Server."
 
@@ -11275,6 +11281,30 @@ msgstr "Keine Feedback-Spielstände"
 msgid "A player's feedback report never carries this game's save."
 msgstr "Der Feedback-Bericht eines Spielers enthält nie den Spielstand dieses Spiels."
 
+msgid "Player quicksaves and quickloads"
+msgstr "Schnellspeichern und -laden durch Spieler"
+
+msgid "Any player may /quicksave and /quickload the players' own save slot, only an admin's in Clans, each at most once a minute."
+msgstr "Jeder Spieler darf mit /quicksave und /quickload den eigenen Speicherstand der Spieler schnell speichern und laden, in Clans nur ein Admin, jeweils höchstens einmal pro Minute."
+
+msgid "Quicksave successful."
+msgstr "Schnellspeichern erfolgreich."
+
+msgid "The server could not write its quicksave; the log says why."
+msgstr "Der Server konnte seinen Schnell-Speicherstand nicht schreiben; das Log nennt den Grund."
+
+msgid "The server allows each quick command once a minute and one save or load at a time; try again in a moment."
+msgstr "Der Server erlaubt jedes Quick-Kommando einmal pro Minute und jeweils nur einen Speichern- oder Ladevorgang; versuche es gleich erneut."
+
+msgid "The server is taking the request up."
+msgstr "Der Server nimmt die Anfrage an."
+
+msgid "The server has no player quicksave yet; type /quicksave first."
+msgstr "Der Server hat noch keinen Schnell-Speicherstand; gib zuerst /quicksave ein."
+
+msgid "Only the server's admins can quicksave or quickload on a Clans server."
+msgstr "Auf einem Clans-Server können nur die Admins des Servers schnell speichern oder schnell laden."
+
 msgid "Freeze offline clans"
 msgstr "Offline-Clans einfrieren"
 
@@ -11527,6 +11557,15 @@ msgstr "Dieser Fraktion mit den gewählten Charakteren beitreten."
 msgid "Target faction has no room; you will join without characters."
 msgstr "Die Zielfraktion hat keinen Platz; du trittst ohne Charaktere bei."
 
+msgid "Make {1} the owner of {2}? The previous owner becomes a leader."
+msgstr "{1} zum Besitzer von {2} machen? Der bisherige Besitzer wird zum Anführer."
+
+msgid "Ownership transfer requested."
+msgstr "Eigentumsübertragung beantragt."
+
+msgid "That player cannot become the owner."
+msgstr "Dieser Spieler kann nicht Besitzer werden."
+
 msgid "Make owner"
 msgstr "Zum Besitzer machen"
 
@@ -11718,3 +11757,9 @@ msgstr "Skaliert den nahen Staub und das Sonnenleuchten des volumetrischen Dunst
 
 msgid "Scale the volumetric haze's near dust and glow at night, faded in with night lighting."
 msgstr "Skaliert den nahen Staub und das Leuchten des volumetrischen Dunsts bei Nacht, eingeblendet mit der Nachtbeleuchtung."
+
+msgid "Volumetric haze (optional)"
+msgstr "Volumetrischer Dunst (optional)"
+
+msgid "Atmospheric haze strength, distance and optional volumetric scattering."
+msgstr "Stärke und Reichweite des atmosphärischen Dunsts sowie optionale volumetrische Streuung."

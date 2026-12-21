@@ -224,6 +224,11 @@ public enum HostRequestKind : byte
     /// and shown to the player at once when connected, else when they next join, until they confirm it (<see cref="ClientMessage.WarningSeen"/>).
     /// </summary>
     Warn = 14,
+
+    /// <summary>
+    /// Makes a connected member the owner of their current faction. The text is the login, a line break and the faction id.
+    /// </summary>
+    RecoverOwnership = 15,
 }
 
 /// <summary>
@@ -300,6 +305,11 @@ public enum HostResult : byte
     /// The world cannot change to the asked mode: clans never go back to co-op (<see cref="Player.PlayerModes.MayBecome"/>).
     /// </summary>
     ModeKept = 13,
+
+    /// <summary>
+    /// The request will be carried out shortly and answered again when it has (a player's quicksave, once its write has ended).
+    /// </summary>
+    Soon = 14,
 }
 
 /// <summary>
@@ -643,8 +653,13 @@ public static class HubProtocol
     /// Version 80 adds the server's equipment dye mode (<see cref="Meitou.Simulation.Session.WorldRules.DyeAllGear"/>).
     /// Version 81 adds world map place population and occupation figures (<see cref="WorldSnapshot.MapPlacePopulations"/>).
     /// Version 82 adds the host's group speed setting for combat (<see cref="Meitou.Simulation.Session.WorldRules.KeepGroupSpeedInCombat"/>).
+    /// Version 83 adds the host's faction ownership recovery (<see cref="HostRequestKind.RecoverOwnership"/>).
+    /// Version 84 adds the admin weather override (<see cref="DebugSetWeather"/>, <see cref="WorldSnapshot.ForcedWeatherId"/>,
+    /// <see cref="WorldSnapshot.ForcedWeatherRevision"/>).
+    /// Version 85 uses version 4 replication frames with Zstandard compression.
+    /// Version 86 adds the admin pause shortcut setting (<see cref="Meitou.Simulation.Session.WorldRules.AdminPauseKey"/>).
     /// </summary>
-    public const int Version = 82;
+    public const int Version = 86;
 
     /// <summary>
     /// The longest round trip a ping reports (a minute), in milliseconds.

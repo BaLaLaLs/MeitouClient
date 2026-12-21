@@ -291,6 +291,12 @@ public sealed class CharacterCold
     public Vector3 PathStart { get; set; }
 
     /// <summary>
+    /// The goal <see cref="Path"/> was built for (set when a path answer is adopted; NaN when an older answer was adopted while a newer goal is in
+    /// flight). Not saved, not hashed.
+    /// </summary>
+    internal Vector2 PathGoal { get; set; }
+
+    /// <summary>
     /// The index into <see cref="Path"/> where its provisional long-range part begins (<see cref="PathResult.Exact"/>; int.MaxValue: none). Reaching
     /// it asks for the path again, at most every <see cref="MovementSystem.ProvisionalRepathSeconds"/> (<see cref="ProvisionalRepathTick"/>). Set
     /// with the path, not hashed.
@@ -324,6 +330,16 @@ public sealed class CharacterCold
     /// hashed.
     /// </summary>
     public Vector2 BlockedAt { get; set; }
+
+    /// <summary>
+    /// Position at the start of the NPC's current stretch of walking without advancing a final arrival radius. Not hashed.
+    /// </summary>
+    internal Vector3 WalkAnchor { get; set; }
+
+    /// <summary>
+    /// Simulation ticks spent trying to walk within that radius. Waiting for a path or being held still adds no time. Not hashed.
+    /// </summary>
+    internal int StalledTicks { get; set; }
 
     /// <summary>
     /// The goal of the walk the movement system last gave up (no path, or blocked past the limits). Not hashed.

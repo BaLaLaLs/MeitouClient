@@ -79,6 +79,13 @@ sealed class GameOptions
     public bool NoFeedbackSaves { get; set; }
 
     /// <summary>
+    /// Any seated player may quicksave and quickload the server (in Clans: only an admin's) with the <c>/quicksave</c> and <c>/quickload</c> chat
+    /// commands, in the players' own slot (<c>--player-quicksaves</c>, with <c>--listen</c>;
+    /// <see cref="Simulation.ServerScaling.PlayerQuicksaves"/>).
+    /// </summary>
+    public bool PlayerQuicksaves { get; set; }
+
+    /// <summary>
     /// Blueprints and map items are read in place for the reader's faction and never move (docs/game/loot-recovery.md "Learn in place").
     /// </summary>
     public bool LearnInPlace { get; set; }
@@ -400,6 +407,12 @@ sealed class GameOptions
     /// <c>--pause-when-empty</c>: with <c>--listen</c>, the server's clock stops while no player is connected and runs again when one joins.
     /// </summary>
     public bool PauseWhenEmpty;
+
+    /// <summary>
+    /// Whether admins can toggle pause with the pause binding. Defaults off on dedicated servers and on for hosted games.
+    /// </summary>
+    public bool? AdminPauseKey;
+
     /// <summary>
     /// <c>--release-normal-speed</c>: with <c>--listen</c>, withdraws a seat's non-forced 1x speed vote after 30 unpaused seconds out of combat;
     /// null: the default (off).
@@ -474,6 +487,11 @@ sealed class GameOptions
     /// </summary>
     public string? TitleNotice;
     /// <summary>
+    /// A startup join waiting for the player to choose a name at the title.
+    /// </summary>
+    internal Multiplayer.JoinRequest? PendingJoin;
+
+    /// <summary>
     /// <c>--connect</c>: the address of a replication hub to connect to: <c>host:port</c> (over <see cref="EffectiveTransport"/>), <c>udp://host:port</c> or <c>tcp://host:port</c>.
     /// </summary>
     public string? Connect;
@@ -497,7 +515,7 @@ sealed class GameOptions
     /// </summary>
     public bool NoSteamOnline;
     /// <summary>
-    /// <c>--player-id</c>: with <c>--connect</c>, the id the server knows the player by (the same id gets the same seat again); null: the user's name.
+    /// <c>--player-id</c>: with <c>--connect</c>, the display name to use instead of the saved multiplayer name.
     /// </summary>
     public string? PlayerId;
     /// <summary>
@@ -741,6 +759,8 @@ sealed class GameOptions
           --dye-all-gear <mode>      player gear dye mode: off, per-item or on (default per-item)
           --no-player-shops          disable multiplayer shop counters
           --no-feedback-saves        with --listen: players' feedback reports never carry the server's save
+          --player-quicksaves        with --listen: any player may quicksave and quickload the server's players' slot with the /quicksave and
+                                     /quickload chat commands, in Clans only an admin's; each at most once a minute
           --mutual-war               with --listen: a war needs both factions to declare it; factions not at war cannot attack or rob each other
           --learn-in-place           Blueprints and maps are read where they lie, for the reader's faction, and never move (docs/game/loot-recovery.md).
           --vendor-respawn           with --server: a town shop whose vendor is dead, held or gone for a game day gets a new one (docs/simulation.md)
@@ -781,13 +801,14 @@ sealed class GameOptions
           --server-name <text>       with --listen: the server's name in the server browser, up to 48 characters (default "Meitou server")
           --public-port <port>       with --public: the UDP port players reach the server on, when it is not the --listen one
           --pause-when-empty         with --listen: stop the clock while no player is connected
+          --admin-pause-key <on|off> with --listen: allow admins to toggle pause by keyboard (default off on dedicated servers)
           --release-normal-speed <on|off> with --listen: drop a seat's 1x speed vote after 30 s out of combat (default off)
           --title-notice <text>      show this text in a message box when the title opens
           --connect <address>        (host:port, udp://host:port or tcp://host:port) play on a replication hub's world as a replica client (a server run with --server --no-gpu --listen); with --bots: bots instead
           --transport <udp|tcp|steam> the links of --listen and --connect: udp (default), tcp or steam (peer to peer over Steam Datagram Relay: --listen <virtual port>, --connect <steamid64>[:<port>])
           --no-steam-online          do not connect to the Steam client for multiplayer (lobbies, Rich Presence, Join Game, --transport steam)
           +connect <target>          join a game: lobby:<id> (a Steam lobby) or ip:<host:port>; also +connect_lobby <id> and a meitou://join/... link
-          --player-id <id>           with --connect: the id the server knows you by (the same id gets the same seat again; default: your user name)
+          --player-id <id>           with --connect: your multiplayer name (required without a saved name when running headless)
           --net-delay <ms>           with --connect: test aid, adds ms to the link's round trip (half each way)
           --net-jitter <ms>          with --connect: test aid, moves each message's delay by up to ms either way
           --net-loss <percent>       with --connect: test aid, holds that share of the messages back by a retransmission timeout
@@ -969,6 +990,7 @@ sealed class GameOptions
 
         if (g.StopWithHost && g.Listen is null) throw new ArgumentException("--stop-with-host needs --listen <port>");
         if (g.MutualWar && g.Listen is null) throw new ArgumentException("--mutual-war needs --listen <port>");
+        if (g.AdminPauseKey is not null && g.Listen is null) throw new ArgumentException("--admin-pause-key needs --listen <port>");
         if (g.PvpZone is not null && g.Listen is null) throw new ArgumentException("--pvp-zone needs --listen <port>");
         if ((g.MaxPlayers > 0 || g.PauseWhenEmpty || g.ReleaseNormalSpeed is not null) && g.Listen is null)
             throw new ArgumentException("--max-players, --pause-when-empty and --release-normal-speed need --listen <port>");
@@ -1121,6 +1143,9 @@ sealed class GameOptions
             case "--no-feedback-saves":
                 g.NoFeedbackSaves = true;
                 break;
+            case "--player-quicksaves":
+                g.PlayerQuicksaves = true;
+                break;
             case "--mutual-war":
                 g.MutualWar = true;
                 break;
@@ -1271,6 +1296,9 @@ sealed class GameOptions
                 break;
             case "--pause-when-empty":
                 g.PauseWhenEmpty = true;
+                break;
+            case "--admin-pause-key":
+                g.AdminPauseKey = ParseOnOff(Next(), "--admin-pause-key");
                 break;
             case "--slowshift":
                 g.Slowshift = ParseOnOff(Next(), "--slowshift");
@@ -1479,6 +1507,7 @@ sealed class GameOptions
             NoOfflineRaids = NoOfflineRaids,
             OfflineCagesOpen = OfflineCagesOpen,
             ForceCameraLeash = ForceCameraLeash,
+            AdminPauseKey = AdminPauseKey ?? StopWithHost,
             LimitBuildingMoves = !FreeBuildingMoves && !StopWithHost,
             LocalHiddenSlots = LocalHiddenSlots,
             SharedHiddenSlots = SharedHiddenSlots,
@@ -1502,6 +1531,7 @@ sealed class GameOptions
             BossGuardFactor = BossGuards,
             BossGuardRespawnHours = BossGuardRespawn,
             NoFeedbackSaves = NoFeedbackSaves,
+            PlayerQuicksaves = PlayerQuicksaves,
             VoiceChat = !NoVoice,
             VoiceRadius = EffectiveVoiceRadius,
             NoLandlords = NoLandlords,

@@ -195,8 +195,12 @@ static class LauncherSchema
             Labels = ["Off", "Quarter resolution", "Half resolution", "Automatic", "Full resolution"],
         },
         Graphics(WorldFrame.ParticleSliders[1], 0.1f, 1, 0.05f, 1) with { Format = "0.00", Suffix = "x" },
-        Graphics(WorldFrame.ToneMapSlider, 1, 4, 1, 3) with { Labels = ["Shoulder", "ACES", "Hybrid", "AgX"] },
-        Graphics(WorldFrame.ToneMixSlider, 0, 1, 0.05f, 0.75f) with { Format = "0.00" },
+        Graphics(WorldFrame.ToneMapSlider, 1, 4, 1, 1) with { Labels = ["Shoulder", "ACES", "Hybrid", "AgX"] },
+        Graphics(WorldFrame.ToneMixSlider, 0, 1, 0.05f, 0.75f) with
+        {
+            Format = "0.00",
+            ShownWhen = new() { Key = WorldFrame.ToneMapSlider, Value = 3 },
+        },
         Graphics(WorldFrame.GradingSlider, 0, 1, 1, 1) with { Name = "Colour grading", Labels = ["Off", "On"] },
         Graphics(WorldFrame.HeatHazeStrengthSlider, 0, 3, 0.05f, Enhancements.MeitouHeatHazeStrength) with { Format = "0.00" },
         Graphics(WorldFrame.NightGradeStrengthSlider, 0, 1, 0.05f, NightGrade.MeitouStrength) with { Format = "0.00" },
@@ -281,9 +285,9 @@ static class LauncherSchema
     static SettingCondition MeitouWater() => new() { Key = SettingsMenu.SwitchKey("Water"), Value = 1 };
 
     /// <summary>
-    /// The volumetric haze switch on its Meitou side.
+    /// The volumetric haze switch on.
     /// </summary>
-    static SettingCondition VolumetricHazeOn() => new() { Key = SettingsMenu.SwitchKey("Volumetric haze"), Value = 1 };
+    static SettingCondition VolumetricHazeOn() => new() { Key = SettingsMenu.SwitchKey(WorldFrame.VolumetricHazeSwitch), Value = 1 };
 
     /// <summary>
     /// The sun shadows' choice at its traced position (3): at none of 0, 1 and 2 (an older launcher, which knows no Not, shows the row).
@@ -319,7 +323,10 @@ static class LauncherSchema
         // last).
         foreach (var e in WorldFrame.LiveSwitches(new WorldOptions(), () => null, () => null, () => null)
                      .Where(e => !LookPresets.HiddenSwitch(e.Name) && !WorldFrame.ChoiceDrivenSwitches.Contains(e.Name)))
-            yield return Switch(e.Name, e.Faithful is "off" or "none" ? "Off" : $"Faithful: {e.Faithful}", $"Meitou: {e.Meitou}", e.IsMeitou);
+            yield return Switch(e.Name,
+                e.Optional || e.Faithful is "off" or "none" ? "Off" : $"Faithful: {e.Faithful}",
+                e.Optional ? "On" : $"Meitou: {e.Meitou}",
+                e.IsMeitou);
 
         // The hybrid GI's parts (--gi-hybrid), on at start.
         yield return Switch(WorldFrame.GiRelocateSwitch, "Off", "On", true);

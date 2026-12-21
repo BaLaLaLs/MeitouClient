@@ -149,7 +149,7 @@ internal sealed class FactionViewCache(World world)
         };
 
     /// <summary>
-    /// Whether <see cref="_seats"/> still says who the seats are.
+    /// Whether <see cref="_seats"/> still says who the seats are, compared inline without allocating <see cref="SeatListing"/> instances.
     /// </summary>
     bool SeatsMatch(IReadOnlyList<PlayerSeat> seats)
     {
@@ -157,7 +157,14 @@ internal sealed class FactionViewCache(World world)
 
         for (int i = 0; i < seats.Count; i++)
         {
-            if (_seats[i] != SeatOf(seats[i])) return false;
+            var cur = _seats[i];
+            var seat = seats[i];
+            if (cur.Seat != seat.Id || cur.Faction != seat.Faction.Index || cur.Away != seat.Away
+                || cur.HideName != seat.HideName || cur.PlayerName != seat.PlayerName
+                || cur.Role != seat.Faction.Roles.RoleOf(seat.MemberKey))
+            {
+                return false;
+            }
         }
 
         return true;
@@ -207,7 +214,7 @@ internal sealed class FactionViewCache(World world)
     }
 
     /// <summary>
-    /// Whether <see cref="_humans"/> still says who the roster's factions are, the dissolved clans left out.
+    /// Whether <see cref="_humans"/> still says who the roster's factions are, compared inline without allocating <see cref="HumanFactionView"/>s.
     /// </summary>
     bool HumansMatch(PlayerRoster roster, FactionRelations? relations)
     {
@@ -215,16 +222,25 @@ internal sealed class FactionViewCache(World world)
         foreach (var faction in roster.Factions)
         {
             if (faction.Dissolved) continue;
-            if (listed >= _humans.Count || _humans[listed] != HumanOf(roster, faction, relations)) return false;
+            if (listed >= _humans.Count) return false;
 
-            listed++;
+            var cur = _humans[listed++];
+            _counts.TryGetValue(faction.Index, out var entry);
+            string id = relations?.FactionOf(faction.Index)?.Id ?? "";
+            if (cur.Index != faction.Index || cur.Id != id || cur.Name != faction.FactionName
+                || cur.Clan != roster.IsOtherHuman(faction.Index)
+                || cur.HumanMembers != roster.HumanMembersOf(faction)
+                || cur.CappedHeads != entry.Heads || cur.SquadCount != entry.Squads)
+            {
+                return false;
+            }
         }
 
         return listed == _humans.Count;
     }
 
     /// <summary>
-    /// Whether <see cref="_treaties"/> still says what the relations' treaties are.
+    /// Whether <see cref="_treaties"/> still says what the relations' treaties are, compared inline without allocating <see cref="TreatyView"/>s.
     /// </summary>
     bool TreatiesMatch(FactionRelations? relations)
     {
@@ -234,7 +250,8 @@ internal sealed class FactionViewCache(World world)
         int i = 0;
         foreach (var (pair, treaty) in relations.Treaties)
         {
-            if (_treaties[i++] != new TreatyView(pair.Item1, pair.Item2, treaty)) return false;
+            var cur = _treaties[i++];
+            if (cur.First != pair.Item1 || cur.Second != pair.Item2 || cur.Treaty != treaty) return false;
         }
 
         return true;
@@ -363,10 +380,9 @@ internal sealed class FactionViewCache(World world)
     /// (<see cref="Factions.ClanDissolution"/>), which leave the faction tab's list: a restart's new clan takes its old one's name. The same set while
     /// neither changes (a clan never comes back from dissolving, so their count tells).
     /// </summary>
-    public IReadOnlySet<int> KnownOf(PlayerFaction faction)
+    public IReadOnlySet<int> KnownOf(PlayerFaction faction, int dissolved)
     {
         var met = faction.KnownFactions;
-        int dissolved = DissolvedCount();
         if (_known.TryGetValue(faction.Index, out var made) && ReferenceEquals(made.Met, met) && made.Dissolved == dissolved)
             return made.Known;
 
@@ -374,20 +390,6 @@ internal sealed class FactionViewCache(World world)
         IReadOnlySet<int> known = dissolved == 0 ? met : new HashSet<int>(met.Where(f => players.Of(f) is not { Dissolved: true }));
         _known[faction.Index] = (met, dissolved, known);
         return known;
-    }
-
-    /// <summary>
-    /// How many of the roster's factions are dissolved clans.
-    /// </summary>
-    int DissolvedCount()
-    {
-        int count = 0;
-        foreach (var faction in world.Players.Factions)
-        {
-            if (faction.Dissolved) count++;
-        }
-
-        return count;
     }
 
     #endregion

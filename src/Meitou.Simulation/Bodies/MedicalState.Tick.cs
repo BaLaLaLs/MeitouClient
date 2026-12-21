@@ -140,7 +140,7 @@ public sealed partial class MedicalState
     /// </summary>
     (float Organic, float Robot) PartAidBase(RaceData race)
     {
-        int version = PartVersionSum();
+        int version = PartVersion();
         lock (_summaryLock)
         {
             if (_aidBaseKnown && _aidBaseCache.Version == version && ReferenceEquals(_aidBaseCache.Race, race))
@@ -520,6 +520,11 @@ public sealed partial class MedicalState
     }
 
     /// <summary>
+    /// Counts down a knockout outside the active simulation. The next medical assessment decides whether the character can wake.
+    /// </summary>
+    internal void AdvanceKnockoutTimer(float seconds) => KoTimer = MathF.Max(0, KoTimer - seconds);
+
+    /// <summary>
     /// Catches up <paramref name="hours"/> game hours spent off screen in one step (Meitou; the original changes nothing off screen,
     /// docs/simulation.md "Off-screen tier"): the squad is taken to have tended itself, so every wound is treated, clotted and healing at the part's
     /// heal rate; stun is gone, blood recovers at the resting rate and a character whose vital parts, blood and hunger allow it wakes. The knockout
@@ -531,7 +536,8 @@ public sealed partial class MedicalState
         if (Dead || hours <= 0) return;
         var c = ctx.Constants;
         float seconds = hours / GameHoursPerSecond;
-        KoTimer = MathF.Max(0, KoTimer - seconds);
+        AdvanceKnockoutTimer(seconds);
+
         foreach (var p in _parts)
         {
             float m = MathF.Max(p.MaxHp, 0.01f);

@@ -31,6 +31,11 @@ public sealed record ServerScaling
     public bool ForceCameraLeash { get; init; }
 
     /// <summary>
+    /// Allow admins to toggle pause with the pause binding (<c>--admin-pause-key</c>).
+    /// </summary>
+    public bool AdminPauseKey { get; init; }
+
+    /// <summary>
     /// Every client's build gizmo moves a building at most half its size, whatever its own Limit building move distance setting says: on for a
     /// dedicated server unless <c>--free-building-moves</c>, off for one the Host game window started (docs/replication.md "Server rules").
     /// </summary>
@@ -208,6 +213,13 @@ public sealed record ServerScaling
     /// world, and the form says so before sending.
     /// </summary>
     public bool NoFeedbackSaves { get; init; }
+
+    /// <summary>
+    /// Any seated player may quicksave and quickload the server with the <c>/quicksave</c> and <c>/quickload</c> chat commands, in the players' own
+    /// slot and in Clans only an admin's (<c>--player-quicksaves</c>; docs/replication.md "Chat"): a load rewinds the world for everyone and a save
+    /// overwrites what it would return to, so the hub carries one of each kind at most once per <see cref="Replication.Hub.HubHost.QuickGap"/>.
+    /// </summary>
+    public bool PlayerQuicksaves { get; init; }
 
     /// <summary>
     /// Proximity voice chat is enabled on this server (on by default, off with <c>--no-voice</c>; docs/replication.md "Proximity voice chat").
@@ -388,7 +400,7 @@ public sealed record ServerScaling
     /// (<see cref="Navigation.NavSystem.TileReuseZones"/>; 0: every rebuild builds every tile). A kept zone costs about 12 MB
     /// (a zone of 7,600 polygons; its own mesh 6 to 8), so only the zones that change are kept, the most recent ones.
     /// </summary>
-    public int NavTileReuseZones { get; init; } = 64;
+    public int NavTileReuseZones { get; init; } = 16;
 
     #endregion
 

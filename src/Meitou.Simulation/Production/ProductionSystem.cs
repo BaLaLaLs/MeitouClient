@@ -497,7 +497,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     {
         ArgumentNullException.ThrowIfNull(world);
 
-        return _workSites.Of(WorkSiteViews.JobSiteIds(world), id => WorkSiteOf(world, id));
+        return _workSites.Of(_workSites.GatherJobSiteIds(world), id => WorkSiteOf(world, id));
     }
 
     /// <summary>
@@ -954,19 +954,63 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
         world.Fixtures.Find(site) is { Kind: Locks.FixtureKind.Training } f ? f : null;
 
     /// <summary>
-    /// Whether a living character counts as an operator of <paramref name="site"/> (<see cref="OperatorsOf"/>): working it on the operate task
-    /// (<see cref="OnOperateTask"/>), posted there, or pretend-operating <paramref name="dummy"/> (<see cref="DummyAt"/>).
+    /// The workplace key (<see cref="Meitou.Data.World.TownBuilding.Key"/>) that machine site <paramref name="site"/> names: a town building's key
+    /// for a <see cref="TownWorkPrefix"/> site, else <paramref name="site"/> itself (an outpost stand-in's site id).
     /// </summary>
-    static bool Operates(in CharacterHot n, CharacterCold cold, string site, Locks.Fixture? dummy, Machine? m)
-    {
-        return OnOperateTask(in n, cold, site, m) || cold.Ai?.WorkPost?.RuntimeKey == site || dummy is not null && PretendsAt(in n, cold, dummy);
-    }
+    internal static string WorkplaceKey(string site) => IsTownWork(site) ? site[TownWorkPrefix.Length..] : site;
+
+    /// <summary>
+    /// The machine site id of workplace <paramref name="building"/>: its outpost site id (<see cref="Meitou.Data.World.TownBuilding.RuntimeKey"/>),
+    /// else its town machine id (<see cref="TownWorkId"/>).
+    /// </summary>
+    internal static string WorkSiteId(Meitou.Data.World.TownBuilding building) => building.RuntimeKey ?? TownWorkId(building);
+
+    /// <summary>
+    /// Whether a living character counts as an operator of <paramref name="site"/> (<see cref="OperatorsOf"/>): working it on the operate task
+    /// (<see cref="OnOperateTask"/>), holding or working it as a town or outpost workplace (<see cref="WorksAtSite"/>), pretend-operating
+    /// <paramref name="dummy"/> (<see cref="DummyAt"/>), or pretend-operating a layout workstation (<see cref="PretendsAtPiece"/>).
+    /// </summary>
+    static bool Operates(in CharacterHot n, CharacterCold cold, string site, Locks.Fixture? dummy, Machine? m) =>
+        OnOperateTask(in n, cold, site, m)
+        || WorksAtSite(cold, site)
+        || (dummy is not null && PretendsAt(in n, cold, dummy))
+        || PretendsAtPiece(in n, cold, site);
+
+    /// <summary>
+    /// Whether an AI worker holds an operator slot on or actively operates the town or outpost workplace <paramref name="site"/>.
+    /// </summary>
+    static bool WorksAtSite(CharacterCold cold, string site) =>
+        cold.Ai is { } mind
+        && ((mind.WorkPost is { } post && MatchesWorkSite(post, site))
+            || (mind.WorkOperate is { } op && MatchesWorkSite(op, site)));
+
+    /// <summary>
+    /// Whether workplace <paramref name="building"/> is the machine site <paramref name="site"/> (its outpost site id, or
+    /// <see cref="TownWorkPrefix"/> followed by its key).
+    /// </summary>
+    static bool MatchesWorkSite(Meitou.Data.World.TownBuilding building, string site) =>
+        building.RuntimeKey is { } runtime
+            ? string.Equals(runtime, site, StringComparison.Ordinal)
+            : IsTownWork(site) && site.AsSpan(TownWorkPrefix.Length).SequenceEqual(building.Key);
+
+    /// <summary>
+    /// Whether a resident stands at layout piece workstation <paramref name="site"/> pretend-operating it (<see cref="HomePretenders"/>).
+    /// </summary>
+    static bool PretendsAtPiece(in CharacterHot n, CharacterCold cold, string site) =>
+        IsTownWork(site)
+        && cold.Ai is
+        {
+            PretendAt: { Kind: Meitou.Data.World.HomeSpotKind.Workstation, Piece: { } piece },
+            Behaviour: Ai.AiBehaviour.Sit or Ai.AiBehaviour.Relax,
+        }
+        && (CharacterTask)n.Task == CharacterTask.Idle
+        && site.AsSpan(TownWorkPrefix.Length).SequenceEqual(piece);
 
     /// <summary>
     /// Whether a character on the operate task works machine <paramref name="m"/> at <paramref name="site"/> (<see cref="OperatesAt"/>); null
     /// <paramref name="m"/>: a site with no machine record, such as a seat's.
     /// </summary>
-    static bool OnOperateTask(in CharacterHot n, CharacterCold cold, string site, Machine? m) =>
+    internal static bool OnOperateTask(in CharacterHot n, CharacterCold cold, string site, Machine? m) =>
         n.Task == (byte)CharacterTask.Operate && (m is null ? cold.OperateSite == site : OperatesAt(cold, site, m));
 
     /// <summary>
@@ -982,6 +1026,20 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     static bool PretendsAt(in CharacterHot n, CharacterCold cold, Locks.Fixture dummy) =>
         cold.Ai is { PretendAt: { Kind: Meitou.Data.World.HomeSpotKind.Training } spot, Behaviour: Ai.AiBehaviour.Sit }
         && (CharacterTask)n.Task == CharacterTask.Idle && spot.Position == dummy.Position;
+
+    /// <summary>
+    /// Calls <paramref name="visit"/> once for each living character currently operating a machine on a task (<see cref="OnOperateTask"/>), passing
+    /// <paramref name="state"/> and its machine site id.
+    /// </summary>
+    internal static void ForEachJobOperator<TState>(World world, TState state, Action<TState, string> visit)
+    {
+        var table = world.Characters;
+        foreach (int i in table.Slots(ColdColumn.Operator))
+        {
+            if (!table.Next[i].Alive || table.Cold(i) is not { OperateSite: { } site } cold) continue;
+            if (OnOperateTask(in table.Next[i], cold, site, world.Machines.Find(site))) visit(state, site);
+        }
+    }
 
     /// <summary>
     /// The characters operating machine <paramref name="site"/> on a job (task Operate).
@@ -1536,9 +1594,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
 
         float dt = world.TickSeconds;
         FrontUnheld(world);
-        FarmsStep(world, dt);
-        ClearBlocked(world);
-        UnattendedStep(world, dt);
+        StepMachines(world, dt);
         OperatorsStep(world, dt);
         PowerTick(world, dt);
         TouchWorkedResearch(world);
@@ -1598,71 +1654,43 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     }
 
     /// <summary>
-    /// Each live farm of a complete building grows; one back in a loaded zone after over an hour first catches up.
+    /// Steps farms, clears blocked status on attended producers, and advances unattended producers and furnaces in a single pass over
+    /// <see cref="MachineRegistry.All"/>, resolving each machine's site and live check at most once.
     /// </summary>
-    void FarmsStep(World world, float dt)
+    void StepMachines(World world, float dt)
     {
         foreach (var m in world.Machines.All)
         {
-            if (m.Farm is { } paused && world.Offline.FrozenSite(world, m.Site))
+            bool hasFarm = m.Farm is not null;
+            bool clearBlocked = m.Data.IsProducer && !m.Data.Unattended && m.Output is not null;
+            bool unattended = m.Data.Unattended && m.Data.IsProducer;
+            bool furnace = !unattended && m.Data.IsFurnace && m.Storage is not null;
+            if (!hasFarm && !clearBlocked && !unattended && !furnace) continue;
+
+            BuildSite? site = null;
+            bool live = false, checkedLive = false;
+
+            if (hasFarm) StepFarm(world, m, dt, ref site, ref live, ref checkedLive);
+            // A machine that takes operators clears its blocked status by itself (Verified, ProductionBuilding::vfunc_28 FUN_14029ad90, when +0x3a9
+            // is set): output full (1) -> 2 once room opens, empty input (0) -> 2 once filled; an operator's step sets it again if still blocked.
+            if (clearBlocked && IsLiveComplete(world, m, ref site, ref live, ref checkedLive))
             {
-                // Keep the catch-up clock current so a reconnect cannot grow a crop for the offline hours.
-                paused.LiveHours = world.GameHours;
-                continue;
+                var held = m.Output!;
+                if (m.Status == 1 && !held.Full) m.Status = 2;
+                if (m.Status == 0 && !m.HasEmptyInputs) m.Status = 2;
             }
 
-            if (m.Farm is not { } farm || Site(world, m) is not { Complete: true } site || !Live(world, m)) continue;
-
-            // A farm back in a loaded zone after over an hour catches up (Verified, FarmBuilding::loadFromSerialise FUN_1400e3de0).
-            if (!UnloadedProduction && world.GameHours - farm.LiveHours > 1)
-                TimeSkip(world, m, (float)(world.GameHours - farm.LiveHours), !world.Players.IsPlayed(site.Owner));
-
-            farm.LiveHours = world.GameHours;
-            FarmTick(world, m, dt, WateredFarAway(world, m, site));
-        }
-    }
-
-    /// <summary>
-    /// Whether a farm grows as if watered: with <see cref="UnloadedProduction"/>, an NPC farm outside the active zones, as the original's catch-up
-    /// treats one there (<c>timeSkip</c> with ignoreWater for a farm the player does not own), so a dry town farm grows while the player is away.
-    /// </summary>
-    bool WateredFarAway(World world, Machine m, BuildSite site) =>
-        UnloadedProduction && !world.Players.IsPlayed(site.Owner) && !InActiveZone(world, m);
-
-    /// <summary>
-    /// A machine that takes operators clears its blocked status by itself (Verified, ProductionBuilding::vfunc_28 FUN_14029ad90, when +0x3a9 is
-    /// set): output full (1) goes back to 2 once the output has room, nothing to work with (0) once no input is empty. An operator's step below
-    /// sets it again the same tick if it is still blocked.
-    /// </summary>
-    void ClearBlocked(World world)
-    {
-        foreach (var m in world.Machines.All)
-        {
-            if (!m.Data.IsProducer || m.Data.Unattended || m.Output is not { } held || Site(world, m) is not { Complete: true } || !Live(world, m))
-                continue;
-
-            if (m.Status == 1 && !held.Full) m.Status = 2;
-            if (m.Status == 0 && !m.HasEmptyInputs) m.Status = 2;
-        }
-    }
-
-    /// <summary>
-    /// An unattended machine (max operators 0, or both records negative) works with nobody at it, at skill factor 1 (Verified,
-    /// ProductionBuilding::vfunc_28 calls slot 150 with no operator when +0x3a9 is clear); a furnace burns and its metal is kept current.
-    /// </summary>
-    void UnattendedStep(World world, float dt)
-    {
-        foreach (var m in world.Machines.All)
-        {
-            if (m.Data.Unattended && m.Data.IsProducer && Site(world, m) is { Complete: true } && Live(world, m))
+            // An unattended machine works with nobody at it at skill factor 1 (Verified, ProductionBuilding::vfunc_28 calls slot 150 when +0x3a9 is
+            // clear); a furnace burns and its metal is kept current.
+            if (unattended)
             {
-                ProduceStep(world, m, 1, dt);
+                if (IsLiveComplete(world, m, ref site, ref live, ref checkedLive)) ProduceStep(world, m, 1, dt);
             }
-            else if (m.Data.IsFurnace && m.Storage is { } grid)
+            else if (furnace)
             {
-                if (m.Burning && Site(world, m) is { Complete: true } && Live(world, m)) FurnaceStep(world, m, dt);
+                if (m.Burning && IsLiveComplete(world, m, ref site, ref live, ref checkedLive)) FurnaceStep(world, m, dt);
 
-                float metal = FurnaceMetal(grid);
+                float metal = FurnaceMetal(m.Storage!);
                 if (metal != m.Metal)
                 {
                     m.Metal = metal;
@@ -1671,6 +1699,51 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
             }
         }
     }
+
+    /// <summary>
+    /// Resolves <paramref name="m"/>'s <see cref="BuildSite"/> and checks whether it is complete and live at most once per machine step.
+    /// </summary>
+    bool IsLiveComplete(World world, Machine m, ref BuildSite? site, ref bool live, ref bool checkedLive)
+    {
+        if (!checkedLive)
+        {
+            checkedLive = true;
+            site = Site(world, m);
+            live = site is { Complete: true } && Live(world, m);
+        }
+
+        return live;
+    }
+
+    /// <summary>
+    /// One live farm's growth step; one back in a loaded zone after over an hour first catches up.
+    /// </summary>
+    void StepFarm(World world, Machine m, float dt, ref BuildSite? site, ref bool live, ref bool checkedLive)
+    {
+        var farm = m.Farm!;
+        if (world.Offline.FrozenSite(world, m.Site))
+        {
+            // Keep the catch-up clock current so a reconnect cannot grow a crop for the offline hours.
+            farm.LiveHours = world.GameHours;
+            return;
+        }
+
+        if (!IsLiveComplete(world, m, ref site, ref live, ref checkedLive)) return;
+
+        // A farm back in a loaded zone after over an hour catches up (Verified, FarmBuilding::loadFromSerialise FUN_1400e3de0).
+        if (!UnloadedProduction && world.GameHours - farm.LiveHours > 1)
+            TimeSkip(world, m, (float)(world.GameHours - farm.LiveHours), !world.Players.IsPlayed(site!.Owner));
+
+        farm.LiveHours = world.GameHours;
+        FarmTick(world, m, dt, WateredFarAway(world, m, site!));
+    }
+
+    /// <summary>
+    /// Whether a farm grows as if watered: with <see cref="UnloadedProduction"/>, an NPC farm outside the active zones, as the original's catch-up
+    /// treats one there (<c>timeSkip</c> with ignoreWater for a farm the player does not own), so a dry town farm grows while the player is away.
+    /// </summary>
+    bool WateredFarAway(World world, Machine m, BuildSite site) =>
+        UnloadedProduction && !world.Players.IsPlayed(site.Owner) && !InActiveZone(world, m);
 
     /// <summary>
     /// Every hauler's and operator's step, in slot order; the research contributions made add to <see cref="_researchWork"/>.
@@ -1812,8 +1885,8 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
         // draws its power.
         if (m.Data.Function == Meitou.Data.World.ObjectRanges.TurretFunction)
         {
-            // A broken turret makes manning impossible (Task_UseTurret FUN_1403474f0 -> AITaskSytem::taskImpossible): the job ends.
-            if (m.Broken)
+            // A broken turret or one already at capacity makes manning impossible (Task_UseTurret FUN_1403474f0): the job ends.
+            if (m.Broken || m.Operators >= m.Data.MaxOperators)
             {
                 End(world, i);
                 return true;
@@ -1906,6 +1979,12 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     void WorkMachine(World world, int i, ref CharacterHot n, CharacterCold cold, BuildSite site, Machine m, float dt, int[] contributions,
         WorkSpot? spot)
     {
+        if (m.Operators >= m.Data.MaxOperators)
+        {
+            End(world, i);
+            return;
+        }
+
         if (spot is { } s) StandAtWork(world, i, ref n, cold, site, m, in s);
         else if (n.Velocity.X == 0 && n.Velocity.Z == 0) n.Yaw = FacingTo(n, site);
 
@@ -2768,12 +2847,16 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     /// <c>FUN_14082e810</c>, <c>FUN_14082e900</c>, <c>FUN_1409fc450</c>): in singleplayer, benches in the 3 x 3 zones round the camera focus; on a
     /// multiplayer server, benches in the 3 x 3 zones round any present seat of <paramref name="faction"/> (#2475); without a focus, every bench.
     /// </summary>
-    IEnumerable<Machine> Benches(World world, PlayerFaction faction)
+    IEnumerable<Machine> Benches(World world, PlayerFaction faction) => Benches(world, faction, FactionFocusZones(world, faction));
+
+    /// <summary>
+    /// <see cref="Benches(World, PlayerFaction)"/> reusing a precomputed <paramref name="near"/> focus zone list.
+    /// </summary>
+    IEnumerable<Machine> Benches(World world, PlayerFaction faction, List<Meitou.Data.World.ZoneCoordinate>? near)
     {
-        List<Meitou.Data.World.ZoneCoordinate>? near = FactionFocusZones(world, faction);
-        foreach (var m in world.Machines.All)
+        foreach (var m in world.Machines.ResearchBenches)
         {
-            if (!m.Data.IsResearch || m.Storage is null || BenchOwner(world, m) != faction) continue;
+            if (BenchOwner(world, m) != faction) continue;
 
             if (near is not null && !NearAnyZone(m.Position, near)) continue;
 
@@ -2988,10 +3071,11 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     {
         var state = ResearchViewOf(faction);
         var research = faction.Research;
-        int focusKey = FocusKeyOf(FactionFocusZones(world, faction));
+        var focusZones = FactionFocusZones(world, faction);
+        int focusKey = FocusKeyOf(focusZones);
 
         RecordResearchInputs(research, state);
-        int stock = BenchStockKey(world, faction, state);
+        int stock = BenchStockKey(world, faction, state, focusZones);
         var machines = (world.Machines.Version, world.Machines.Worked);
         var lists = (research.Completed.Count, research.Queue.Count, research.Paid.Count, research.BenchLevel, research.Reorders);
         if (CurrentResearchView(world, state, research, (focusKey, stock), machines, lists) is { } current) return current;
@@ -3015,10 +3099,10 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     /// The same pass adds the benches and their stock, value by value, to <paramref name="state"/>'s record of the view's inputs
     /// (<see cref="RecordResearchInputs"/>): the view reads nothing else of the machines (<see cref="StockOf"/>).
     /// </summary>
-    int BenchStockKey(World world, PlayerFaction faction, ResearchViewState state)
+    int BenchStockKey(World world, PlayerFaction faction, ResearchViewState state, List<Meitou.Data.World.ZoneCoordinate>? focusZones)
     {
         var hash = new HashCode();
-        foreach (var m in Benches(world, faction))
+        foreach (var m in Benches(world, faction, focusZones))
         {
             var items = m.Storage!.Items;
             hash.Add(m.Site);

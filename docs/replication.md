@@ -608,9 +608,8 @@ needs a command, H host only, Q request/response. After the retype every use bel
 ## Replica session
 
 `--connect <host:port>` without `--bots` starts the game as a player of a server (`--server --listen <port>`): the install, mods, terrain and level
-data load as for any game, but there is no `World`: no systems, population, saves or title screen. The seat is `--player-id <id>` (default
-the Multiplayer window's name, `MultiplayerSettings.PlayerId`, else `player-<user name>`; every join, an invite's included, plays as it; the same id takes
-the same seat again). Code: `src/Meitou.Game/Host/Replica/`.
+data load as for any game. A direct join skips the title and local world. The display name comes from `--player-id` or the saved multiplayer
+name. Without either, an interactive launch opens the title to ask for a name before joining. Headless joins require a name up front. Code: `src/Meitou.Game/Host/Replica/`.
 
 - **`ReplicaConnection`**: client over `ReplicaLink` (UDP or TCP, `--transport`, "UDP transport") (the hub's protocol; receive thread `Meitou.Replica`, keep-alive every 5 s). It applies frames
   with `ReplicaAssembler` and publishes the newest pair `ReplicaFrame` (previous, current, epoch, arrival time, smoothed interval) whole; the process
@@ -619,7 +618,7 @@ the same seat again). Code: `src/Meitou.Game/Host/Replica/`.
   started one; `ReplicaRagdolls`, `ReplicaGround`, the derived effects and the other caches keyed on the epoch start over), and when the seat plays
   another faction in the same world (a clan restart, a faction the host gave) once one of its characters is in a frame. A `Welcome` after the first replaces the seat and the assembler. Records the frames name come from
   `WorldRecords` (the database, then the level data's zone databases).
-- **`ReplicaSession`**: the shown pair is two consecutive frames of the last twelve and `SimulationAlpha` the place of the shown tick between them (the picture is a send interval and a jitter
+- **`ReplicaSession`**: the shown pair is two consecutive frames of the last sixteen and `SimulationAlpha` the place of the shown tick between them (the picture is a send interval and a jitter
   margin behind the server, [Responsiveness](#responsiveness)). `CommandTick` is the server's newest tick. `Enqueue` encodes with `CommandWire` and sends; a command the
   server would not take from a seat (`CommandTable` access not `Seat`) is dropped and named once in the log. Menu and build-mode pauses never hold a
   shared game. `Events` is a `ReplicaSessionEvents`, fed by the Events segments (`ReplicaLink.FrameApplied` -> `ReplicaConnection` -> `Feed`) and by the events the replica derives
@@ -814,13 +813,12 @@ the same tick continues the epoch unless `newEpoch` is set. Otherwise the epoch 
 delta compares the units' bytes (`CharSetCodec.WriteDelta(..., rebased: true)`): the same snapshot object in both is no proof of no change, as the ring refills objects. A stream `held` lacks
 is sent as its keyframe (a zone) or as the keyframe-flagged payload (an overlay).
 
-**Frame** (`ReplicationFrame`; the hub owns framing, this is the layout the assembler reads and the tests write): `0xA7`, version 3, a flags byte, the epoch and the tick (varints),
+**Frame** (`ReplicationFrame`; the hub owns framing, this is the layout the assembler reads and the tests write): `0xA7`, version 4, a flags byte, the epoch and the tick (varints),
 then segments: a kind byte (`Zone`, `Global`, `Faction`, `Seat`, `ZoneLeave`, `Events`; bit 7 set for a keyframe, bit 6 for a packed payload), the key (a zone key, a faction index, a seat
-id or 0; varint), the length (varint) and the payload. **Packing** (`SegmentPacking`) uses Brotli with a 4 MiB window. Keyframes try quality 3 from 512 bytes, deltas
-(including rebased ones) quality 5 from 256 bytes. When the result including the length is under 90 % of the original, bit 6 is set and the payload
-is the unpacked length (varint, at most 8 MiB) followed by the Brotli stream. `ReplicationStream` serializes first use per stream so fan-out workers
-share the keyframe and packed payloads. **Observed** on 393 active frames of a mid-game co-op save (one bot, `--bot-order 1`): repacking deltas
-at quality 5 from 256 bytes saved 12 % of segment bytes versus quality 3 from 512 bytes. Starting at 128 bytes saved another 0.7 percentage points.
+id or 0; varint), the length (varint) and the payload. **Packing** (`SegmentPacking`) uses Zstandard level 1 from 512 bytes for keyframes and
+256 bytes for deltas (including rebased ones). When the result including the length is under 90 % of the original, bit 6 is set and the payload
+is the unpacked length (varint, at most 8 MiB) followed by a Zstandard frame. Each worker reuses its own codec contexts.
+`ReplicationStream` serializes first use per stream so fan-out workers share the keyframe and packed payloads.
 
 `ReplicationFrame.Read` unpacks the segments once. The assembler applies global segments first (the tables the others name things by), then faction,
 seat, zones and zone leaves. `ReplicaLink` takes the applied tick and epoch from the assembler and copies only event payloads for subscribers, in wire
@@ -911,10 +909,8 @@ quantised position. A frame that is not valid throws `WireException` and leaves 
 
 **Sizes and cost** (**Observed**: the fixture save run 80 ticks with 20 players, 2,190 characters, 21 factions and seats, six worker threads, on a machine with a load of 17;
 the probe's ENCODE mode, frames as built without packing). `Encode` costs 3.3 ms per send (best of two runs) over 358 zones (a zone is one with a character or a spatial element), every overlay
-and the global stream, allocating 505 KB. A keyframe is 3,945 bytes per character in 23.6 KB zones (the appearance is 2.8 KB of it), 8.4 MB for the whole world; packed (`SegmentPacking`) it is
-1.43 MB at Brotli quality 3 (quality 1: 1.63 MB in 23 ms; quality 5: 1.22 MB in 113 ms). A delta is 42 bytes per character per send; per send the zone deltas are 90 KB for all zones (with the
-spatial lists), the global stream 166 bytes and the overlays of all factions and seats 3.3 KB. A client with a 3x3 view is sent 10.9 KB per frame averaged over the run, its first frame 539 KB raw
-(about 120 KB packed). With 10,000 more characters in the seats' squads (12,200 characters): encode 114 ms per send, zone deltas 593 KB, overlays 749 KB, a client's frame 757 KB; the characters'
+and the global stream, allocating 505 KB. A keyframe is 3,945 bytes per character in 23.6 KB zones (the appearance is 2.8 KB of it), 8.4 MB for the whole world. A delta is 42 bytes per character per send; per send the zone deltas are 90 KB for all zones (with the
+spatial lists), the global stream 166 bytes and the overlays of all factions and seats 3.3 KB. A client with a 3x3 view is sent 10.9 KB per frame averaged over the run, its first frame 539 KB raw. With 10,000 more characters in the seats' squads (12,200 characters): encode 114 ms per send, zone deltas 593 KB, overlays 749 KB, a client's frame 757 KB; the characters'
 own units dominate there. With the parts of every seat made fresh in each send (`Encode(world, previous, seats)`, the capture included, the probe's ENCODE mode on a machine with a load of under 10): 4.7 ms and 989 KB per send
 at 20 players, 11-33 ms and 3.0-3.2 MB at 100 players (2,841 characters, 358 zones; the load moves the time, not the allocation).
 
@@ -955,8 +951,8 @@ most 64 UTF-8 bytes, no control characters, the client's mod manifest hash or nu
 "Replica session"), `Query` (a question with a kind), `Ping` (a token and the client's round trip; "Responsiveness"), `KeepAlive`, `Resync`, `Bye`, from kind 33 the host's: `HostAuth`, `HostRequest`, `AdminAuth` (35) and `AdminLogout` (36; "Host and join"). Server to client: `Welcome` (seat, epoch, tick, `SendRate`), `Frame` (the frame of
 "Wire format" and the zone sections, after the kind byte), `Reject` (a reason; the link closes after it), `Reply` (an answer to a `Query`), `Pong` (the ping's token and the world's tick), `Challenge`
 (6: 32 random bytes; "Identity"), `ModManifest`
-(kind 16: the server's mod manifest, before the `Reject` of a client whose mods differ: "Mod parity"), from kind 33 `HostGrant`, `HostResult`, and `AdminGrant` (35; "Host and join"). The protocol is version 18
-(version 3's frames; `Ping`, `Pong`, `ModManifest`, the host's messages, the admin login and a character's `StoredSkills` detail added; `TutorialFacts`
+(kind 16: the server's mod manifest, before the `Reject` of a client whose mods differ: "Mod parity"), from kind 33 `HostGrant`, `HostResult`, and `AdminGrant` (35; "Host and join"). The protocol is version 86
+(version 4's frames; `Ping`, `Pong`, `ModManifest`, the host's messages, the admin login and a character's `StoredSkills` detail added; `TutorialFacts`
 a faction member; the faction member `SeatSelections` and optional move routes; the identity: the hello's name and key, `Challenge`, `Proof`, host and admin proofs, the seats' names, no identity in the seat views; moderation: `Ban`, `Unban`, `Mute`, `Unmute`, `HostBans`; version 13: the chat messages and the seats' property offers; version 14: the war and peace commands and the seats' peace offers).
 Version 15 adds the forced camera leash to `WorldRules`. Version 16 adds `SeatView.Starter` for [first-join creation](simulation.md#players).
 Version 17 adds the speaker to Local chat deliveries and the admin byte to every one. Version 18 adds mutual war (`WorldRules.MutualWar`, `PeaceOffer.War`,
@@ -985,6 +981,8 @@ Version 78 adds the Thieves Guild membership byte after the `FactionInfo` answer
 Version 79 adds the host's Item rotation setting (`WorldRules.RotateItems`).
 Version 80 adds the server's equipment dye mode (`WorldRules.DyeAllGear`).
 Version 82 carries the host's Advanced combat speed setting (`WorldRules.KeepGroupSpeedInCombat`).
+Version 83 adds faction ownership recovery (`HostRequestKind.RecoverOwnership`, host command 281).
+Version 86 adds the [admin pause shortcut](dedicated-server.md#server-config) setting (`WorldRules.AdminPauseKey`).
 The version is the hello's first field after the magic, so a hub reads it from a hello of any version and rejects another with which side is older ("the game is older than the server's
 (protocol 11, the server's 12): update the game to the server's version"). A hello of another schema, or with no valid name, or (where the hub checks mods) with another mod hash, or with
 no key, is rejected. The frame header's flags byte (`FrameFlags`) has one bit, `Reset`: the frame is made of
@@ -1343,7 +1341,8 @@ Code: `src/Meitou.Game/Host/Replica/` (`SeatEcho`, `ReplicaTimeline`, `ReplicaSe
   or formation. The client previews the path immediately and interpolates positions between server samples. Server displacement, acknowledgement, timeout,
   a replacement order, stop or world change ends the preview. The server snapshot stays untouched.
   `WalkPrediction` adds a visual lead at walk start. As the server moves, the lead decays by at most the interpolated distance
-  travelled along it. A replacement order lets the existing lead settle.
+  travelled along it. Repeated steering orders hold the existing lead until server movement or the original 1.5 s timeout.
+  An explicit stop starts blending it out immediately.
 - **Move routes** follow the hub's `MoveOrder` payload only. `MoveRoutes` bounds the count at 32 characters, each ID followed by a length and up to
   48 one-byte polygon exits (1536 exits total). Command admission and character ownership still apply. The first path request resolves both ends
   on the server and checks adjacency, clearance, doors, cycles and terrain cost before pulling its own waypoints. Routes costing over twice the
@@ -1352,17 +1351,19 @@ Code: `src/Meitou.Game/Host/Replica/` (`SeatEcho`, `ReplicaTimeline`, `ReplicaSe
   **Observed** on a mid-game SharedCoop save in the South Wetlands, 22 characters given 20 alternating moves about a second apart.
   A Release server and replica ran without a GPU. Timing validation then ordinary search on the same worker for each proposal with Linux thread CPU time
   gave 11.72 ms for validation plus the 11 fallbacks and 15.30 ms for 341 fresh searches. This excludes unproposed requests, networking and client work.
-- **NPC movement** (**Observed** in `NpcMotion`). After repeated positions, a replica spreads the next movement over the observed gap of up to
-  six logical ticks. This affects the visual offset only. It never extrapolates beyond the server position. Players, combatants, carried or downed
-  characters, special poses and jumps over 100 units bypass smoothing. A world change clears the history.
-- **Picture timeline** (`ReplicaTimeline`): the session keeps the newest 12 frames (`ReplicaConnection.Recent`) and shows the tick `Delay` behind the newest instead of always the newest pair. The timeline holds an
+- **NPC movement** (`NpcMotion`). After repeated positions, a replica spreads the next movement over the observed gap of up to
+  15 logical ticks (covering visible, idle-town and middle busy tiers, plus single dropped frames). This affects the visual offset only. It never extrapolates beyond the server position. Forward frame gaps keep active tracks; players, combatants, carried or downed
+  characters, special poses and jumps over 100 units bypass smoothing. A pause, backwards jump or world change clears the history.
+- **Picture timeline** (`ReplicaTimeline`): the session keeps the newest 16 frames (`ReplicaConnection.Recent`) and slews the shown tick towards `Delay` behind the newest (bounded playback adjustment of `-20%` to `+25%`, snapping past 0.5 s) instead of freezing or jumping when the buffer depth changes. The timeline holds an
   anchor at the fastest arrivals, following earlier frames at once and later ones by 5% of their lateness. The shown tick never goes backwards or past the newest tick.
   `ReplicaRate` fits arrival time against tick number over at least one second and four intervals. Correcting anchor drift leaves that measurement intact.
-  An interruption over 0.5 s beyond the expected gap restarts the fit. A pause, speed change or repeated tick starts over at the requested rate.
-  A rate correction over 12% discards the old clock's accumulated jitter and resets the anchor.
-  `Delay` is the send interval (the gap between the newest two frames, or a longer gap lately fading by a tenth a frame:
-a paced client's frames come every 2nd or 3rd send, by turns, [Pacing](#pacing); a new anchor starts it at one send of the welcome's `SendRate`) plus the margin: the margin follows the jitter, the lateness of frames against the anchor (a peak that fades by a
-  fifth a second), above a 20 ms dead band, up to one round trip (at most 0.3 s), rising at once and falling slowly. With no jitter it is the one send interval the picture was behind before. Each frame is taken as the
+  An interruption over 0.5 s beyond the expected gap restarts the fit and re-anchors without wiping the buffer. A pause or repeated tick starts over at the requested rate; a nonzero speed change or rate correction over 12% re-anchors while preserving the accumulated jitter margin and interval.
+  Playback advances by the full elapsed time even below 10 FPS. The correction never overshoots the target.
+  `Delay` is the send interval plus the margin. The interval starts at one send of the welcome's `SendRate` and never falls below it.
+  It tracks the larger of the wall and tick-rate gaps, capped at 0.25 s or one send if longer. It rises at once and falls by a tenth of the difference
+  per frame to cover alternating gaps of two and three sends ([Pacing](#pacing)).
+  The margin follows the jitter, the lateness of frames against the anchor (a peak that fades by a
+  fifth a second), above a 20 ms dead band, up to 0.3 s (independent of round trip so low-ping clients still buffer server-side jitter), rising at once and falling slowly. With no jitter it is the one send interval the picture was behind before. Each frame is taken as the
   shown one once and in order (ragdolls, ground, derived effects, clocks), including the ones the picture skips; a world's epoch change starts the timeline again; a same-tick republish (a paused world's
   interface change) is shown at once. `ReplicaSession.Take` makes a frame the shown one only when the picture moves to it: **Observed** before this change, with the replica's ragdolls on, `AdvanceSimulation` took
   the newest frame again every game frame (the pair it made was never the connection's own object), so `Previous` was the frame just shown, the picture was not interpolated and a character moved in 15 Hz
@@ -1432,6 +1433,9 @@ of 720; `--net-delay 0 / 100 / 100`, `--net-jitter 0 / 40 / 80`): before 542 / 5
   roles and faction on this world. Distinct existing members and existing pairs stay separate. A direct join alone cannot establish a link.
 - **Recovery** (**Observed** in `PlayersWindow`, `HubHost` and `SessionCommands.Give`). In **Esc → Players**, the host can select themselves or a
   guest, choose a faction nobody present plays, then confirm **Give**. Other bindings and the previous faction’s characters stay intact.
+  **Make owner** in the same window lets the host select a connected member (including themselves) and confirm ownership of their current faction.
+  **Observed** in `HubHost` and `Leadership`: the server resolves the login to its seated member and checks the confirmed faction again at execution.
+  The previous owner becomes a leader even while offline. No bindings, squads or characters move.
   In Clans, open Players before an unrecognized guest connects. With a vacant clan, the guest appears as **Waiting** for up to 30 seconds.
   Giving a faction now binds them before creation. Otherwise normal joining resumes three seconds after the last roster poll or at the limit.
   Bound players and servers without a watching host join immediately.
@@ -1461,7 +1465,7 @@ the server's (protocol 11, the server's 12): update the game to the server's ver
 **Engine** (not in the original). Code: `Replication/Hub/HubModeration.cs`, `ModerationFile.cs`, `HubHost.cs` (the gate), `src/Meitou.Game/Multiplayer/PlayersWindow.cs`,
 `MeitouPlayersWindow.cs`, `WarningPrompt.cs`, `MeitouWarningWindow.cs`, `DevTools/Agents/AgentModeration.cs`.
 
-- **Who.** The host's connection and an admin's (F10 login, "Host and join") may moderate; the host's alone may save, load, set the mode, Allow and give a faction.
+- **Who.** The host's connection and an admin's (F10 login, "Host and join") may moderate; the host's alone may save, load, set the mode, Allow, give a faction and recover ownership.
   The hub checks each `HostRequest`: `Kick`, `Ban`, `Unban`, `Mute`, `Unmute` and `Warn` need `HubClient.IsAdmin` (the host's connection is an admin's) or are answered
   `NotAdmin`; any other kind needs `IsHost` or is answered `NotHost`. The target is an identity (`key_` and 32 hex digits, or `steam_` and a number; else `BadText`);
   the host's (its connection's, or one that proved the host token this run) and the one asking are `Protected`. The host's connection is never refused at join.
@@ -1524,7 +1528,7 @@ All are opt-in. The server checks presence at tick start. A faction is offline w
 Seat 0 belongs to the server and never counts. One connected teammate keeps a shared faction active.
 Whatever the rules, the characters of players who are not there leave the world (docs/simulation.md "Logging off").
 
-- `freezeOffline` suspends characters during simulation and target resolution, restoring them before publication. Construction,
+- `freezeOffline` suspends characters except for [knockout timers](simulation.md#server-scaling), restoring them before publication. Construction,
   door damage, machine work, farm growth and power consumption pause even with another player nearby. Natural deposits outside a player town remain
   mineable when the last miner's faction goes offline.
 - `noOfflineRaids` independently prevents hostile campaigns from targeting offline factions. Active raids retreat on their next manager update.
@@ -1697,6 +1701,14 @@ default). The keys older builds kept directly under `multiplayer` (`freezeOfflin
   line of at most 300 characters, to every seated client as a Global line with the sender `Server`, an empty tag and the admin and HUD announcement flags.
   Both HUDs show it for 10 seconds before fading, even with chat hidden. It has no rate. No player's line has an empty tag: a client names
   such a line itself ("Server", translated), shows it whatever the player ignores, and `/ignore` does not collect it.
+- **Player quicksaves** (`ServerScaling.PlayerQuicksaves`, `--player-quicksaves`): while the server turns it on, a line that is only
+  `/quickload` or `/quicksave` (any case, any channel) is not delivered: it runs as that kind's quick command ("Host and join") for the seated
+  sender, at the tick's end, in the players' own slot (`QuickSave.PlayerQuicksaveName`, never the host's quicksave) and in Clans only for an
+  admin's. It spends the chat's rate, and a muted player's is answered `Muted` or `TooFast` as its chat would be
+  (`HubChat.QuickCommandChecked`); the gate and the carrying out are the host's, under "Host and join". The endings worth hearing reach the
+  player as chat notices (`ChatLog.TakeQuickAnswer`, the notices' colour): a save written, failed, found busy or refused in Clans, a load found
+  busy, refused in Clans or with no player quicksave to load; a load that ran says nothing, the world visibly rewinds. While the server keeps it
+  off, the line is chat text like a `/say` from one who may not announce.
 - **Ignores and local commands** (this player's own, never sent as chat): `/help` lists the `@` words and commands (`ChatHelp`; `/announce` and `/say`
   only for an admin, `ReplicaConnection.IsAdmin`), `/players` opens the roster, `/motd` reopens the server's MOTD (and Clans guide on a Clans
   server), `/unstuck` triggers [Unstuck](#unstuck) for the
@@ -1780,8 +1792,8 @@ name, the channel tooltip and Metal have not run against a live server; the cont
 **Engine** (not in the original). Code: `src/Meitou.Game/Multiplayer/` (the window, the launcher, the host menu), `Replication/Hub/HubHost.cs`, `Replication/Protocol/HostAnswers.cs`.
 
 - **Window** (`MultiplayerDialog`, title â†’ Multiplayer (experimental); the Meitou UI draws it as `MeitouMultiplayerWindow`): until its Ok is pressed once
-  (`Multiplayer.DisclaimerAccepted`), a large message box warning that multiplayer is in development opens instead. On the first visit outside a host or join
-  attempt, the username prompt (`Multiplayer.NamePrompted`) prefills any custom name. Cancel or blank input keeps the current name.
+  (`Multiplayer.DisclaimerAccepted`), a large message box warning that multiplayer is in development opens instead. A valid name is required before the window opens or an invite connects.
+  Cancel leaves multiplayer closed. A saved custom name skips the prompt. Older automatic names require a new choice.
   Then two pages: a Join page (default: the public server browser with pinning, favorites, last-joined time and sortable headers,
   "Server list", plus a *Join IP* button that opens a direct-connect prompt for an address, invite link or `+connect` text) and a Host page
   (the saves and **New game**, inline server rules with the selected rule's hint and switch or box: "Hosted rules" under "Server rules", the
@@ -1845,6 +1857,14 @@ name, the channel tooltip and Metal have not run against a live server; the cont
   from the click until then and "Saved" after; a refusal is answered at once. A load or import is answered when queued and keeps the clients ("Joining"). Local Save and Load, including F5 and F9, work only in single player. `SetMode` is the host's seat-0 mode command.
   A clans game never goes back to co-op (docs/simulation.md "Players", `PlayerModes.MayBecome`): the hub answers `ModeKept`, and the menu greys Co-op
   while the game is in clans, and Mutual war (a clans rule) while it is in co-op.
+- **Player quicksaves** (`ServerScaling.PlayerQuicksaves`, `--player-quicksaves`): a chat line that is only `/quicksave` or `/quickload` runs the
+  quicksave and quickload of the players' own slot (`QuickSave.PlayerQuicksaveName`), for the seated sender, at the tick's end (under "Chat"), in
+  Clans only for an admin's. A connection that is not the host's `Save` or `Load` request is never carried out this way, of empty text or named:
+  the hub answers `Off` while the server rule is off and `Failed` while it is on, the chat command being the only way in. The hub carries one
+  command of each kind at most a minute (`HubHost.QuickGap`: a load rewinds the world and numbers every seat again, a save overwrites what that
+  load would return to), the minute belonging to the command carried out; a command the hub takes up is answered `Soon` and answered again once
+  it has ended: `Busy` for the minute or another save or load at work, `NoSuchPlayer` for one not seated, `NotAdmin` in Clans for one who is no
+  admin's, a load `Ok` when the server queued it, a quicksave `Ok` or `Failed` once its write has ended (as the host's own save is).
 - **Feedback save** (`HostRequestKind.FeedbackSave`, [feedback](feedback.md)): any seated player's game asks it with its report's upload token; the server
   writes a feedback save with the players' identities hidden, uploads it to that report itself and answers only then (`Ok`, `Failed`, `TooLarge`); `Off`
   with `--no-feedback-saves` (`ServerScaling.NoFeedbackSaves`, sent in the world rules) or on a server with no world to save, `Busy` within a minute of

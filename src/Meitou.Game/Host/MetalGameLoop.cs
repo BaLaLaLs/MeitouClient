@@ -680,6 +680,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
 
         // Let the queue finish before the renderers release views, buffers and bindless entries; a quit during a
         // streaming upload otherwise freed resources the GPU was still reading and could fault on the way out.
+        host.TitleScreen.RememberPlace();
         SaveSettings();
         host.Loader.Screen?.Dispose();
         host.Loader.Screen = null;
@@ -758,11 +759,6 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// The lamps.
     /// </summary>
     WorldLamps? _lamps;
-
-    /// <summary>
-    /// The simulation's CPU height grid, the one the shared renderer uses.
-    /// </summary>
-    Meitou.Data.World.GroundHeights _heights = null!;
 
     /// <summary>
     /// Where the camera starts: the focus, the new game's leader or the test mode's spot.
@@ -901,25 +897,24 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// </summary>
     void BootWorldSession()
     {
-        // The simulation's side, using the same CPU height grid as the shared renderer.
-        _heights = new Meitou.Data.World.GroundHeights(host.Scene.Window, host.Scene.Coarse, host.Scene.CoarseSize, WorldFrame.CoarseStep,
+        // The simulation's boot data reads the start's window and whole-world grid on a worker (any thread); the live session, camera,
+        // picks and ActiveGround sample the drawn terrain's streamed fine window instead, as Vulkan does (GameBoot.Boot).
+        var heights = new Meitou.Data.World.GroundHeights(host.Scene.Window, host.Scene.Coarse, host.Scene.CoarseSize, WorldFrame.CoarseStep,
             Meitou.Data.World.TerrainEditLayer.Shared);
-        host.KeepMetalGround(_heights.HeightAt);
-
-        // On a worker (it makes no GPU resource), the loading screen drawn meanwhile.
-        var heights = _heights;
         host.Loader.LoadingStep("people");
         var (walkability, systems, constants) = host.Loader.AwaitLoading(Task.Run(() => host.BootHost.BootSimulation(heights, interactive: true)));
 
         host.Loader.LoadingStep("world");
         (host.Camera, host.Render) = WorldFrame.Setup(host.Scene, host.WorldOptions);
+
         // Terrain shader A/B: the no-normal program is a compile-time variant, so the option must be fixed before the first draw.
         if (Environment.GetEnvironmentVariable("MEITOU_TERRAIN_NO_NORMAL") is "1" or "true")
         {
             host.Render.NormalMaps = false;
             Console.WriteLine("metal     terrain normal maps off (MEITOU_TERRAIN_NO_NORMAL=1)");
         }
-        host.BootHost.CreateSession(_heights.HeightAt, walkability, systems, constants);
+
+        host.BootHost.CreateSession(_worldGpu.Terrain.HeightAt, walkability, systems, constants);
         host.Render.Grid = host.Sandbox.IsSandbox;
         host.Session.Camera.Place(new Vector2((float)(host.WorldOptions.X ?? host.Scene.Focus.X), (float)(host.WorldOptions.Z ?? host.Scene.Focus.Z)),
             (float)(host.WorldOptions.Yaw ?? 30) * MathF.PI / 180,
@@ -1294,7 +1289,8 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// </summary>
     void CreateInterface(DebugOverlay overlay)
     {
-        _hud = new PlayerInterface(host.Session, _heights.HeightAt, host.Characters.DrawnPosition)
+        // Picks against the drawn terrain (the streamed fine window): the boot window's heights fall back to a 144-unit grid away from the start.
+        _hud = new PlayerInterface(host.Session, _worldGpu.Terrain.HeightAt, host.Characters.DrawnPosition)
         {
             SpeedUnit = host.Config.SpeedUnit,
             Floaters = host.Config.Floaters,
@@ -1759,7 +1755,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             AddTracedSettings(toggles);
         }
         toggles.Add(SwitchToggle("ssr"));
-        foreach (string id in (string[])["cloudshadows", "night", "planetshine", "stars", "clouds", "highclouds"]) toggles.Add(SwitchToggle(id));
+        foreach (string id in (string[])["volhaze", "cloudshadows", "night", "planetshine", "stars", "clouds", "highclouds"]) toggles.Add(SwitchToggle(id));
     }
 
     /// <summary>
@@ -2341,13 +2337,20 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             return;
         }
 
-        // The debug menu takes the left clicks on its panel while it is open; a click elsewhere is the interface's and the world's.
-        if (_hud is not null && host.DebugMenu.DebugMenuOpen && host.Input.PlayerButton(mapped) == EngineButton.Left
-            && host.DebugMenu.DebugMenuContains(at))
+        // The debug menu takes the left clicks on its panel while it is open; a click elsewhere closes an open dropdown, else is the interface's and the world's.
+        if (_hud is not null && host.DebugMenu.DebugMenuOpen && host.Input.PlayerButton(mapped) == EngineButton.Left)
         {
-            host.DebugMenu.DebugMenuClick(at);
-            _debugMenuClick = true;
-            return;
+            if (host.DebugMenu.DebugMenuContains(at))
+            {
+                host.DebugMenu.DebugMenuClick(at);
+                _debugMenuClick = true;
+                return;
+            }
+            if (host.DebugMenu.ClosePopup())
+            {
+                _debugMenuClick = true;
+                return;
+            }
         }
 
         bool select = host.Input.PlayerButton(mapped) == EngineButton.Left;
@@ -3431,7 +3434,6 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         // The title stages the world as the poster: clear morning light, the sun right of the view, the moons full and the ruin
         // beside the logo. Save the gameplay values and put them back after the world pass.
         var savedClock = host.Scene.Clock;
-        var savedWeather = host.Gpu.Weather;
         var savedSkyWeather = _sky.Weather;
         var savedSkyTint = _sky.SkyColourMultiplierInput;
         float? savedCloudDensity = _sky.CloudDensityInput;
@@ -3447,15 +3449,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         // effects, the particles and the post chain, then the overlays over the finished picture. The Metal chain fills the
         // seam's Vulkan-only gaps (no reflection, GI, low-resolution particles or fog-rate target).
         PrepareSharedDraw(titleLook);
-        var (savedParticles, savedDensity, savedWeatherParticles) = (host.Gpu.Particles, host.Gpu.ParticleDensity, host.Gpu.WeatherParticles);
-        // the staged title sky and its own particles (its dust and the fight's twisters), not the world's weather: as the title's world pass
-        if (titleLook)
-        {
-            host.Gpu.Weather = null;
-            host.Gpu.Particles = host.TitleScreen.PrepareTitleParticles(host.RealTime.Elapsed.TotalSeconds);
-            host.Gpu.ParticleDensity = 0.3f;
-            host.Gpu.WeatherParticles = true;
-        }
+        using TitleScreen.WeatherPass? titleWeather = titleLook ? host.TitleScreen.UseTitleWeather(host.RealTime.Elapsed.TotalSeconds) : null;
 
         // The title's animation runs on real time; the world's (and the editor bar's) on the shown game time, still while paused, as on Vulkan.
         float time = titleLook ? (float)now / 600f : host.FrameRunner.ShownGameTime();
@@ -3470,8 +3464,6 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         finally
         {
             if (host.FrameRunner.TickAhead) host.FrameRunner.JoinTickAhead();
-            host.Gpu.Weather = savedWeather;
-            (host.Gpu.Particles, host.Gpu.ParticleDensity, host.Gpu.WeatherParticles) = (savedParticles, savedDensity, savedWeatherParticles);
             if (titleLook)
             {
                 host.Scene.Clock = savedClock;
@@ -3512,25 +3504,9 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     }
 
     /// <summary>
-    /// The title's poster: clear morning light, the sun right of the view and the moons full.
+    /// The title's poster: clear morning light by default, or the active title spot's custom hour and weather.
     /// </summary>
-    void StageTitleLook(float hour)
-    {
-        float fill = Math.Clamp(host.Scene.Clock.SunDirection(hour).Y
-            / MathF.Max(host.Scene.Clock.SunDirection(host.TitleScreen.TitleHour).Y, 1e-3f), 0, 1);
-        fill = fill * fill * (3 - 2 * fill);
-        _sky.Weather = Meitou.Data.World.SkyWeather.Default;
-        _sky.SkyColourMultiplierInput = null;
-        _sky.CloudDensityInput = null;
-        _sky.FogInput = null;
-        _sky.CloudCoverage = 0.38f;
-        _sky.CloudWind = TitleComposition.CloudWind(host.Camera);
-        _sky.PlanetTurn = TitleComposition.MoonTurn(host.Camera);
-        _sky.PlanetFill = 0.8f * fill;
-        host.Scene.Clock = host.Scene.Clock with { SunTurn = TitleComposition.SunTurn(host.Scene.Clock, hour, host.Camera) };
-        if (_characters is not null) _characters.Fill = new Vector3(0.064f, 0.052f, 0.04f) * fill;
-        _fogVolumes.HidePlaced = true;
-    }
+    void StageTitleLook(float hour) => host.TitleScreen.ApplyTitleAtmosphere(_sky, _characters, _fogVolumes, hour);
 
     /// <summary>
     /// The title scene's game hours and effects: the heat haze's clock, blood, trails, wakes, splashes and the mods' hits.

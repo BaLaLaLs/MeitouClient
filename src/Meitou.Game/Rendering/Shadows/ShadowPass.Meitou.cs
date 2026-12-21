@@ -786,6 +786,17 @@ public sealed unsafe partial class ShadowPass
     readonly FrameBlock _meitouBlock;
 
     /// <summary>
+    /// Reflection-pass shadow blocks (<see cref="TryGetReflectionTerrainBlocks"/>): keeps only the 1-tap whole-world terrain shadow map
+    /// (<c>msTerrain</c>) active with its depth fade bypassed when <see cref="Frame.ReflectionPass.NoShadows"/> skips cascades.
+    /// </summary>
+    FrameBlock? _reflectionReceiver, _reflectionMeitou;
+
+    /// <summary>
+    /// Whether <see cref="_reflectionMeitou"/> holds a valid terrain shadow map for this frame.
+    /// </summary>
+    bool _reflectionTerrainValid;
+
+    /// <summary>
     /// The blocker map of the contact-hardening search.
     /// </summary>
     readonly ShadowBlockerMap _blockers;
@@ -842,14 +853,17 @@ public sealed unsafe partial class ShadowPass
 
     /// <summary>
     /// The Meitou block's shared part: the filter's noise and range, the terrain map, the landmark map, whether the sun map is on
-    /// (<paramref name="sunMap"/>) and the traced flag.
+    /// (<paramref name="sunMap"/>) and the traced flag. <paramref name="terrainRange"/> overrides the depth range over which the terrain and landmark
+    /// maps fade in (under traced sun, the sun map's reach rather than the whole view distance, so non-traced receivers like impostors have no shadow
+    /// gap beyond the sun map).
     /// </summary>
-    void PutMaps(float[] ms, Vector3 origin, Vector3 toSun, float range, bool blockers, bool sunMap)
+    void PutMaps(float[] ms, Vector3 origin, Vector3 toSun, float range, bool blockers, bool sunMap, float? terrainRange = null)
     {
+        float mapRange = terrainRange ?? range;
         float sunTan = MathF.Tan(SunAngle * 0.5f);
         const int p = MeitouShadowShaders.ParamsOffset;
         float noise = Temporal ? _meitouFrame % 64 * 5.588238f : 0;
-        Put(ms, p, new Vector4(noise, range, range * 0.85f, range * 0.55f));
+        Put(ms, p, new Vector4(noise, range, range * 0.85f, mapRange * 0.55f));
         bool terrain = _terrainMap?.Sampled is not null;
         float half = WorldLayout.HalfWorldSize;
         if (_terrainMap is { } map)
@@ -862,7 +876,9 @@ public sealed unsafe partial class ShadowPass
             Put(ms, p + 8, new Vector4(map.Size, 20, 6, sunTan / cosElevation));
         }
 
-        Put(ms, p + 12, new Vector4(blockers ? 1 : 0, range * 0.9f, FullFilterCascades, 0));
+        UpdateReflectionTerrainBlocks(terrain, ms);
+
+        Put(ms, p + 12, new Vector4(blockers ? 1 : 0, mapRange * 0.9f, FullFilterCascades, 0));
         if (_landmarks.Box is { } box)
         {
             // The landmark map: (p - origin) -> (u, v, depth); its filter radius (UV) and normal offset (world: one and a half texels).
@@ -876,11 +892,57 @@ public sealed unsafe partial class ShadowPass
     }
 
     /// <summary>
+    /// Returns the reflection-pass receiver blocks that evaluate only the 1-tap whole-world terrain shadow map (<c>msTerrain</c>) with no cascades,
+    /// landmarks or traced sun; false when shadows are disabled, Faithful, or the terrain shadow map is not yet ready.
+    /// </summary>
+    internal bool TryGetReflectionTerrainBlocks(out Func<GpuBufferBinding> receiver, out Func<GpuBufferBinding> meitou)
+    {
+        if (Enabled && Meitou && _reflectionTerrainValid && _reflectionReceiver is not null && _reflectionMeitou is not null)
+        {
+            receiver = _reflectionReceiver.Binding;
+            meitou = _reflectionMeitou.Binding;
+            return true;
+        }
+
+        receiver = null!;
+        meitou = null!;
+        return false;
+    }
+
+    /// <summary>
+    /// Updates the reflection-pass terrain-only shadow blocks from <paramref name="ms"/>'s terrain map parameters so canyon walls and mountain
+    /// valleys stay shadowed in water reflections without paying for reflection shadow cascades.
+    /// </summary>
+    void UpdateReflectionTerrainBlocks(bool terrain, float[] ms)
+    {
+        _reflectionTerrainValid = terrain;
+        if (!terrain) return;
+
+        if (_reflectionReceiver is null)
+        {
+            _reflectionReceiver = new FrameBlock(Gpu, ReceiverBytes);
+            var r = new float[ReceiverBytes / 4];
+            r[OriginAt + 3] = 1;
+            r[AtlasAt + 3] = 1;
+            _reflectionReceiver.Set(r);
+        }
+
+        _reflectionMeitou ??= new FrameBlock(Gpu, MeitouShadowShaders.BlockBytes);
+        const int p = MeitouShadowShaders.ParamsOffset;
+        var rm = new float[MeitouShadowShaders.BlockBytes / 4];
+        Put(rm, p, new Vector4(0, -1, -2, -2));       // uMsParams: y=-1 skips cascades, w=-2 terrain fade start
+        Array.Copy(ms, p + 4, rm, p + 4, 8);          // uMsTerrain + uMsTerrain2 verbatim from main shadow pass
+        Put(rm, p + 12, new Vector4(0, -1, 0, 0));    // uMsFlags: y=-1 -> smoothstep(-2, -1, 0) = 1; w=0 no traced cascades
+        _reflectionMeitou.Set(rm);
+    }
+
+    /// <summary>
     /// Frees the terrain, blocker and landmark maps.
     /// </summary>
     void DisposeMeitou()
     {
         FreeVolume();
+        (_reflectionReceiver, _reflectionMeitou, _reflectionTerrainValid) = (null, null, false);
         _terrainMap?.Dispose();
         _boundTerrain = null;
         _blockers.Dispose();
@@ -908,14 +970,15 @@ public sealed unsafe partial class ShadowPass
     public const int SunMapSlot = ShadowSettings.MaxCascades - SunMapLayers;
 
     /// <summary>
-    /// The traced sun's depth map: how far towards the sun from the eye the rays start, world units.
+    /// The traced sun's depth map: how far towards the sun from the eye the rays start, world units (far enough behind low-angle dusk and night
+    /// ridges that mountain shadows reach impostors and shafts).
     /// </summary>
-    public const float SunMapHeight = 8000;
+    public const float SunMapHeight = 16000;
 
     /// <summary>
     /// The traced sun's depth map: how far the rays go, world units.
     /// </summary>
-    public const float SunMapRayLength = 14000;
+    public const float SunMapRayLength = 28000;
 
     /// <summary>
     /// The traced sun's depth map, made on the first traced frame.
@@ -1148,7 +1211,7 @@ public sealed unsafe partial class ShadowPass
         Put(data, OriginAt, new Vector4(view.Eye, 1));
         Put(data, ForwardAt, new Vector4(Vector3.Normalize(view.Forward), 0));
         Put(data, AtlasAt, new Vector4(_atlasSize, _atlasSize, 0, 1));
-        PutMaps(ms, view.Eye, toSun, far, false, true);
+        PutMaps(ms, view.Eye, toSun, far, false, true, terrainRange: Math.Min(far, Math.Max(EffectiveRange, 1000)));
         Upload(data);
         _meitouBlock.Set(ms);
         if (_terrainMap?.Sampled is not null) _boundTerrain = _terrainMap.Sampled;

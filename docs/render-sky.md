@@ -30,7 +30,7 @@ Part of the world view of `meitou-viewer` (and the game, which shares `src/Meito
   near black at night with or without GI. Lit surfaces, water foam and the probes' sky rays all read the floored map.
   Night ambient shape (the same switch, `NightAmbientShape` in `NightSky.cs`, `uAtmoAmbientShape`): the game's irradiance cube is about as bright from
   below as from above (luminance 1.05 to 1.17), and the planet stands 12 degrees high, so most of a town at night has only an ambient that lights every
-  face alike. The cube's irradiance is multiplied by `1 + n · s`, `s` 0.75 long towards a point 35 degrees over the lit side: the sun's from its height
+  face alike. The cube's irradiance is multiplied by `1 + n · s`, `s` 0.60 long towards a point 55 degrees over the lit side (keeping overhead sky brighter than the horizon so vertical rocks never read brighter than open ground): the sun's from its height
   0.2 down, turning to the planet's between -0.05 and -0.25; its mean over all directions is the game's. Surfaces, the probes' sky rays, the water, the
   dust and the light shafts all take it; portraits keep the plain cube. **Observed** (Hub, (-51400, 3655) yaw 130 pitch 25 zoom 500, GI on, both
   ambient sliders 0.5, 8-bit luma p90 - p10): 22.4 -> 24.4 at 1:00, 9.8 -> 12.5 at 22:45; at 1:00 with the night slider at 1, 27.5 -> 34.4. Metal untested.
@@ -64,15 +64,14 @@ Part of the world view of `meitou-viewer` (and the game, which shares `src/Meito
 
 ## Volumetric haze
 
-The Meitou `volhaze` switch (`SkyRenderer.VolumetricHaze`, on; Faithful off; `AtmosphereMedium`, Sky & weather > Haze) replaces the game's flat haze blend with an analytic medium, a port
+The optional `volhaze` switch (`SkyRenderer.VolumetricHaze`, off by default in both looks and all quality tiers, not enabled by `--meitou all`; `AtmosphereMedium`, an Off / On suboption under Sky & weather > Haze alongside `Haze strength`, `Full haze distance`, and the volumetric haze day/night strength sliders; saved under `Meitou: Volumetric haze (optional)`; the legacy `haze` switch is hidden from the UI and kept only for CLI compatibility) replaces the game's flat haze blend with an analytic medium, a port
 of KenshiNative's `volfog` (`fx_vol_medium_ps`, `kn_vol_distance.hlsl` in KenshiNative's Vulkan shaders, GPL-3.0; the parameters are the preset
 `Pipi.knpreset` `[volfog]`). It runs wherever `atmoKenshiHaze`, `atmoKenshiHazeCoefficients` and `atmoTransmittance` run (every world shader, the grass's
 vertices, the passes that read the haze's transmittance), per fragment, with no froxels or temporal filtering, on Vulkan and Metal (same GLSL; the Metal
 side is untested on a Mac, the `-p:MeitouMetal=true` build passes).
 
-- **Shape (Verified against KN's source).** The aerosol is spread along the view where the game's fog puts it: none nearer than the ramp's start (0.06 D), all of
-  it by its end (0.6 D), its transmittance exactly `1 - ramp`; the weather's is the game's ease reaching `fogColour.a` at `1 / fogDensity` (the fog is a veil of that
-  cover, the haze alone the rest). Rayleigh air (sea-level extinction 5.5e-7, 1.29e-6, 3.15e-6 per unit, scale height 84000 units) rides along. Per ray, four
+- **Shape (Verified against KN's source and `atmoKenshiAlpha`).** The aerosol is spread along the view over the exact same ramp as the game's flat haze: none nearer than the ramp's start (`0.06 D`), completing at `0.06 D + 0.54 D / hazeStrength`, its transmittance `1 - ramp`; the weather's is the game's ease reaching `fogColour.a` at `1 / fogDensity` (the fog is a veil of that
+  cover, the haze alone the rest). Rayleigh air (sea-level extinction 5.5e-7, 1.29e-6, 3.15e-6 per unit, scale height 84000 units, scaled by `clamp(hazeStrength, 0, 1)` so strength 0 clears haze) rides along. Per ray, four
   Gauss-Legendre nodes a piece (at most three pieces), closed-form ends.
 - **2D LUT (`AtmosphereVolumeLut`).** Because the optical-depth integrals and `hazeTarget` horizon colour depend only on `(distance, dir.y)` and `(cosSun, calDir.y)`
   for a given frame's atmosphere parameters, `SkyRenderer.Prepare` precomputes a 128 x 448 `Rgba16F` 2D LUT (7 bands of 128 x 64: haze and weather scattering integrals
@@ -80,10 +79,10 @@ side is untested on a Mac, the `-p:MeitouMetal=true` build passes).
   Metal compiles with `-p:MeitouMetal=true`, untested on a Mac). Fragment shaders evaluate analytical transmittance, Henyey-Greenstein/Rayleigh phase and sun cap per
   pixel against the LUT. **Observed** (RTX 4090, `shark-flyby` normalized benchmark, 1440p): terrain -0.40 to -0.68 ms GPU and water reflection -0.44 to -0.97 ms GPU
   across Medium to Extreme with zero Vulkan validation errors.
-- **Near dust.** From the eye to the ramp's start a thin dust with the haze's density there times 2 (`near`), its own glow (g 0.88). Unshadowed `volRays` (g 0.98, reach 500) is omitted so the sun never shines through occluding ridges or clouds (shadowed sun shafts are drawn by `LightShaftShaders`). Sun glow: Henyey-Greenstein g 0.92 through the column's own shadow (scale height 5000), the sun's irradiance `pi * 2 * sunColour * w`
+- **Near dust.** From the eye to the ramp's start a thin dust with the haze's density there times 2 (`near`, scaled by the day/night strength sliders below), its own glow (g 0.88). Unshadowed `volRays` (g 0.98, reach 500) is omitted so the sun never shines through occluding ridges or clouds (shadowed sun shafts are drawn by `LightShaftShaders`). Sun glow: Henyey-Greenstein g 0.92 through the column's own shadow (scale height 5000), the sun's irradiance `pi * 2 * sunColour * w`
   times the disc's share above the horizon.
 - **Day and night strength.** `Volumetric haze day strength` and `Volumetric haze night strength` (`SkyRenderer.VolumetricHazeDayStrength`,
-  `SkyRenderer.VolumetricHazeNightStrength`, 0 to 3x, defaults 0.2 day / 1 night, shown under `Volumetric haze` when Meitou) scale `NearDust` and
+  `SkyRenderer.VolumetricHazeNightStrength`, 0 to 3x, defaults 0.2 day / 1 night, shown under Haze when `Volumetric haze` is On) scale `NearDust` and
   `SunScale` together, blended across the same night cutoff as night ambient light and exposure (`1 - clamp(sunY * 5, 0, 1)`: full night from the
   horizon down, full day from `sunY = 0.2` up). Changing either updates the LUT parameters without extra fragment shader cost.
 - **Colour.** The sky light is solved per direction so the medium has the game's fog colour K (`hazeTarget` at D along the ray, the horizon ray below the horizon,

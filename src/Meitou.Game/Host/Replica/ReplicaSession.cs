@@ -486,7 +486,7 @@ public sealed class ReplicaSession : ClientSession
             var clock = frame.Current.Clock;
             double seconds = clock.TickSeconds > 0 ? clock.TickSeconds : 1 / ReplicaTimeline.TicksPerSecond;
             double rate = clock.IsPaused ? 0 : clock.Mode.Speed / (seconds * ReplicaTimeline.TicksPerSecond);
-            _timeline.Arrived(frame.Tick, frame.ArrivedAt, rate, _connection.Pings.Rtt);
+            _timeline.Arrived(frame.Tick, frame.ArrivedAt, rate);
             (_fedSequence, _fedEpoch) = (frame.Sequence, frame.Epoch);
         }
     }
@@ -760,6 +760,7 @@ public sealed class ReplicaSession : ClientSession
             {
                 _prediction = prediction is null ? null : (prediction, _connection.SendPing(), Stopwatch.GetTimestamp());
                 if (prediction is not null) _walk.Begin(prediction, _frame.Current);
+                else if (command is MoveOrder) _walk.HoldAll();
                 else _walk.CancelAll();
 
                 _shown = null;
@@ -961,7 +962,7 @@ public sealed class ReplicaSession : ClientSession
     /// </summary>
     protected override void TakeClockActions(ActionState actions)
     {
-        if (actions.Pressed(InputAction.Pause)) RequestTogglePause();
+        if (actions.Pressed(InputAction.Pause) && (!MayCheat || CurrentSnapshot.Rules.AdminPauseKey)) RequestTogglePause();
         if (actions.Pressed(InputAction.Speed1)) RequestSpeed(1);
         if (actions.Pressed(InputAction.Speed2)) RequestSpeed(Simulation.Speeds[1]);
         if (actions.Pressed(InputAction.Speed3)) RequestSpeed(Simulation.Speeds[2]);

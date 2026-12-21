@@ -9,6 +9,7 @@ and the world viewer.
 
 ## Contract
 
+- **Runtime**. The image sets both [server PGO](launch-options.md#server-pgo) switches before startup so the server runs directly as PID 1.
 - **`/kenshi`**: the Kenshi install, mounted read-only (`KENSHI_PATH`). Its `data/mods.cfg` is the server's load order; clients need the same mods ([mod parity](replication.md#mod-parity)).
 - **`/data`**: a volume (`MEITOU_DATA_DIR`, the working directory): saves (`save/`), settings, the terrain, foliage and navmesh caches, and the logs in `logs/`
   (`log.txt`, `log_actions.txt`, `log_dialogue.txt`, linked there from next to the executable). The server runs as `ubuntu` (uid 1000): a host folder mounted
@@ -76,17 +77,20 @@ gives is skipped, so the command line wins. A switch set in the file cannot be t
 a file that is not JSON (comments and trailing commas are allowed) ends the start with exit code 2. A server the Host game window starts
 (`--stop-with-host`) does not read it. In the image, `--listen 27015` is always given, so the file's `listen` is skipped.
 
+**Admin pause shortcut** defaults off on dedicated servers. Set `"adminPauseKey": true` or pass `--admin-pause-key on` to enable the pause binding
+(Space by default) for logged-in admins. They can still click the HUD pause button or Shift+click to force a pause.
+
 **Slowshift** defaults on. Set `"slowshift": false` or pass `--slowshift off` to keep 30 simulation steps per game second under load.
 The dedicated host targets 15 after three seconds above 33.3 ms of smoothed work per tick and tries 30 again after three seconds below 26.7 ms.
 Each 15 Hz step advances 1/15 game second. A standing 2x vote is reconsidered immediately and can run at up to 30 steps per real second.
 Pause and the network send rate are unchanged. See [server scaling](simulation.md#server-scaling) for recovery after a failed attempt.
 
-Keys: `listen`, `listenBind`, `transport`, `playerMode`, `maxPlayers`, `public`, `serverName`, `publicPort`, `pauseWhenEmpty`, `releaseNormalSpeed`, `slowshift`, `sendRate`, `motd`, `freezeOffline`,
+Keys: `listen`, `listenBind`, `transport`, `playerMode`, `maxPlayers`, `public`, `serverName`, `publicPort`, `pauseWhenEmpty`, `adminPauseKey`, `releaseNormalSpeed`, `slowshift`, `sendRate`, `motd`, `freezeOffline`,
 `allowNonLatinNames`, `noOfflineRaids`, `offlineCagesOpen`, `forceCameraLeash`, `noCameraLeash`, `freeBuildingMoves`, `localHiddenSlots`, `sharedHiddenSlots`, `dyeAllGear`, `mutualWar`, `pvpZone`, `learnInPlace`,
 `interactionTime`, `bedHealRate`, `bedrollHealRate`, `navPrebake`, `navPrebakeRadius`, `ragdollProxy`, `animationProxy`, `vendorRespawn`, `dailyRestock`,
 `perPlayerVendorCats`, `bossAttackSlots`, `bossRespawn`, `bossLeash`, `bossGuards`, `bossGuardRespawn`,
 `nestRespawn`, `lootRespawn`, `uniqueRespawn`, `barRecruitRespawn`, `reclaimNotice`, `noLandlords`, `noMeitouChatHighlight`, `blueprintRecovery`, `noTakeovers`, `npcRelationsChange`, `noBossAssassination`, `noPlayerShops`,
-`noFeedbackSaves`, `maxHousesPerTown`, `chatLocalRadius`, `noVoice`, `voiceRadius`, `charactersPerPlayer`, `coopFactionSize`, `coopSquadSize`, `coopMaxSquads`, `maxCoalitionFactions`, `bossLootClaimSeconds`, `noSparring`, `warOpenReinforcements`, `adminPort`, `adminBind`, `adminPassword`, `rconPort`, `rconBind`, `rconPassword`, `hostToken` ([launch options](launch-options.md)).
+`noFeedbackSaves`, `playerQuicksaves`, `maxHousesPerTown`, `chatLocalRadius`, `noVoice`, `voiceRadius`, `charactersPerPlayer`, `coopFactionSize`, `coopSquadSize`, `coopMaxSquads`, `maxCoalitionFactions`, `bossLootClaimSeconds`, `noSparring`, `warOpenReinforcements`, `adminPort`, `adminBind`, `adminPassword`, `rconPort`, `rconBind`, `rconPassword`, `hostToken` ([launch options](launch-options.md)).
 
 `adminPassword`, `rconPassword` and `hostToken` (strings) are file-only (no command-line flags, so they are not logged or exposed in process arguments); `MEITOU_ADMIN_PASSWORD`, `MEITOU_RCON_PASSWORD` and `MEITOU_HOST_TOKEN` override them when set and non-empty.
 
@@ -149,8 +153,8 @@ Web administration records player characters from the first observed tick in `ch
 The initial entry describes the character at load or first sight. Later entries record tasks, names, combat entry and exit, loss and recovery
 of consciousness, and death. Each includes real time, game time, faction and X/Z. The server assigns saved `LastingId` values so selecting a
 name follows the same character across renames and subsequent saves. History spans saves in that folder and has no automatic expiry.
-Every cheat or world edit an operator carries out ([RCON](#rcon) or the web console; not the read-only `characters` and `towns`) is an `Admin`
-entry naming no character, its detail the command line.
+Each cheat or world edit via [RCON](#rcon) or the web console creates an `Admin` entry with the command line and no character.
+Read-only queries such as `characters`, `npcs` and `towns` leave no history entry.
 
 `GET /api/history` accepts `q` (literal text, case-insensitive), `kind`, `character` (lasting ID) and `before` (exclusive row ID).
 The page shows 50 entries newest first. A 51st result indicates another page. Writes queue off the simulation thread and drain on graceful
@@ -181,12 +185,15 @@ frame thread. The web console runs the same commands:
 Cheats and world edits (the F10 menu's and the dev console's, always on). They apply at once, also while the server is paused (`World.ApplyOperatorCommands`,
 no time passes), as the seat of the player they name, so a faction cheat reaches that player's faction and never falls back to the first one. A player
 is an identity or a name, as above; `<who>` is `<player>` (their selection), `<player> --char <name>`, `<player> --all`, or `--id <c:slot.gen>` (any
-character, ids from `characters`). A place is `<x> <z>`, a town's number or name (`towns`), or `@<player>` (their lead character). The reply comes from
-the checks before applying (`tp` counts who moved, `give` the units that arrived, `build` the new site); what the cheat itself reports goes to the
+character, ids from `characters` or `npcs`). A place is `<x> <z>`, a town's number or name (`towns`), or `@<player>` (their lead character).
+The reply comes from the checks before applying (`tp` counts who moved, `give` the units that arrived, `build` the new site). The cheat reports to the
 player's message log. A clan still making its first character is held out of the world, so its characters can't be targeted until it is done.
 Seats are not saved: after a load a player is found only once they have joined again (their faction waits in the roster's bindings).
 
 - `characters <player>`: ids, names, state and positions of a player's characters
+- `npcs <name...>` finds up to 20 NPCs by case-insensitive substring, e.g. `npcs Thief Boss`. Searches the current world, including dormant NPCs
+  and bodies still present. Each row gives id, name, state, X/Z, faction, task and, where applicable, town or outpost, dormancy, cage id,
+  whether the warden considers the sentence served, and carrier id and name. A truncated reply gives the total match count.
 - `heal <who> [--limbs]`, `resuscitate <who>`, `kill <who>`, `ko <who> [seconds]`, `wake <who>`, `maxstats <who>`, `setstat <who> <stat> <value>`
   (a `StatsEnumerated` name), `hunger <who> <1-300>`, `damage <who> <cut>`, `removelimb <who> [part id]`, `strip <who> [--backpack]`,
   `clear-bounties <who>`, `tp <who> <place>`

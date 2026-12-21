@@ -773,8 +773,11 @@ research-unlocked base buildings leave it empty (walls and gates II-IV, indoor f
 Generator II, Oil Silo, Rain Collector, Storm_House_07); Meitou shows its own translated text for those, and a mod that sets their `Description`
 replaces it (`BuildingDescriptions`). Meitou ends the box with a blank line and the mods line when mods define or change the record
 (`BuildingDescriptions.WithMods`, the item tooltip's last row, [ui-screens.md](ui-screens.md#tooltips)). Interface > Show mod information hides that line.
-Opening the menu pauses the game (a normal pause, the speed buttons resume) and closes the inventory windows
-(**Observed**, in-game).
+Opening the menu pauses the game (a normal pause, the speed buttons resume), hides `MainBarGUI` (`FUN_1406e1f60`) and closes all open gameplay
+windows via `ForgottenGUI::closeAllWindows` (`FUN_1406e64f0`: inventory, stats, tutorials, overview and prospecting; **Verified**, 1.0.68 decompile).
+While build mode is open, window hotkeys (`I`, `C`, `M`, `T`, `Y`, `F1`) still dispatch through `MainBarGUI::pressedKey` (`FUN_1407262b0`) and
+`MainBarGUI::update` (`FUN_140728d50`), opening those windows on MyGUI layer `Window` above `BuildModeWindow` (`Middle`), and Escape
+(`FUN_14082b010`) runs close-all (`FUN_140917120`) before cancelling build mode (`FUN_1404d4320`, **Verified**).
 
 ## Classes and functions
 
@@ -1720,8 +1723,10 @@ inputs in list order as the finder does, takes storages before producers and ski
   fewer than its max (`+0x8` above 0; else the input section's room test); a crafting bench `FUN_140298a80` the same, only while its vfunc `0x5d8`
   holds (KenshiLib name `hasCraftingQueued`, **Observed**). So refineries, generators and benches whose input takes the item are candidates as
   storages are, and a miner's output goes to the nearest of a storage and, say, a stone processor with room. Meitou: `ProductionSystem.StorageFor`
-  (`TakesOutput`), the operator's haul and the 152 finder; a machine target gets the carried output in its inputs (#1406); this finder, the player's 242 (`TakesDitched`), the forage pick (`CarrySystem.Storable`),
-  the NPC finders (`TownDutySystem.DitchStore`, `OutputStore`) and `FillDemand` take only function 2 stores (`TownDutySystem.Takes`, `MachineData.IsStorageBuilding`).
+  (`TakesOutput`), the operator's haul, the 152 finder and the player's 242 (`DitchStore`, `TakesDitched`, `DitchesInto`) take function 2 storages
+  and machines in the fill mask whose input has room (#1406, #3160); a machine target gets the carried items in its inputs; the forage pick
+  (`CarrySystem.Storable`), the NPC finders (`TownDutySystem.DitchStore`, `OutputStore`) and `FillDemand` take only function 2 stores
+  (`TownDutySystem.Takes`, `MachineData.IsStorageBuilding`).
   **Engine**: another human faction's storage marked for [public use](../simulation.md#public-use) is a candidate of the player's finders (the
   operator's output and fetch, 242 and its kept trip, a builder making room, a 124 job's machine source) only as the active job's `PermaJob.HaulReach`
   (or, when unset or outside a list job, the faction's Haul to storage) takes it (`PlayerRoster.StoreReachOf`).

@@ -150,7 +150,8 @@ sealed class WorldMap(PlayerInterface player)
     /// <summary>
     /// The overview is open on its Map tab (tab 0) and the interface shows.
     /// </summary>
-    bool MapTabOpen => player.UiVisible && player.FaithfulScreens.IsOpen("overview") && player.FaithfulScreens.GetTab("overview", "TabsMain") == 0;
+    bool MapTabOpen => !Hud.HudComposer.HardHidden(player) && player.FaithfulScreens.IsOpen("overview")
+        && player.FaithfulScreens.GetTab("overview", "TabsMain") == 0;
 
     /// <summary>
     /// Whether <paramref name="p"/> is over the map viewport of the open Map tab, with no modal window up.
@@ -183,10 +184,10 @@ sealed class WorldMap(PlayerInterface player)
     /// </summary>
     internal bool MapPointerDown(Vector2 p, MouseButton button)
     {
-        if (!OverMap(p) || OverModControl(p)) return false;
+        if (!OverMap(p) || OverMapControl(p)) return false;
         if (ModMapPress(p, button)) return true;
 
-        if (button == MouseButton.Left && player.AltHeld && WorldAt(p) is { } pingWorld)
+        if (button == MouseButton.Left && player.AltHeld && player.TacticalPings.Available && WorldAt(p) is { } pingWorld)
         {
             pingWorld.Y = player.Ground(pingWorld.X, pingWorld.Z);
             player.TacticalPings.BeginDrag(p, pingWorld);
@@ -217,17 +218,40 @@ sealed class WorldMap(PlayerInterface player)
     }
 
     /// <summary>
-    /// The left button up: a click on the map (not a pan) hands its world point to <see cref="MapPick"/>.
+    /// A short left click on the Faithful map picks a debug target, places a pin with Shift or edits a clicked pin.
     /// </summary>
-    internal void MapPickUp(Vector2 p)
+    internal void MapPickUp(Vector2 p, bool shift)
     {
         var from = _mapPickFrom;
         _mapPickFrom = null;
-        if (MapPick is not { } pick || from is not { } start || Vector2.Distance(start, p) > MapPickSlop * MathF.Max(1, UiScale) || !OverMap(p))
-            return;
-        if (!MapPickSticky) MapPick = null;
+        if (from is not { } start || Vector2.Distance(start, p) > MapPickSlop * MathF.Max(1, UiScale) || !OverMap(p)) return;
+        if (TryPickAt(p) || !FaithfulPinsEnabled(IsMultiplayer(player.Session.CurrentSnapshot))) return;
 
-        pick(MapWorld(Vector2.Clamp(_mapView.At(_mapViewport, p), Vector2.Zero, Vector2.One)));
+        if (shift && WorldAt(p) is { } world) PromptNewPin(world);
+        else if (ShowCustomPins && HitTestUserPin(p) is { } pin) PromptEditPin(pin);
+    }
+
+    /// <summary>
+    /// Names and colours a private pin using the Faithful text dialog.
+    /// </summary>
+    void PromptNewPin(Vector3 world)
+    {
+        var palette = new Title.MessagePalette(PinColours, 0);
+        player.PromptText(Loc.Tr("New map pin"), FormatCoords(world.X, world.Z), Loc.Tr("Pin name..."), "", MapPinStore.MaxNameLength,
+            name => player.Say(new AddMapPinCommand(name, world.X, world.Z, MapPinScope.Private, palette.Selected) { Tick = player.Session.CommandTick }),
+            Loc.Tr("Place pin"), Loc.Tr("Cancel"), palette: palette);
+    }
+
+    /// <summary>
+    /// Renames, recolours or removes a pin while preserving its sharing scope.
+    /// </summary>
+    void PromptEditPin(MapPin pin)
+    {
+        var palette = new Title.MessagePalette(PinColours, pin.ColourIndex);
+        player.PromptText(Loc.Tr("Edit map pin"), FormatCoords(pin.X, pin.Z), Loc.Tr("Pin name..."), pin.Name, MapPinStore.MaxNameLength,
+            name => player.Say(new UpdateMapPinCommand(pin.Id, name, pin.Scope, palette.Selected) { Tick = player.Session.CommandTick }),
+            Loc.Tr("Save"), Loc.Tr("Cancel"),
+            (Loc.Tr("Delete"), () => player.Say(new RemoveMapPinCommand(pin.Id) { Tick = player.Session.CommandTick })), palette);
     }
 
     /// <summary>
@@ -247,7 +271,7 @@ sealed class WorldMap(PlayerInterface player)
     /// </summary>
     internal bool MapRightDown(Vector2 p)
     {
-        if (!OverMap(p) || OverModControl(p)) return false;
+        if (!OverMap(p) || OverMapControl(p)) return false;
         if (ModMapPress(p, MouseButton.Right)) return true;
 
         MapRightPressed = true;
@@ -255,10 +279,11 @@ sealed class WorldMap(PlayerInterface player)
     }
 
     /// <summary>
-    /// Whether a code mod's control (screen controls, <see cref="ScreenControls.OwnerProperty"/>) is under <paramref name="p"/>.
+    /// Whether a filter or a code mod's control takes the press at <paramref name="p"/>.
     /// </summary>
-    bool OverModControl(Vector2 p) =>
-        player.FaithfulScreens.HitTest(p) is { } hit && hit.Control.Properties.ContainsKey(ScreenControls.OwnerProperty);
+    bool OverMapControl(Vector2 p) =>
+        player.FaithfulScreens.HitTest(p) is { } hit
+        && (hit.Control.Properties.ContainsKey(ScreenControls.OwnerProperty) || hit.Control.Name.StartsWith("MapFilter", StringComparison.Ordinal));
 
     /// <summary>
     /// A press over the map handed to the code mods (<see cref="UiRegistration.AddMapInput"/>), from the Faithful map's pointer path and the
@@ -394,6 +419,11 @@ sealed class WorldMap(PlayerInterface player)
     internal bool ShowPings { get; set; } = true;
 
     /// <summary>
+    /// Enable pin filters and Shift-click placement on the Faithful singleplayer map.
+    /// </summary>
+    internal bool SingleplayerMapPins { get; set; }
+
+    /// <summary>
     /// Once a frame: opening the map centres it on the camera and hides the movement marker; closing the overview on it marks the new discoveries
     /// seen.
     /// </summary>
@@ -418,6 +448,7 @@ sealed class WorldMap(PlayerInterface player)
 
         if (!shown)
         {
+            _mapViewport = default;
             MapDrag = null;
             MapRightPressed = false;
             PlacingPinCursor = false;
@@ -1174,13 +1205,18 @@ sealed class WorldMap(PlayerInterface player)
     };
 
     /// <summary>
+    /// The Faithful map offers pin controls and placement together.
+    /// </summary>
+    bool FaithfulPinsEnabled(bool multiplayer) => !player.NativeMeitouHud && (multiplayer || SingleplayerMapPins);
+
+    /// <summary>
     /// Adds Faithful UI map pin filter checkboxes in the top-right corner of the map viewport.
     /// </summary>
     void AddFaithfulFilterCheckboxes(List<UiControl> controls, WorldSnapshot snapshot, float ui)
     {
-        if (player.NativeMeitouHud) return;
-
         bool mp = IsMultiplayer(snapshot);
+        if (!FaithfulPinsEnabled(mp)) return;
+
         var items = new List<(string Name, string Label, bool Checked)>
         {
             ("MapFilterOwn", Loc.Tr("Own pins"), ShowOwnPins),

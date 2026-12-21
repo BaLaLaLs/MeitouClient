@@ -664,8 +664,8 @@ public sealed partial class PopulationSystem
     }
 
     /// <summary>
-    /// A save's platoon whose squad in the world is to gain a member (the server's vendor respawn) holds its squad as its own from now on, as one
-    /// made afresh does (<see cref="TakeRemade"/>), but with the same characters: each leaves the save's list
+    /// A save's platoon whose squad in the world is to gain a member (a returning captive or replacement vendor) holds its squad as its own
+    /// from now on, as one made afresh does (<see cref="TakeRemade"/>), but with the same characters: each leaves the save's list
     /// (<see cref="Saving.SavedPopulation.Leave"/>), so the platoon's unload stores them all (<see cref="StoredSquad"/>) and a save writes them all
     /// into its record, name and handle kept. A save's platoon keeps only its own characters, so a member made since would be lost. Nothing for any
     /// other squad. Serial.
@@ -1670,6 +1670,7 @@ public sealed partial class PopulationSystem
     {
         if (_wildSites is null) return;
 
+        ILookup<int, Platoon>? savedBySite = null;
         HashSet<int>? knownCamps = null;
         foreach (var faction in world.Players.Factions)
         {
@@ -1686,7 +1687,14 @@ public sealed partial class PopulationSystem
 
             pools ??= NestPools(world, site);
             var state = _wildStates[i];
-            var hold = HoldOf(world, i);
+            if (world.Saved is not null)
+            {
+                savedBySite ??= world.Platoons.All
+                    .Where(static p => p.Wild)
+                    .ToLookup(static p => p.Saved!.WildSite);
+            }
+
+            var hold = HoldOf(world, i, savedBySite?[i]);
             int living = hold?.Members ?? 0;
             int squads = hold?.Squads ?? 0;
             foreach (int id in state.Squads)

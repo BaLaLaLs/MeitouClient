@@ -37,11 +37,17 @@ internal sealed class FactionCensus
     public int Capped { get; private set; }
 
     /// <summary>
+    /// The roster-wide count shared by every known-faction view in this capture.
+    /// </summary>
+    public int Dissolved { get; private init; }
+
+    /// <summary>
     /// The census of <paramref name="factions"/>, by faction.
     /// </summary>
     public static Dictionary<PlayerFaction, FactionCensus> Of(World world, IEnumerable<PlayerFaction> factions)
     {
-        var counted = factions.Distinct().ToDictionary(static f => f, static _ => new FactionCensus());
+        int dissolved = world.Players.Factions.Count(static f => f.Dissolved);
+        var counted = factions.Distinct().ToDictionary(static f => f, _ => new FactionCensus { Dissolved = dissolved });
 
         CountSquads(world, counted);
         CountHeads(world, counted);
@@ -68,9 +74,7 @@ internal sealed class FactionCensus
     /// </summary>
     static void CountHeads(World world, Dictionary<PlayerFaction, FactionCensus> counted)
     {
-        int length = world.Characters.Next.Length;
-
-        for (int i = 0; i < length; i++)
+        foreach (int i in world.Characters.Slots(ColdColumn.Player))
         {
             if (SquadManagement.HeadOf(world, i, out var cold) is not { } faction || !counted.TryGetValue(faction, out var census)) continue;
 

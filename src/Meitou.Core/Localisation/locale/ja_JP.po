@@ -2175,8 +2175,8 @@ msgstr "メインメニューのスタイル"
 msgid "Main menu scene"
 msgstr "メインメニューのシーン"
 
-msgid "The world scene behind the Meitou main menu: the default view, or where your squad was in the save Continue loads (the nearest of the title's views, else one in its region, else the default). Takes effect at the next start."
-msgstr "Meitou のメインメニューの背景となるワールドのシーン：既定の景色、または「続ける」で読み込むセーブで部隊がいた場所（最も近いタイトル画面の景色、なければその地域の景色、なければ既定）。次回の起動から反映されます。"
+msgid "Show Okran's Pride or the region where you last played in singleplayer or multiplayer. This does not change what Continue loads."
+msgstr "??????????????????????????????????????????????????????????????????"
 
 msgid "Where you left off"
 msgstr "前回の続きの場所"
@@ -3257,6 +3257,9 @@ msgstr "小さなものが表面に触れるところの短くくっきりした
 
 msgid "Shoulder"
 msgstr "肩"
+
+msgid "Show map pin filters and Shift-click to place pins in singleplayer. Both are always available in multiplayer."
+msgstr "???????????????????????Shift????????????????????????????????????????"
 
 msgid "Show mod information"
 msgstr "MOD情報を表示"
@@ -9932,6 +9935,9 @@ msgstr "/ignore 名前 でそのプレイヤーのメッセージを非表示、
 msgid "/help shows this list."
 msgstr "/help でこの一覧を表示します。"
 
+msgid "/quicksave saves the players' quicksave, /quickload loads it, when the server allows it."
+msgstr "/quicksave はプレイヤーのクイックセーブを保存し、/quickload はそれを読み込みます。サーバーが許可している場合に使えます。"
+
 msgid "/announce text or /say text announces to every player as the server."
 msgstr "/announce テキスト または /say テキスト でサーバーとして全プレイヤーに告知します。"
 
@@ -11271,6 +11277,30 @@ msgstr "フィードバックにセーブを付けない"
 msgid "A player's feedback report never carries this game's save."
 msgstr "プレイヤーのフィードバック報告に、このゲームのセーブデータは付きません。"
 
+msgid "Player quicksaves and quickloads"
+msgstr "プレイヤーのクイックセーブ/ロード"
+
+msgid "Any player may /quicksave and /quickload the players' own save slot, only an admin's in Clans, each at most once a minute."
+msgstr "すべてのプレイヤーは /quicksave と /quickload でプレイヤー専用の保存スロットをクイックセーブ/ロードできます（クランでは管理者のみ、各1分間1回まで）。"
+
+msgid "Quicksave successful."
+msgstr "クイックセーブに成功しました。"
+
+msgid "The server could not write its quicksave; the log says why."
+msgstr "サーバーはクイックセーブを保存できませんでした。ログに原因があります。"
+
+msgid "The server allows each quick command once a minute and one save or load at a time; try again in a moment."
+msgstr "サーバーはクイックコマンドを各1分につき1回、保存または読み込みは一度に1つだけ受け付けます。しばらくしてからもう一度お試しください。"
+
+msgid "The server is taking the request up."
+msgstr "サーバーがリクエストを受け付けています。"
+
+msgid "The server has no player quicksave yet; type /quicksave first."
+msgstr "サーバーにまだクイックセーブがありません。先に /quicksave を入力してください。"
+
+msgid "Only the server's admins can quicksave or quickload on a Clans server."
+msgstr "クランサーバーでは、サーバーの管理者のみがクイックセーブとクイックロードを使えます。"
+
 msgid "Freeze offline clans"
 msgstr "オフラインのクランを凍結"
 
@@ -11523,6 +11553,15 @@ msgstr "選んだキャラクターと共にこの勢力へ参加します。"
 msgid "Target faction has no room; you will join without characters."
 msgstr "参加先の勢力に空きがありません。キャラクターなしで参加します。"
 
+msgid "Make {1} the owner of {2}? The previous owner becomes a leader."
+msgstr "{1}を{2}の所有者にしますか？ 前の所有者はリーダーになります。"
+
+msgid "Ownership transfer requested."
+msgstr "所有権の移譲を申請しました。"
+
+msgid "That player cannot become the owner."
+msgstr "このプレイヤーは所有者になれません。"
+
 msgid "Make owner"
 msgstr "オーナーにする"
 
@@ -11714,3 +11753,9 @@ msgstr "日中のボリューメトリックヘイズの近距離の砂埃と太
 
 msgid "Scale the volumetric haze's near dust and glow at night, faded in with night lighting."
 msgstr "夜間のボリューメトリックヘイズの近距離の砂埃と輝きを調整します（夜間照明に合わせて切り替わります）。"
+
+msgid "Volumetric haze (optional)"
+msgstr "ボリューメトリックヘイズ（任意）"
+
+msgid "Atmospheric haze strength, distance and optional volumetric scattering."
+msgstr "大気のもやの強さ、距離、および任意のボリューメトリック散乱を設定します。"

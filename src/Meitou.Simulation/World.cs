@@ -1547,9 +1547,10 @@ public sealed partial class World : IDisposable
     /// </summary>
     public ReadOnlySpan<int> TierCounts => _tierCounts;
     /// <summary>
-    /// The ticks between two steps of a middle and of a far character at the last tick's cadence (a near one steps every tick).
+    /// Period used to classify this tier at the last tick, including any Slowshift adjustment.
     /// </summary>
-    internal (int Middle, int Far) TierPeriods => (_zones.PeriodOf(Cadence.CadenceTier.Middle), _zones.PeriodOf(Cadence.CadenceTier.Far));
+    internal int TierPeriod(Cadence.CadenceTier tier) => _zones.PeriodOf(tier);
+
     /// <summary>
     /// The characters skipped this tick by the far cadence (the play bench's <c>far</c> column).
     /// </summary>
@@ -1926,19 +1927,30 @@ public sealed partial class World : IDisposable
     }
 
     /// <summary>
-    /// Phase 2: the grid of the last tick's positions, the cadence, the dormant marks, the sight and the partitions, then the systems.
+    /// Phase 2: the grid of the last tick's positions, the dormant marks, the cadence, the sight and the partitions, then the systems.
     /// </summary>
     void RunSchedule(CharacterTable table, TickProfile? prof)
     {
         table.Phase = TablePhase.Schedule;
         Grid.Build(table);
         SeatEyes.Gather(this);
-        RefreshCadence();
-        prof?.Lap(TickProfile.Grid);
-        MarkDormant();
-        Sight.Update(this);
-        prof?.Lap(TickProfile.Sight);
-        MakePartitions();
+
+        // The tier tally and the partitions must see the same loaded zones. Keep workers warm across these back-to-back parallel passes.
+        _pool.BeginBurst();
+        try
+        {
+            MarkDormant();
+            RefreshCadence();
+            prof?.Lap(TickProfile.Grid);
+            Sight.Update(this);
+            prof?.Lap(TickProfile.Sight);
+            MakePartitions();
+        }
+        finally
+        {
+            _pool.EndBurst();
+        }
+
         prof?.Lap(TickProfile.Schedule);
 
         for (int k = 0; k < _systems.Count; k++)
@@ -2105,6 +2117,8 @@ public sealed partial class World : IDisposable
     {
         var table = Characters;
         var loaded = LoadedZones;
+        var loadedHash = loaded as HashSet<Data.World.ZoneCoordinate>;
+        var loadedSet = loadedHash is null ? loaded as IReadOnlySet<Data.World.ZoneCoordinate> : null;
         ReadOnlySpan<byte> alive = table.PreviousAlive, dormant = table.PreviousDormant;
         ReadOnlySpan<float> x = table.PreviousX, z = table.PreviousZ;
 
@@ -2122,7 +2136,9 @@ public sealed partial class World : IDisposable
             var zone = Data.World.WorldLayout.ZoneOf(x[i], z[i]);
             if (!zone.IsInsideGrid) continue;
 
-            bool active = loaded.Contains(zone);
+            bool active = loadedHash is not null ? loadedHash.Contains(zone)
+                : loadedSet is not null ? loadedSet.Contains(zone)
+                : loaded.Contains(zone);
             if (dormant[i] != 0 == active) table.SetDormant(i, !active);
         }
     }

@@ -1,7 +1,6 @@
 using Meitou.Data;
 using Meitou.Data.Gameplay.Construction;
 using Meitou.Data.Save;
-using Meitou.Data.World;
 using Meitou.Simulation.Locks;
 using Meitou.Simulation.Player;
 using Meitou.Simulation.Population;
@@ -100,6 +99,16 @@ public sealed class InnRentals
     /// Active leases by primary site id.
     /// </summary>
     readonly Dictionary<string, Lease> _leases = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Scratch buffer reused by <see cref="Step"/> so stepping active leases allocates nothing.
+    /// </summary>
+    readonly List<KeyValuePair<string, Lease>> _leaseScratch = [];
+
+    /// <summary>
+    /// Scratch key buffer reused by <see cref="PruneLinks"/> and <see cref="PruneRates"/>.
+    /// </summary>
+    readonly List<string> _removeScratch = [];
 
     /// <summary>
     /// One active inn lease: unit name, landlord and tenant (index and faction string id), daily rent, next due hour, overdue warning flag, and
@@ -265,12 +274,7 @@ public sealed class InnRentals
     /// <summary>
     /// The normalized building key of the host building <paramref name="site"/> stands in, or null when <paramref name="site"/> stands outdoors.
     /// </summary>
-    internal static string? HostBuildingOf(World world, BuildSite site)
-    {
-        if (site.Parent is not { Length: > 0 } parent) return null;
-
-        return parent.Contains(':') || world.Buildings.Find(parent) is not null ? parent : BuildingKey.Of(site.Zone, parent);
-    }
+    internal static string? HostBuildingOf(World world, BuildSite site) => TownLookup.ParentKeyOf(world, site);
 
     /// <summary>
     /// Whether <paramref name="site"/> is a completed, standing player-built bed (regular or skeleton repair bed).
@@ -462,7 +466,15 @@ public sealed class InnRentals
     {
         if (_leases.Count > 0)
         {
-            foreach (var (primary, lease) in _leases.ToList()) StepLease(world, data, primary, lease);
+            _leaseScratch.Clear();
+            _leaseScratch.AddRange(_leases);
+            for (int i = 0; i < _leaseScratch.Count; i++)
+            {
+                var entry = _leaseScratch[i];
+                StepLease(world, data, entry.Key, entry.Value);
+            }
+
+            _leaseScratch.Clear();
         }
 
         if (_links.Count > 0) PruneLinks(world, data);
@@ -547,15 +559,19 @@ public sealed class InnRentals
     /// </summary>
     void PruneLinks(World world, PopulationData data)
     {
-        foreach (var (chestId, bedId) in _links.ToList())
+        _removeScratch.Clear();
+        foreach (var (chestId, bedId) in _links)
         {
             if (world.Buildings.Find(chestId) is not { } chest || world.Buildings.Find(bedId) is not { } bed
                 || !IsChestSite(data.Db, chest) || !IsBedSite(data.Db, bed)
                 || chest.Owner != bed.Owner || !SamePlacement(world, chest, bed))
             {
-                _links.Remove(chestId);
+                _removeScratch.Add(chestId);
             }
         }
+
+        for (int i = 0; i < _removeScratch.Count; i++) _links.Remove(_removeScratch[i]);
+        _removeScratch.Clear();
     }
 
     /// <summary>
@@ -563,14 +579,18 @@ public sealed class InnRentals
     /// </summary>
     void PruneRates(World world, PopulationData data)
     {
-        foreach (var siteId in _rates.Keys.ToList())
+        _removeScratch.Clear();
+        foreach (var siteId in _rates.Keys)
         {
             if (world.Buildings.Find(siteId) is not { } site || (!IsBedSite(data.Db, site) && !IsChestSite(data.Db, site))
                 || _links.ContainsKey(siteId))
             {
-                _rates.Remove(siteId);
+                _removeScratch.Add(siteId);
             }
         }
+
+        for (int i = 0; i < _removeScratch.Count; i++) _rates.Remove(_removeScratch[i]);
+        _removeScratch.Clear();
     }
 
     /// <summary>

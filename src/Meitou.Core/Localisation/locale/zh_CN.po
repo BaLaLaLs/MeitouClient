@@ -4440,8 +4440,8 @@ msgstr "主菜单样式"
 msgid "Main menu scene"
 msgstr "主菜单场景"
 
-msgid "The world scene behind the Meitou main menu: the default view, or where your squad was in the save Continue loads (the nearest of the title's views, else one in its region, else the default). Takes effect at the next start."
-msgstr "Meitou 主菜单背后的世界场景：默认景色，或“继续”所载入存档中你的小队所在的位置（最近的标题画面景色，否则该地区的一处景色，否则默认）。下次启动时生效。"
+msgid "Show Okran's Pride or the region where you last played in singleplayer or multiplayer. This does not change what Continue loads."
+msgstr "????????????????????????????????????????????"
 
 msgid "Where you left off"
 msgstr "上次离开的地方"
@@ -4463,6 +4463,9 @@ msgstr "界面缩放"
 
 msgid "The size of the whole interface: text, buttons and windows (100%: as the window's height makes it)."
 msgstr "整个界面的大小：文字、按钮和窗口（100%：由窗口高度决定）。"
+
+msgid "Show map pin filters and Shift-click to place pins in singleplayer. Both are always available in multiplayer."
+msgstr "?????????????????????? Shift ????????????????????????"
 
 msgid "Show mod information"
 msgstr "显示模组信息"
@@ -10745,6 +10748,9 @@ msgstr "/ignore 名字 隐藏该玩家的消息，/unignore 名字 重新显示�
 msgid "/help shows this list."
 msgstr "/help 显示此列表。"
 
+msgid "/quicksave saves the players' quicksave, /quickload loads it, when the server allows it."
+msgstr "/quicksave 保存玩家的快速存档，/quickload 读取它；需服务器允许。"
+
 msgid "/announce text or /say text announces to every player as the server."
 msgstr "/announce 文本 或 /say 文本 以服务器身份向所有玩家公告。"
 
@@ -12084,6 +12090,30 @@ msgstr "反馈不附存档"
 msgid "A player's feedback report never carries this game's save."
 msgstr "玩家的反馈报告不会附带本局游戏的存档。"
 
+msgid "Player quicksaves and quickloads"
+msgstr "玩家的快速存档与读档"
+
+msgid "Any player may /quicksave and /quickload the players' own save slot, only an admin's in Clans, each at most once a minute."
+msgstr "所有玩家均可用 /quicksave 和 /quickload 对玩家自己的存档位快速存档/读档（氏族模式下仅限管理员，各每分钟最多一次）。"
+
+msgid "Quicksave successful."
+msgstr "快速存档成功。"
+
+msgid "The server could not write its quicksave; the log says why."
+msgstr "服务器无法写入快速存档，原因见日志。"
+
+msgid "The server allows each quick command once a minute and one save or load at a time; try again in a moment."
+msgstr "服务器每分钟只允许执行一次每个快速命令，且一次只能进行一个保存或读取；请稍后再试。"
+
+msgid "The server is taking the request up."
+msgstr "服务器正在接受该请求。"
+
+msgid "The server has no player quicksave yet; type /quicksave first."
+msgstr "服务器还没有快速存档，请先输入 /quicksave。"
+
+msgid "Only the server's admins can quicksave or quickload on a Clans server."
+msgstr "只有在氏族模式的服务器上，服务器管理员才能快速保存或快速加载。"
+
 msgid "Freeze offline clans"
 msgstr "冻结离线氏族"
 
@@ -12336,6 +12366,15 @@ msgstr "携带所选角色加入该派系。"
 msgid "Target faction has no room; you will join without characters."
 msgstr "目标派系已满员；你将不带角色加入。"
 
+msgid "Make {1} the owner of {2}? The previous owner becomes a leader."
+msgstr "要让{1}成为{2}的所有者吗？原所有者将成为首领。"
+
+msgid "Ownership transfer requested."
+msgstr "已请求转让所有权。"
+
+msgid "That player cannot become the owner."
+msgstr "该玩家无法成为所有者。"
+
 msgid "Make owner"
 msgstr "设为所有者"
 
@@ -12527,3 +12566,9 @@ msgstr "调整白天体积雾霾的近处薄尘与太阳光晕强度。"
 
 msgid "Scale the volumetric haze's near dust and glow at night, faded in with night lighting."
 msgstr "调整夜间体积雾霾的近处薄尘与光晕强度，随夜间光照平滑过渡。"
+
+msgid "Volumetric haze (optional)"
+msgstr "体积雾霾（可选）"
+
+msgid "Atmospheric haze strength, distance and optional volumetric scattering."
+msgstr "大气雾霾强度、距离以及可选的体积散射。"

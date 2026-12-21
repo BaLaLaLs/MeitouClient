@@ -2175,8 +2175,8 @@ msgstr "Стиль главного меню"
 msgid "Main menu scene"
 msgstr "Сцена главного меню"
 
-msgid "The world scene behind the Meitou main menu: the default view, or where your squad was in the save Continue loads (the nearest of the title's views, else one in its region, else the default). Takes effect at the next start."
-msgstr "Сцена мира за главным меню Meitou: вид по умолчанию или место, где был ваш отряд в сохранении, которое загружает «Продолжить» (ближайший вид титульного экрана, иначе один из видов его региона, иначе вид по умолчанию). Действует со следующего запуска."
+msgid "Show Okran's Pride or the region where you last played in singleplayer or multiplayer. This does not change what Continue loads."
+msgstr "?????????? ???????? ?????? ??? ??????, ??? ?? ? ????????? ??? ?????? ? ???????? ??? ?? ????. ?? ????? ?????????? ??? ??????? ???????????? ??? ?? ??????."
 
 msgid "Where you left off"
 msgstr "Где вы остановились"
@@ -3257,6 +3257,9 @@ msgstr "Короткие резкие тени от солнца там, где 
 
 msgid "Shoulder"
 msgstr "Плечо"
+
+msgid "Show map pin filters and Shift-click to place pins in singleplayer. Both are always available in multiplayer."
+msgstr "? ????????? ???? ?????????? ??????? ????? ? ????????? ??????? ????? ??????? ? ??????? Shift. ? ??????? ???? ??? ??????? ???????? ??????."
 
 msgid "Show mod information"
 msgstr "Показывать сведения о модах"
@@ -9938,6 +9941,9 @@ msgstr "/ignore имя скрывает сообщения игрока, /unigno
 msgid "/help shows this list."
 msgstr "/help показывает этот список."
 
+msgid "/quicksave saves the players' quicksave, /quickload loads it, when the server allows it."
+msgstr "/quicksave сохраняет быстрое сохранение игроков, /quickload загружает его, если сервер это разрешает."
+
 msgid "/announce text or /say text announces to every player as the server."
 msgstr "/announce текст или /say текст объявляет его всем игрокам от имени сервера."
 
@@ -11279,6 +11285,30 @@ msgstr "Без сохранений в отзывах"
 msgid "A player's feedback report never carries this game's save."
 msgstr "Отчёт игрока об отзыве никогда не содержит сохранение этой игры."
 
+msgid "Player quicksaves and quickloads"
+msgstr "Быстрые сохранения и загрузки игроков"
+
+msgid "Any player may /quicksave and /quickload the players' own save slot, only an admin's in Clans, each at most once a minute."
+msgstr "Любой игрок может быстро сохранять и загружать собственный слот сохранений игроков командами /quicksave и /quickload, в кланах — только администратор, каждая не чаще раза в минуту."
+
+msgid "Quicksave successful."
+msgstr "Быстрое сохранение выполнено успешно."
+
+msgid "The server could not write its quicksave; the log says why."
+msgstr "Сервер не смог записать быстрое сохранение; причина в журнале."
+
+msgid "The server allows each quick command once a minute and one save or load at a time; try again in a moment."
+msgstr "Сервер позволяет выполнять каждую быструю команду раз в минуту и только одно сохранение или загрузку за раз; попробуйте снова через минуту."
+
+msgid "The server is taking the request up."
+msgstr "Сервер принимает запрос."
+
+msgid "The server has no player quicksave yet; type /quicksave first."
+msgstr "У сервера пока нет быстрого сохранения; сначала введите /quicksave."
+
+msgid "Only the server's admins can quicksave or quickload on a Clans server."
+msgstr "Только администраторы сервера могут быстро сохранять или загружаться на сервере в режиме кланов."
+
 msgid "Freeze offline clans"
 msgstr "Заморозить кланы не в сети"
 
@@ -11531,6 +11561,15 @@ msgstr "Вступить в эту фракцию с выбранными пер
 msgid "Target faction has no room; you will join without characters."
 msgstr "В целевой фракции нет мест; вы вступите без персонажей."
 
+msgid "Make {1} the owner of {2}? The previous owner becomes a leader."
+msgstr "Назначить игрока {1} владельцем фракции «{2}»? Прежний владелец станет лидером."
+
+msgid "Ownership transfer requested."
+msgstr "Запрошена передача прав владельца."
+
+msgid "That player cannot become the owner."
+msgstr "Этот игрок не может стать владельцем."
+
 msgid "Make owner"
 msgstr "Передать владение"
 
@@ -11722,3 +11761,9 @@ msgstr "Масштабировать ближнюю пыль и солнечно
 
 msgid "Scale the volumetric haze's near dust and glow at night, faded in with night lighting."
 msgstr "Масштабировать ближнюю пыль и свечение объёмной дымки ночью, плавно переходя вместе с ночным освещением."
+
+msgid "Volumetric haze (optional)"
+msgstr "Объёмная дымка (опционально)"
+
+msgid "Atmospheric haze strength, distance and optional volumetric scattering."
+msgstr "Интенсивность и дальность атмосферной дымки, а также опциональное объёмное рассеяние."
