@@ -2168,16 +2168,19 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
 - **Character panel status:** `registration.AddCharacterStatus(context => status)` gives the character panel's status box (the bounty panel's
   `BountyText`) a `UiCharacterStatus` of two kinds. A labelled one, `new UiCharacterStatus(label, value, tooltip)`, is a status of the mod's own for a
   character the game shows no status, slave state, kidnapping or bounty for: the bounty panel shows, the label in the Title colour, the value (null or
-  blank: none) in Main, the tooltip (null: none) the panel's; a game status always wins. A value only, `UiCharacterStatus.Beside(value)` (an empty
-  label), goes beside a game status that has no value of its own ("Slave", "Leader", "Kidnapped" and the like; the crime timer and the bounty amount
-  keep theirs), in its value column in the Main colour; its tooltip is not used. `registration.AddCharacterStatusValue(context => value)` gives
+  blank: none) in Main, the tooltip (null: none) the panel's; a game status always wins. A value only, `UiCharacterStatus.Beside(value, tooltip)` (an
+  empty label), goes beside a game status that has no value of its own ("Slave", "Leader", "Kidnapped" and the like; the crime timer and the bounty amount
+  keep theirs), in its value column in the Main colour. Every mod's value shows, in registration order (at most 8): the first, then the next ones
+  while they share 24 characters, so keep a value short ("VOL 35"). Under the game status's tooltip come the values with a tooltip or without room on
+  the row: the value as a heading, then its tooltip, a row per line, a tab between a row's label and its value, either with an optional leading
+  `#rrggbb` tag. `registration.AddCharacterStatusValue(context => value)` gives
   `Beside(value)` and is asked only for a game status without a value; an `AddCharacterStatus` source is asked for any character the panel shows. Null
   is none, a value-only status with a null or blank value is none, and a label of blanks is logged once and dropped. All sources are one list in
-  registration order: of each kind, the first source that gives one is shown and a later one is left out and logged once; a source of the other kind
+  registration order: the first source that gives a labelled status is shown and a later one is left out and logged once; a source of the other kind
   is passed over. The source gets `UiCharacterContext` as a panel line's does. Label and value cut to 64 characters on one line; a source that throws
   is logged once and dropped. It runs whenever the HUD is arranged, so it must be cheap and must not touch the world. **Verified** by
-  `CharacterPanelLinesTests` (first status and first value win, blank skipped or dropped, cut, fault dropped; with the installed HUD layout: label and
-  value in `BountyText` for a character with no game status, and a value beside "Slave"). Engine API, not in the original.
+  `StatusValueTests` (shared row in registration order, overflow into tooltip, value tooltip rows and colours, `AddCharacterStatusValue`, first
+  labelled status wins, throwing source dropped once, 8-value limit, no-mod no-op). Engine API, not in the original.
 - **Line style:** item tooltip lines, character panel lines and town panel lines take `Style = new UiLineStyle(Label, Value, Icon)` (an init
   property): `Label` and `Value` are text colours (RGB 0 to 1, alpha not used; not finite: none; clamped) over the panel's own (a button's
   caption takes the colour of the text it shows), and `Icon` an image file path (as a `UiNode`'s `Image`, e.g.
@@ -2235,6 +2238,25 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   while a text box or the console has the keyboard). None of them touches the simulation. The scripts run in the world's tick
   ([Lua in the tick](simulation.md#lua-in-the-tick)): the store keeps the values under a lock and copies changes into the config on the
   interface's thread each frame and before the settings are saved. Engine API, not in KenshiLua.
+- **Lua compatibility** (**Observed** in KenshiLua's
+  [MyGUI reference](https://github.com/Genpretz/KenshiLua/blob/e0833fc31c17d34a25fbe463e0fa0df41e264da7/docs/MyGUIReference.md)
+  and `ActivePlatoonBinding`). The widget methods `setPosition`, `setSize` and `setCoord` take `MyGUI.IntPoint`, `MyGUI.IntSize` and
+  `MyGUI.IntCoord` respectively or separate numbers. Meitou reads `getPlatoon():getSquadSize()` from the whole squad roster,
+  including members outside the Lua scan and births earlier in the callback. `MyGUI.Gui` finds named widgets in the mod's sandbox.
+  `MyGUI.InputManager` tracks that sandbox's key focus and reads pointer position and held modifiers from the host. `findWidget` and
+  `resetKeyFocus` also work through the legacy MyGUI helpers. A mod's own `mygui.ui` module takes precedence over the built-in shim.
+- **Observed** in [KenshiLua's bindings](https://github.com/Genpretz/KenshiLua/tree/e0833fc31c17d34a25fbe463e0fa0df41e264da7/src/Bindings/Kenshi)
+  (`Character`, `MedicalSystem`, `UseableStuff`, `StdSet`, `RootObjectFactory`). `isSlave()` gives a number, `isChained` a boolean field,
+  `isKidnapped()` and `isPrisonerFreeToGo()` booleans. Meitou reads `inWhat:getBuilding():getUseableStuff().currentOperators` as a set
+  of character handles from live fixture occupants or arrived furniture users. `pairs` yields handle and true. `size`, `has` and `toTable`
+  query that snapshot. See [script commands](simulation.md#script-commands) for `setName`, `medical:knockoutForceTimer`,
+  `medical.knockoutTimer` and `createRandomCharacter(faction, position, platoon, template, home, age)`.
+- **Observed** in Kenshi 1.0.68. `MedicalSystem::knockoutForceTimer` (0x1405c75d0) only stores the argument at +0xa0.
+  `RootObjectFactory::createRandomCharacter` (0x1405836e0) defaults a missing template to CHARACTER `random character base` for the player,
+  `random character base-copy` otherwise. The age (KenshiLua default 0) reaches the animal constructor unchanged through 0x140583400 and
+  0x140581770, stored at +0x6fc and +0x700 by 0x1405c8150. Without a platoon, `Faction::choosePlatoon` (0x1406b9c60) takes the player's
+  current platoon unless full or an NPC faction's last platoon, creating a blank one when needed. A home goes to `getOwnerships` (0x1407956a0),
+  shared by the player's faction or the NPC platoon, through `setHomeBuilding` and `addOwnedObject`.
 - **Lua bare locals:** MoonSharp 3.0.0-beta.1 (moonsharp-devs/moonsharp#263) starts a bare `local x` inside a generic `for ... in` loop with the
   loop's hidden iterator values, not `nil`. Every Lua chunk the host loads (scripts, `require`d modules, the `meitou.ui` prelude) goes through
   `LuaLocalInitializer` first, which gives each bare `local` outside strings and comments an explicit `= nil`: line numbers stay, error columns

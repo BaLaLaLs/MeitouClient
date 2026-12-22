@@ -664,8 +664,9 @@ dispatch to slots 75 / 76 through `FUN_140313d50` / `FUN_140313d90`).
   (engine reading of the re-applied state), complete and paused cleared, progress capped at 50 / 80; a downgrade whose
   delivered materials cover the lower record finishes at once. An upgrade then pulls what is still owed from its own stock
   (`PullOwn`: the machine's storage, then input and output stock). A machine gets a new one for the new record that keeps the
-  stock of the same items, storage items that fit, a farm's growth by plant index, a bench's queue and the power switches; the
-  rest drops at the building (engine; `ProductionSystem.Rebuild`). An unfinished site's machine is saved and read. A wall
+  stock of the same items, storage items that fit, a farm's crop, a bench's queue and the power switches. The rest drops at the
+  building (engine, `ProductionSystem.Rebuild`). While the crop grows, new plants start as seedlings. Once ripe, extra slots count as
+  harvested until replanting (`TransferCrop`, #3367). An unfinished site's machine is saved and read. A wall
   (`ConstructionSystem.Upgrade`, `BuildingUpgrades.UnlockedUpgradeOf`) swaps its attached pieces first, then itself; an
   `UpgradeSite` naming a piece acts on its wall (the panel's binding). The doors stay registered while it is built (`BuildSite.Upgrading`, not
   saved: a reloaded unfinished upgrade gets its doors when finished) and keep their state by door index; the building
@@ -1023,8 +1024,10 @@ building, 300 on a stool or a partition, 120 on a fence).
 
 - `StockBuildings` (run by `GameDatabase.Load` after `CopperDrills`) lists the complete, usable ones in the `enable buildings` of the research that
   unlocks the player's buildings of that size or use (Small House, Medium or Large Building Shells, Makeshift, Defensive or Strong Defensive Walls,
-  the storage, furniture, beds, cooking, brewing, lighting, imprisonment and corpse disposal research, Building Materials, Advanced Stone Mining,
-  Scrap Tent; never a start research, which a start with its own research list never finishes). Left out: records with no walkable way in (Moor
+  the storage, furniture, cooking, brewing, lighting, imprisonment and corpse disposal research, Building Materials, Advanced Stone Mining,
+  Scrap Tent; never a start research, which a start with its own research list never finishes). Left out: deprecated "old" buildings (Old Storm
+  House, Old Small Shack, Old House, Old Stool, Old Bed, the four `(old)` storage boxes, and the two old shop counters; the three `.STOCK` copies
+  from earlier releases stay in the database unlisted so existing saves keep them), records with no walkable way in (Moor
   houses, Tallhouse, Raised House, Double House, Outpost Prison and the Outpost s- buildings), machines whose data does not do what they look like
   (indoor farms that grow wheat, ore mines with no node, electric lights that draw no power, oil machines with no function), pieces that look usable
   but have no function, signs, landmarks, pieces of other buildings, and broken records.
@@ -1377,6 +1380,8 @@ and `power capacity` (battery store, "in seconds" per fcs.def), plus research ([
   part, a new line "Operating wind speed is between {1,num=fix,p=2} mph and {2,num=fix,p=2} mph." (wind min, max x 0.22369362); `Power Output`, int(output),
   output / rated as the second layer, tooltip "Power is switched off." when off, else "Power output is at maximum." unless output <= rated − 1, then "Power output
   is running at reduced efficiency due to damage." when the share is above 0 (so also in light wind) or "Currently not enough wind to generate any power".
+  Meitou names the cause instead of always blaming damage (`BuildingSelection.WindOutputTip`): with wind but a share below 1, "Power output is
+  reduced by light wind." at full condition, "Power output is reduced by damage and light wind." when also damaged; the damage line only in full wind.
   Section 6 (stats): `Wind Speed` `{1,num=fix,p=1} mph` of the region's wind at the building, tooltip "The current wind speed". Meitou
   (`PlayerInterface`): the same for the player's built wind generators, `Wind` in the green layer and `Power Output` in the yellow one ([layers](ui-screens.md#selected-building)), the rows after
   the condition row (order **Verified**, below), the state words and tooltips per [ui-screens](ui-screens.md#selected-building) (slot 114).

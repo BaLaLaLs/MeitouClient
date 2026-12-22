@@ -2176,7 +2176,7 @@ msgid "Main menu scene"
 msgstr "메인 메뉴 장면"
 
 msgid "Show Okran's Pride or the region where you last played in singleplayer or multiplayer. This does not change what Continue loads."
-msgstr "???? ?? ?? ?????? ??????? ????? ???? ??? ?????. ????? ???? ?? ??? ??? ????."
+msgstr "오크란의 긍지 또는 싱글플레이나 멀티플레이어에서 마지막으로 플레이한 지역을 표시합니다. '계속'으로 불러오는 저장 파일은 바뀌지 않습니다."
 
 msgid "Where you left off"
 msgstr "마지막으로 있던 곳"
@@ -3259,13 +3259,25 @@ msgid "Shoulder"
 msgstr "어깨"
 
 msgid "Show map pin filters and Shift-click to place pins in singleplayer. Both are always available in multiplayer."
-msgstr "??????? ?? ? ??? ???? Shift ?? ?? ? ???? ?? ?? ? ????. ???????? ? ??? ?? ??????."
+msgstr "싱글플레이에서 지도 핀 필터 표시와 Shift+클릭으로 핀 배치를 사용합니다. 멀티플레이어에서는 항상 사용할 수 있습니다."
 
 msgid "Show mod information"
 msgstr "모드 정보 표시"
 
 msgid "The mods an item or building comes from, shown at the bottom of the item tooltip and the building description."
 msgstr "아이템이나 건물이 어떤 모드에서 왔는지, 아이템 툴팁과 건물 설명 맨 아래에 표시합니다."
+
+msgid "Item comparison"
+msgstr "아이템 비교"
+
+msgid "When hovering an unequipped item, show the matching equipped item beside it."
+msgstr "장착하지 않은 아이템에 마우스를 올리면 해당하는 장착 아이템을 옆에 표시합니다."
+
+msgid "Comparison deltas"
+msgstr "비교 차이"
+
+msgid "On the hovered item's tooltip, show the signed difference on each shared number row."
+msgstr "마우스를 올린 아이템 설명에 공통 수치 행의 부호 있는 차이를 표시합니다."
 
 msgid "Show names"
 msgstr "이름 표시"
@@ -10371,8 +10383,8 @@ msgstr "Meitou는 Vulkan 1.3을 지원하는 그래픽 카드가 필요하지만
 msgid "Research town buildings"
 msgstr "마을 건물 연구 가능"
 
-msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, old storage and shop counters, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
-msgstr "어떤 연구로도 해금되지 않는 게임 고유의 건물과 가구(늪과 석호의 집, 하이브 공동 오두막, 옛 보관함과 상점 카운터, 우리, 횃불, 5단계 방벽 등)가 같은 크기나 용도의 플레이어 건물 연구로, 게임 고유의 가격에 맞춰 해금됩니다. 모드가 이미 해금하는 것은 그 모드에 맡깁니다. 끄면 게임처럼 제공되지 않으며, 이미 지은 것은 남습니다."
+msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, storage, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
+msgstr "어떤 연구로도 해금되지 않는 게임 고유의 건물과 가구(늪과 석호의 집, 하이브 공동 오두막, 보관함, 우리, 횃불, 5단계 방벽 등)가 같은 크기나 용도의 플레이어 건물 연구로, 게임 고유의 가격에 맞춰 해금됩니다. 모드가 이미 해금하는 것은 그 모드에 맡깁니다. 끄면 게임처럼 제공되지 않으며, 이미 지은 것은 남습니다."
 
 msgid "Swamp High Walkway Long"
 msgstr "늪지 긴 고가 통로"
@@ -11817,3 +11829,16 @@ msgstr "2줄 초상화"
 
 msgid "Keep normal portrait sizes across two rows for larger squads when enough space fits."
 msgstr "공간이 충분할 때 대규모 분대에서도 기본 크기의 초상화를 두 줄로 유지합니다."
+
+
+msgid "Offline ({1})"
+msgstr "오프라인 ({1})"
+
+msgid "Remove offline players from this squad's control list."
+msgstr "이 분대의 제어 목록에서 오프라인 플레이어를 제거합니다."
+
+msgid "Power output is reduced by light wind."
+msgstr "바람이 약해 출력이 줄었습니다."
+
+msgid "Power output is reduced by damage and light wind."
+msgstr "손상과 약한 바람 때문에 출력이 줄었습니다."

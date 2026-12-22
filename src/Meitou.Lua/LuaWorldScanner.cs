@@ -7,6 +7,7 @@ using Meitou.Simulation;
 using Meitou.Simulation.Bodies;
 using Meitou.Simulation.Items;
 using Meitou.Simulation.Locks;
+using Meitou.Simulation.Scripting;
 
 namespace Meitou.Lua;
 
@@ -129,7 +130,7 @@ internal sealed class LuaWorldScanner
             if (cold is null) continue;
 
             CharacterId id = table.IdOf(slot);
-            chars.Add(CharacterSnap(id, in hot, cold, playerFaction));
+            chars.Add(CharacterSnap(world, id, in hot, cold, playerFaction));
 
             if (cold.IsPlayer && cold.Inventory is { } inv && inv.Items.Count > 0)
                 invs[(id.Slot, id.Generation)] = ItemSnaps(inv);
@@ -137,9 +138,23 @@ internal sealed class LuaWorldScanner
     }
 
     /// <summary>
+    /// Resolves a handle independently of the scan's character limit.
+    /// </summary>
+    public LuaCharSnap? Resolve(World world, CharacterId id, int playerFaction)
+    {
+        var table = world.Characters;
+        if (!table.TryResolveNext(id, out int slot) || table.Cold(slot) is not { } cold) return null;
+
+        ref readonly var hot = ref table.Next[slot];
+        if (!hot.Alive || hot.Dormant) return null;
+
+        return CharacterSnap(world, id, in hot, cold, playerFaction);
+    }
+
+    /// <summary>
     /// The snapshot of one character.
     /// </summary>
-    LuaCharSnap CharacterSnap(CharacterId id, in CharacterHot hot, CharacterCold cold, int playerFaction)
+    LuaCharSnap CharacterSnap(World world, CharacterId id, in CharacterHot hot, CharacterCold cold, int playerFaction)
     {
         bool uncon = cold.Medical?.Unconscious ?? false;
         bool dead = cold.Medical?.Dead ?? false;
@@ -165,7 +180,16 @@ internal sealed class LuaWorldScanner
             RaceId: RaceName(cold.Race),
             RaceStringId: cold.Race?.StringId ?? "",
             IsFemale: cold.Appearance?.Female ?? false,
-            IsHuman: cold.Animal is null);
+            IsHuman: cold.Animal is null)
+        {
+            SquadSize = world.Squads.Find(cold.SquadId)?.Members.Count ?? 1,
+            KnockoutTimer = cold.Medical?.KoTimer ?? 0,
+            SlaveState = cold.SlaveState,
+            Chained = LockSystem.Chained(cold),
+            Kidnapped = CharacterFacts.Kidnapped(cold),
+            FreeToGo = FixtureRegistry.SentenceServed(cold, world.GameHours),
+            InWhat = ScriptFurniture.Of(cold, in hot)
+        };
     }
 
     /// <summary>

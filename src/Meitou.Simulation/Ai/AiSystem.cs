@@ -4001,17 +4001,18 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
 
     /// <summary>
     /// The bed a sleeper whose home has no BF_BED bed goes to (153/239 Go home go to bed, docs/game/locks.md "Bed search, other characters"): an
-    /// occupier's bed of the town it holds, else the NPC bed search (a free bed of its home building, else of its town). A squad without a town takes
-    /// only its own or an ally's beds within <see cref="Locks.FixtureRegistry.BedSearchRange"/>, standing in for the original's allied BF_BED
-    /// buildings in the zones around it (engine choice for the range). Null for a home with such beds (their list is the search's only candidates,
-    /// <see cref="HomeBedClaims"/>) or when no bed is found. The townless limit is the search's verdict, so a bed filter
-    /// (<see cref="Locks.IBedFilter"/>) may admit a bed beyond it.
+    /// occupier's bed of the town it holds, else the NPC bed search (a free bed of its home building, else within the 3x3 zones around it, filtered
+    /// to its current status town when set). A squad without a town takes only its own or an ally's beds within
+    /// <see cref="Locks.FixtureRegistry.BedSearchRange"/>, standing in for the original's allied BF_BED buildings in the zones around it (engine
+    /// choice for the range). Null after giving up the walk, when the home has its own beds (<see cref="HomeBedClaims"/>) or when no bed is found.
+    /// The townless limit is the search's verdict, so a bed filter (<see cref="Locks.IBedFilter"/>) may admit a bed beyond it.
     /// </summary>
     Locks.Fixture? SpareBed(World world, Blackboard board, AiMind mind, int slot)
     {
-        if (HomeBedClaims.HasBeds(world, board, mind, slot)) return null;
-        if (board.Home is { } built && !mind.HomeUnreachable && SquadAutonomy.HomeBed(world, built, mind, slot) is { } own) return own;
-        if (board.Home is null && !mind.HomeUnreachable && OccupiedBed(world, board, mind, slot) is { } occupied) return occupied;
+        // FindBed searches the home first. After three failed walks it would send the sleeper straight back, bypassing its squad's claims.
+        if (mind.HomeUnreachable || HomeBedClaims.HasBeds(world, board, mind, slot)) return null;
+        if (board.Home is { } built && SquadAutonomy.HomeBed(world, built, mind, slot) is { } own) return own;
+        if (board.Home is null && OccupiedBed(world, board, mind, slot) is { } occupied) return occupied;
         if (world.Characters.Cold(slot) is not { } self) return null;
         if (mind.Squad.Town >= 0) return world.Fixtures.FindBed(world, slot, data.Relations);
         var at = Flat(world.Characters.Next[slot].Position);
@@ -4685,14 +4686,19 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
     /// </summary>
     void StepStay(World world, Squad squad, bool cadence)
     {
-        if (squad.SavedTown is { } saved)
-        {
-            if (world.Saved is { } placed)
-                (squad.StayTown, squad.StaySince) = saved.Applied(squad.StayTown, h => Saving.CurrentTownSave.TownOf(world, placed, h), world);
-            squad.SavedTown = null;
-        }
-
+        if (squad.SavedTown is not null) RestoreStay(world, squad);
         if (cadence) UpdateStay(world, squad);
+    }
+
+    /// <summary>
+    /// Gives a loaded squad the town stay its save holds. Its own method, as its lambda's captures are allocated on entry, for every squad a tick.
+    /// </summary>
+    static void RestoreStay(World world, Squad squad)
+    {
+        if (squad.SavedTown is { } saved && world.Saved is { } placed)
+            (squad.StayTown, squad.StaySince) = saved.Applied(squad.StayTown, h => Saving.CurrentTownSave.TownOf(world, placed, h), world);
+
+        squad.SavedTown = null;
     }
 
     /// <summary>
@@ -5658,6 +5664,15 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
     void Rehome(World world, Squad squad, string leaving)
     {
         var home = HouseForSale(world, squad, leaving);
+        SetHome(squad, home);
+        OrderMovedOut(world, squad, home);
+    }
+
+    /// <summary>
+    /// Updates the NPC squad's home and the AI board that may already be using it.
+    /// </summary>
+    internal static void SetHome(Squad squad, TownBuilding? home)
+    {
         squad.HomeBuilding = home;
         squad.MovedOut = home is null;
         if (squad.Ai is { } board)
@@ -5667,8 +5682,6 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
             if (board.Home == old) board.Home = home;
             board.Touch();
         }
-
-        OrderMovedOut(world, squad, home);
     }
 
     /// <summary>

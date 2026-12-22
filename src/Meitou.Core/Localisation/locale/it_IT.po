@@ -2176,7 +2176,7 @@ msgid "Main menu scene"
 msgstr "Scena del menu principale"
 
 msgid "Show Okran's Pride or the region where you last played in singleplayer or multiplayer. This does not change what Continue loads."
-msgstr "Mostra l?Orgoglio di Okran o la regione in cui hai giocato l?ultima volta, in singolo o in multigiocatore. Il salvataggio caricato con Continua resta lo stesso."
+msgstr "Mostra l'Orgoglio di Okran o la regione in cui hai giocato l'ultima volta, in singolo o in multigiocatore. Il salvataggio caricato con Continua resta lo stesso."
 
 msgid "Where you left off"
 msgstr "Dove eri rimasto"
@@ -3266,6 +3266,18 @@ msgstr "Mostra informazioni sui mod"
 
 msgid "The mods an item or building comes from, shown at the bottom of the item tooltip and the building description."
 msgstr "I mod da cui proviene un oggetto o un edificio, in fondo al suggerimento dell'oggetto e alla descrizione dell'edificio."
+
+msgid "Item comparison"
+msgstr "Confronto oggetti"
+
+msgid "When hovering an unequipped item, show the matching equipped item beside it."
+msgstr "Passando sopra un oggetto non equipaggiato, mostra accanto l'oggetto equipaggiato corrispondente."
+
+msgid "Comparison deltas"
+msgstr "Differenze di confronto"
+
+msgid "On the hovered item's tooltip, show the signed difference on each shared number row."
+msgstr "Nel suggerimento dell'oggetto sotto il cursore, mostra la differenza con segno su ogni riga numerica comune."
 
 msgid "Show names"
 msgstr "Mostra nomi"
@@ -10375,8 +10387,8 @@ msgstr "Meitou ha bisogno di una scheda grafica con Vulkan 1.3 e non ne ha trova
 msgid "Research town buildings"
 msgstr "Edifici di città ricercabili"
 
-msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, old storage and shop counters, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
-msgstr "Gli edifici e i mobili del gioco stesso che nessuna ricerca sblocca, come le case della palude e della laguna, la capanna comune dell'alveare, i vecchi depositi e banconi, le gabbie, le torce e le mura di livello V, si sbloccano con la ricerca per gli edifici del giocatore della loro dimensione o funzione, a prezzi in linea con quelli del gioco. Uno che una mod sblocca già resta a quella mod. Disattivato, non vengono offerti, come nel gioco; quelli già costruiti restano."
+msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, storage, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
+msgstr "Gli edifici e i mobili del gioco stesso che nessuna ricerca sblocca, come le case della palude e della laguna, la capanna comune dell'alveare, i depositi, le gabbie, le torce e le mura di livello V, si sbloccano con la ricerca per gli edifici del giocatore della loro dimensione o funzione, a prezzi in linea con quelli del gioco. Uno che una mod sblocca già resta a quella mod. Disattivato, non vengono offerti, come nel gioco; quelli già costruiti restano."
 
 msgid "Swamp High Walkway Long"
 msgstr "Passerella alta lunga della palude"
@@ -11821,3 +11833,16 @@ msgstr "Ritratti su due righe"
 
 msgid "Keep normal portrait sizes across two rows for larger squads when enough space fits."
 msgstr "Mantieni le dimensioni normali dei ritratti su due righe per le squadre numerose quando c'è spazio a sufficienza."
+
+
+msgid "Offline ({1})"
+msgstr "Offline ({1})"
+
+msgid "Remove offline players from this squad's control list."
+msgstr "Rimuovi i giocatori offline dall'elenco di controllo di questa squadra."
+
+msgid "Power output is reduced by light wind."
+msgstr "La potenza prodotta è ridotta dal vento debole."
+
+msgid "Power output is reduced by damage and light wind."
+msgstr "La potenza prodotta è ridotta dai danni e dal vento debole."

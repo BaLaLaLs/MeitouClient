@@ -2176,7 +2176,7 @@ msgid "Main menu scene"
 msgstr "Escena del menú principal"
 
 msgid "Show Okran's Pride or the region where you last played in singleplayer or multiplayer. This does not change what Continue loads."
-msgstr "Muestra el Orgullo de Okran o la regi?n donde jugaste por ?ltima vez en solitario o en multijugador. Esto no cambia la partida que se carga al continuar."
+msgstr "Muestra el Orgullo de Okran o la región donde jugaste por última vez en solitario o en multijugador. Esto no cambia la partida que se carga al continuar."
 
 msgid "Where you left off"
 msgstr "Donde lo dejaste"
@@ -3259,13 +3259,25 @@ msgid "Shoulder"
 msgstr "Hombro"
 
 msgid "Show map pin filters and Shift-click to place pins in singleplayer. Both are always available in multiplayer."
-msgstr "Muestra los filtros del mapa y permite colocar marcadores con May?s + clic en solitario. En multijugador ambas funciones est?n siempre disponibles."
+msgstr "Muestra los filtros del mapa y permite colocar marcadores con Mayús + clic en solitario. En multijugador ambas funciones están siempre disponibles."
 
 msgid "Show mod information"
 msgstr "Mostrar información de mods"
 
 msgid "The mods an item or building comes from, shown at the bottom of the item tooltip and the building description."
 msgstr "Los mods de los que proviene un objeto o edificio, al final de la descripción emergente del objeto y de la descripción del edificio."
+
+msgid "Item comparison"
+msgstr "Comparación de objetos"
+
+msgid "When hovering an unequipped item, show the matching equipped item beside it."
+msgstr "Al pasar el cursor sobre un objeto no equipado, muestra al lado el objeto equipado correspondiente."
+
+msgid "Comparison deltas"
+msgstr "Diferencias de comparación"
+
+msgid "On the hovered item's tooltip, show the signed difference on each shared number row."
+msgstr "En la ayuda del objeto bajo el cursor, muestra la diferencia con signo en cada fila numérica común."
 
 msgid "Show names"
 msgstr "Mostrar nombres"
@@ -10375,8 +10387,8 @@ msgstr "Meitou necesita una tarjeta gráfica con Vulkan 1.3 y no ha encontrado n
 msgid "Research town buildings"
 msgstr "Edificios de ciudad investigables"
 
-msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, old storage and shop counters, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
-msgstr "Los edificios y muebles del propio juego que ninguna investigación desbloquea, como las casas del pantano y de la laguna, la cabaña comunal de la colmena, los almacenes y mostradores antiguos, las jaulas, las antorchas y los muros de nivel V, se desbloquean con la investigación de los edificios del jugador de su tamaño o uso, a precios acordes con los del juego. Uno que un mod ya desbloquea queda en manos de ese mod. Desactivado, no se ofrecen, como en el juego; los ya construidos se quedan."
+msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, storage, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
+msgstr "Los edificios y muebles del propio juego que ninguna investigación desbloquea, como las casas del pantano y de la laguna, la cabaña comunal de la colmena, los almacenes, las jaulas, las antorchas y los muros de nivel V, se desbloquean con la investigación de los edificios del jugador de su tamaño o uso, a precios acordes con los del juego. Uno que un mod ya desbloquea queda en manos de ese mod. Desactivado, no se ofrecen, como en el juego; los ya construidos se quedan."
 
 msgid "Swamp High Walkway Long"
 msgstr "Pasarela alta larga del pantano"
@@ -11821,3 +11833,16 @@ msgstr "Retratos en dos filas"
 
 msgid "Keep normal portrait sizes across two rows for larger squads when enough space fits."
 msgstr "Mantener el tamaño normal de los retratos en dos filas para escuadrones grandes cuando haya espacio suficiente."
+
+
+msgid "Offline ({1})"
+msgstr "Sin conexión ({1})"
+
+msgid "Remove offline players from this squad's control list."
+msgstr "Quitar a los jugadores desconectados de la lista de control de este escuadrón."
+
+msgid "Power output is reduced by light wind."
+msgstr "La potencia generada se reduce por el viento flojo."
+
+msgid "Power output is reduced by damage and light wind."
+msgstr "La potencia generada se reduce por los daños y el viento flojo."

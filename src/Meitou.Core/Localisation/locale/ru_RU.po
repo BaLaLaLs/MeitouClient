@@ -2176,7 +2176,7 @@ msgid "Main menu scene"
 msgstr "Сцена главного меню"
 
 msgid "Show Okran's Pride or the region where you last played in singleplayer or multiplayer. This does not change what Continue loads."
-msgstr "?????????? ???????? ?????? ??? ??????, ??? ?? ? ????????? ??? ?????? ? ???????? ??? ?? ????. ?? ????? ?????????? ??? ??????? ???????????? ??? ?? ??????."
+msgstr "Показывает Окранову гордость или регион, где вы в последний раз играли в одиночной или сетевой игре. Это не меняет сохранение, загружаемое кнопкой «Продолжить»."
 
 msgid "Where you left off"
 msgstr "Где вы остановились"
@@ -3259,13 +3259,25 @@ msgid "Shoulder"
 msgstr "Плечо"
 
 msgid "Show map pin filters and Shift-click to place pins in singleplayer. Both are always available in multiplayer."
-msgstr "? ????????? ???? ?????????? ??????? ????? ? ????????? ??????? ????? ??????? ? ??????? Shift. ? ??????? ???? ??? ??????? ???????? ??????."
+msgstr "Показывает фильтры меток на карте и позволяет ставить метки с помощью Shift+клик в одиночной игре. В сетевой игре обе функции доступны всегда."
 
 msgid "Show mod information"
 msgstr "Показывать сведения о модах"
 
 msgid "The mods an item or building comes from, shown at the bottom of the item tooltip and the building description."
 msgstr "Моды, из которых происходит предмет или здание, внизу подсказки предмета и описания здания."
+
+msgid "Item comparison"
+msgstr "Сравнение предметов"
+
+msgid "When hovering an unequipped item, show the matching equipped item beside it."
+msgstr "При наведении на ненадетый предмет показывать рядом соответствующий надетый предмет."
+
+msgid "Comparison deltas"
+msgstr "Разница сравнения"
+
+msgid "On the hovered item's tooltip, show the signed difference on each shared number row."
+msgstr "В подсказке предмета под курсором показывать разницу со знаком в каждой общей числовой строке."
 
 msgid "Show names"
 msgstr "Показывать имена"
@@ -10379,8 +10391,8 @@ msgstr "Meitou нужна видеокарта с Vulkan 1.3, но подход�
 msgid "Research town buildings"
 msgstr "Городские постройки через исследования"
 
-msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, old storage and shop counters, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
-msgstr "Постройки и мебель самой игры, которые не открывает ни одно исследование, например дома болот и лагуны, общинная хижина улья, старые хранилища и прилавки, клетки, факелы и стены V уровня, открываются исследованием построек игрока того же размера или назначения, по ценам в духе самой игры. То, что уже открывает мод, остаётся этому моду. Если выключено, они не предлагаются, как в игре; уже построенные остаются."
+msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, storage, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
+msgstr "Постройки и мебель самой игры, которые не открывает ни одно исследование, например дома болот и лагуны, общинная хижина улья, хранилища, клетки, факелы и стены V уровня, открываются исследованием построек игрока того же размера или назначения, по ценам в духе самой игры. То, что уже открывает мод, остаётся этому моду. Если выключено, они не предлагаются, как в игре; уже построенные остаются."
 
 msgid "Swamp High Walkway Long"
 msgstr "Длинные высокие болотные мостки"
@@ -11825,3 +11837,16 @@ msgstr "Портреты в два ряда"
 
 msgid "Keep normal portrait sizes across two rows for larger squads when enough space fits."
 msgstr "Сохранять обычный размер портретов в два ряда для больших отрядов, если хватает места."
+
+
+msgid "Offline ({1})"
+msgstr "Офлайн ({1})"
+
+msgid "Remove offline players from this squad's control list."
+msgstr "Убрать игроков не в сети из списка управления этим отрядом."
+
+msgid "Power output is reduced by light wind."
+msgstr "Выработка энергии снижена из-за слабого ветра."
+
+msgid "Power output is reduced by damage and light wind."
+msgstr "Выработка энергии снижена из-за повреждений и слабого ветра."
