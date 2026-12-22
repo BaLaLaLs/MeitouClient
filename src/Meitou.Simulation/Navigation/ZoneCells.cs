@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Meitou.Simulation.Ragdolls;
 
@@ -23,13 +24,43 @@ internal sealed class ZoneCells
     const long MaxOccupancyCells = 1L << 22;
 
     /// <summary>
+    /// Smallest pooled array length for <see cref="ZoneCells"/> backing buffers (power of two).
+    /// </summary>
+    const int MinPoolLength = 1024;
+    /// <summary>
+    /// Maximum total idle bytes kept in the <see cref="ZoneCells"/> backing buffer pool across all three typed buckets.
+    /// </summary>
+    const long MaxPoolIdleBytes = 64L << 20;
+
+    /// <summary>
+    /// Guards the <see cref="ZoneCells"/> array pool stacks and <see cref="s_poolIdleBytes"/>.
+    /// </summary>
+    static readonly Lock PoolGate = new();
+    /// <summary>
+    /// Idle float arrays for <see cref="_triCoords"/> by power-of-two size class.
+    /// </summary>
+    static readonly Stack<float[]>[] FloatPool = MakeBuckets<float>();
+    /// <summary>
+    /// Idle int arrays for <see cref="_cellTris"/> by power-of-two size class.
+    /// </summary>
+    static readonly Stack<int[]>[] IntPool = MakeBuckets<int>();
+    /// <summary>
+    /// Idle ulong arrays for <see cref="_occupied"/> by power-of-two size class.
+    /// </summary>
+    static readonly Stack<ulong[]>[] UlongPool = MakeBuckets<ulong>();
+    /// <summary>
+    /// Total bytes currently held idle in the <see cref="ZoneCells"/> backing buffer pool; guarded by <see cref="PoolGate"/>.
+    /// </summary>
+    static long s_poolIdleBytes;
+
+    /// <summary>
     /// Thread-local gather scratch buffer holding one cell's nine contiguous coordinate columns during <see cref="Visit"/>.
     /// </summary>
     [ThreadStatic]
     static float[]? s_visitBuffer;
 
     /// <summary>
-    /// A cell's run in <see cref="_cellTris"/>: its first entry and its triangles.
+    /// A cell's run in <see cref="_cellTris"/>: its first entry, triangle count, and vertical extent.
     /// </summary>
     struct CellRange
     {
@@ -41,6 +72,14 @@ internal sealed class ZoneCells
         /// The run's triangles (while filing: those filed so far).
         /// </summary>
         public int Count;
+        /// <summary>
+        /// Minimum world Y of all triangles filed in this cell.
+        /// </summary>
+        public float MinY;
+        /// <summary>
+        /// Maximum world Y of all triangles filed in this cell.
+        /// </summary>
+        public float MaxY;
     }
 
     /// <summary>
@@ -80,17 +119,51 @@ internal sealed class ZoneCells
     /// the bounds cover more than <see cref="MaxOccupancyCells"/>.
     /// </summary>
     readonly ulong[]? _occupied;
+    /// <summary>
+    /// Whether <see cref="_triCoords"/>, <see cref="_cellTris"/> and <see cref="_occupied"/> were rented from the <see cref="ZoneCells"/> pool.
+    /// </summary>
+    readonly bool _pooled;
+    /// <summary>
+    /// Active owner and reader count; starts at 1 for the cache entry and returns the backing arrays to the pool when it reaches 0.
+    /// </summary>
+    int _refs = 1;
 
     /// <summary>
     /// Takes the filed cells, unique triangle coordinates and per-cell triangle indices, and marks the cells with triangles.
     /// </summary>
-    ZoneCells(Dictionary<(int, int), CellRange> cells, float[] triCoords, int[] cellTris)
+    ZoneCells(Dictionary<(int, int), CellRange> cells, float[] triCoords, int[] cellTris, bool pooled)
     {
         _cells = cells;
         _triCoords = triCoords;
         _cellTris = cellTris;
+        _pooled = pooled;
         (_minX, _maxX, _minZ, _maxZ) = Bounds(cells);
         _occupied = Occupancy(cells, _minX, _maxX, _minZ, _maxZ, out _depth);
+    }
+
+    /// <summary>
+    /// Acquires a reader reference while this instance is still live; false once its last reference has been released.
+    /// </summary>
+    public bool TryAddRef()
+    {
+        while (true)
+        {
+            int refs = Volatile.Read(ref _refs);
+            if (refs <= 0) return false;
+            if (Interlocked.CompareExchange(ref _refs, refs + 1, refs) == refs) return true;
+        }
+    }
+
+    /// <summary>
+    /// Releases one owner or reader reference and returns the pooled backing arrays once no reader remains.
+    /// </summary>
+    public void Release()
+    {
+        if (Interlocked.Decrement(ref _refs) != 0 || !_pooled) return;
+
+        Return(FloatPool, _triCoords);
+        Return(IntPool, _cellTris);
+        if (_occupied is not null) Return(UlongPool, _occupied);
     }
 
     /// <summary>
@@ -99,16 +172,16 @@ internal sealed class ZoneCells
     public static ZoneCells File(List<Vector3> triangles)
     {
         int triCount = triangles.Count / 3;
-        if (triCount == 0) return new ZoneCells([], [], []);
+        if (triCount == 0) return new ZoneCells([], [], [], pooled: false);
 
         var triCoords = PackTriangles(triangles, triCount);
         var cells = new Dictionary<(int, int), CellRange>();
         int entries = Pass(triangles, triCount, cells, null);
         Place(cells);
 
-        var cellTris = new int[entries];
+        var cellTris = entries == 0 ? [] : Rent(IntPool, entries);
         Pass(triangles, triCount, cells, cellTris);
-        return new ZoneCells(cells, triCoords, cellTris);
+        return new ZoneCells(cells, triCoords, cellTris, pooled: true);
     }
 
     /// <summary>
@@ -121,7 +194,15 @@ internal sealed class ZoneCells
     /// <paramref name="cz0"/> to <paramref name="cz1"/>), a cell at a time, column by column and each column's rows in order; the cells outside the
     /// filed bounds, which have none, are skipped unasked.
     /// </summary>
-    public void Visit<TVisitor>(int cx0, int cx1, int cz0, int cz1, ref TVisitor visitor) where TVisitor : struct, ITriangleColumnsVisitor
+    public void Visit<TVisitor>(int cx0, int cx1, int cz0, int cz1, ref TVisitor visitor) where TVisitor : struct, ITriangleColumnsVisitor =>
+        Visit(cx0, cx1, cz0, cz1, float.NegativeInfinity, float.PositiveInfinity, ref visitor);
+
+    /// <summary>
+    /// Hands the visitor the triangles of the cells in the box whose vertical bounds overlap [<paramref name="minY"/>, <paramref name="maxY"/>],
+    /// skipping cells completely above or below the query without gathering their triangle columns.
+    /// </summary>
+    public void Visit<TVisitor>(int cx0, int cx1, int cz0, int cz1, float minY, float maxY, ref TVisitor visitor)
+        where TVisitor : struct, ITriangleColumnsVisitor
     {
         int x1 = Math.Min(cx1, _maxX);
         int z0 = Math.Max(cz0, _minZ);
@@ -130,7 +211,7 @@ internal sealed class ZoneCells
         {
             for (int z = z0; z <= z1; z++)
             {
-                if (!TryGetRange(x, z, out var range)) continue;
+                if (!TryGetRange(x, z, out var range) || range.MaxY < minY || range.MinY > maxY) continue;
 
                 var buf = GatherColumns(range);
                 var run = new TriangleColumns(buf, range.Count, 0, range.Count);
@@ -178,7 +259,7 @@ internal sealed class ZoneCells
     /// </summary>
     static float[] PackTriangles(List<Vector3> triangles, int triCount)
     {
-        var coords = new float[triCount * Columns];
+        var coords = Rent(FloatPool, triCount * Columns);
         for (int t = 0; t < triCount; t++)
         {
             Vector3 a = triangles[t * 3];
@@ -249,7 +330,9 @@ internal sealed class ZoneCells
         long size = columns * rows;
 
         depth = (int)rows;
-        var bits = new ulong[(size + 63) >> 6];
+        int words = (int)((size + 63) >> 6);
+        var bits = Rent(UlongPool, words);
+        Array.Clear(bits, 0, words);
         foreach (var (x, z) in cells.Keys)
         {
             long bit = Bit(x, z, minX, minZ, depth);
@@ -287,7 +370,18 @@ internal sealed class ZoneCells
             {
                 for (int z = Cell(lo.Z); z <= Cell(hi.Z); z++)
                 {
-                    ref var range = ref CollectionsMarshal.GetValueRefOrAddDefault(cells, (x, z), out _);
+                    ref var range = ref CollectionsMarshal.GetValueRefOrAddDefault(cells, (x, z), out bool exists);
+                    if (!exists)
+                    {
+                        range.MinY = lo.Y;
+                        range.MaxY = hi.Y;
+                    }
+                    else if (cellTris is null)
+                    {
+                        if (lo.Y < range.MinY) range.MinY = lo.Y;
+                        if (hi.Y > range.MaxY) range.MaxY = hi.Y;
+                    }
+
                     int at = range.Start + range.Count++;
                     if (cellTris is not null) cellTris[at] = t;
 
@@ -311,6 +405,58 @@ internal sealed class ZoneCells
             range.Start = next;
             next += range.Count;
             range.Count = 0;
+        }
+    }
+
+    /// <summary>
+    /// Allocates empty size-class stacks for a pooled element type.
+    /// </summary>
+    static Stack<T[]>[] MakeBuckets<T>() =>
+        [.. Enumerable.Range(0, 31 - BitOperations.Log2(MinPoolLength)).Select(_ => new Stack<T[]>())];
+
+    /// <summary>
+    /// Power-of-two size class for <paramref name="length"/> elements.
+    /// </summary>
+    static int PoolClass(int length) =>
+        length <= MinPoolLength ? 0 : BitOperations.Log2((uint)length - 1) + 1 - BitOperations.Log2(MinPoolLength);
+
+    /// <summary>
+    /// Rents an uninitialized array of at least <paramref name="minimumLength"/> elements from <paramref name="buckets"/>.
+    /// </summary>
+    static T[] Rent<T>(Stack<T[]>[] buckets, int minimumLength) where T : struct
+    {
+        int size = PoolClass(minimumLength);
+        if (size >= buckets.Length) return GC.AllocateUninitializedArray<T>(minimumLength);
+
+        lock (PoolGate)
+        {
+            if (buckets[size].TryPop(out var array))
+            {
+                s_poolIdleBytes -= (long)array.Length * Unsafe.SizeOf<T>();
+                return array;
+            }
+        }
+
+        return GC.AllocateUninitializedArray<T>(MinPoolLength << size);
+    }
+
+    /// <summary>
+    /// Returns <paramref name="array"/> to <paramref name="buckets"/> while the total idle bytes remain within <see cref="MaxPoolIdleBytes"/>.
+    /// </summary>
+    static void Return<T>(Stack<T[]>[] buckets, T[] array) where T : struct
+    {
+        if (array.Length == 0) return;
+
+        int size = PoolClass(array.Length);
+        if (size >= buckets.Length || MinPoolLength << size != array.Length) return;
+
+        long bytes = (long)array.Length * Unsafe.SizeOf<T>();
+        lock (PoolGate)
+        {
+            if (s_poolIdleBytes + bytes > MaxPoolIdleBytes) return;
+
+            buckets[size].Push(array);
+            s_poolIdleBytes += bytes;
         }
     }
 }

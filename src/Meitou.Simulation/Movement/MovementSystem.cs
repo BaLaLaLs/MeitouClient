@@ -94,6 +94,22 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
     readonly Dictionary<int, (bool Drag, bool Formations)> _factionFormations = [];
 
     /// <summary>
+    /// Squads per parallel block in <see cref="RefreshFormations"/>.
+    /// </summary>
+    const int FormationBlockSize = 32;
+
+    /// <summary>
+    /// Cached delegate for parallel <see cref="RefreshFormationBlock"/> execution.
+    /// </summary>
+    Action<int>? _formationJob;
+
+    /// <summary>
+    /// Active state read by <see cref="RefreshFormationBlock"/> during <see cref="RefreshFormations"/>.
+    /// </summary>
+    (World World, Squad[] Squads, Dictionary<int, List<CharacterId>>? Owned,
+        Dictionary<int, (bool Drag, bool Formations)>? FactionOptions) _formationPass;
+
+    /// <summary>
     /// Takes and removes the incoming client route for <paramref name="id"/>, if one arrived with an order this tick.
     /// </summary>
     internal byte[]? TakeIncomingRoute(CharacterId id) => _incomingOrderRoutes.Remove(id, out var route) ? route : null;
@@ -121,8 +137,47 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
 
         var owned = OwnedSlaves(world);
         var factionOptions = GatherFormationOptions(world);
-        foreach (var squad in world.Squads.All)
+        RefreshFormations(world, owned, factionOptions);
+    }
+
+    /// <summary>
+    /// Rebuilds changed squad formations across all squads, in parallel blocks when large. Each squad writes only its own formation fields.
+    /// </summary>
+    void RefreshFormations(World world, Dictionary<int, List<CharacterId>>? owned,
+        Dictionary<int, (bool Drag, bool Formations)>? factionOptions)
+    {
+        var squads = world.Squads.Values;
+        if (squads.Length < FormationBlockSize * 2 || world.Settings.Threads <= 1)
+        {
+            for (int i = 0; i < squads.Length; i++)
+                RefreshFormation(world, squads[i], owned?.GetValueOrDefault(squads[i].Id), factionOptions);
+            return;
+        }
+
+        _formationPass = (world, squads, owned, factionOptions);
+        try
+        {
+            world.ParallelFor((squads.Length + FormationBlockSize - 1) / FormationBlockSize, parallelFrom: 2,
+                _formationJob ??= RefreshFormationBlock);
+        }
+        finally
+        {
+            _formationPass = default;
+        }
+    }
+
+    /// <summary>
+    /// Runs <see cref="RefreshFormation"/> for one disjoint block of squads in <see cref="_formationPass"/>.
+    /// </summary>
+    void RefreshFormationBlock(int job)
+    {
+        var (world, squads, owned, factionOptions) = _formationPass;
+        int end = Math.Min((job + 1) * FormationBlockSize, squads.Length);
+        for (int i = job * FormationBlockSize; i < end; i++)
+        {
+            var squad = squads[i];
             RefreshFormation(world, squad, owned?.GetValueOrDefault(squad.Id), factionOptions);
+        }
     }
 
     /// <summary>
@@ -275,14 +330,14 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
         if (request.Task != CharacterTask.Follow || request.Target.IsNone)
         {
             // A standing task, or following the squad's leader (an engine start): the character stops and takes it up.
-            table.Next[slot].Task = (byte)request.Task;
+            table.SetTask(slot, request.Task);
             return;
         }
 
         cold.FollowOrder = request.Target;
         cold.FollowPathTime = 0;
         cold.FollowHeading = Vector2.Zero;
-        table.Next[slot].Task = (byte)CharacterTask.Follow;
+        table.SetTask(slot, CharacterTask.Follow);
         table.Next[slot].TaskTime = 0;
         if (request.Source == TaskSource.Order) BreakCircle(world, table.IdOf(slot));
     }
@@ -356,7 +411,7 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
     public static void GoTo(CharacterTable table, int slot, Vector2 target, byte mode)
     {
         Aim(table, slot, target, mode);
-        table.Next[slot].Task = (byte)CharacterTask.GoTo;
+        table.SetTask(slot, CharacterTask.GoTo);
     }
 
     /// <summary>
@@ -402,7 +457,7 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
     public static Vector2 GoToAt(CharacterTable table, int slot, Vector3 at, byte mode)
     {
         var flat = AimAt(table, slot, at, mode);
-        table.Next[slot].Task = (byte)CharacterTask.GoTo;
+        table.SetTask(slot, CharacterTask.GoTo);
         return flat;
     }
 
@@ -477,7 +532,7 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
     {
         ref var n = ref table.Next[slot];
         n.Flags = (ushort)(n.Flags & ~(ushort)MoveFlags.AnyPath);
-        n.Task = (byte)CharacterTask.Idle;
+        table.SetTask(slot, CharacterTask.Idle);
         n.PathCursor = 0;
         var cold = table.Cold(slot)!;
         cold.PathRequest = 0;
@@ -762,7 +817,16 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
         if (key == squad.FormationKey) return;
 
         squad.FormationKey = key;
+        RebuildFormation(world, squad, owned, head, type, follow);
+    }
 
+    /// <summary>
+    /// Builds the slots and the random draw delegate only when the squad's formation key changes.
+    /// </summary>
+    static void RebuildFormation(World world, Squad squad, List<CharacterId>? owned, CharacterId head, int type,
+        (FormationShape Shape, bool Ahead, float Gap)? follow)
+    {
+        var table = world.Characters;
         if (head.IsNone || !table.IsAlive(head))
         {
             squad.FormationSlots = [];
@@ -789,7 +853,7 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
 
         if (owned is not null) foreach (var o in owned) slaves.Add(Of(o) with { Role = (int)SquadRole.Slave });
 
-        ulong draws = 0, seed = Rng.Hash(world.Seed, (ulong)squad.Id, RngPurpose.Formation, key);
+        ulong draws = 0, seed = Rng.Hash(world.Seed, (ulong)squad.Id, RngPurpose.Formation, squad.FormationKey);
         squad.FormationSlots = Formation.Layout((SquadFormation)type, Of(head), others, slaves,
             () => Rng.Float(Rng.Hash(seed, 0, RngPurpose.Formation, draws++)));
         LayShapeSlots(table, squad, head, follow);

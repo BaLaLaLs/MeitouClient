@@ -545,6 +545,8 @@ public sealed class SightMap
         Array.Resize(ref _low, size);
         Array.Resize(ref _player, size);
         Array.Resize(ref _facing, size);
+        Array.Resize(ref _facingSin, size);
+        Array.Resize(ref _facingCos, size);
     }
 
     /// <summary>
@@ -555,17 +557,21 @@ public sealed class SightMap
     {
         var table = world.Characters;
         var prev = table.Previous;
+        bool alive = prev[s].Alive;
+        var c = alive ? table.Cold(s) : null;
         _place[s] = -1;
-        _low[s] = prev[s].Alive && table.Cold(s)?.Medical is { Prone: true };
-        _player[s] = prev[s].Alive && table.Cold(s) is { IsPlayer: true };
-        _facing[s] = table.Cold(s)?.Animation is { HasDrawYaw: true } drawn ? drawn.DrawYaw : prev[s].Yaw;
-        if (!prev[s].Alive || _rooms.Count == 0)
+        _low[s] = c?.Medical is { Prone: true };
+        _player[s] = c is { IsPlayer: true };
+        float yaw = c?.Animation is { HasDrawYaw: true } drawn ? drawn.DrawYaw : prev[s].Yaw;
+        _facing[s] = yaw;
+        _facingSin[s] = StrictMathF.Sin(yaw);
+        _facingCos[s] = StrictMathF.Cos(yaw);
+        if (!alive || _rooms.Count == 0)
         {
             _onTop[s] = false;
             _probed[s] = default;
             return;
         }
-        var c = table.Cold(s);
         var at = prev[s].Position;
         if (c?.InWhat is { } held && world.Fixtures.Find(held) is { } fixture)
         {
@@ -644,8 +650,9 @@ public sealed class SightMap
         var table = world.Characters;
         var prev = table.Previous;
         _carried.Clear();
-        for (int s = 0; s < _count; s++)
+        foreach (int s in table.Slots(ColdColumn.CarriedLight))
         {
+            if (s >= _count) break;
             if (!prev[s].Alive || table.Cold(s)?.Appearance is not { Lights.Count: > 0 } look) continue;
             foreach (var cl in look.Lights)
             {
@@ -711,6 +718,14 @@ public sealed class SightMap
     /// Each character's sight-cone forward: its drawn facing (<see cref="CharacterAnimation.DrawYaw"/>), else its facing.
     /// </summary>
     float[] _facing = [];
+    /// <summary>
+    /// Precomputed <see cref="StrictMathF.Sin"/> of <see cref="_facing"/> so <see cref="Sees"/> avoids recomputing trig per target.
+    /// </summary>
+    float[] _facingSin = [];
+    /// <summary>
+    /// Precomputed <see cref="StrictMathF.Cos"/> of <see cref="_facing"/> so <see cref="Sees"/> avoids recomputing trig per target.
+    /// </summary>
+    float[] _facingCos = [];
     /// <summary>
     /// Sentinel in <see cref="_floorOf"/> meaning a character's floor has not been worked out yet at its current probe.
     /// </summary>
@@ -798,8 +813,17 @@ public sealed class SightMap
         bool inside = Inside(slot);
         int floor = 0;
         if (inside && (floor = _floorOf[slot]) == UnsetFloor) floor = _floorOf[slot] = _rooms[_place[slot]].Volume.FloorAt(at);
-        foreach (int k in lamped ? list! : []) sum += Gain(_lamps[k], slot, at, inside, floor);
-        foreach (int k in sited ? siteList! : []) sum += Gain(_siteLamps[k], slot, at, inside, floor);
+
+        if (list is not null)
+        {
+            foreach (int k in list) sum += Gain(_lamps[k], slot, at, inside, floor);
+        }
+
+        if (siteList is not null)
+        {
+            foreach (int k in siteList) sum += Gain(_siteLamps[k], slot, at, inside, floor);
+        }
+
         foreach (var (owner, l, p) in _carried)
         {
             // Counted with the same indoor and floor rules as a building's light: the owner's place and floor stand in for the light's.
@@ -1246,11 +1270,12 @@ public sealed class SightMap
         if (!(range > 0)) return 0;
         // A target crawling or staying low is half as visible (FUN_140852f70: ground posture x0.5, before the sneaking factors).
         float posture = (uint)target < (uint)_count && _low[target] ? 0.5f : 1;
-        // a looker made this tick has no facing captured yet: yaw 0 until the next schedule phase
-        float yaw = (uint)looker < (uint)_count ? _facing[looker] : 0;
+        // a looker made this tick has no facing captured yet: yaw 0 (sin=0, cos=1) until the next schedule phase
+        float sinYaw = (uint)looker < (uint)_count ? _facingSin[looker] : 0;
+        float cosYaw = (uint)looker < (uint)_count ? _facingCos[looker] : 1;
         return stealth >= 0
-            ? AggroSystem.SneakVisibility(eye, yaw, at, range, stealth, posture)
-            : AggroSystem.Visibility(eye, yaw, at, range, posture);
+            ? AggroSystem.SneakVisibility(eye, sinYaw, cosYaw, at, range, stealth, posture)
+            : AggroSystem.Visibility(eye, sinYaw, cosYaw, at, range, posture);
     }
 
     /// <summary>

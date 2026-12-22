@@ -415,6 +415,15 @@ public sealed partial class FixtureRegistry
     }
 
     /// <summary>
+    /// Ensures the spatial and per-town bed caches are built on the tick thread before parallel bed searches read them.
+    /// </summary>
+    internal void PrepareBedSearches()
+    {
+        BedsByCell();
+        BedsByTown();
+    }
+
+    /// <summary>
     /// 256-unit cell coordinate for <see cref="BedsByCell"/>.
     /// </summary>
     static int BedCellOf(float coord) => (int)MathF.Floor(coord / BedCellSize);
@@ -1850,7 +1859,7 @@ public sealed partial class FixtureRegistry
         var table = world.Characters;
         var next = table.Next;
         List<(int Slot, Fixture Bed)>? boundBeds = null;
-        for (int s = 0; s < table.HighWater; s++)
+        foreach (int s in table.AnyBitSlots(ColdColumn.Held, 0xFF))
         {
             if (!next[s].Alive || table.Cold(s) is not { InSomething: not HeldState.None, InWhat: { } what } c)
                 continue;

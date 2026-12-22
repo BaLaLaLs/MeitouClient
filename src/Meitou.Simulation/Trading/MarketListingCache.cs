@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Meitou.Simulation.Player;
 using Meitou.Simulation.Population;
 
@@ -18,19 +19,39 @@ internal sealed class MarketListingCache
     long _batch;
 
     /// <summary>
+    /// Tick at which <see cref="_all"/> was last grouped on a dedicated server (long.MinValue: never).
+    /// </summary>
+    long _serverTick = long.MinValue;
+
+    /// <summary>
+    /// Dedicated-server minimum tick interval between full market listing rescans (1 s at 15-30 TPS).
+    /// </summary>
+    const int ServerRefreshTicks = 30;
+
+    /// <summary>
     /// Every settlement's listing, whoever may see it, in the published order (<see cref="MarketListings.All"/>).
     /// </summary>
     MarketOutpostListing[] _all = [];
 
     /// <summary>
-    /// The list last handed to each viewer faction, by its index.
+    /// The list last handed to each viewer faction, by its index (thread-safe across distinct factions during parallel capture).
     /// </summary>
-    readonly Dictionary<int, IReadOnlyList<MarketOutpostListing>> _lists = [];
+    readonly ConcurrentDictionary<int, IReadOnlyList<MarketOutpostListing>> _lists = [];
 
     /// <summary>
-    /// The settlements of the faction being asked for. A scratch list.
+    /// Per-thread scratch list of visible settlements for the faction being asked for.
     /// </summary>
-    readonly List<MarketOutpostListing> _visible = [];
+    [ThreadStatic]
+    static List<MarketOutpostListing>? s_visible;
+
+    /// <summary>
+    /// Groups all market listings once on the tick thread before parallel per-faction <see cref="For"/> calls run.
+    /// </summary>
+    public void PrepareBatch(World world, PopulationData? data)
+    {
+        if (data is null || world.Players.Exchange.Disabled || world.Players.Factions.Count < 2) return;
+        Group(world, data);
+    }
 
     /// <summary>
     /// The settlements <paramref name="viewer"/> may see, in the published order; the list it was handed last while they are the same.
@@ -38,17 +59,18 @@ internal sealed class MarketListingCache
     public IReadOnlyList<MarketOutpostListing> For(World world, PopulationData data, PlayerFaction viewer)
     {
         Group(world, data);
-        _visible.Clear();
+        var visible = s_visible ??= [];
+        visible.Clear();
 
         foreach (var listing in _all)
         {
-            if (MarketListings.CanSee(data, viewer.Index, listing)) _visible.Add(listing);
+            if (MarketListings.CanSee(data, viewer.Index, listing)) visible.Add(listing);
         }
 
-        if (_visible.Count == 0) return [];
-        if (_lists.TryGetValue(viewer.Index, out var last) && SameObjects(last, _visible)) return last;
+        if (visible.Count == 0) return [];
+        if (_lists.TryGetValue(viewer.Index, out var last) && SameObjects(last, visible)) return last;
 
-        return _lists[viewer.Index] = _visible.ToArray();
+        return _lists[viewer.Index] = visible.ToArray();
     }
 
     /// <summary>
@@ -58,11 +80,25 @@ internal sealed class MarketListingCache
     {
         if (world.ViewBatch.Holds(_batch)) return;
 
+        if (world.Players.Exchange.Shops.Count == 0)
+        {
+            _batch = world.ViewBatch.Current;
+            _all = [];
+            return;
+        }
+
+        if (world.Settings.Server is not null && world.Tick > _serverTick && world.Tick < _serverTick + ServerRefreshTicks)
+        {
+            _batch = world.ViewBatch.Current;
+            return;
+        }
+
         var fresh = MarketListings.All(world, data);
 
         for (int i = 0; i < fresh.Length; i++) fresh[i] = MadeBefore(fresh[i]) ?? fresh[i];
 
         _batch = world.ViewBatch.Current;
+        _serverTick = world.Tick;
         _all = fresh;
     }
 

@@ -139,6 +139,11 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
     readonly SharedSightings _shared = new();
 
     /// <summary>
+    /// <see cref="CharacterTable.LifecycleVersion"/> at the last <see cref="SyncSlots"/> or <see cref="Sync"/> pass (-1: never).
+    /// </summary>
+    long _syncedLifecycle = -1;
+
+    /// <summary>
     /// The settings (the defaults when none were given).
     /// </summary>
     public AggroSettings Settings { get; } = settings ?? new AggroSettings();
@@ -201,6 +206,8 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
     /// </summary>
     void SyncSlots(CharacterTable table)
     {
+        if (_syncedLifecycle == table.LifecycleVersion && _size >= table.HighWater) return;
+
         int n = table.HighWater;
         GrowSlots(n);
         _size = Math.Max(_size, n);
@@ -211,10 +218,12 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
             if (_slots[i].Generation != generation)
                 _slots[i] = new Slot { Generation = generation, Task = NoTask, ChaseStart = -1 };
         }
+
+        _syncedLifecycle = table.LifecycleVersion;
     }
 
     /// <summary>
-    /// Brings the slots up to the table (a new or gone character's slot starts again) and takes the tick's census for the looks.
+    /// Brings the slots up to the table (only when the table lifecycle changed) and takes the tick's census from the SoA columns.
     /// </summary>
     void Sync(World world)
     {
@@ -222,20 +231,20 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
         int n = table.HighWater;
         GrowSlots(n);
         _size = Math.Max(_size, n);
-        var next = table.Next;
-        _census.Begin(Relations.Total, ClanKin(world));
-
-        for (int i = 0; i < n; i++)
+        if (_syncedLifecycle != table.LifecycleVersion)
         {
-            int generation = next[i].Alive ? next[i].Generation : -1;
-            if (_slots[i].Generation != generation)
-                _slots[i] = new Slot { Generation = generation, Task = NoTask, ChaseStart = -1 };
+            var next = table.Next;
+            for (int i = 0; i < n; i++)
+            {
+                int generation = next[i].Alive ? next[i].Generation : -1;
+                if (_slots[i].Generation != generation)
+                    _slots[i] = new Slot { Generation = generation, Task = NoTask, ChaseStart = -1 };
+            }
 
-            if (generation >= 0) _census.Add(table, i, Relations);
+            _syncedLifecycle = table.LifecycleVersion;
         }
 
-        // Which factions have an enemy among the factions present: a peaceful crowd skips its looks. Worked out again only when the set changes.
-        _census.Settle(Relations);
+        _census.FillFromColumns(table, Relations, ClanKin(world));
     }
 
     /// <summary>
@@ -307,14 +316,20 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
     /// the ground, <c>FUN_140852f70</c>). Returns v when seen, else 0. A target at the looker's own position counts as seen straight ahead (an engine
     /// choice).
     /// </summary>
-    public static float Visibility(Vector3 eye, float yaw, Vector3 target, float range, float posture = 1)
+    public static float Visibility(Vector3 eye, float yaw, Vector3 target, float range, float posture = 1) =>
+        Visibility(eye, StrictMathF.Sin(yaw), StrictMathF.Cos(yaw), target, range, posture);
+
+    /// <summary>
+    /// <see cref="Visibility(Vector3, float, Vector3, float, float)"/> using precomputed <paramref name="sinYaw"/> and <paramref name="cosYaw"/>.
+    /// </summary>
+    internal static float Visibility(Vector3 eye, float sinYaw, float cosYaw, Vector3 target, float range, float posture = 1)
     {
         var d = target - eye;
         float dist = d.Length();
         if (dist < 1e-3f) return 1;
         if (dist > range) return 0;
 
-        float cos = (StrictMathF.Sin(yaw) * d.X + StrictMathF.Cos(yaw) * d.Z) / dist;
+        float cos = (sinYaw * d.X + cosYaw * d.Z) / dist;
         float v = (cos - ConeEdge) / (1 - ConeEdge) * posture;
         return v > MinVisibility && dist <= range * v ? v : 0;
     }
@@ -324,14 +339,21 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
     /// reach the distance (d at most R x v'). Returns v' when it does, else 0; in view, the target still has to fill the looker's spot meter
     /// (<see cref="Orders.SpotSeconds"/>).
     /// </summary>
-    public static float SneakVisibility(Vector3 eye, float yaw, Vector3 target, float range, float stealth, float posture = 1)
+    public static float SneakVisibility(Vector3 eye, float yaw, Vector3 target, float range, float stealth, float posture = 1) =>
+        SneakVisibility(eye, StrictMathF.Sin(yaw), StrictMathF.Cos(yaw), target, range, stealth, posture);
+
+    /// <summary>
+    /// <see cref="SneakVisibility(Vector3, float, Vector3, float, float, float)"/> using precomputed <paramref name="sinYaw"/> and
+    /// <paramref name="cosYaw"/>.
+    /// </summary>
+    internal static float SneakVisibility(Vector3 eye, float sinYaw, float cosYaw, Vector3 target, float range, float stealth, float posture = 1)
     {
         var d = target - eye;
         float dist = d.Length();
         if (dist < 1e-3f) return 1;
         if (dist > range) return 0;
 
-        float v = Orders.SneakView(((StrictMathF.Sin(yaw) * d.X + StrictMathF.Cos(yaw) * d.Z) / dist - ConeEdge) / (1 - ConeEdge) * posture, stealth);
+        float v = Orders.SneakView(((sinYaw * d.X + cosYaw * d.Z) / dist - ConeEdge) / (1 - ConeEdge) * posture, stealth);
         return v > MinVisibility && dist <= range * v ? v : 0;
     }
 
@@ -516,7 +538,7 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
     }
 
     /// <summary>
-    /// Drops the pairs whose target is gone or that neither hold an answer within the cooldown nor an alarm (null when none is left).
+    /// Drops expired pairs. Keep small buffers for the next hearing check and release larger ones when empty.
     /// </summary>
     static List<HeardPair>? PruneHeard(List<HeardPair> heard, World world)
     {
@@ -534,7 +556,7 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
             }
         }
 
-        return heard.Count > 0 ? heard : null;
+        return heard.Count > 0 || heard.Capacity <= 16 ? heard : null;
     }
 
     /// <summary>
@@ -971,7 +993,7 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
         {
             if (i >= _slots.Length || !world.Turn(i, every)) continue;   // its turn (the far cadence, World.Turn)
 
-            if (_slots[i].Heard is { } heard) _slots[i].Heard = PruneHeard(heard, world);
+            if (_slots[i].Heard is { Count: > 0 } heard) _slots[i].Heard = PruneHeard(heard, world);
             if (table.Cold(i) is not { Medical: not null } cold) continue;
 
             LookOnTurn(world, i, cold, every, effects);
@@ -3194,11 +3216,12 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
         if (!Settings.AttackOnSight) return;
 
         var next = table.Next;
-
-        for (int i = 0; i < table.HighWater; i++)
+        var stepping = world.AllStepping;
+        for (int k = 0; k < stepping.Length; k++)
         {
+            int i = stepping[k];
             ref var n = ref next[i];
-            if (!n.Alive || !world.Steps(i)) continue;   // a far character is looked at on its step (the far cadence)
+            if (!n.Alive) continue;
 
             var cold = table.Cold(i)!;
 
@@ -3415,7 +3438,7 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
             }
         }
 
-        if (s.Heard is { } heard)   // only while a listener remembers a hearing check or an alarm
+        if (s.Heard is { Count: > 0 } heard)   // only while a listener remembers a hearing check or an alarm
         {
             foreach (var h in heard)
             {

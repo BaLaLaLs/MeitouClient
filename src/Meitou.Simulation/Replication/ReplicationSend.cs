@@ -250,9 +250,10 @@ public sealed class ReplicationSend
 
     /// <summary>
     /// The deltas made for clients whose last send is an older one than this send's base, packed, by that send's number, the stream's kind and key:
-    /// clients behind by the same sends share them. Null: the older send does not hold the stream, the client is sent its keyframe.
+    /// clients behind by the same sends share them. Null: the older send does not hold the stream, the client is sent its keyframe. Allocated on first
+    /// rebase so steady sends allocate no dictionary.
     /// </summary>
-    readonly ConcurrentDictionary<(long From, SegmentKind Kind, int Key), Lazy<PackedSegment?>> _rebased = new();
+    ConcurrentDictionary<(long From, SegmentKind Kind, int Key), Lazy<PackedSegment?>>? _rebased;
 
     /// <summary>
     /// Whether this send's own deltas continue <paramref name="held"/>, the last send a client was sent (null: the client holds no baseline, it is sent
@@ -316,7 +317,8 @@ public sealed class ReplicationSend
     {
         PackedSegment? Pack() => make() is { } bytes ? SegmentPacking.PackDelta(bytes) : null;
 
-        return _rebased.GetOrAdd((held.Sequence, kind, key), _ => new Lazy<PackedSegment?>(Pack)).Value;
+        var rebased = LazyInitializer.EnsureInitialized(ref _rebased);
+        return rebased.GetOrAdd((held.Sequence, kind, key), _ => new Lazy<PackedSegment?>(Pack)).Value;
     }
 
     #endregion
@@ -381,7 +383,8 @@ public sealed class ReplicationSend
         ReplicationCapture capture, SpatialLists spatial, WireTables tables, ReplicationSend? before, Action<int, Action<int>> parallelFor)
     {
         var parts = capture.Parts;
-        var current = ZoneLists(parts, capture.Masks);
+        using var groups = ZoneCharacters.Group(parts, capture.Masks);
+        var current = groups.Lists;
         var keys = current.Keys.ToHashSet();
         keys.UnionWith(spatial.ByZone.Keys);
         if (before is not null)
@@ -403,13 +406,17 @@ public sealed class ReplicationSend
         int factionEnd = zoneCount + factionKeys.Length;
         int total = factionEnd + seatKeys.Length;
 
-        parallelFor(total, i =>
+        parallelFor(total, EncodeOne);
+
+        return (ByKey(zoneKeys, zoneStreams), ByKey(factionKeys, factionStates), ByKey(seatKeys, seatStates), ByKey(factionKeys, ownZones));
+
+        void EncodeOne(int i)
         {
             if (i < zoneCount)
             {
                 int key = zoneKeys[i];
                 var previous = before is not null && before._zones.TryGetValue(key, out var held) ? held : null;
-                var characters = current.GetValueOrDefault(key) ?? [];
+                IReadOnlyList<CharacterSnapshot> characters = current.TryGetValue(key, out var list) ? list : [];
                 zoneStreams[i] = ZoneStream.Encode(characters, spatial.ByZone.GetValueOrDefault(key), previous, tables, consecutive);
             }
             else if (i < factionEnd)
@@ -427,23 +434,18 @@ public sealed class ReplicationSend
                 int seat = seatKeys[index];
                 seatStates[index] = StreamEncoders.Seat(capture.Seats[seat], parts, tables, before?._seats.GetValueOrDefault(seat));
             }
-        });
-
-        var zones = new Dictionary<int, ZoneStream>(zoneCount);
-        for (int i = 0; i < zoneCount; i++) zones[zoneKeys[i]] = zoneStreams[i];
-
-        var factions = new Dictionary<int, StreamState>(factionKeys.Length);
-        var ownZonesMap = new Dictionary<int, int[]>(factionKeys.Length);
-        for (int i = 0; i < factionKeys.Length; i++)
-        {
-            factions[factionKeys[i]] = factionStates[i];
-            ownZonesMap[factionKeys[i]] = ownZones[i];
         }
+    }
 
-        var seats = new Dictionary<int, StreamState>(seatKeys.Length);
-        for (int i = 0; i < seatKeys.Length; i++) seats[seatKeys[i]] = seatStates[i];
+    /// <summary>
+    /// Pairs parallel results with the keys in their original order.
+    /// </summary>
+    static Dictionary<int, T> ByKey<T>(int[] keys, T[] values)
+    {
+        var result = new Dictionary<int, T>(keys.Length);
+        for (int i = 0; i < keys.Length; i++) result[keys[i]] = values[i];
 
-        return (zones, factions, seats, ownZonesMap);
+        return result;
     }
 
     /// <summary>
@@ -452,27 +454,6 @@ public sealed class ReplicationSend
     static bool IsConsecutive(ReplicationSend? before, ReplicationParts parts) =>
         before is not null && MemberEncoder.TrustReferences && before._publishSerial < parts.PublishSerial
             && parts.PublishSerial - before._publishSerial <= TrustedPublishGap;
-
-    /// <summary>
-    /// The public characters of each zone by zone key, in slot order, without the masked ones.
-    /// </summary>
-    static Dictionary<int, List<CharacterSnapshot>> ZoneLists(ReplicationParts parts, StealthMasks masks)
-    {
-        var lists = new Dictionary<int, List<CharacterSnapshot>>();
-
-        foreach (var (zone, characters) in parts.ByZone)
-        {
-            var visible = characters;
-            if (masks.Sneakers.Count != 0 && characters.Exists(StealthMasks.IsMasked))
-            {
-                visible = characters.FindAll(static c => !StealthMasks.IsMasked(c));
-            }
-
-            if (visible.Count > 0) lists[ZoneKeys.KeyOf(zone)] = visible;
-        }
-
-        return lists;
-    }
 
     #endregion
 }

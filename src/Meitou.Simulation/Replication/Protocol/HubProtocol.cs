@@ -659,8 +659,12 @@ public static class HubProtocol
     /// Version 85 uses version 4 replication frames with Zstandard compression.
     /// Version 86 adds the admin pause shortcut setting (<see cref="Meitou.Simulation.Session.WorldRules.AdminPauseKey"/>).
     /// Version 87 identifies the seat that brought each squad member when accepting an invitation (<see cref="SquadView.JoinedWithSeats"/>).
+    /// Version 88 adds base bulge count and hideable bulge mask to character appearances
+    /// (<see cref="Meitou.Data.Characters.CharacterAppearance.BaseBulgeCount"/>,
+    /// <see cref="Meitou.Data.Characters.CharacterAppearance.HideableBulges"/>).
+    /// Version 89 adds the server's no-road-building rule (<see cref="Meitou.Simulation.Session.WorldRules.NoRoadBuilding"/>).
     /// </summary>
-    public const int Version = 87;
+    public const int Version = 89;
 
     /// <summary>
     /// The longest round trip a ping reports (a minute), in milliseconds.

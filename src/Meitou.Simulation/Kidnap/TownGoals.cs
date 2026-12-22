@@ -232,7 +232,7 @@ internal sealed class TownGoals(TownDutySystem owner) : IRoundLook<TownGoals.Tow
     /// <summary>
     /// A server's round of the look (<see cref="Look"/>).
     /// </summary>
-    readonly LookRound<TownLook> _round = new();
+    readonly LookRound<TownLook> _round = new(slotsPerJob: 2);
 
     /// <summary>
     /// Scratch list of slots due to look this tick so <see cref="TownDutySystem.BeginLook"/> is skipped completely on ticks with no due slots.
@@ -307,18 +307,40 @@ internal sealed class TownGoals(TownDutySystem owner) : IRoundLook<TownGoals.Tow
     {
         _dueSlots.Clear();
         var table = world.Characters;
+        var nextTask = table.NextTaskColumn;
+        var players = table.ColumnOf(ColdColumn.Player);
+        var posture = table.ColumnOf(ColdColumn.Posture);
+        var held = table.ColumnOf(ColdColumn.Held);
+        var carried = table.ColumnOf(ColdColumn.Carried);
+        var mindCol = table.ColumnOf(ColdColumn.Mind);
+        var carrying = table.ColumnOf(ColdColumn.Carrying);
+
         int forgetLimit = Math.Min(_looked.Length, table.HighWater);
         for (int s = 0; s < forgetLimit; s++)
         {
-            if (_looked[s] && Minded(world, s) is null) Forget(s);
+            if (!_looked[s]) continue;
+            if (nextTask[s] == HotColumns.DeadTask || mindCol[s] == 0 || players[s] != 0
+                || (posture[s] & (byte)PostureBits.Incapacitated) != 0 || held[s] == (byte)Locks.HeldState.Imprisoned || carried[s] != 0
+                || Minded(world, s) is null)
+            {
+                Forget(s);
+            }
         }
 
+        // Test turn arithmetic and the carrying column BEFORE touching CharacterCold or AiMind.
         foreach (int s in table.Slots(ColdColumn.Mind))
         {
+            if (carrying[s] == 0 && !world.RoutineTurn(s, every)) continue;
+            if (nextTask[s] == HotColumns.DeadTask || players[s] != 0
+                || (posture[s] & (byte)PostureBits.Incapacitated) != 0 || held[s] == (byte)Locks.HeldState.Imprisoned || carried[s] != 0)
+            {
+                continue;
+            }
+
             var cold = Minded(world, s);
             if (cold is null) continue;
 
-            bool choosing = !cold.Carrying.IsNone && cold.Ai!.Duty is null;
+            bool choosing = carrying[s] != 0 && cold.Ai!.Duty is null;
             if (choosing || world.RoutineTurn(s, every)) _dueSlots.Add(s);
         }
     }
@@ -407,20 +429,25 @@ internal sealed class TownGoals(TownDutySystem owner) : IRoundLook<TownGoals.Tow
 
         if (me.Cold.Carrying.IsNone) FindBodies(me, ref look);
         else FindLoad(me, ref look);
+        if (look.Serial) return;
 
         FindDisposal(me, ref look);
+        if (look.Serial) return;
+
         FindStores(me, ref look);
+        if (look.Serial) return;
+
         FindWatches(me, ref look);
     }
 
     /// <summary>
     /// Whether a read-only look of <paramref name="me"/> must be left to the tick thread whatever it finds: a carrier's (the bed search's node
-    /// borrowing and bed filters, the cage finder's registration), a raider's (the ransack finder's record memo and door planner, the gate graph
-    /// the lock system rebuilds on demand), and a store finder's while a code mod's storage filter or priority system is registered.
+    /// borrowing and bed filters, the cage finder's registration), and a store finder's while a code mod's storage filter or priority system is
+    /// registered.
     /// </summary>
     static bool NeedsTickThread(in Looker me)
     {
-        if (!me.Cold.Carrying.IsNone || me.Weighs(BitRunAroundTown)) return true;
+        if (!me.Cold.Carrying.IsNone) return true;
         if (!me.World.StorageHooks.Active) return false;
 
         return me.Weighs(BitAquireFoodAtHomebase | BitLootFoodAndStuff | BitPutLootInStorage);
