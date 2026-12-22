@@ -133,7 +133,7 @@ Kick (connected players), Warn (a reason, required) and Ban. The right-hand pane
 second), each with when, by whom, the reason and when the player confirmed it. A click on a player row picks that player and the warnings half shows theirs
 alone (the row filled, its name brighter); a click anywhere else but in a dialog or on selected text shows everyone's again.
 The page posts each line as a JSON string to `/api/rcon` with `X-Meitou: admin` and reads `/api/chat`.
-Both use the same HTTP login. Commands share the RCON dispatcher without opening a TCP RCON listener. Dedicated servers ignore the file control channel. Host-game sessions and client playtests retain it.
+Both use the same HTTP login. Commands share the RCON dispatcher without opening a TCP RCON listener. Dedicated servers ignore the local TCP playtest channel. Host-game sessions and client playtests retain it.
 
 Server load draws two charts from when the server started (its last 24 hours at most): the world's average tick time in ms against the
 33.3 ms a tick has at 1x, and the updates sent to the players a second against the rate the server aims for (`--send-rate`,
@@ -196,7 +196,7 @@ frame thread. The web console runs the same commands:
 - `warnings [player|identity] [--json]`: every warning, the newest first, or one player's (a name of a seat or of an earlier warning); JSON `id`,
   `identity`, `name`, `reason`, `by`, `at` and `seen` (once confirmed)
 - `say <text...>`: announces to every player in chat and on screen (admins in game can also type `/announce <text>` or `/say <text>`)
-- `kick <player|identity>`, `ban <player|identity> <minutes|0> [reason...]`, `unban <player|identity>`, `mute <player|identity>`, `unmute <player|identity>`, `warn <player|identity> <reason...>`: accepts `key_...`/`steam_...` or an unambiguous player name (quote names with spaces); a warning is shown to the player at once, or when they next join, until they type "I understand" ([moderation](replication.md#moderation))
+- `kick <player|identity>`, `ban <player|identity> <minutes|0> [reason...] [--no-ip | --ip <address>]`, `unban <player|identity|ip>`, `mute <player|identity>`, `unmute <player|identity>`, `warn <player|identity> <reason...>`: accepts `key_...`/`steam_...` or an unambiguous player name (quote names with spaces); `ban` bans by both identity and IP by default (`--no-ip` for identity only, `--ip <address>` for an explicit IP) and `unban` also accepts a banned IP; a warning is shown to the player at once, or when they next join, until they type "I understand" ([moderation](replication.md#moderation))
 - `unstuck <player|identity> [character|--all]`: immediately relocates a player's selected, named or all living characters to the nearest safe walkable spot outside foreign player towns
 - `save [name]`: saves (default: `quicksave`) and waits until written to disk before replying
 - `load [name]`: validates and queues a save load (default: `quicksave`)
@@ -251,6 +251,11 @@ Seats are not saved: after a load a player is found only once they have joined a
   its unique record free; a wiped one kept out of the world is made afresh at the town's next load.
   `respawnvendor The Hub --squads` also restores missing NPC shop squads from the standing buildings' resident templates. Unloaded towns
   recheck the requested buildings on their next load in this session. A player-owned shop or a squad already returning keeps its place.
+- `buildings <place> [--radius <m>] [--children] [--filter <text>] | buildings --player <player|clan> [--children] [--filter <text>]`:
+  up to 50 buildings in a town or outpost, within `--radius` (default 50 m) of a place, or owned by a player or clan (id, name, owner, state,
+  town, position, child count; `--children` includes furniture, mounted turrets and wall pieces; placed towns include level buildings)
 - `build "<building>" <x> <z> --player <p> [--yaw <deg>]`: a finished building owned by the player's faction, as the level editor places one;
+  `dismantle <building id>`: confirmed dismantle of a player-built building at once with material refund (follows a wall piece to its root,
+  destroys interior furniture, refuses level buildings, town-built sites, active leases and non-furniture mounted children);
   `unbuild <building id>`: removes a player-built one and what is mounted in it, without refund
 - `restartclan <player>` (free clans): restarts the player in a new clan, as the title menu's restart does; a clan they were alone in dies and is dissolved

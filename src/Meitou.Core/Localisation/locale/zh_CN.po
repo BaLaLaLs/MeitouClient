@@ -1321,12 +1321,6 @@ msgstr "被选中的背负者把背的人放下。"
 msgid "How many enemies may swing at one character at once (the game: 1, plus its race's extra slots); the others wait at reach or circle."
 msgstr "同一时间能有多少敌人对同一个角色出手（游戏为 1，加上种族额外的位置）；其余的在够不到的地方等待或绕圈。"
 
-msgid "Late dodges and blocks"
-msgstr "迟到的闪避与格挡"
-
-msgid "Balance change: a dodge or block that succeeds its roll but starts a moment late still works, instead of failing as in the game. Makes skilled fighters much harder to wear down when several enemies attack at once."
-msgstr "平衡性改动：闪避或格挡判定成功、只是稍晚一点开始的，依然有效，而不像游戏里那样算失败。多人围攻时，熟练的战士会变得更难被磨死。"
-
 msgid "Squads keep their people"
 msgstr "小队保留成员"
 
@@ -1348,8 +1342,8 @@ msgstr "小队回到你的小队附近时，会按离开的时间完成治疗。
 msgid "Wild squads stay"
 msgstr "野生小队保留"
 
-msgid "Animals, bandits and other wild squads keep their characters, wounds and places when the area around them unloads, and are there again when you come back. In the game they are removed and new ones are made."
-msgstr "动物、盗匪等野生小队在周围区域卸载时会保留成员、伤势和位置，你回来时它们仍在原处。在游戏里它们会被移除并重新生成。"
+msgid "Animals, bandits and other wild squads keep their characters, wounds and places when the area around them unloads, and are there again when you come back. Each area keeps at most as many squads as it makes itself; the rest are removed. In the game all of them are removed and new ones are made."
+msgstr "动物、盗匪等野生小队在周围区域卸载时会保留成员、伤势和位置，你回来时它们仍在原处。每个区域保留的小队不超过它自身生成的数量，其余会被移除。在游戏里它们会全部被移除并重新生成。"
 
 msgid "Towns keep their schedule"
 msgstr "城镇保持作息"
@@ -1497,6 +1491,9 @@ msgstr "已恢复默认设置。"
 
 msgid "Thanks for the feedback! It is now issue #{1} on GitHub."
 msgstr "感谢反馈！它现在是 GitHub 上的 issue #{1}。"
+
+msgid "Thanks for the feedback! It is now a post in #suggestions on Discord."
+msgstr "感谢反馈！它现在已发布到 Discord 的 #suggestions。"
 
 msgid "That key is reserved. Choose another key, or Esc to cancel."
 msgstr "该按键已被占用。请另选一个键，或按 Esc 取消。"
@@ -5374,8 +5371,8 @@ msgstr "谢谢"
 msgid "COPY LINK"
 msgstr "复制链接"
 
-msgid "Tell us what went wrong or what you think. It becomes a public issue on GitHub, with your Meitou version, settings and load order."
-msgstr "告诉我们出了什么问题或你的想法。它会成为 GitHub 上的公开 issue，附带你的 Meitou 版本、设置和加载顺序。"
+msgid "Bugs and other reports become public GitHub issues (with version, settings and load order); feature requests are posted to #suggestions on Discord."
+msgstr "错误和其他报告会成为 GitHub 上的公开 issue（附带版本、设置和加载顺序）；功能请求会发布到 Discord 的 #suggestions。"
 
 msgid "What happened"
 msgstr "发生了什么"
@@ -11196,8 +11193,8 @@ msgstr "Meitou 需要支持 Vulkan 1.3 的显卡，但没有找到可用的显�
 msgid "Research town buildings"
 msgstr "城镇建筑可研究"
 
-msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, storage, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
-msgstr "游戏自带但没有任何研究能解锁的建筑和家具（如沼泽与泻湖的房屋、蜂巢公社小屋、储物箱、笼子、火把和第五级城墙）会随同等大小或用途的玩家建筑研究解锁，价格与游戏本身相符。已被模组解锁的交由该模组处理。关闭时，与游戏一样不提供；已建成的保留。"
+msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, storage, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
+msgstr "游戏自带但没有任何研究能解锁的建筑和家具（如沼泽与泻湖的房屋、储物箱、笼子、火把和第五级城墙）会随同等大小或用途的玩家建筑研究解锁，价格与游戏本身相符。已被模组解锁的交由该模组处理。关闭时，与游戏一样不提供；已建成的保留。"
 
 msgid "Swamp High Walkway Long"
 msgstr "沼泽长高架走道"
@@ -12616,8 +12613,8 @@ msgstr "不能在离道路太近的地方建造。"
 msgid "No road building"
 msgstr "禁止在道路附近建造"
 
-msgid "Blocks placing exterior buildings within 250 m of a road."
-msgstr "禁止在距离道路 250 米以内放置外部建筑。"
+msgid "Blocks placing exterior buildings within 25 m of a road."
+msgstr "禁止在距离道路 25 米以内放置外部建筑。"
 
 msgid "Road building"
 msgstr "道路附近建造"
@@ -12655,3 +12652,123 @@ msgstr "风力较弱，发电量降低。"
 
 msgid "Power output is reduced by damage and light wind."
 msgstr "因损坏和风力较弱，发电量降低。"
+
+msgid "Build Rotate Left"
+msgstr "建造：向左旋转"
+
+msgid "Build Rotate Right"
+msgstr "建造：向右旋转"
+
+msgid "Build Move Up"
+msgstr "建造：升高"
+
+msgid "Build Move Down"
+msgstr "建造：降低"
+
+msgid "Build Tilt Increase"
+msgstr "建造：增加倾斜"
+
+msgid "Build Tilt Decrease"
+msgstr "建造：减少倾斜"
+
+msgid "Build Undo"
+msgstr "建造：撤销"
+
+msgid "Build Apply"
+msgstr "建造：放置确认"
+
+msgid "Toggle Photo Mode"
+msgstr "切换拍照模式"
+
+msgid "Rotate Item"
+msgstr "旋转物品"
+
+msgid "Edit Hud"
+msgstr "编辑界面布局"
+
+msgid "Open or close the HUD layout editor."
+msgstr "打开或关闭界面布局编辑器。"
+
+msgid "Open Chat"
+msgstr "打开聊天"
+
+msgid "Toggle Players"
+msgstr "切换玩家列表"
+
+msgid "Attack Move"
+msgstr "攻击移动"
+
+msgid "There are other characters whose appearance haven't been changed. Are you sure you want to continue?"
+msgstr "还有其他角色尚未修改外观。确定要继续吗？"
+
+msgid "Invalid placing floor number."
+msgstr "放置楼层编号无效。"
+
+msgid "That building is not available yet."
+msgstr "该建筑尚未解锁。"
+
+msgid "Secondary"
+msgstr "副色"
+
+msgid "Search research..."
+msgstr "搜索研究..."
+
+msgid "No matching research"
+msgstr "没有匹配的研究"
+
+msgid "Category:"
+msgstr "类别："
+
+msgid "MEITOU_DIAG_FAULT is enabled"
+msgstr "已启用 MEITOU_DIAG_FAULT"
+
+msgid "MEITOU_DIAG_FAULT is set to 1.\n\nThis option is meant for debugging only and will cause a huge performance decrease in play. Remove MEITOU_DIAG_FAULT from your environment before normal play."
+msgstr "MEITOU_DIAG_FAULT 已设置为 1。\n\n此选项仅用于调试，会在游玩时导致性能大幅下降。正常游玩前请从环境变量中移除 MEITOU_DIAG_FAULT。"
+
+msgid "Being carried"
+msgstr "正在被搬运"
+
+msgid "{1} is carried by {2} ({3})"
+msgstr "{1} 正被 {2} ({3}) 搬运"
+
+msgid "Show or hide the road network on the map."
+msgstr "在地图上显示或隐藏道路网。"
+
+msgid "Leave server"
+msgstr "离开服务器"
+
+msgid "Next rule in {1}s..."
+msgstr "下一条规则将于 {1} 秒后显示..."
+
+msgid "Read all rules to continue ({1}s)..."
+msgstr "请阅读所有规则以继续（{1} 秒）..."
+
+msgid "Check every rule and type \"{1}\" to accept."
+msgstr "勾选每一条规则并输入“{1}”以接受。"
+
+msgid "{1} / {2} rules checked"
+msgstr "已勾选 {1} / {2} 条规则"
+
+msgid "{1} / {2} rules shown"
+msgstr "已显示 {1} / {2} 条规则"
+
+msgid "Type /rules in chat to view these rules again."
+msgstr "在聊天中输入 /rules 可再次查看这些规则。"
+
+msgid "/rules shows the server's rules."
+msgstr "/rules 显示服务器规则。"
+
+msgid "This server has no rules."
+msgstr "此服务器没有设置规则。"
+
+msgid "Please read and check each rule as it appears."
+msgstr "请在每条规则出现时阅读并逐条勾选。"
+
+msgid "Uncheck"
+msgstr "取消勾选"
+
+msgid "Ally building"
+msgstr "盟友建造"
+
+msgid "Controls whether allies may build inside this outpost (placed structures belong to the outpost owner): Off, Ally, or Coalition."
+msgstr "控制盟友是否可在此据点内建造（放置的建筑归据点所有者所有）：关、盟友或联盟。"

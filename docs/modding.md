@@ -208,8 +208,9 @@ settings, terrain and navigation types resolve in `Meitou.Simulation`; a mod bui
   assemblies stay bound to its exports). One difference: of two mods with one id, or two incompatible ones, the later is refused once the
   earlier's code loaded, even if the earlier then fails to initialize.
 - `GameDatabase.CodeEdits` holds a fingerprint of each mod's merged changes (the same on every machine and in every language for the same
-  changes); the navmesh cache key takes them ([simulation](simulation.md#navmesh)) as it stamps the data files, so a mod whose changes differ
-  from one start to the next rebuilds the navmesh at every start.
+  changes: rooted paths under the mod's folder, the game install or its Workshop folder normalize to machine-independent tokens and filename
+  slashes normalize to `/`); the navmesh cache key takes them ([simulation](simulation.md#navmesh)) as it stamps the data files, so a mod whose
+  changes differ from one start to the next rebuilds the navmesh at every start.
 - The game's own runs read the data with the phase; `--no-population` runs it but no `Initialize` (no population is made),
   `--list-starts` runs it before listing the starts, and
   `--data-check`, the launcher and the developer tools read the data files without it.
@@ -2257,6 +2258,9 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   0x140581770, stored at +0x6fc and +0x700 by 0x1405c8150. Without a platoon, `Faction::choosePlatoon` (0x1406b9c60) takes the player's
   current platoon unless full or an NPC faction's last platoon, creating a blank one when needed. A home goes to `getOwnerships` (0x1407956a0),
   shared by the player's faction or the NPC platoon, through `setHomeBuilding` and `addOwnedObject`.
+- **Lua save data:** what a KenshiLua mod writes in its `onPlayerSerialise` (`PlayerInterface::serialise`) handler comes back in
+  `onPlayerLoadFromSerialise` (`PlayerInterface::loadFromSerialise`) when that save is loaded: when each runs and what the GameData holds is in
+  [Lua save data](simulation.md#lua-save-data). `settings` above is for the whole installation, not per save.
 - **Lua bare locals:** MoonSharp 3.0.0-beta.1 (moonsharp-devs/moonsharp#263) starts a bare `local x` inside a generic `for ... in` loop with the
   loop's hidden iterator values, not `nil`. Every Lua chunk the host loads (scripts, `require`d modules, the `meitou.ui` prelude) goes through
   `LuaLocalInitializer` first, which gives each bare `local` outside strings and comments an explicit `= nil`: line numbers stay, error columns

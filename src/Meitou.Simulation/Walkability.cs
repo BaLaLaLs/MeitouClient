@@ -36,6 +36,11 @@ public sealed record PathResult(IReadOnlyList<Vector3> Points)
     public bool IsProvisional => Exact < Points.Count;
 
     /// <summary>
+    /// Whether the navmesh part only leads to the reachable point nearest a goal not proven unreachable yet: no way on toward the goal is known.
+    /// </summary>
+    internal bool IsDeadEnd { get; init; }
+
+    /// <summary>
     /// Full road waypoints for the active road trip (ending at the final goal, each carrying its road's <c>width</c> or 0 for off-road points) when
     /// this path follows the road network; null for non-road paths.
     /// </summary>
@@ -150,6 +155,12 @@ public interface IWalkability
     /// sight a fight's chase test asks, docs/game/combat.md "Combat stance"). Default: clear.
     /// </summary>
     bool LineOfSight(Vector3 from, Vector3 to) => true;
+
+    /// <summary>
+    /// <see cref="LineOfSight(Vector3, Vector3)"/> to a body that may lie off the surface (a sleeper over the hole its bed cuts): such a goal is
+    /// taken at the surface's point nearest it, when that lies within <paramref name="beside"/> units of it. A path to it may end elsewhere.
+    /// </summary>
+    bool LineOfSight(Vector3 from, Vector3 to, float beside) => LineOfSight(from, to);
 
     /// <summary>
     /// The building whose interior navmesh holds the walkable face nearest <paramref name="at"/> within <paramref name="reach"/>, water and closed

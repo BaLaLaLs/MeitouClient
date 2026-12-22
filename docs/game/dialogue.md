@@ -718,7 +718,7 @@ Talk menu's dry run is picking.
 | 1 RELATIONS | Me's faction's relation to S's faction (−100..100) | Num2 |
 | 2 PLAYERMONEY | the player faction's money, any `who` | Num2 |
 | 3 REPUTATION | S's faction's global trust (FactionRelations `+0x18`), as an int (`FUN_140671530`: the faction object `+0x78`, then `+0x18`). **Verified** by reading both functions: DA 5 adds to the **speaker's** faction, DC 3 reads the **subject's**, so they meet only for `who` 0 | Num2 |
-| 4 / 5 CARRYING_BOUNTY_ALIVE / DEAD | S carries a living / dead body with a bounty for Me's faction (or a diplomat of a hostile faction) | Bool |
+| 4 / 5 CARRYING_BOUNTY_ALIVE / DEAD | S carries a living / dead body with a bounty for Me's faction, claimed or not, or a diplomat (NPC class 5) of a faction Me's own is hostile to (`FUN_1406b26d0`: another faction, relation at or below -30) (**Verified**, disassembly). Meitou `DialogueSystem.TurnsIn` | Bool |
 | 6, 15, 34, 51 | not evaluated, always pass | - |
 | 7 / 8 IMPRISONED_BY_TARGET / OTHER | S caged (in-something state 2) by Me's faction (7) or another (8); when S is Me, by the target's faction; no target: !B | Bool |
 | 9 IS_A_TRADER | S's SQUAD_TEMPLATE has `is trader`, whatever the squad stocks (`FUN_1405cff70`, [who trades](economy.md#who-trades)) | Bool |
@@ -920,4 +920,4 @@ of 280, 19, 67). DA 28: a new NPC squad keeps the old one's template and home ra
 fresh AI mind. DA 56: loaded squads only; order 29 is the move order. DA 54 opens every door of the nearest gate
 building. DA 13 / 14 use `PlayerRelations.DeclareWar` / `EndWar`. "Regards as friendly" leaves out the uniform disguise. DA 5 / DC 3 use the faction global trust (`FactionRelations.GlobalTrust`, saved as `meitou global trust`); DC 12 reads `ResearchState.TechLevel`, DC 74 the highest `PopulationSystem.TownLevel` over the player's outposts, DC 73 that of the outpost within the player-town extent of the speaker (engine reading of "current town"). Not built: DA 15,
 39, 58;
-event 25, 31 (betrayal), 36 from the witness function, the witness cases' extra tests.
+event 25, 36 from the witness function, the witness cases' extra tests.

@@ -365,8 +365,8 @@ msgstr "動物がアイテムを拾う"
 msgid "Animals stay out of talks"
 msgstr "動物を会話に入れない"
 
-msgid "Animals, bandits and other wild squads keep their characters, wounds and places when the area around them unloads, and are there again when you come back. In the game they are removed and new ones are made."
-msgstr "動物、盗賊などの野生の部隊は、周囲のエリアがアンロードされてもキャラクター、傷、位置を保ち、戻ってきたときにまたそこにいます。ゲームでは削除され、新しいものが作られます。"
+msgid "Animals, bandits and other wild squads keep their characters, wounds and places when the area around them unloads, and are there again when you come back. Each area keeps at most as many squads as it makes itself; the rest are removed. In the game all of them are removed and new ones are made."
+msgstr "動物、盗賊などの野生の部隊は、周囲のエリアがアンロードされてもキャラクター、傷、位置を保ち、戻ってきたときにまたそこにいます。各エリアが保つ部隊は、そのエリアが自ら作る数までで、残りは削除されます。ゲームではすべて削除され、新しいものが作られます。"
 
 msgid "Anisotropic filtering"
 msgstr "異方性フィルタリング"
@@ -475,9 +475,6 @@ msgstr "ルックの値に戻す"
 
 msgid "Bags in the inventory"
 msgstr "インベントリ内のバッグ"
-
-msgid "Balance change: a dodge or block that succeeds its roll but starts a moment late still works, instead of failing as in the game. Makes skilled fighters much harder to wear down when several enemies attack at once."
-msgstr "バランス変更：判定に成功したが一瞬遅れて始まった回避や防御も、ゲームのように失敗せずに機能します。複数の敵に同時に攻撃されたとき、熟練の戦士がはるかに消耗しにくくなります。"
 
 msgid "Balanced"
 msgstr "バランス"
@@ -2004,9 +2001,6 @@ msgstr "大きなインポスターの距離"
 msgid "Large impostor distance (F7 Meitou)"
 msgstr "大きなインポスターの距離（F7 Meitou）"
 
-msgid "Late dodges and blocks"
-msgstr "遅れた回避と防御"
-
 msgid "Latest"
 msgstr "最新"
 
@@ -3522,8 +3516,8 @@ msgstr "このセーブから MOD とそのロード順を取り込む："
 msgid "Tech level:"
 msgstr "技術レベル："
 
-msgid "Tell us what went wrong or what you think. It becomes a public issue on GitHub, with your Meitou version, settings and load order."
-msgstr "何がうまくいかなかったか、ご意見をお聞かせください。Meitou のバージョン、設定、ロード順を添えて、GitHub の公開 Issue になります。"
+msgid "Bugs and other reports become public GitHub issues (with version, settings and load order); feature requests are posted to #suggestions on Discord."
+msgstr "バグやその他の報告は GitHub の公開 Issue（バージョン、設定、ロード順付き）になり、機能リクエストは Discord の #suggestions に投稿されます。"
 
 msgid "Temperature"
 msgstr "気温"
@@ -3557,6 +3551,9 @@ msgstr "テクスチャ解像度。地形の変更は再起動が必要です。
 
 msgid "Thanks for the feedback! It is now issue #{1} on GitHub."
 msgstr "フィードバックありがとうございます！GitHub の Issue #{1} になりました。"
+
+msgid "Thanks for the feedback! It is now a post in #suggestions on Discord."
+msgstr "フィードバックありがとうございます！Discord の #suggestions に投稿されました。"
 
 msgid "That key is reserved. Choose another key, or Esc to cancel."
 msgstr "そのキーは予約されています。別のキーを選ぶか、Esc でキャンセルしてください。"
@@ -10383,8 +10380,8 @@ msgstr "Meitouには Vulkan 1.3 対応のグラフィックカードが必要で
 msgid "Research town buildings"
 msgstr "町の建物を研究可能に"
 
-msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, storage, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
-msgstr "どの研究でも解放されないゲーム本来の建物や家具（沼地やラグーンの家、ハイヴの共同小屋、収納、檻、松明、ティアVの防壁など）が、同じ大きさや用途のプレイヤー建物の研究で、ゲーム本来に沿った価格で解放されます。既にModが解放しているものはそのModに任せます。オフにすると、ゲームと同じく提供されません。建設済みのものは残ります。"
+msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, storage, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
+msgstr "どの研究でも解放されないゲーム本来の建物や家具（沼地やラグーンの家、収納、檻、松明、ティアVの防壁など）が、同じ大きさや用途のプレイヤー建物の研究で、ゲーム本来に沿った価格で解放されます。既にModが解放しているものはそのModに任せます。オフにすると、ゲームと同じく提供されません。建設済みのものは残ります。"
 
 msgid "Swamp High Walkway Long"
 msgstr "沼地の長い高架通路"
@@ -11803,8 +11800,8 @@ msgstr "道路に近すぎる場所には建築できません。"
 msgid "No road building"
 msgstr "道路上の建築禁止"
 
-msgid "Blocks placing exterior buildings within 250 m of a road."
-msgstr "道路から 250 m 以内への屋外建築物の配置を禁止します。"
+msgid "Blocks placing exterior buildings within 25 m of a road."
+msgstr "道路から 25 m 以内への屋外建築物の配置を禁止します。"
 
 msgid "Road building"
 msgstr "道路付近の建築"
@@ -11842,3 +11839,123 @@ msgstr "風が弱いため、出力が低下しています。"
 
 msgid "Power output is reduced by damage and light wind."
 msgstr "損傷と弱い風のため、出力が低下しています。"
+
+msgid "Build Rotate Left"
+msgstr "建築：左回転"
+
+msgid "Build Rotate Right"
+msgstr "建築：右回転"
+
+msgid "Build Move Up"
+msgstr "建築：上げる"
+
+msgid "Build Move Down"
+msgstr "建築：下げる"
+
+msgid "Build Tilt Increase"
+msgstr "建築：傾きを増やす"
+
+msgid "Build Tilt Decrease"
+msgstr "建築：傾きを減らす"
+
+msgid "Build Undo"
+msgstr "建築：取り消し"
+
+msgid "Build Apply"
+msgstr "建築：配置確定"
+
+msgid "Toggle Photo Mode"
+msgstr "フォトモード切替"
+
+msgid "Rotate Item"
+msgstr "アイテムを回転"
+
+msgid "Edit Hud"
+msgstr "HUDを編集"
+
+msgid "Open or close the HUD layout editor."
+msgstr "HUDレイアウトエディターを開閉します。"
+
+msgid "Open Chat"
+msgstr "チャットを開く"
+
+msgid "Toggle Players"
+msgstr "プレイヤー一覧切替"
+
+msgid "Attack Move"
+msgstr "攻撃移動"
+
+msgid "There are other characters whose appearance haven't been changed. Are you sure you want to continue?"
+msgstr "外見を変更していないキャラクターが他にもいます。このまま続けてもよろしいですか？"
+
+msgid "Invalid placing floor number."
+msgstr "配置する階数が無効です。"
+
+msgid "That building is not available yet."
+msgstr "その建物はまだ利用できません。"
+
+msgid "Secondary"
+msgstr "サブ"
+
+msgid "Search research..."
+msgstr "研究を検索..."
+
+msgid "No matching research"
+msgstr "一致する研究がありません"
+
+msgid "Category:"
+msgstr "カテゴリー:"
+
+msgid "MEITOU_DIAG_FAULT is enabled"
+msgstr "MEITOU_DIAG_FAULT が有効です"
+
+msgid "MEITOU_DIAG_FAULT is set to 1.\n\nThis option is meant for debugging only and will cause a huge performance decrease in play. Remove MEITOU_DIAG_FAULT from your environment before normal play."
+msgstr "MEITOU_DIAG_FAULT が 1 に設定されています。\n\nこのオプションはデバッグ専用であり、プレイ中のパフォーマンスが大幅に低下します。通常プレイの前に環境変数から MEITOU_DIAG_FAULT を削除してください。"
+
+msgid "Being carried"
+msgstr "運ばれています"
+
+msgid "{1} is carried by {2} ({3})"
+msgstr "{1} は {2} ({3}) に運ばれています"
+
+msgid "Show or hide the road network on the map."
+msgstr "マップ上の道路網の表示を切り替えます。"
+
+msgid "Leave server"
+msgstr "サーバーを退出"
+
+msgid "Next rule in {1}s..."
+msgstr "次のルールまであと {1} 秒..."
+
+msgid "Read all rules to continue ({1}s)..."
+msgstr "続行するにはすべてのルールをお読みください（あと {1} 秒）..."
+
+msgid "Check every rule and type \"{1}\" to accept."
+msgstr "すべてのルールにチェックを入れ、「{1}」と入力して同意してください。"
+
+msgid "{1} / {2} rules checked"
+msgstr "{1} / {2} 件のルールを確認済み"
+
+msgid "{1} / {2} rules shown"
+msgstr "{1} / {2} 件のルールを表示中"
+
+msgid "Type /rules in chat to view these rules again."
+msgstr "チャットで /rules と入力すると、これらのルールをもう一度確認できます。"
+
+msgid "/rules shows the server's rules."
+msgstr "/rules でサーバーのルールを表示します。"
+
+msgid "This server has no rules."
+msgstr "このサーバーにはルールが設定されていません。"
+
+msgid "Please read and check each rule as it appears."
+msgstr "表示されるルールを順番に読み、それぞれチェックを入れてください。"
+
+msgid "Uncheck"
+msgstr "チェックを外す"
+
+msgid "Ally building"
+msgstr "同盟の建築"
+
+msgid "Controls whether allies may build inside this outpost (placed structures belong to the outpost owner): Off, Ally, or Coalition."
+msgstr "同盟勢力がこの拠点内で建築できるかを設定します（設置した建物は拠点の所有者のものになります）：オフ、同盟、連合。"

@@ -117,6 +117,11 @@ public readonly record struct PlacementTown(TownData Town, Vector2 Position)
     public bool PlayerOwned { get; init; }
 
     /// <summary>
+    /// Whether an allied outpost permits the placing faction to build inside its radius (multiplayer, <c>OutpostBuildAccess</c>).
+    /// </summary>
+    public bool AllyAllowed { get; init; }
+
+    /// <summary>
     /// Its radius: <see cref="OwnRadius"/>, else the record's.
     /// </summary>
     public float Radius => OwnRadius ?? Town.Radius;
@@ -163,10 +168,10 @@ public static class PlacementRules
     public const float MinimumYield = 0.01f;
 
     /// <summary>
-    /// Clearance beyond each road's half-width kept free of exterior buildings when the server sets <c>--no-road-building</c> (250 m = 2500 world
+    /// Clearance beyond each road's half-width kept free of exterior buildings when the server sets <c>--no-road-building</c> (25 m = 250 world
     /// units; 1 m = 10 world units).
     /// </summary>
-    public const float RoadBlockMargin = 2500;
+    public const float RoadBlockMargin = 250;
 
     /// <summary>
     /// Whether <paramref name="building"/> is subject to the server's no-road-building rule (<c>--no-road-building</c>): anything placed on open
@@ -205,11 +210,11 @@ public static class PlacementRules
         bool near = close || Within(nearest, at, lenient ? 1 : OutpostRadiusFactor);
 
         float depth = lenient ? ContainedLenientFactor : ContainedFactor;
-        bool insideOwnOutpost = nearest.OwnRadius is not null && IsPlayers(nearest, playerFactionId) && Within(nearest, at, 1);
+        bool insideOwnOutpost = nearest.OwnRadius is not null && MayBuildAt(nearest, at, playerFactionId) && Within(nearest, at, 1);
         var town = Containing(towns, at, playerFactionId, skipForeignOutposts: insideOwnOutpost) is { } holder && Within(holder, at, depth)
             ? holder
             : nearest;
-        if (!near || IsPlayers(town, playerFactionId)) return PlacementFailure.None;
+        if (!near || MayBuildAt(town, at, playerFactionId)) return PlacementFailure.None;
         if (!building.CreatesPlayerTown && !Within(town, at, 1)) return PlacementFailure.None;
 
         return PlacementFailure.TooCloseToTown;
@@ -248,7 +253,7 @@ public static class PlacementRules
         float bestDistance = float.MaxValue;
         foreach (var town in towns)
         {
-            if (town.Town.Type is TownType.Nest or TownType.NestMarker || IsPlayers(town, playerFactionId)) continue;
+            if (town.Town.Type is TownType.Nest or TownType.NestMarker || MayBuildAt(town, at, playerFactionId)) continue;
             if (skipForeignOutposts && town.OwnRadius is not null) continue;
 
             float distance = Vector2.DistanceSquared(at, town.Position);
@@ -273,6 +278,13 @@ public static class PlacementRules
     /// </summary>
     static bool IsPlayers(PlacementTown town, string playerFactionId) =>
         town.PlayerOwned || playerFactionId.Length > 0 && town.Town.Faction == playerFactionId;
+
+    /// <summary>
+    /// Whether the placing faction may build at <paramref name="at"/> in <paramref name="town"/>: its own town, or an allied outpost permitting
+    /// construction when <paramref name="at"/> lies strictly inside its radius (never extending into the exterior buffer zone).
+    /// </summary>
+    static bool MayBuildAt(PlacementTown town, Vector2 at, string playerFactionId) =>
+        IsPlayers(town, playerFactionId) || town.AllyAllowed && Within(town, at, 1);
 
     /// <summary>
     /// The square of <paramref name="x"/>.
@@ -364,22 +376,22 @@ public static class PlacementRules
     public static string Message(PlacementFailure failure) => failure switch
     {
         PlacementFailure.None => "",
-        PlacementFailure.TooCloseToTown => "Can't build too close to another town.",
-        PlacementFailure.NotOwnedBuilding => "Can't place in a building you don't own.",
-        PlacementFailure.NoResources => "No resources at this location, mining would be pointless.",
-        PlacementFailure.CropWillNotGrow => "This crop will not grow in this environment.",
-        PlacementFailure.InsideIncomplete => "Cannot build inside incomplete buildings.",
-        PlacementFailure.MustBeOutside => "Must be placed outside or on a roof.",
-        PlacementFailure.MustBeInside => "Must be placed inside a building.",
-        PlacementFailure.NeedsSnapNode => "Can only be placed on certain locations (marked by blue nodes).",
-        PlacementFailure.TooCloseToBuilding => "Too close to another building.",
-        PlacementFailure.NoValidUsageNodes => "No valid usage nodes.",
-        PlacementFailure.CharactersInTheWay => "There are characters in the way.",
-        PlacementFailure.BlocksUseNodes => "The building blocks another building use nodes.",
-        PlacementFailure.InvalidGround => "The building has one or more parts on invalid ground.",
-        PlacementFailure.InvalidFloor => "Invalid placing floor number.",
-        PlacementFailure.NotLevel => "Ground needs to be more level.",
-        PlacementFailure.NotAvailable => "That building is not available yet.",
+        PlacementFailure.TooCloseToTown => Loc.Tr("Can't build too close to another town."),
+        PlacementFailure.NotOwnedBuilding => Loc.Tr("Can't place in a building you don't own."),
+        PlacementFailure.NoResources => Loc.Tr("No resources at this location, mining would be pointless."),
+        PlacementFailure.CropWillNotGrow => Loc.Tr("This crop will not grow in this environment."),
+        PlacementFailure.InsideIncomplete => Loc.Tr("Cannot build inside incomplete buildings."),
+        PlacementFailure.MustBeOutside => Loc.Tr("Must be placed outside or on a roof."),
+        PlacementFailure.MustBeInside => Loc.Tr("Must be placed inside a building."),
+        PlacementFailure.NeedsSnapNode => Loc.Tr("Can only be placed on certain locations (marked by blue nodes)."),
+        PlacementFailure.TooCloseToBuilding => Loc.Tr("Too close to another building."),
+        PlacementFailure.NoValidUsageNodes => Loc.Tr("No valid usage nodes."),
+        PlacementFailure.CharactersInTheWay => Loc.Tr("There are characters in the way."),
+        PlacementFailure.BlocksUseNodes => Loc.Tr("The building blocks another building use nodes."),
+        PlacementFailure.InvalidGround => Loc.Tr("The building has one or more parts on invalid ground."),
+        PlacementFailure.InvalidFloor => Loc.Tr("Invalid placing floor number."),
+        PlacementFailure.NotLevel => Loc.Tr("Ground needs to be more level."),
+        PlacementFailure.NotAvailable => Loc.Tr("That building is not available yet."),
         PlacementFailure.HouseOnBuilding => Loc.Tr("Can't build a house on another building."),
         PlacementFailure.TooCloseToRoad => Loc.Tr("Can't build too close to a road."),
         _ => "",

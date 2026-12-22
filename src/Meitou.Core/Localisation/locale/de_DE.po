@@ -365,8 +365,8 @@ msgstr "Tiere heben Gegenstände auf"
 msgid "Animals stay out of talks"
 msgstr "Tiere bleiben aus Gesprächen heraus"
 
-msgid "Animals, bandits and other wild squads keep their characters, wounds and places when the area around them unloads, and are there again when you come back. In the game they are removed and new ones are made."
-msgstr "Tiere, Banditen und andere wilde Trupps behalten ihre Figuren, Wunden und Orte, wenn das Gebiet um sie entladen wird, und sind wieder da, wenn du zurückkommst. Im Spiel werden sie entfernt und neue erzeugt."
+msgid "Animals, bandits and other wild squads keep their characters, wounds and places when the area around them unloads, and are there again when you come back. Each area keeps at most as many squads as it makes itself; the rest are removed. In the game all of them are removed and new ones are made."
+msgstr "Tiere, Banditen und andere wilde Trupps behalten ihre Figuren, Wunden und Orte, wenn das Gebiet um sie entladen wird, und sind wieder da, wenn du zurückkommst. Jedes Gebiet behält höchstens so viele Trupps, wie es selbst erzeugt; die übrigen werden entfernt. Im Spiel werden alle entfernt und neue erzeugt."
 
 msgid "Anisotropic filtering"
 msgstr "Anisotrope Filterung"
@@ -475,9 +475,6 @@ msgstr "Zurück zum Wert des Looks"
 
 msgid "Bags in the inventory"
 msgstr "Taschen im Inventar"
-
-msgid "Balance change: a dodge or block that succeeds its roll but starts a moment late still works, instead of failing as in the game. Makes skilled fighters much harder to wear down when several enemies attack at once."
-msgstr "Balanceänderung: Ein Ausweichen oder Blocken, das seinen Wurf schafft, aber einen Moment zu spät beginnt, wirkt trotzdem, statt wie im Spiel zu scheitern. Macht geübte Kämpfer viel schwerer zu zermürben, wenn mehrere Feinde gleichzeitig angreifen."
 
 msgid "Balanced"
 msgstr "Ausgewogen"
@@ -2004,9 +2001,6 @@ msgstr "Entfernung großer Impostoren"
 msgid "Large impostor distance (F7 Meitou)"
 msgstr "Entfernung großer Impostoren (F7 Meitou)"
 
-msgid "Late dodges and blocks"
-msgstr "Späte Ausweichmanöver und Blocks"
-
 msgid "Latest"
 msgstr "Neueste"
 
@@ -3522,8 +3516,8 @@ msgstr "Die Mods und ihre Ladereihenfolge aus diesem Spielstand übernehmen:"
 msgid "Tech level:"
 msgstr "Techstufe:"
 
-msgid "Tell us what went wrong or what you think. It becomes a public issue on GitHub, with your Meitou version, settings and load order."
-msgstr "Sag uns, was schiefging oder was du denkst. Es wird ein öffentliches Issue auf GitHub, mit deiner Meitou-Version, deinen Einstellungen und deiner Ladereihenfolge."
+msgid "Bugs and other reports become public GitHub issues (with version, settings and load order); feature requests are posted to #suggestions on Discord."
+msgstr "Fehler und andere Meldungen werden öffentliche GitHub-Issues (mit Version, Einstellungen und Ladereihenfolge); Funktionswünsche werden in #suggestions auf Discord gepostet."
 
 msgid "Temperature"
 msgstr "Farbtemperatur"
@@ -3557,6 +3551,9 @@ msgstr "Texturauflösung; Geländeänderungen erfordern einen Neustart."
 
 msgid "Thanks for the feedback! It is now issue #{1} on GitHub."
 msgstr "Danke für das Feedback! Es ist jetzt Issue #{1} auf GitHub."
+
+msgid "Thanks for the feedback! It is now a post in #suggestions on Discord."
+msgstr "Danke für das Feedback! Es ist jetzt ein Beitrag in #suggestions auf Discord."
 
 msgid "That key is reserved. Choose another key, or Esc to cancel."
 msgstr "Diese Taste ist reserviert. Wähle eine andere Taste oder Esc zum Abbrechen."
@@ -10387,8 +10384,8 @@ msgstr "Meitou braucht eine Grafikkarte mit Vulkan 1.3 und hat keine gefunden, d
 msgid "Research town buildings"
 msgstr "Stadtgebäude erforschbar"
 
-msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, storage, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
-msgstr "Gebäude und Möbel aus dem Spiel selbst, die keine Forschung freischaltet, etwa die Sumpf- und Lagunenhäuser, die Gemeinschaftshütte des Schwarms, Lager, Käfige, Fackeln und Mauern der Stufe V, werden mit der Forschung für die Gebäude des Spielers ihrer Größe oder ihres Zwecks freigeschaltet, zu Preisen im Rahmen der spieleigenen. Eines, das eine Mod bereits freischaltet, bleibt dieser Mod überlassen. Aus werden sie nicht angeboten, wie im Spiel; bereits gebaute bleiben."
+msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, storage, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
+msgstr "Gebäude und Möbel aus dem Spiel selbst, die keine Forschung freischaltet, etwa die Sumpf- und Lagunenhäuser, Lager, Käfige, Fackeln und Mauern der Stufe V, werden mit der Forschung für die Gebäude des Spielers ihrer Größe oder ihres Zwecks freigeschaltet, zu Preisen im Rahmen der spieleigenen. Eines, das eine Mod bereits freischaltet, bleibt dieser Mod überlassen. Aus werden sie nicht angeboten, wie im Spiel; bereits gebaute bleiben."
 
 msgid "Swamp High Walkway Long"
 msgstr "Langer hoher Sumpfsteg"
@@ -11807,8 +11804,8 @@ msgstr "Kann nicht zu nah an einer Straße gebaut werden."
 msgid "No road building"
 msgstr "Kein Bauen an Straßen"
 
-msgid "Blocks placing exterior buildings within 250 m of a road."
-msgstr "Verhindert das Platzieren von Außengebäuden innerhalb von 250 m um eine Straße."
+msgid "Blocks placing exterior buildings within 25 m of a road."
+msgstr "Verhindert das Platzieren von Außengebäuden innerhalb von 25 m um eine Straße."
 
 msgid "Road building"
 msgstr "Bauen an Straßen"
@@ -11846,3 +11843,123 @@ msgstr "Die Leistung ist durch schwachen Wind verringert."
 
 msgid "Power output is reduced by damage and light wind."
 msgstr "Die Leistung ist durch Schäden und schwachen Wind verringert."
+
+msgid "Build Rotate Left"
+msgstr "Bauen: Links drehen"
+
+msgid "Build Rotate Right"
+msgstr "Bauen: Rechts drehen"
+
+msgid "Build Move Up"
+msgstr "Bauen: Nach oben"
+
+msgid "Build Move Down"
+msgstr "Bauen: Nach unten"
+
+msgid "Build Tilt Increase"
+msgstr "Bauen: Neigung erhöhen"
+
+msgid "Build Tilt Decrease"
+msgstr "Bauen: Neigung verringern"
+
+msgid "Build Undo"
+msgstr "Bauen: Rückgängig"
+
+msgid "Build Apply"
+msgstr "Bauen: Platzieren"
+
+msgid "Toggle Photo Mode"
+msgstr "Fotomodus umschalten"
+
+msgid "Rotate Item"
+msgstr "Gegenstand drehen"
+
+msgid "Edit Hud"
+msgstr "HUD bearbeiten"
+
+msgid "Open or close the HUD layout editor."
+msgstr "Öffnet oder schließt den HUD-Layout-Editor."
+
+msgid "Open Chat"
+msgstr "Chat öffnen"
+
+msgid "Toggle Players"
+msgstr "Spielerliste umschalten"
+
+msgid "Attack Move"
+msgstr "Angriffsbewegung"
+
+msgid "There are other characters whose appearance haven't been changed. Are you sure you want to continue?"
+msgstr "Es gibt weitere Charaktere, deren Aussehen noch nicht geändert wurde. Möchtest du wirklich fortfahren?"
+
+msgid "Invalid placing floor number."
+msgstr "Ungültige Stockwerknummer für die Platzierung."
+
+msgid "That building is not available yet."
+msgstr "Dieses Gebäude ist noch nicht verfügbar."
+
+msgid "Secondary"
+msgstr "Sekundär"
+
+msgid "Search research..."
+msgstr "Forschung suchen..."
+
+msgid "No matching research"
+msgstr "Keine passende Forschung"
+
+msgid "Category:"
+msgstr "Kategorie:"
+
+msgid "MEITOU_DIAG_FAULT is enabled"
+msgstr "MEITOU_DIAG_FAULT ist aktiviert"
+
+msgid "MEITOU_DIAG_FAULT is set to 1.\n\nThis option is meant for debugging only and will cause a huge performance decrease in play. Remove MEITOU_DIAG_FAULT from your environment before normal play."
+msgstr "MEITOU_DIAG_FAULT ist auf 1 gesetzt.\n\nDiese Option ist nur zum Debuggen gedacht und verursacht im Spiel einen starken Leistungsabfall. Entferne MEITOU_DIAG_FAULT vor dem normalen Spielen aus deiner Umgebung."
+
+msgid "Being carried"
+msgstr "Wird getragen"
+
+msgid "{1} is carried by {2} ({3})"
+msgstr "{1} wird von {2} ({3}) getragen"
+
+msgid "Show or hide the road network on the map."
+msgstr "Straßennetz auf der Karte ein- oder ausblenden."
+
+msgid "Leave server"
+msgstr "Server verlassen"
+
+msgid "Next rule in {1}s..."
+msgstr "Nächste Regel in {1} s..."
+
+msgid "Read all rules to continue ({1}s)..."
+msgstr "Lies alle Regeln, um fortzufahren ({1} s)..."
+
+msgid "Check every rule and type \"{1}\" to accept."
+msgstr "Hake jede Regel ab und tippe „{1}“, um zu akzeptieren."
+
+msgid "{1} / {2} rules checked"
+msgstr "{1} / {2} Regeln abgehakt"
+
+msgid "{1} / {2} rules shown"
+msgstr "{1} / {2} Regeln angezeigt"
+
+msgid "Type /rules in chat to view these rules again."
+msgstr "Tippe /rules im Chat, um diese Regeln erneut anzuzeigen."
+
+msgid "/rules shows the server's rules."
+msgstr "/rules zeigt die Serverregeln an."
+
+msgid "This server has no rules."
+msgstr "Dieser Server hat keine Regeln."
+
+msgid "Please read and check each rule as it appears."
+msgstr "Bitte lies jede Regel und hake sie ab, sobald sie erscheint."
+
+msgid "Uncheck"
+msgstr "Abwählen"
+
+msgid "Ally building"
+msgstr "Verbündetenbau"
+
+msgid "Controls whether allies may build inside this outpost (placed structures belong to the outpost owner): Off, Ally, or Coalition."
+msgstr "Legt fest, ob Verbündete in diesem Außenposten bauen dürfen (platzierte Bauwerke gehören dem Besitzer des Außenpostens): Aus, Verbündete oder Koalition."

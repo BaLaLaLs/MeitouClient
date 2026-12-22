@@ -82,6 +82,12 @@ public enum ClientMessage : byte
     WarningSeen = 13,
 
     /// <summary>
+    /// The joining player accepted the server's join rules (<see cref="ServerMessage.ServerRules"/>, docs/replication.md "Server join rules"): the
+    /// accepted rules hash. The hub records it in the moderation file for the connection's identity.
+    /// </summary>
+    RulesAccepted = 14,
+
+    /// <summary>
     /// The host's proof, sent after the <see cref="Proof"/>: the challenge hashed with the session's host token (<see cref="JoinProof.HostAnswer"/>; a
     /// length, then its bytes), never the token. The hub marks the connection as the host's when it is right and answers with a
     /// <see cref="ServerMessage.HostGrant"/>.
@@ -180,8 +186,9 @@ public enum HostRequestKind : byte
     GiveFaction = 6,
 
     /// <summary>
-    /// Bans an identity: the text is the identity, a line break, the minutes the ban lasts (0: for good), a line break and the reason. The ban is
-    /// written to the server's moderation file before the player's connections are closed.
+    /// Bans an identity (and by default its IP address): the text is the identity, a line break, the minutes the ban lasts (0: for good), a line break,
+    /// the reason, and an optional line break with <c>noip</c> (identity only) or <c>ip:&lt;address&gt;</c> (explicit IP). The ban is written to the
+    /// server's moderation file before the banned connections are closed.
     /// </summary>
     Ban = 7,
 
@@ -414,6 +421,12 @@ public enum ServerMessage : byte
     Warning = 11,
 
     /// <summary>
+    /// The server's join rules (<see cref="HubProtocol.WriteServerRules"/>, docs/replication.md "Server join rules"): sent after the welcome when
+    /// <c>multiplayer/rules.txt</c> has rules, along with whether this player's identity has already accepted the current rules hash.
+    /// </summary>
+    ServerRules = 12,
+
+    /// <summary>
     /// The hello was refused because the client's mods are not the server's: the server's <c>ModParityManifest</c> (a length, then its bytes); a
     /// <see cref="Reject"/> with the reason follows and the connection closes. Clients that do not know this kind read the reject alone.
     /// </summary>
@@ -546,6 +559,14 @@ public sealed record VoicePacket(int Seat, string SenderTag, CharacterId Speaker
 public readonly record struct Welcome(int Seat, int Epoch, long Tick, int SendRate);
 
 /// <summary>
+/// The server's join rules delivered on connect (<see cref="ServerMessage.ServerRules"/>).
+/// </summary>
+/// <param name="Hash">Lower-case SHA-256 hex digest of the rule lines.</param>
+/// <param name="Rules">The rule lines, in order.</param>
+/// <param name="Accepted">Whether this player's identity already accepted <paramref name="Hash"/>.</param>
+public sealed record ServerRulesPayload(string Hash, IReadOnlyList<string> Rules, bool Accepted);
+
+/// <summary>
 /// The messages of the hub's protocol other than frames: how each is written and read. Messages are <see cref="WireWriter"/> bytes: a kind byte,
 /// then the fields. Reading throws <see cref="WireException"/> for anything malformed; callers catch it.
 /// </summary>
@@ -666,8 +687,12 @@ public static class HubProtocol
     /// Version 90 adds the count of unseated offline squad controllers (<see cref="SquadView.OfflineControllers"/>) and clearing them via
     /// <see cref="Factions.SquadControlCommand.OfflineMembers"/>.
     /// Version 91 sends block sounds and sparks to clients that derive other effects from snapshots.
+    /// Version 92 adds the traders without a Trade line (<see cref="CharacterSnapshot.TradesWithoutTalk"/>).
+    /// Version 93 adds server join rules (<see cref="ServerMessage.ServerRules"/>, <see cref="ClientMessage.RulesAccepted"/>).
+    /// Version 94 adds per-outpost ally build access (<see cref="Production.OutpostSnapshot.AllyBuildAccess"/>,
+    /// <see cref="Construction.BuildingSnapshot.Town"/>, <see cref="Construction.SetTownAllyBuildAccess"/>).
     /// </summary>
-    public const int Version = 91;
+    public const int Version = 94;
 
     /// <summary>
     /// The longest round trip a ping reports (a minute), in milliseconds.
@@ -698,6 +723,16 @@ public static class HubProtocol
     /// The longest greeting (UTF-16 characters) the hub sends; a longer one is cut.
     /// </summary>
     public const int MaxMotdChars = 4000;
+
+    /// <summary>
+    /// The most server join rules sent on connect.
+    /// </summary>
+    public const int MaxRules = 50;
+
+    /// <summary>
+    /// The longest single server join rule (UTF-16 characters).
+    /// </summary>
+    public const int MaxRuleChars = 400;
 
     /// <summary>
     /// The longest encoded Opus voice frame accepted on the wire, in bytes (0 bytes marks end of speech).
@@ -1086,6 +1121,56 @@ public static class HubProtocol
     {
         writer.WriteByte((byte)ClientMessage.WarningSeen);
         writer.WriteVarUInt((ulong)id);
+    }
+
+    /// <summary>
+    /// Writes the server's join rules (<see cref="ServerMessage.ServerRules"/>): the rules hash, whether this player already accepted it, and each
+    /// rule line (capped to <see cref="MaxRules"/> rules of <see cref="MaxRuleChars"/> characters).
+    /// </summary>
+    public static void WriteServerRules(WireWriter writer, ServerRulesPayload payload)
+    {
+        writer.WriteByte((byte)ServerMessage.ServerRules);
+        writer.WriteString(payload.Hash);
+        writer.WriteByte((byte)(payload.Accepted ? 1 : 0));
+        int count = Math.Min(MaxRules, payload.Rules.Count);
+        writer.WriteVarUInt((uint)count);
+        for (int i = 0; i < count; i++) writer.WriteString(Truncate(payload.Rules[i], MaxRuleChars));
+    }
+
+    /// <summary>
+    /// Reads the server's join rules (<see cref="WriteServerRules"/>, the kind byte already taken).
+    /// </summary>
+    public static ServerRulesPayload ReadServerRules(WireReader reader)
+    {
+        string hash = reader.ReadString() ?? "";
+        bool accepted = reader.ReadByte() != 0;
+        int count = (int)reader.ReadVarUInt();
+        if (count < 0 || count > MaxRules) throw new WireException("Too many server rules.");
+
+        var rules = new string[count];
+        for (int i = 0; i < count; i++) rules[i] = Truncate(reader.ReadString() ?? "", MaxRuleChars);
+
+        return new ServerRulesPayload(hash, rules, accepted);
+    }
+
+    /// <summary>
+    /// Writes the player's acceptance of the server rules identified by <paramref name="hash"/> (<see cref="ClientMessage.RulesAccepted"/>).
+    /// </summary>
+    public static void WriteRulesAccepted(WireWriter writer, string hash)
+    {
+        writer.WriteByte((byte)ClientMessage.RulesAccepted);
+        writer.WriteString(hash);
+    }
+
+    /// <summary>
+    /// Truncates <paramref name="text"/> to at most <paramref name="maxChars"/> UTF-16 units without splitting a surrogate pair.
+    /// </summary>
+    static string Truncate(string text, int maxChars)
+    {
+        int count = Math.Min(maxChars, text.Length);
+        if (count > 0 && count < text.Length && char.IsHighSurrogate(text[count - 1])) count--;
+
+        return text[..count];
     }
 
     /// <summary>

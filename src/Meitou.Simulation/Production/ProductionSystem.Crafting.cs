@@ -142,20 +142,21 @@ public sealed partial class ProductionSystem
     }
 
     /// <summary>
-    /// Units of the first finished stack the output already holds of this option (it stops the bench at the option's store).
-    /// </summary>
-    static int Held(CraftState state, CraftOption option) => state.Done.Where(d => d.Record == option.Item).Sum(d => d.Quantity);
-
-    /// <summary>
     /// Whether the bench's output takes no more of this option: the option's store is held, or the output holds an item and no stack of the option's
     /// item with room. <b>Observed</b> with the harness (cooking stove, Dried Gristle Flaps, stackable 1): one finished item makes it "Output full" and
-    /// the cook stops until it is taken (<c>FUN_1402bcac0</c> adds the item only while the <c>out</c> section holds less than its minimum stack, 1).
+    /// nothing more is made until it is taken (<c>FUN_1402bcac0</c> adds the item only while the <c>out</c> section holds less than its minimum
+    /// stack, 1), by the operator too (<see cref="TakeFullBench"/>). Asked each tick for each operator, so it allocates nothing.
     /// </summary>
     internal static bool OutputFull(CraftState state, CraftOption option)
     {
-        if (Held(state, option) >= option.Store) return true;
+        if (DoneCount(state, option.Item) >= option.Store) return true;
 
-        return state.Done.Count > 0 && !state.Done.Any(d => d.Record == option.Item && d.Quantity < d.StackLimit);
+        foreach (var done in state.Done)
+        {
+            if (done.Record == option.Item && done.Quantity < done.StackLimit) return false;
+        }
+
+        return state.Done.Count > 0;
     }
 
     /// <summary>
@@ -665,16 +666,22 @@ public sealed partial class ProductionSystem
     }
 
     /// <summary>
-    /// A finished item (at most <paramref name="count"/> units, 0: all) taken from a bench's output into a character's inventory, its bag first with
-    /// <paramref name="bagFirst"/> (what does not fit stays).
+    /// The finished item <paramref name="take"/> names (at most its count, 0: all) taken from a bench's output into a character's inventory, its bag
+    /// first with <paramref name="bagFirst"/> (what does not fit stays). The units taken get <paramref name="mark"/> when it is a theft
+    /// (<see cref="CaughtTaking"/>).
     /// </summary>
-    void TakeCrafted(World world, Machine m, CraftState state, Inventory root, int index, int count = 0, bool bagFirst = false)
+    static void TakeCrafted(World world, CraftState state, Inventory root, TakeFromMachine take, StolenMark mark, bool bagFirst)
     {
+        int index = take.Index;
         if (index < 0 || index >= state.Done.Count) return;
+
         var item = state.Done[index];
-        if (count > 0 && count < item.Quantity)
+        var kept = item.Mark;
+        var taken = kept == StolenMark.None ? mark : kept;
+        if (take.Count > 0 && take.Count < item.Quantity)
         {
-            var unit = item.WithQuantity(count);
+            var unit = item.WithQuantity(take.Count);
+            unit.Mark = taken;
             item.Quantity -= Placed(root, unit, bagFirst);
             world.Machines.Touch();
             return;
@@ -682,7 +689,13 @@ public sealed partial class ProductionSystem
 
         int units = item.Quantity;
         state.Done.RemoveAt(index);
-        if (Placed(root, item, bagFirst) < units && item.Quantity > 0) state.Done.Insert(index, item);
+        item.Mark = taken;
+        if (Placed(root, item, bagFirst) < units && item.Quantity > 0)
+        {
+            item.Mark = kept;   // what stayed keeps its mark
+            state.Done.Insert(index, item);
+        }
+
         world.Machines.Touch();
     }
 }

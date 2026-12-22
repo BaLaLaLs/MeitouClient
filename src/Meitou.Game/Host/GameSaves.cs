@@ -871,6 +871,8 @@ sealed class GameSaves(GameHost host)
         host.BloodDecals.BloodForNewWorld(read.Result.Decals);
         host.BloodDecals.ReadWeaponBlood(read.Result);
         host.Session.Clock.SetTime(loaded!.Clock.Day, loaded.Clock.HourOfDay);
+        // KenshiLua's load event follows PlayerInterface::loadFromSerialise, which loadGame alone calls: not a new game, not an import.
+        if (start == WorldStartKind.Load) host.Modding.RestoreLuaData(world, read.Result);
 
         if (host.ActiveWeather is { } weather) StartWeather(weather, read.Result, loaded.Clock);
 
@@ -1265,7 +1267,7 @@ sealed class GameSaves(GameHost host)
             SynchronousPaths = !interactive || host.Duel.IsDuel,
             // The duel prints what its measured lap holds (MeasureLap).
             Combat = new Simulation.Combat.CombatOptions { SelfApproach = false, TickMedical = false, RecordLog = host.Duel.IsDuel,
-                AttackSlots = host.Config.AttackSlotsOption, StuckLimit = Gameplay.HarpoonLimit, LateDefences = host.Config.LateDefences,
+                AttackSlots = host.Config.AttackSlotsOption, StuckLimit = Gameplay.HarpoonLimit,
                 GunnerFacesBarrel = host.Config.FixGunnerFacing, PunchReachFix = host.Config.FixPunchReach,
                 AnimalMovesFix = host.Config.FixAnimalMoves, TurretAssault = host.Config.FixTurretAssault,
                 IndoorTargetsNeedSight = host.Config.FixIndoorShots, GatesStopShots = host.Config.FixGateShots,

@@ -107,7 +107,8 @@ not the game speed, so the camera works while the game is paused. Several inputs
   Large Dock Wreck02, 1193 for Flats Lagoon's Lagoon Platform, 216 of 7819 floor buildings past 400, **Verified** by making every placement's floors;
   zones searched within 2100) are the pivot's ground, a ruin's on its `destroyed collision` as the game's ray meets it ([collision](collision.md);
   without them close zoom put the eye inside a ruin's raised base, issue #483), and a building in the interior view's parts up to the viewed
-  floor (others stay at floor 0, the +0x330 re-cast read as "not the viewed building"); the highest at the point, without the 3000 cap, the sweep
+  floor (others stay at floor 0, the +0x330 re-cast read as "not the viewed building"); the highest upward-facing triangle at the point
+  (the ray goes through a face turned down, [collision](collision.md#rays-and-back-faces)), without the 3000 cap, the sweep
   or the eye's lowering ray. Engine: viewing a negative (basement) floor of an opened building, the pivot's ground is that building's floor
   (stairs included, buried map features ignored), so the pivot descends below the surrounding terrain while the eye stays above the terrain or
   sea under it (`CameraRig.BasementFloors`, `StrategyCamera.InBasement`). Engine: the eye keeps above those floors too (the game's eye sank
@@ -183,8 +184,9 @@ A code mod may limit the strategy camera's pivot, pitch and boom (`ModFrame.Came
 [modding](../modding.md#interior-view-and-camera)).
 
 `StrategyCamera` implements the step above in frames of 1/60 s (a 30 Hz control tick runs two), including edge scrolling (the
-host passes the pointer's place in the window, from Windows, only while the window is in front and nothing else uses the pointer;
-the Controls settings toggle, first taken from the install's `Edge scrolling`, turns it off).
+host passes the pointer's place in the window, from Windows or, on macOS and Linux, from GLFW, only while the window is in front, the
+pointer is over it and nothing else uses the pointer (engine choice on Linux: not over another window that covers the game's); the
+Controls settings toggle, first taken from the install's `Edge scrolling`, turns it off).
 The turn and tilt averaging counts its 20 frames in drawn frames, as the game's does, while the step stays 1/60 s (so the mouse's turn per
 pixel does not change with the frame rate): a step spanning n drawn frames weighs its samples 1, aⁿ, a²ⁿ, ... over 20 / n samples
 (`StrategyCamera.FramesPerStep`, the host's smoothed frame time). Engine choices: a frame rate under 60 averages as 60 does, and the

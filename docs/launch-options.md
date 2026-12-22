@@ -92,7 +92,7 @@ Parsed in `src/Meitou.Game/Host/GameOptions.cs` and `Program.cs`. Any flags not 
 | `--no-voice` | | off | With `--listen`: disables proximity voice chat on this server ([proximity voice chat](replication.md#proximity-voice-chat)); on by default. |
 | `--voice-radius <units>` | 1-100000 | same as `--chat-local-radius` (`2250`) | With `--listen`: how far proximity voice chat carries from the speaker, in world units ([proximity voice chat](replication.md#proximity-voice-chat)). |
 | `--no-landlords` | | off | With `--server`: no landlords: houses of outposts are not sold, given or traded on their own and nobody reclaims a house by [eminent domain](simulation.md#eminent-domain) (pending reclaims are called off), and nothing is [rented out](simulation.md#renting) (leases end). Town-house sales stay. |
-| `--no-road-building` | | off | With `--server`: blocks placing or moving exterior buildings within 250 m (2500 world units) beyond any road's half-width ([server rules](replication.md#server-rules)); interior furniture and non-obstacle camp items stay allowed. |
+| `--no-road-building` | | off | With `--server`: blocks placing or moving exterior buildings within 25 m (250 world units) beyond any road's half-width ([server rules](replication.md#server-rules)); interior furniture and non-obstacle camp items stay allowed. |
 | `--interaction-time <x>` | 0.01-100 | `1` | With `--server`: picking a lock and cutting a lock or shackles with a tool take x times the game's time (0.5: half as long; [server rules](replication.md#server-rules)). |
 | `--bed-heal-rate <x>` | 0.25-10 | `2` | With `--server`: a raised bed's (Bed, Old Bed) healing bonus is multiplied by x; 1 is the game's ([beds](game/character-stats.md#beds-fun_140652000-verified-decompile)). |
 | `--bedroll-heal-rate <x>` | 0.25-10 | `2` | With `--server`: the same for a bedroll (Camp Bed, Fish Bed). |
@@ -152,10 +152,10 @@ Used by automated playtesting ([agent playtest](agent-playtest.md)); not intende
 
 | Option | Value | Default | What it does |
 |---|---|---|---|
-| `--control-dir <dir>` | folder | `MEITOU_CONTROL_DIR` | Ignored on dedicated servers. Watches `<dir>/cmd` for `<id> <console command>` lines and writes results to `<dir>/out`. |
+| `--control-port <port>` | 0-65535 | `MEITOU_CONTROL_PORT` | [Agent TCP socket](agent-playtest.md#4-the-control-channel) on 127.0.0.1. Zero selects a free port. Ignored on dedicated servers. |
 | `--exec "<cmd; cmd>"` | console commands | none | Runs console commands in order once the world loads and settles. If a command fails, prints `setup failed: ...`, skips the rest, and exits with code `3`. Alias: `--setup`. |
 | `--screenshot-after <s>` | seconds | none | Waits `s` seconds after setup, saves a screenshot, and exits (`0` ok, `3` setup failed, `4` screenshot failed). |
-| `--screenshot-out <png>` | file path | `<control-dir>/shot.png` or `./meitou-shot.png` | Output file for `--screenshot-after`. |
+| `--screenshot-out <png>` | file path | `./meitou-shot.png` | Output file for `--screenshot-after`. |
 
 ### Without a GPU
 
@@ -178,7 +178,7 @@ run lists none; only their managed wrapper assemblies are mapped).
   `--no-gpu draws no picture`; a feedback report is taken without one. `--play-bench` writes its summary with the GPU columns at 0.
 - The pointer moves only through the control channel (`mouse`, `click`, `press`, `release`). The run never writes `meitou.user.json`.
 - A server with a hub (`--listen`) arranges the interface's controls only on frames something may read them: while the agent's orders can run
-  (`--control-dir`, `--exec`, the console), the play benchmark runs, a pointer step waits or a screen is open. On other frames the interface only
+  (`--control-port`, `--exec`, the console), the play benchmark runs, a pointer step waits or a screen is open. On other frames the interface only
   follows the world (`PlayerInterface.SyncUi`: the screens that open and close with it, the town panel), and code mods' interface factories are not
   called. On those frames the interior view is made and handed on as always (the buildings shown to the simulation, which its dialogue reads,
   `ModFrame.ShownFloors` and `ViewedFloor`, the camera's floors), but marks no character or ground item hidden (`InteriorView.HiddenIndoors`,
@@ -471,7 +471,7 @@ All environment variables starting with `MEITOU_` are automatically recorded in 
 | `KENSHI_PATH` | `src/Meitou.Core/Content/GameInstall.cs`, `tools/scripts/*.ps1` | Path to your Kenshi install folder. Also used by the test suite via `GameInstall.Locate`. |
 | `MEITOU_LOG_TIMES` | `src/Meitou.Game/Host/GameConsole.cs` | Any non-empty value: prefixes every log line with elapsed seconds since startup. |
 | `MEITOU_MODS_CFG` | `src/Meitou.Game/Host/Program.cs`, `tools/Meitou.ModelViewer/Program.cs` | Same as `--mods-cfg <file>` (the CLI flag wins if both are set); the model viewer reads it too. |
-| `MEITOU_CONTROL_DIR` | `src/Meitou.Game/DevTools/Agents/AgentChannel.cs` | Same as `--control-dir <dir>` (the CLI flag wins). |
+| `MEITOU_CONTROL_PORT` | `src/Meitou.Game/Host/GameOptions.cs` | Same as `--control-port <port>` (the CLI flag wins). |
 | `MEITOU_HEADLESS` | `src/Meitou.Game/Rendering/Frame/WorldCommandLine.cs` | `1`: same as `--headless`. |
 | `MEITOU_NO_GPU` | `src/Meitou.Game/Rendering/Frame/WorldCommandLine.cs` | `1`: same as `--no-gpu`. |
 | `MEITOU_HOST_TOKEN` | `src/Meitou.Game/Host/ServerHubHost.cs` | A server's host token (overrides `hostToken` in `meitou.server.json`), and on a client the token it proves itself the host with ([host and join](replication.md#host-and-join)). Never on the command line, which the log records. |
@@ -505,7 +505,7 @@ All environment variables starting with `MEITOU_` are automatically recorded in 
 | `MEITOU_DIAG_IDLE` | `src/Meitou.Game/Rendering/Gpu/FrameLoop.cs` | `1`: diagnostic (issue #108) - waits for all in-flight frames before starting the next. Slower. |
 | `MEITOU_DIAG_NO_MATERIAL_CACHE` | `src/Meitou.Game/Rendering/Gpu/FrameLoop.cs` | `1`: diagnostic (issue #319) - disables the terrain material cache so every pixel shades all layers. |
 | `MEITOU_DIAG_NO_GROW` | `src/Meitou.Game/Rendering/Gpu/FrameLoop.cs` | `1`: diagnostic (issue #319) - prevents terrain layer arrays and grass buffers from growing. |
-| `MEITOU_DIAG_FAULT` | `src/Meitou.Game/Rendering/Gpu/Core/DeviceFault.cs` | `1`: diagnostic (issue #319) - tracks GPU addresses (`VK_EXT_device_address_binding_report`) and pass markers for device-lost crash reports, and logs freed character texture accesses (`diagnostic #319:`). |
+| `MEITOU_DIAG_FAULT` | `src/Meitou.Game/Rendering/Gpu/Core/DeviceFault.cs` | `1`: diagnostic (issue #319) - tracks GPU addresses (`VK_EXT_device_address_binding_report`) and pass markers for device-lost crash reports, logs freed character texture accesses (`diagnostic #319:`), and shows a startup warning dialog in interactive sessions. |
 | `MEITOU_VRAM_GUARD` | `src/Meitou.Game/Rendering/Frame/WorldGpuBuilder.cs`, `MetalGameLoop.cs` | `0`: disables the VRAM pressure guard (enabled by default). |
 | `MEITOU_DISCORD_APP_ID` | `src/Meitou.Game/Host/DiscordPresence.cs` | Overrides Meitou’s built-in Discord application ID. Turn sharing off under Interface → Discord Rich Presence. Only interactive clients share activity, elapsed time, day and squad or online player count. |
 | `MEITOU_DATA_DIR` | `src/Meitou.Core/Content/DataFolder.cs` | Meitou's data folder: `meitou.user.json`, look presets, tutorial state, saves, photo presets, camera shots and the caches (default `%LOCALAPPDATA%\Meitou`); the launcher sets it to the install folder ([launcher](launcher.md#data-folder)). Ignored unless a fully qualified path. |

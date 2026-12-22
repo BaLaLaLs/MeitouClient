@@ -136,6 +136,7 @@ answer for any seat); `ISnapshotSource.Publish(world)` keeps its signature (its 
 | `SquadId` | Public | cold row |  |
 | `IsPlayer` | Public | cold row | of any human faction |
 | `IsTrader` | Faction | NPC: dialogue `Trades`, else the squad's shop; human character: `TradeSystem.KeepsFactionShop` for the viewer's faction | neutral: the NPC value, false for a human character; only a human character of a squad whose faction shop is open to the viewer's faction differs |
+| `TradesWithoutTalk` | Public | `IsTrader` of an NPC and no Trade line in its dialogue (`DialogueSystem.Trades`) | false for a human character |
 | `IsDiplomat` | Public | cold NPC class |  |
 | `WantsToTalk` | Public | `IDialogueSource.HasInterrupt`: the NPC holds a line for the player (its `s_talk` pointer) | one dictionary lookup per character |
 | `Selected` | Seat | `seat.Selection` holds the id (human characters only) | neutral false |
@@ -334,7 +335,7 @@ answer for any seat); `ISnapshotSource.Publish(world)` keeps its signature (its 
 | `TerrainPatchesRevision` | Public | `WorldTerrain.Revision` |  |
 | `MapPatches` | Public | `WorldMaps.Patches`: paint, biome, then area patches in one list (each patch has its `Kind`) | made again when the maps change |
 | `MapPatchesRevision` | Public | `WorldMaps.Revision` |  |
-| `LevelBuildings` | Public | every town building of the level data (`LevelBuildingState`): key, town, owner by the housing's rule (`PopulationData.LevelOwnerOf`), saved destroyed flag (`FixtureRegistry.SavedDestroyed`), the name and squad template a town override or the save gave it | made again when `PopulationData.BuildingsRevision`, the loaded save's states or the towns' factions change |
+| `LevelBuildings` | Public | every town building of the level data (`LevelBuildingState`): key, town, live owner (`FixtureRegistry.OwnerNow`: property/fixture owner, else saved or housing owner), saved destroyed flag (`FixtureRegistry.SavedDestroyed`), the custom name or name and squad template a town override or the save gave it | made again when `PopulationData.BuildingsRevision`, the loaded save's states, the towns' factions, `FixtureRegistry.CustomNamesRevision` or `FixtureRegistry.OwnersRevision` change |
 | `LevelBuildingsRevision` | Public | counts the changes of `LevelBuildings` |  |
 | `NavShapes` | Public | `World.NavShapes`: the mods' navmesh shapes (`ModNavigationHost`, set by the host with the mod registry) | empty without mods that place shapes |
 | `NavShapesRevision` | Public | `INavShapeSource.Revision` |  |
@@ -603,7 +604,7 @@ needs a command, H host only, Q request/response. After the retype every use bel
 - **Q**: `FactionInfo` is answered by the hub (`HubQueries`); `PreparePopulation` is skipped (`LocalWorld` null).
 - **W**: server-side settings pushes (`SettingsLink`, `GameSaves.ApplyGameplay`, `WorldSwitch`) return on a replica; `GroundItemLimit`,
   `InteriorLampsAllDay`, `Luckyren`, `Walkability`, `InsideCutRoom` and `FactionInfo` are `ClientSession` members (the replica reads or ignores them);
-  `WeatherFeed` restores the scheduler from `snapshot.WeatherRegions` once per world.
+  `WeatherFeed` takes the scheduler's regions from `snapshot.WeatherRegions` (Ground, below).
 - **T**: `TickSeconds` is `Session.Simulation.TickSeconds`. `RunTick` sites are host-only.
 - **H**: saves, loads, the level editor, the debug menu's world-only rows and tools, scenarios, `NewGameLaunch`, `SimProfileWindow`, `WorldNews` spike logs. On a replica the control
   commands `observe`, `money`, `seats`, `towns`, `doors` and `ground-items` answer from the snapshot; the world-only ones (`building-info`, `spawn*`, `step`,
@@ -656,7 +657,8 @@ name. Without either, an interactive launch opens the title to ask for a name be
   once a second).
 - **Ground**: `ReplicaGround` puts `snapshot.TerrainPatches` and `MapPatches` in `TerrainEditLayer.Shared`; `NavStreamer.UpdateReplicaNav` streams the
   navmesh zones round the camera and up to 12 own characters for picking, placement, formations and move proposals; `BuildingSync` builds the
-  snapshot's sites and doors; `WeatherFeed` takes the scheduler's regions from the snapshot once per world.
+  snapshot's sites and doors; `WeatherFeed` restores the scheduler from the snapshot's regions once per world, then takes each
+  `WeatherRegionsRevision` (`WeatherRegion.Follow`): the regions' random sources are not sent, so a replica rolls no weather, season or wind of its own.
 - **Host only** (refused with the `Loc.Tr` notice "Only the server's host can do this."): saving, loading (`SavesAvailable`), the level editor. The
   debug menu (F10) is an admin's ("Host and join"). The title screen is skipped; world switches and gameplay settings are the server's (their pushes do nothing).
   The Esc menu's Main menu leaves the server for the title in the same process ("Host and join", "Same process"). Picking,
@@ -831,7 +833,7 @@ order, so they survive reuse of the frame buffer.
 
 **Characters** (`CharSet`, `CharSetCodec`). A character is its units (`CharacterUnit`, at most 64 in a table): each a member or a few members, written as whole bytes with a
 string table of its own, so any unit's bytes splice next to any other's. The public table has 50: position (68 bits), yaw (12 bits), draw yaw (a bit and 12 bits), animations (a
-count; each layer a clip id, its time in 16 bits over 0-256 s, its weight in 10 bits over 0-2), 29 flag bits (every public boolean and an NPC's `IsTrader`), name, record id (a
+count; each layer a clip id, its time in 16 bits over 0-256 s, its weight in 10 bits over 0-2), 30 flag bits (every public boolean and an NPC's `IsTrader`), name, record id (a
 string table id), the appearance, and one unit for each other public member by its type's generic codec (a reference that may be null behind a presence bit); a human
 character's `Activity` is a unit too. These two non-public values are the ones `CharacterSnapshot.CloneNeutral` keeps, so the public chunk must carry them. The appearance
 (about 2.8 KB by the generic codec, all 2,182 of the fixture's distinct, **Observed**) is encoded once per appearance object and its bytes are shared by every send that holds it; it is
@@ -957,7 +959,7 @@ most 64 UTF-8 bytes, no control characters, the client's mod manifest hash or nu
 "Replica session"), `Query` (a question with a kind), `Ping` (a token and the client's round trip; "Responsiveness"), `KeepAlive`, `Resync`, `Bye`, from kind 33 the host's: `HostAuth`, `HostRequest`, `AdminAuth` (35) and `AdminLogout` (36; "Host and join"). Server to client: `Welcome` (seat, epoch, tick, `SendRate`), `Frame` (the frame of
 "Wire format" and the zone sections, after the kind byte), `Reject` (a reason; the link closes after it), `Reply` (an answer to a `Query`), `Pong` (the ping's token and the world's tick), `Challenge`
 (6: 32 random bytes; "Identity"), `ModManifest`
-(kind 16: the server's mod manifest, before the `Reject` of a client whose mods differ: "Mod parity"), from kind 33 `HostGrant`, `HostResult`, and `AdminGrant` (35; "Host and join"). The protocol is version 91
+(kind 16: the server's mod manifest, before the `Reject` of a client whose mods differ: "Mod parity"), from kind 33 `HostGrant`, `HostResult`, and `AdminGrant` (35; "Host and join"). The protocol is version 92
 (version 4's frames; `Ping`, `Pong`, `ModManifest`, the host's messages, the admin login and a character's `StoredSkills` detail added; `TutorialFacts`
 a faction member; the faction member `SeatSelections` and optional move routes; the identity: the hello's name and key, `Challenge`, `Proof`, host and admin proofs, the seats' names, no identity in the seat views; moderation: `Ban`, `Unban`, `Mute`, `Unmute`, `HostBans`; version 13: the chat messages and the seats' property offers; version 14: the war and peace commands and the seats' peace offers).
 Version 15 adds the forced camera leash to `WorldRules`. Version 16 adds `SeatView.Starter` for [first-join creation](simulation.md#players).
@@ -994,6 +996,8 @@ unclaimed characters and -1 for a member without a seat. The list is null for a 
 departed characters that will also return.
 Version 88 adds `BaseBulgeCount` and `HideableBulges` to character appearances so the editor can hide selected simulation layers.
 Version 91 sends [block sounds and sparks](#derived-effects-replica) to replicas.
+Version 92 adds `CharacterSnapshot.TradesWithoutTalk`.
+Version 94 adds per-outpost ally build access (`OutpostSnapshot.AllyBuildAccess`, `BuildingSnapshot.Town`, `SetTownAllyBuildAccess` 286).
 The version is the hello's first field after the magic, so a hub reads it from a hello of any version and rejects another with which side is older ("the game is older than the server's
 (protocol 11, the server's 12): update the game to the server's version"). A hello of another schema, or with no valid name, or (where the hub checks mods) with another mod hash, or with
 no key, is rejected. The frame header's flags byte (`FrameFlags`) has one bit, `Reset`: the frame is made of
@@ -1294,12 +1298,12 @@ not do. Code: `src/Meitou.Data/Parity` (manifest, builder, diff, plan, verifier,
 - **Client** (`ModParityRefusal`): the manifest is read with limits (at most 4 MiB, 2048 files, 8192 files in a list, 1 KiB a text) and a mod name that is a path, starts with
   `#`, `/`, `;` or `.` or holds a control character is refused, since names end up in a `mods.cfg` line. `ModParityDiff.Compare` names what differs: **missing** (the server
   loads it, the client does not), **extra**, **changed** (with which parts: mod file, level data, collision files, `script <path>`, `code <path>`), **load order**, the game's
-  build, a setting, the code mods' data edits; a code mod, either side's, is flagged. The log gets one `mods` line each and the Workshop items to fetch; under `--no-gpu` the run
+  build, a setting, the code mods' data edits (with the differing mod id(s) logged); a code mod, either side's, is flagged. The log gets one `mods` line each and the Workshop items to fetch; under `--no-gpu` the run
   exits with 3; otherwise the game starts on the title (no server world is shown; a join from the title stays on it, its window closed) and `ModParityPrompt` opens a box
   listing at most 10 differences, code mods marked as running programs on the computer, and what cannot be fetched.
 - **Sync** (`ModSyncPlan`): the plan holds Workshop item ids and mod names, never a URL, path or bytes: **Downloads** (a missing or changed mod that has a Workshop item; a missing
   mod already on the disk with the server's files needs none), **Unobtainable** (a mod without a Workshop item, a core file) and whether the load order changes. It can make the
-  manifests equal when nothing is unobtainable and neither the build nor a setting differs; then the box has one button, **Sync from Steam Workshop and join** (downloads) or
+  manifests equal when nothing is unobtainable, neither the build nor a setting differs, and `CodeEdits` is not the sole difference (nothing to fetch or reorder); then the box has one button, **Sync from Steam Workshop and join** (downloads) or
   **Use the server's mods and join**. The sync runs in a process of its own (`WorkshopSubscribeProcess`, the game started with `--workshop-subscribe <library> <id>...`, the Steam
   API library of `SteamApiLibrary.Find`; Steam's reasons shown), and afterwards `ModSyncVerifier` reads each downloaded mod's folder and compares its digests with the server's
   entry; a mod that does not match is reported and nothing restarts. Nothing a server sends is ever downloaded or run: a code mod's DLLs run only when Steam delivered the item,
@@ -1358,7 +1362,7 @@ Code: `src/Meitou.Game/Host/Replica/` (`SeatEcho`, `ReplicaTimeline`, `ReplicaSe
   `SetJobHaulReach`), squads (`NewSquadCommand` with a guarded synthetic negative id until confirmed, `RenameSquadCommand`, `SquadShapeCommand`,
   `RemoveSquadCommand`, `MoveToSquadCommand`, `ReorderSquadCommand`, `DismissCommand`), faction rename (`RenameFactionCommand`), building and
   outpost controls (`PauseSite`, `RenameSite`, `SetBuildingPublic`, `SetSitePublicUse`, `SetSiteAccessTier`, `RenameTown`, `SetTownPublic`,
-  `SetTownTradeVisibility`), and map pins (`AddMapPinCommand` with a guarded synthetic negative id, `RemoveMapPinCommand`, `UpdateMapPinCommand`)
+  `SetTownTradeVisibility`, `SetTownAllyBuildAccess`), and map pins (`AddMapPinCommand` with a guarded synthetic negative id, `RemoveMapPinCommand`, `UpdateMapPinCommand`)
   apply as absolute overrides on the next frame, preserving live server progress on active front research and crafting entries. Fast-tracked UI
   overrides settle against the newest tick; 3D building overrides settle against the interpolated shown tick.
 - **Orders** keep the immediate sound and marker. On loaded meshes `MovePrediction` shares a four millisecond search budget across an immediate move
@@ -1508,9 +1512,14 @@ the server's (protocol 11, the server's 12): update the game to the server's ver
   selected. Kick, Warn, Ban, Unban, Allow and Give ask first.
 - **Kick**: every connection of the identity is closed with "kicked by <name> for 10 minutes", and its joins are refused for 10 minutes ("kicked: you can rejoin in
   <n> minutes"); kicks are kept in memory only.
-- **Ban** (text: identity, minutes with 0 for good, reason; a line break between): written to the moderation file first (a write that fails is `NoModerationFile` and
-  closes nothing), then every connection of the identity is closed with the refusal a banned join gets: "banned by <name> until <yyyy-MM-dd HH:mm> UTC: <reason>"
-  ("for good" in place of the date, "no reason given" for none). A ban of an identity replaces its earlier one; one that ended is dropped at the next write.
+- **Ban** (text: identity, minutes with 0 for good, reason, and an optional 4th line `noip` or `ip:<address>`; line breaks between): bans by identity and
+  routable IP by default (using the player's connected or last-seen IP this run, normalized with IPv4-mapped IPv6 mapped to IPv4; loopback, non-IP remotes such as
+  Steam peers, and IPs shared with the host or banning actor are skipped unless an explicit `ip:<address>` is given, where an invalid/loopback IP is `BadText` and
+  a host/actor IP is `Protected`). Written to the moderation file first (a write that fails is `NoModerationFile` and closes nothing), then every connection of the
+  identity and every non-protected connection from the banned IP is closed with the refusal a banned join gets: "banned by <name> until <yyyy-MM-dd HH:mm> UTC:
+  <reason>" ("for good" in place of the date, "no reason given" for none). Joins matching either the banned identity or the banned IP are refused (the host is never
+  refused). A ban of an identity replaces its earlier one; lifting it (`Unban`) removes both the identity and IP ban; one that ended is dropped at the next write.
+  `HostBan.Ip` is populated server-side (for RCON and the web dashboard) and not sent over the game protocol.
 - **Mute**: kept by identity in the moderation file, shown in the players list and asked with `ReplicationHub.IsMuted`; a muted player's chat messages are
   refused ([Chat](#chat)).
 - **Warn** (text: identity, reason; a line break between; an empty reason is `BadText`): written to the moderation file under the next number (one more than the
@@ -1523,8 +1532,8 @@ the server's (protocol 11, the server's 12): update the game to the server's ver
   warning left unconfirmed (the player left or the window was closed by leaving) is shown again on the next join. Warnings are never dropped.
 - **Moderation file** (`ModerationFile`, `HubSettings.ModerationFile`): `<data folder>/multiplayer/moderation.json` of the server's game, apart from the saves, so
   a rename, a reconnect, a restart and a load keep it. JSON: `bans[]` (`playerId`, `name`, `reason`, `by` (the actor's identity, `server` for the operator),
-  `byName`, `at`, `until`, UTC, null for good), `mutes[]` (`playerId`, `name`, `by`, `byName`, `at`) and `warnings[]` (`id`, `playerId`, `name`, `reason`, `by`,
-  `byName`, `at`, `seenAt`, null until confirmed). Written through a new file moved over it; read again when it
+  `byName`, `at`, `until`, UTC, null for good, and optional `ip`), `mutes[]` (`playerId`, `name`, `by`, `byName`, `at`), `warnings[]` (`id`, `playerId`, `name`,
+  `reason`, `by`, `byName`, `at`, `seenAt`, null until confirmed) and `rulesAccepted[]` (`playerId`, `name`, `hash`, `at`). Written through a new file moved over it; read again when it
   changed, so the operator can edit it while the server runs. A file that cannot be read is never written over: every change is refused and joins other than the
   host's are refused ("the server's moderation file cannot be read: ask its host") until it can be read.
 - **Operator**. Dedicated servers use [web administration](dedicated-server.md#web-administration) or [RCON](dedicated-server.md#rcon).
@@ -1618,7 +1627,7 @@ Whatever the rules, the characters of players who are not there leave the world 
 - `noLandlords` (`--no-landlords`) turns the landlord system off: no house of an outpost is a property of its own, nobody reclaims a house
   ([eminent domain](simulation.md#eminent-domain)) and nothing is rented out ([renting](simulation.md#renting)); `WorldRules.Landlords` tells clients,
   whose panels then offer no Rent out.
-- `noRoadBuilding` (`--no-road-building`) blocks placing or moving exterior buildings within 250 m (`PlacementRules.RoadBlockMargin` = 2500 world
+- `noRoadBuilding` (`--no-road-building`) blocks placing or moving exterior buildings within 25 m (`PlacementRules.RoadBlockMargin` = 250 world
   units) beyond any road's half-width (`WorldRules.NoRoadBuilding`, protocol 89); interior placements and non-obstacle camp items stay allowed. When
   active, build mode draws nearby roads and their no-build boundary strips alongside `TownRangeRing`, and the world map's Roads layer shades the
   clearance corridors.
@@ -1642,6 +1651,21 @@ Whatever the rules, the characters of players who are not there leave the world 
   Clans onboarding guide (`ClansGuideSlides`, embedded screenshots with forward/backward navigation and arrow keys) on the right; on the player's
   first join to a Clans server (`MultiplayerSettings.ClansGuideSeen` false) it opens even when the server set no MOTD, and `/motd` in chat
   reopens it on demand.
+
+### Server join rules
+
+**Engine** (not in the original). Code: `Replication/Hub/HubRules.cs`, `ModerationFile.cs`, `src/Meitou.Game/Multiplayer/ServerRulesPrompt.cs`,
+`MeitouServerRulesWindow.cs`, `MultiplayerLayouts.ServerRules`.
+
+When `<data folder>/multiplayer/rules.txt` exists on the server and contains at least one rule (one rule per non-empty line, lines starting with
+`#` ignored as comments, up to 50 rules of 400 characters; re-read whenever the file changes), the server sends `ServerMessage.ServerRules`
+(protocol 93: SHA-256 hex hash of the rules, whether this identity already accepted that hash, and the rule lines) after the welcome. On a
+player's first join (or whenever the file changes its hash), the client opens the rules modal (`"server-rules"`, after any moderator warning and
+before the MOTD): rules appear sequentially with a 5-second reading pause before each next rule releases (and 5 seconds after the final rule),
+each rule must be individually checked, and once all reading intervals finish the player must type "I understand" (in their language or English)
+to enable Accept (or click Leave server to disconnect; Esc does not dismiss). Accepting sends `ClientMessage.RulesAccepted` with the hash,
+recorded per identity in `moderation.json` (`rulesAccepted[]`). `/rules` in chat reopens the server's rules read-only. Metal runtime is untested
+beyond compilation (`-p:MeitouMetal=true`).
 
 ### Hosted rules
 
@@ -1742,7 +1766,7 @@ default). The keys older builds kept directly under `multiplayer` (`freezeOfflin
   off, the line is chat text like a `/say` from one who may not announce.
 - **Ignores and local commands** (this player's own, never sent as chat): `/help` lists the `@` words and commands (`ChatHelp`; `/announce` and `/say`
   only for an admin, `ReplicaConnection.IsAdmin`), `/players` opens the roster, `/motd` reopens the server's MOTD (and Clans guide on a Clans
-  server), `/unstuck` triggers [Unstuck](#unstuck) for the
+  server), `/rules` reopens the server's join rules read-only, `/unstuck` triggers [Unstuck](#unstuck) for the
   selected character(s), `/ignore <name>` ignores the senders of that name (any case) among the lines kept, by tag, and drops their
   lines; `/unignore <name>`; `/ignored` lists them. Any other text starting with `/` is sent as a message. A server restart gives new tags.
 - **Drawing**: in the screen's top-left corner by default, with compact channel filter buttons along the top (`All` by default, plus `Global`, `Local`,

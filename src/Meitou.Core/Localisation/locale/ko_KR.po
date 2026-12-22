@@ -365,8 +365,8 @@ msgstr "동물이 아이템을 줍기"
 msgid "Animals stay out of talks"
 msgstr "동물은 대화에서 제외"
 
-msgid "Animals, bandits and other wild squads keep their characters, wounds and places when the area around them unloads, and are there again when you come back. In the game they are removed and new ones are made."
-msgstr "동물, 도적 및 기타 야생 분대는 주변 지역이 언로드되어도 캐릭터, 상처, 위치를 유지하고 돌아오면 다시 그곳에 있습니다. 게임에서는 제거되고 새로 만들어집니다."
+msgid "Animals, bandits and other wild squads keep their characters, wounds and places when the area around them unloads, and are there again when you come back. Each area keeps at most as many squads as it makes itself; the rest are removed. In the game all of them are removed and new ones are made."
+msgstr "동물, 도적 및 기타 야생 분대는 주변 지역이 언로드되어도 캐릭터, 상처, 위치를 유지하고 돌아오면 다시 그곳에 있습니다. 각 지역은 스스로 만드는 수만큼의 분대만 유지하고 나머지는 제거됩니다. 게임에서는 모두 제거되고 새로 만들어집니다."
 
 msgid "Anisotropic filtering"
 msgstr "비등방성 필터링"
@@ -475,9 +475,6 @@ msgstr "룩 값으로 되돌리기"
 
 msgid "Bags in the inventory"
 msgstr "인벤토리 속 가방"
-
-msgid "Balance change: a dodge or block that succeeds its roll but starts a moment late still works, instead of failing as in the game. Makes skilled fighters much harder to wear down when several enemies attack at once."
-msgstr "밸런스 변경: 판정에는 성공했지만 한순간 늦게 시작한 회피나 방어도 게임처럼 실패하지 않고 통합니다. 여러 적이 동시에 공격할 때 숙련된 전사를 훨씬 지치게 하기 어려워집니다."
 
 msgid "Balanced"
 msgstr "균형"
@@ -2004,9 +2001,6 @@ msgstr "대형 임포스터 거리"
 msgid "Large impostor distance (F7 Meitou)"
 msgstr "대형 임포스터 거리 (F7 Meitou)"
 
-msgid "Late dodges and blocks"
-msgstr "늦은 회피와 방어"
-
 msgid "Latest"
 msgstr "최신"
 
@@ -3522,8 +3516,8 @@ msgstr "이 저장 파일에서 모드와 로드 순서 가져오기:"
 msgid "Tech level:"
 msgstr "기술 수준:"
 
-msgid "Tell us what went wrong or what you think. It becomes a public issue on GitHub, with your Meitou version, settings and load order."
-msgstr "무엇이 잘못되었는지, 또는 의견을 알려 주세요. Meitou 버전, 설정, 로드 순서가 포함된 GitHub 공개 이슈로 올라갑니다."
+msgid "Bugs and other reports become public GitHub issues (with version, settings and load order); feature requests are posted to #suggestions on Discord."
+msgstr "버그 및 기타 보고는 GitHub 공개 이슈(버전, 설정, 로드 순서 포함)로 등록되며, 기능 요청은 Discord의 #suggestions에 게시됩니다."
 
 msgid "Temperature"
 msgstr "기온"
@@ -3557,6 +3551,9 @@ msgstr "텍스처 해상도. 지형 변경은 재시작이 필요합니다."
 
 msgid "Thanks for the feedback! It is now issue #{1} on GitHub."
 msgstr "피드백 감사합니다! 이제 GitHub 이슈 #{1}입니다."
+
+msgid "Thanks for the feedback! It is now a post in #suggestions on Discord."
+msgstr "피드백 감사합니다! 이제 Discord의 #suggestions에 게시되었습니다."
 
 msgid "That key is reserved. Choose another key, or Esc to cancel."
 msgstr "예약된 키입니다. 다른 키를 고르거나 Esc로 취소하세요."
@@ -10383,8 +10380,8 @@ msgstr "Meitou는 Vulkan 1.3을 지원하는 그래픽 카드가 필요하지만
 msgid "Research town buildings"
 msgstr "마을 건물 연구 가능"
 
-msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, storage, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
-msgstr "어떤 연구로도 해금되지 않는 게임 고유의 건물과 가구(늪과 석호의 집, 하이브 공동 오두막, 보관함, 우리, 횃불, 5단계 방벽 등)가 같은 크기나 용도의 플레이어 건물 연구로, 게임 고유의 가격에 맞춰 해금됩니다. 모드가 이미 해금하는 것은 그 모드에 맡깁니다. 끄면 게임처럼 제공되지 않으며, 이미 지은 것은 남습니다."
+msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, storage, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
+msgstr "어떤 연구로도 해금되지 않는 게임 고유의 건물과 가구(늪과 석호의 집, 보관함, 우리, 횃불, 5단계 방벽 등)가 같은 크기나 용도의 플레이어 건물 연구로, 게임 고유의 가격에 맞춰 해금됩니다. 모드가 이미 해금하는 것은 그 모드에 맡깁니다. 끄면 게임처럼 제공되지 않으며, 이미 지은 것은 남습니다."
 
 msgid "Swamp High Walkway Long"
 msgstr "늪지 긴 고가 통로"
@@ -11803,8 +11800,8 @@ msgstr "도로에 너무 가까운 곳에는 건설할 수 없습니다."
 msgid "No road building"
 msgstr "도로 건설 금지"
 
-msgid "Blocks placing exterior buildings within 250 m of a road."
-msgstr "도로에서 250 m 이내에 외부 건물을 배치할 수 없게 합니다."
+msgid "Blocks placing exterior buildings within 25 m of a road."
+msgstr "도로에서 25 m 이내에 외부 건물을 배치할 수 없게 합니다."
 
 msgid "Road building"
 msgstr "도로 주변 건설"
@@ -11842,3 +11839,123 @@ msgstr "바람이 약해 출력이 줄었습니다."
 
 msgid "Power output is reduced by damage and light wind."
 msgstr "손상과 약한 바람 때문에 출력이 줄었습니다."
+
+msgid "Build Rotate Left"
+msgstr "건설: 왼쪽 회전"
+
+msgid "Build Rotate Right"
+msgstr "건설: 오른쪽 회전"
+
+msgid "Build Move Up"
+msgstr "건설: 위로 이동"
+
+msgid "Build Move Down"
+msgstr "건설: 아래로 이동"
+
+msgid "Build Tilt Increase"
+msgstr "건설: 기울기 늘리기"
+
+msgid "Build Tilt Decrease"
+msgstr "건설: 기울기 줄이기"
+
+msgid "Build Undo"
+msgstr "건설: 실행 취소"
+
+msgid "Build Apply"
+msgstr "건설: 배치 확정"
+
+msgid "Toggle Photo Mode"
+msgstr "포토 모드 전환"
+
+msgid "Rotate Item"
+msgstr "아이템 회전"
+
+msgid "Edit Hud"
+msgstr "HUD 편집"
+
+msgid "Open or close the HUD layout editor."
+msgstr "HUD 배치 편집기를 열거나 닫습니다."
+
+msgid "Open Chat"
+msgstr "채팅 열기"
+
+msgid "Toggle Players"
+msgstr "플레이어 창 전환"
+
+msgid "Attack Move"
+msgstr "공격 이동"
+
+msgid "There are other characters whose appearance haven't been changed. Are you sure you want to continue?"
+msgstr "외형을 변경하지 않은 다른 캐릭터가 있습니다. 정말 계속하시겠습니까?"
+
+msgid "Invalid placing floor number."
+msgstr "배치할 층 번호가 올바르지 않습니다."
+
+msgid "That building is not available yet."
+msgstr "해당 건물은 아직 사용할 수 없습니다."
+
+msgid "Secondary"
+msgstr "보조 색상"
+
+msgid "Search research..."
+msgstr "연구 검색..."
+
+msgid "No matching research"
+msgstr "일치하는 연구가 없습니다"
+
+msgid "Category:"
+msgstr "카테고리:"
+
+msgid "MEITOU_DIAG_FAULT is enabled"
+msgstr "MEITOU_DIAG_FAULT가 활성화됨"
+
+msgid "MEITOU_DIAG_FAULT is set to 1.\n\nThis option is meant for debugging only and will cause a huge performance decrease in play. Remove MEITOU_DIAG_FAULT from your environment before normal play."
+msgstr "MEITOU_DIAG_FAULT가 1로 설정되어 있습니다.\n\n이 옵션은 디버깅 전용이며 플레이 중 성능을 크게 저하시킵니다. 일반 플레이 전에 환경 변수에서 MEITOU_DIAG_FAULT를 제거하세요."
+
+msgid "Being carried"
+msgstr "옮겨지는 중"
+
+msgid "{1} is carried by {2} ({3})"
+msgstr "{1}을(를) {2} ({3})이(가) 옮기는 중"
+
+msgid "Show or hide the road network on the map."
+msgstr "지도에 도로망을 표시하거나 숨깁니다."
+
+msgid "Leave server"
+msgstr "서버 나가기"
+
+msgid "Next rule in {1}s..."
+msgstr "다음 규칙까지 {1}초..."
+
+msgid "Read all rules to continue ({1}s)..."
+msgstr "계속하려면 모든 규칙을 읽어주세요 ({1}초)..."
+
+msgid "Check every rule and type \"{1}\" to accept."
+msgstr "모든 규칙을 체크하고 \"{1}\"을(를) 입력하여 동의하세요."
+
+msgid "{1} / {2} rules checked"
+msgstr "{1} / {2}개 규칙 확인됨"
+
+msgid "{1} / {2} rules shown"
+msgstr "{1} / {2}개 규칙 표시됨"
+
+msgid "Type /rules in chat to view these rules again."
+msgstr "채팅에 /rules 를 입력하면 이 규칙을 다시 볼 수 있습니다."
+
+msgid "/rules shows the server's rules."
+msgstr "/rules 는 서버 규칙을 표시합니다."
+
+msgid "This server has no rules."
+msgstr "이 서버에는 규칙이 없습니다."
+
+msgid "Please read and check each rule as it appears."
+msgstr "규칙이 표시되는 대로 읽고 하나씩 체크하세요."
+
+msgid "Uncheck"
+msgstr "체크 해제"
+
+msgid "Ally building"
+msgstr "동맹 건설"
+
+msgid "Controls whether allies may build inside this outpost (placed structures belong to the outpost owner): Off, Ally, or Coalition."
+msgstr "동맹 세력이 이 거점 안에서 건설할 수 있는지 설정합니다(배치된 건물은 거점 소유자 소속이 됩니다): 끔, 동맹 또는 연합."

@@ -365,8 +365,8 @@ msgstr "Животные подбирают предметы"
 msgid "Animals stay out of talks"
 msgstr "Животные не вмешиваются в разговоры"
 
-msgid "Animals, bandits and other wild squads keep their characters, wounds and places when the area around them unloads, and are there again when you come back. In the game they are removed and new ones are made."
-msgstr "Животные, бандиты и другие дикие отряды сохраняют своих персонажей, раны и места, когда область вокруг них выгружается, и оказываются там снова, когда вы возвращаетесь. В оригинальной игре они удаляются и создаются новые."
+msgid "Animals, bandits and other wild squads keep their characters, wounds and places when the area around them unloads, and are there again when you come back. Each area keeps at most as many squads as it makes itself; the rest are removed. In the game all of them are removed and new ones are made."
+msgstr "Животные, бандиты и другие дикие отряды сохраняют своих персонажей, раны и места, когда область вокруг них выгружается, и оказываются там снова, когда вы возвращаетесь. Каждая область сохраняет не больше отрядов, чем создаёт сама; остальные удаляются. В оригинальной игре удаляются все и создаются новые."
 
 msgid "Anisotropic filtering"
 msgstr "Анизотропная фильтрация"
@@ -475,9 +475,6 @@ msgstr "Вернуть значение стиля"
 
 msgid "Bags in the inventory"
 msgstr "Сумки в инвентаре"
-
-msgid "Balance change: a dodge or block that succeeds its roll but starts a moment late still works, instead of failing as in the game. Makes skilled fighters much harder to wear down when several enemies attack at once."
-msgstr "Изменение баланса: уклонение или блок, успешно прошедшие проверку, но начатые с небольшим опозданием, всё равно срабатывают, а не проваливаются, как в оригинальной игре. Опытных бойцов становится гораздо труднее измотать, когда нападают сразу несколько врагов."
 
 msgid "Balanced"
 msgstr "Сбалансированно"
@@ -2004,9 +2001,6 @@ msgstr "Дальность крупных импостеров"
 msgid "Large impostor distance (F7 Meitou)"
 msgstr "Дальность крупных импостеров (F7 Meitou)"
 
-msgid "Late dodges and blocks"
-msgstr "Поздние уклонения и блоки"
-
 msgid "Latest"
 msgstr "Последняя"
 
@@ -3522,8 +3516,8 @@ msgstr "Взять моды и их порядок загрузки из это�
 msgid "Tech level:"
 msgstr "Тех. уровень:"
 
-msgid "Tell us what went wrong or what you think. It becomes a public issue on GitHub, with your Meitou version, settings and load order."
-msgstr "Расскажите, что пошло не так или что вы думаете. Это станет публичной задачей на GitHub с вашей версией Meitou, настройками и порядком загрузки."
+msgid "Bugs and other reports become public GitHub issues (with version, settings and load order); feature requests are posted to #suggestions on Discord."
+msgstr "Ошибки и прочие отчёты становятся публичными задачами на GitHub (с версией, настройками и порядком загрузки); предложения функций публикуются в #suggestions в Discord."
 
 msgid "Temperature"
 msgstr "Температура"
@@ -3557,6 +3551,9 @@ msgstr "Разрешение текстур; изменения местност
 
 msgid "Thanks for the feedback! It is now issue #{1} on GitHub."
 msgstr "Спасибо за отзыв! Теперь это задача #{1} на GitHub."
+
+msgid "Thanks for the feedback! It is now a post in #suggestions on Discord."
+msgstr "Спасибо за отзыв! Теперь это публикация в #suggestions в Discord."
 
 msgid "That key is reserved. Choose another key, or Esc to cancel."
 msgstr "Эта клавиша зарезервирована. Выберите другую или нажмите Esc для отмены."
@@ -10391,8 +10388,8 @@ msgstr "Meitou нужна видеокарта с Vulkan 1.3, но подход�
 msgid "Research town buildings"
 msgstr "Городские постройки через исследования"
 
-msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, storage, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
-msgstr "Постройки и мебель самой игры, которые не открывает ни одно исследование, например дома болот и лагуны, общинная хижина улья, хранилища, клетки, факелы и стены V уровня, открываются исследованием построек игрока того же размера или назначения, по ценам в духе самой игры. То, что уже открывает мод, остаётся этому моду. Если выключено, они не предлагаются, как в игре; уже построенные остаются."
+msgid "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, storage, cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay."
+msgstr "Постройки и мебель самой игры, которые не открывает ни одно исследование, например дома болот и лагуны, хранилища, клетки, факелы и стены V уровня, открываются исследованием построек игрока того же размера или назначения, по ценам в духе самой игры. То, что уже открывает мод, остаётся этому моду. Если выключено, они не предлагаются, как в игре; уже построенные остаются."
 
 msgid "Swamp High Walkway Long"
 msgstr "Длинные высокие болотные мостки"
@@ -11811,8 +11808,8 @@ msgstr "Нельзя строить слишком близко к дороге.
 msgid "No road building"
 msgstr "Запрет стройки у дорог"
 
-msgid "Blocks placing exterior buildings within 250 m of a road."
-msgstr "Запрещает размещать внешние постройки в пределах 250 м от дороги."
+msgid "Blocks placing exterior buildings within 25 m of a road."
+msgstr "Запрещает размещать внешние постройки в пределах 25 м от дороги."
 
 msgid "Road building"
 msgstr "Стройка у дорог"
@@ -11850,3 +11847,123 @@ msgstr "Выработка энергии снижена из-за слабог�
 
 msgid "Power output is reduced by damage and light wind."
 msgstr "Выработка энергии снижена из-за повреждений и слабого ветра."
+
+msgid "Build Rotate Left"
+msgstr "Стройка: повернуть влево"
+
+msgid "Build Rotate Right"
+msgstr "Стройка: повернуть вправо"
+
+msgid "Build Move Up"
+msgstr "Стройка: поднять"
+
+msgid "Build Move Down"
+msgstr "Стройка: опустить"
+
+msgid "Build Tilt Increase"
+msgstr "Стройка: усилить наклон"
+
+msgid "Build Tilt Decrease"
+msgstr "Стройка: уменьшить наклон"
+
+msgid "Build Undo"
+msgstr "Стройка: отменить"
+
+msgid "Build Apply"
+msgstr "Стройка: разместить"
+
+msgid "Toggle Photo Mode"
+msgstr "Переключить фоторежим"
+
+msgid "Rotate Item"
+msgstr "Повернуть предмет"
+
+msgid "Edit Hud"
+msgstr "Редактировать интерфейс"
+
+msgid "Open or close the HUD layout editor."
+msgstr "Открывает или закрывает редактор расположения интерфейса."
+
+msgid "Open Chat"
+msgstr "Открыть чат"
+
+msgid "Toggle Players"
+msgstr "Показать/скрыть игроков"
+
+msgid "Attack Move"
+msgstr "Атака с движением"
+
+msgid "There are other characters whose appearance haven't been changed. Are you sure you want to continue?"
+msgstr "У некоторых других персонажей внешность ещё не изменена. Вы уверены, что хотите продолжить?"
+
+msgid "Invalid placing floor number."
+msgstr "Недопустимый номер этажа для размещения."
+
+msgid "That building is not available yet."
+msgstr "Это здание пока недоступно."
+
+msgid "Secondary"
+msgstr "Дополнительный"
+
+msgid "Search research..."
+msgstr "Поиск исследований..."
+
+msgid "No matching research"
+msgstr "Подходящих исследований не найдено"
+
+msgid "Category:"
+msgstr "Категория:"
+
+msgid "MEITOU_DIAG_FAULT is enabled"
+msgstr "MEITOU_DIAG_FAULT включён"
+
+msgid "MEITOU_DIAG_FAULT is set to 1.\n\nThis option is meant for debugging only and will cause a huge performance decrease in play. Remove MEITOU_DIAG_FAULT from your environment before normal play."
+msgstr "Переменная MEITOU_DIAG_FAULT установлена в 1.\n\nЭтот режим предназначен только для отладки и вызывает сильное снижение производительности в игре. Удалите MEITOU_DIAG_FAULT из переменных среды перед обычной игрой."
+
+msgid "Being carried"
+msgstr "На руках"
+
+msgid "{1} is carried by {2} ({3})"
+msgstr "{1}: несёт {2} ({3})"
+
+msgid "Show or hide the road network on the map."
+msgstr "Показать или скрыть сеть дорог на карте."
+
+msgid "Leave server"
+msgstr "Покинуть сервер"
+
+msgid "Next rule in {1}s..."
+msgstr "Следующее правило через {1} с..."
+
+msgid "Read all rules to continue ({1}s)..."
+msgstr "Прочитайте все правила, чтобы продолжить ({1} с)..."
+
+msgid "Check every rule and type \"{1}\" to accept."
+msgstr "Отметьте каждое правило и введите «{1}», чтобы принять."
+
+msgid "{1} / {2} rules checked"
+msgstr "Отмечено правил: {1} / {2}"
+
+msgid "{1} / {2} rules shown"
+msgstr "Показано правил: {1} / {2}"
+
+msgid "Type /rules in chat to view these rules again."
+msgstr "Введите /rules в чате, чтобы снова открыть эти правила."
+
+msgid "/rules shows the server's rules."
+msgstr "/rules показывает правила сервера."
+
+msgid "This server has no rules."
+msgstr "На этом сервере нет правил."
+
+msgid "Please read and check each rule as it appears."
+msgstr "Прочитайте и отметьте каждое правило по мере его появления."
+
+msgid "Uncheck"
+msgstr "Снять отметку"
+
+msgid "Ally building"
+msgstr "Стройка союзников"
+
+msgid "Controls whether allies may build inside this outpost (placed structures belong to the outpost owner): Off, Ally, or Coalition."
+msgstr "Определяет, могут ли союзники строить в этом форпосте (размещённые постройки принадлежат владельцу форпоста): Выкл, Союзник или Коалиция."

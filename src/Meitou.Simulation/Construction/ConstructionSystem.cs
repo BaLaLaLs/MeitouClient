@@ -327,7 +327,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
                 if (reg.Find(id) is not { LevelPlacement: null } doomed || !world.Players.IsPlayed(doomed.Owner)) return OrderCheck.Gone;
 
                 // the builder says it (a bark), as the task's first update does
-                if (Blocker(reg, doomed) is { } refusal) return OrderCheck.Blocked(refusal);
+                if (Blocker(reg, doomed) is { } refusal) return OrderCheck.Blocked(Loc.Tr(refusal));
                 return Able(cold) ? OrderCheck.Run : OrderCheck.Blocked();
             default:
                 if (reg.Find(id) is not { NeedsWork: true } site || !MayBeBuilt(site, world.Players.MayRepair(WorkOwner(cold), site.Owner)))
@@ -689,16 +689,34 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     }
 
     /// <summary>
-    /// Settles a batch of new sites into towns: queued walls take their town, every site its final town, walls are joined, and the last site's town
-    /// is reassessed once (FUN_1404d72a0), not once per town the batch touched. The sites are <paramref name="faction"/>'s.
+    /// Settles a batch of new sites into towns: queued walls take their town, every site its final town, walls are joined, and each touched player
+    /// town is reassessed once (FUN_1404d72a0).
     /// </summary>
     void Settle(World world, List<BuildSite> placed, int faction, PlayerSeat? seat = null)
     {
         TownForWalls(world, placed, faction, seat);
-        AssignFinalTowns(world, placed, faction);
+        AssignFinalTowns(world, placed);
         AttachWalls(world.Buildings, Data, placed);
-        if (placed.Count > 0 && !placed[^1].InNoTown)
-            TownRefit.Reassess(world, TownLookup.PlayerTownOf(world, placed[^1]), this);
+        if (placed.Count == 0) return;
+
+        HashSet<int>? reassessed = null;
+        for (int i = placed.Count - 1; i >= 0; i--)
+        {
+            var site = placed[i];
+            if (site.InNoTown || TownLookup.PlayerTownOf(world, site) is not { } town) continue;
+
+            if (reassessed is null)
+            {
+                TownRefit.Reassess(world, town, this);
+                if (placed.Count == 1) break;
+
+                reassessed = [town.Number];
+            }
+            else if (reassessed.Add(town.Number))
+            {
+                TownRefit.Reassess(world, town, this);
+            }
+        }
     }
 
     /// <summary>
@@ -735,6 +753,22 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     }
 
     /// <summary>
+    /// Why <paramref name="id"/> may not be changed because of an active house or inn lease; null when free.
+    /// </summary>
+    static string? RentalRefusal(World world, string id)
+    {
+        var leases = world.Players.Leases;
+        bool rented = leases.IsLeased(id) || Root(world.Buildings, world.Buildings.Find(id)) is { } root && leases.IsLeased(root.Id);
+        if (rented) return Loc.Tr("That house is rented out; it can't be changed while the lease lasts.");
+
+        var inn = world.Players.InnRentals;
+        if (inn.IsLeasedSite(id) || inn.HasActiveLeaseInBuilding(world, id))
+            return Loc.Tr("That rental is active; it can't be changed while the lease lasts.");
+
+        return null;
+    }
+
+    /// <summary>
     /// Whether <paramref name="command"/> would dismantle, cancel, upgrade, downgrade or move a house that is rented out (docs/simulation.md
     /// "Renting"): refused, posting why; what stands in it is the tenant's to change.
     /// </summary>
@@ -750,24 +784,10 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
             MoveBuilding move => move.Site,
             _ => null,
         };
-        if (id is null) return false;
+        if (id is null || RentalRefusal(world, id) is not { } reason) return false;
 
-        var leases = world.Players.Leases;
-        bool rented = leases.IsLeased(id) || Root(world.Buildings, world.Buildings.Find(id)) is { } root && leases.IsLeased(root.Id);
-        if (rented)
-        {
-            world.Post(command, Loc.Tr("That house is rented out; it can't be changed while the lease lasts."));
-            return true;
-        }
-
-        var inn = world.Players.InnRentals;
-        if (inn.IsLeasedSite(id) || inn.HasActiveLeaseInBuilding(world, id))
-        {
-            world.Post(command, Loc.Tr("That rental is active; it can't be changed while the lease lasts."));
-            return true;
-        }
-
-        return false;
+        world.Post(command, reason);
+        return true;
     }
 
     /// <summary>
@@ -857,6 +877,15 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
                 if (reg.FindTown(vis.Town) is { } tradeOutpost && tradeOutpost.Owner == faction && tradeOutpost.TradeVisibility != vis.Visibility)
                 {
                     tradeOutpost.TradeVisibility = vis.Visibility;
+                    reg.Touch();
+                }
+
+                break;
+            case SetTownAllyBuildAccess build:
+                if (Enum.IsDefined(build.Access) && reg.FindTown(build.Town) is { } buildOutpost && buildOutpost.Owner == faction
+                    && buildOutpost.AllyBuildAccess != build.Access)
+                {
+                    buildOutpost.AllyBuildAccess = build.Access;
                     reg.Touch();
                 }
 
@@ -1051,8 +1080,8 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     }
 
     /// <summary>
-    /// Places a planned building as a new site of <paramref name="faction"/> (null, with the reason posted, when it is not available or the town
-    /// blocks it).
+    /// Places a planned building as a new site of <paramref name="faction"/> (or of the allied outpost owner when building inside a permitted allied
+    /// outpost; null, with the reason posted, when it is not available or the town blocks it).
     /// </summary>
     BuildSite? Place(World world, PlannedBuilding plan, int faction, PlayerSeat? seat = null)
     {
@@ -1063,24 +1092,32 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
             return null;
         }
 
-        var fail = Blocked(world, data, plan, faction);
+        var allyTown = AllyBuildTown(world, plan, faction);
+        var fail = Blocked(world, data, plan, faction, allyTown);
         if (fail != PlacementFailure.None)
         {
             world.PostAbout(faction, PlacementRules.Message(fail));
             return null;
         }
 
+        if (allyTown is not null)
+        {
+            var allySite = NewSite(world, plan, data, complete: false, allyTown.Owner, assignTown: false, seat: seat);
+            JoinTown(allySite, allyTown.Number);
+            return allySite;
+        }
+
         return NewSite(world, plan, data, complete: false, faction, seat: seat);
     }
 
     /// <summary>
-    /// Whether the plan stands in another player's faction's building (<see cref="ForeignParent"/>), or a town keeps it off its ground
-    /// (<see cref="PlacementRules.TownBlock"/>, the level's towns and the outposts made in play); a plan with any other parent stands in a building
-    /// the host found ours.
+    /// Whether the plan stands in another player's faction's building (<see cref="ForeignParent"/>, unless permitted by <paramref name="allyTown"/>),
+    /// or a town keeps it off its ground (<see cref="PlacementRules.TownBlock"/>, the level's towns and the outposts made in play); a plan with any
+    /// other parent stands in a building the host found ours.
     /// </summary>
-    PlacementFailure Blocked(World world, BuildingBuildData data, PlannedBuilding plan, int faction)
+    PlacementFailure Blocked(World world, BuildingBuildData data, PlannedBuilding plan, int faction, PlayerTown? allyTown = null)
     {
-        if (ForeignParent(world, plan.Parent, plan.Position, faction)) return PlacementFailure.NotOwnedBuilding;
+        if (allyTown is null && ForeignParent(world, plan.Parent, plan.Position, faction)) return PlacementFailure.NotOwnedBuilding;
 
         // A carrier's open floor may be the player's own wherever it stands (Meitou, Carriers.CarrierSpaces.OpenAt): no town's ground.
         if (world.CarrierSpaces.OpenAt(plan.Position) is not null) return PlacementFailure.None;
@@ -1090,6 +1127,45 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
         if (town != PlacementFailure.None) return town;
 
         return BlockedByRoad(world, data, plan.Position, plan.Parent is not null) ? PlacementFailure.TooCloseToRoad : PlacementFailure.None;
+    }
+
+    /// <summary>
+    /// The allied player outpost granting <paramref name="faction"/> build permission for <paramref name="plan"/>, if any: for a parented building,
+    /// the parent site's outpost when owned by that outpost's owner and permitting <paramref name="faction"/>; for an outdoor placement outside every
+    /// outpost owned by <paramref name="faction"/>, the nearest permitted allied outpost containing <paramref name="plan"/>'s position. Null when the
+    /// placement belongs to <paramref name="faction"/> itself or no allied outpost permits it.
+    /// </summary>
+    static PlayerTown? AllyBuildTown(World world, PlannedBuilding plan, int faction)
+    {
+        if (world.CarrierSpaces.OpenAt(plan.Position) is not null) return null;
+
+        if (plan.Parent is { } parent)
+        {
+            if (world.Buildings.Find(parent) is not { } home || home.Owner == faction) return null;
+
+            return TownLookup.MemberTown(world, home) is { } hostTown
+                && hostTown.Owner == home.Owner
+                && world.Players.MayBuildInTown(world, hostTown, faction)
+                    ? hostTown
+                    : null;
+        }
+
+        PlayerTown? best = null;
+        float bestDistSq = float.MaxValue;
+        foreach (var town in world.Buildings.Towns)
+        {
+            float distSq = DistanceXzSquared(town.Position, plan.Position);
+            if (distSq >= town.Radius * town.Radius) continue;
+
+            // The placing faction's own outpost always takes precedence over an overlapping allied outpost.
+            if (town.Owner == faction) return null;
+            if (!world.Players.MayBuildInTown(world, town, faction) || distSq >= bestDistSq) continue;
+
+            best = town;
+            bestDistSq = distSq;
+        }
+
+        return best;
     }
 
     /// <summary>
@@ -1117,7 +1193,8 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     }
 
     /// <summary>
-    /// The level's towns and the world's outposts, an outpost of the placing <paramref name="faction"/> counting as the player's.
+    /// The level's towns and the world's outposts, an outpost of the placing <paramref name="faction"/> counting as the player's and an allied
+    /// outpost permitting <paramref name="faction"/> marked <see cref="PlacementTown.AllyAllowed"/>.
     /// </summary>
     List<PlacementTown> TownsWithOutposts(World world, int faction)
     {
@@ -1125,7 +1202,9 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
         foreach (var town in world.Buildings.Towns)
         {
             var at = new Vector2(town.Position.X, town.Position.Z);
-            towns.Add(PlacementTown.Outpost(at, town.Radius, town.Owner == faction));
+            bool mine = town.Owner == faction;
+            bool allyAllowed = !mine && world.Players.MayBuildInTown(world, town, faction);
+            towns.Add(PlacementTown.Outpost(at, town.Radius, mine) with { AllyAllowed = allyAllowed });
         }
 
         towns.AddRange(_towns);
@@ -1296,7 +1375,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     /// current radius so reassessment can extend the outpost; a site with no proposed town takes the closest containing non-nest town or the canonical
     /// NO_TOWN handle. A parent in a level building keeps its existing NPC-town association.
     /// </summary>
-    void AssignFinalTowns(World world, List<BuildSite> placed, int faction)
+    void AssignFinalTowns(World world, List<BuildSite> placed)
     {
         foreach (var site in placed)
         {
@@ -1308,7 +1387,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
 
             if (site.Parent is { } parent && KeepParentTown(world, site, parent)) continue;
 
-            int town = ProposedTownHolds(world, site, faction) ? site.Town : ClosestContainingTown(world, site.Position, faction);
+            int town = ProposedTownHolds(world, site, site.Owner) ? site.Town : ClosestContainingTown(world, site.Position, site.Owner);
             if (town != 0) JoinTown(site, Math.Max(0, town));
             else LeaveForNoTown(site);
         }
@@ -1447,7 +1526,10 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
                 count++;
                 sum += s.Position;
             }
-            else if (s.Town > 0) last = s.Town;
+            else if (s.Town > 0 && s.Owner == faction)
+            {
+                last = s.Town;
+            }
         }
 
         if (count == 0) return;
@@ -3022,14 +3104,77 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     {
         if (world.Offline.Frozen(site.Owner)) return;
 
-        var reg = world.Buildings;
-        var children = reg.All.Where(o => o.Container == site.Id).ToList();
-        if (children.Any(o => Data(o.Record) is not ({ IsInteriorFurniture: true } or { IsNode: true })))
+        var children = world.Buildings.All.Where(o => o.Container == site.Id).ToList();
+        if (HasMountedBuilding(children))
         {
             world.PostAbout(site.Owner, MountedRefusal);
             return;
         }
 
+        FinishDismantle(world, site, children);
+    }
+
+    /// <summary>
+    /// A server operator dismantles <paramref name="siteId"/> at once (RCON <c>dismantle</c>, docs/dedicated-server.md "RCON"): follows a wall
+    /// piece to its root, refuses level buildings, admin town-built sites, active leases and buildings holding non-furniture children, destroys
+    /// interior furniture without refund, refunds the site's and attached wall pieces' delivered materials onto the ground, and removes it.
+    /// </summary>
+    internal (string Id, string Name, int FurnitureRemoved)? OperatorDismantle(World world, string siteId, out string error)
+    {
+        var reg = world.Buildings;
+        if (reg.Find(siteId) is not { } found)
+        {
+            error = $"no building '{siteId}'";
+            return null;
+        }
+
+        var site = Root(reg, found)!;
+        if (site.LevelPlacement is not null)
+        {
+            error = $"'{site.Id}' is a level building (use 'ruin' for town houses)";
+            return null;
+        }
+
+        if (site.TownBuilt)
+        {
+            error = $"'{site.Id}' is a town-built building (use 'unbuild' to remove without refund)";
+            return null;
+        }
+
+        if (RentalRefusal(world, site.Id) is { } leaseError)
+        {
+            error = leaseError;
+            return null;
+        }
+
+        var children = reg.All.Where(o => o.Container == site.Id).ToList();
+        if (HasMountedBuilding(children))
+        {
+            error = MountedRefusal;
+            return null;
+        }
+
+        string id = site.Id;
+        string name = site.CustomName ?? (site.Name.Length > 0 ? site.Name : _db.Find(site.Record)?.Name ?? site.Record);
+        int furniture = children.Count;
+        world.RunOperatorStep(() => FinishDismantle(world, site, children));
+        error = "";
+        return (id, name, furniture);
+    }
+
+    /// <summary>
+    /// Whether any child in <paramref name="children"/> blocks dismantling (anything other than interior furniture or a node).
+    /// </summary>
+    bool HasMountedBuilding(List<BuildSite> children) =>
+        children.Any(o => Data(o.Record) is not ({ IsInteriorFurniture: true } or { IsNode: true }));
+
+    /// <summary>
+    /// Destroys interior <paramref name="children"/>, refunds <paramref name="site"/> and any attached wall pieces, removes <paramref name="site"/>,
+    /// and marks the registry changed.
+    /// </summary>
+    void FinishDismantle(World world, BuildSite site, List<BuildSite> children)
+    {
+        var reg = world.Buildings;
         foreach (var furniture in children) Remove(world, furniture);
         site.Complete = false;
         site.Progress = 0;
@@ -3039,7 +3184,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
         foreach (var c in reg.All)
             if (c.WallParent == site.Id) Refund(world, c);
         Remove(world, site);
-        world.Buildings.Touch();
+        reg.Touch();
     }
 
     /// <summary>
@@ -3187,7 +3332,9 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
                 for (int i = 0; i < allySites.Count; i++)
                 {
                     var site = allySites[i];
-                    if (site.Complete && site.NeedsWork && EngineerCandidate(world, cold, site))
+                    bool canBuildSite = site.Complete
+                        || TownLookup.MemberTown(world, site) is { } allyTown && world.Players.MayBuildInTown(world, allyTown, owner);
+                    if (canBuildSite && site.NeedsWork && EngineerCandidate(world, cold, site))
                         WeighSite(world, slot, cold, site, ref sources, ref search);
                     WeighDoors(world, cold, site.Id, ref search);
                 }

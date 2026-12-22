@@ -257,7 +257,8 @@ white second colour for Bounty Hunters), which paints the colour map's second re
 Meitou (`CharacterAppearance.Build`) draws `human_male.mesh` the same way and ignores CHARACTER `mesh`. **Observed** (a 664-mod save, `draw-state`): 6 of 760 characters were of race
 `Hive Scout Drone` `16-HiverScoutmesh.mod`, a stub left by `Animation - Collection Pack.mod` changing a record of a mod that is not loaded; before
 this rule they were never drawn (the look failed to build, cached, silently). A look that still fails to build prints one
-`characters a look failed to build ...` line and is marked by the debug square (`CharacterFeed.DrawMarkers`). Reproduce with
+`characters a look failed to build ...` line. Only Vulkan's Character boxes overlay marks undrawn characters with faction-coloured
+squares (`CharacterFeed.DrawMarkers`). Reproduce with
 `spawn-at <x> <z> --race "Hive Scout Drone"` and `draw-state`. The race's texture names (empty here) are copied as they are into the character
 material's parameters (`FUN_140070790`, `diffuse` to `diffuseMap`), and `Character`'s `diffuseMap` in `character.material` names no default texture.
 
@@ -418,17 +419,22 @@ exe decompile unless marked; Meitou: `CharacterDraft` (data), `EditCharacter` / 
   arrows, value name, "n/count"; captions "Face", "Hair", "Beard"), a slider `Kenshi_Slider` (name box, `Kenshi_ScrollBar` with arrows, value
   box), the hair colour one `Kenshi_MultiSlider` "Hair colour" with "Colour", "Saturation", "Brightness". Captions are catalog messages, not
   upper-cased. The rows scale with the screen (55 layout px = 73 px at 1440p in the vanilla screenshot). Meitou: a code mod's rows follow the
-  game's on their tab, in those templates and the window's own skins ([modding](modding.md), "Character editor rows"). Meitou: the wheel over a list row steps its choice as
-  its arrows do (wheel down: the next); over a slider's bar it moves the bar, elsewhere on the rows it scrolls them.
-- **Tabs** (`FUN_1405ebd50`, Body first): FACE = head list (if more than one) + XML Face ranges + colours; BODY = "Idle stance" slider, then
-  `Skin Tone` (vec3 interpolated; only with more than one colour), then XML Body ranges, then other colours (order also seen in the original's
+  game's on their tab, in those templates and the window's own skins ([modding](modding.md), "Character editor rows"). Meitou: the wheel over
+  an enabled list row steps its choice as its arrows do (wheel down: the next); over a slider's bar it moves the bar, elsewhere on the rows it
+  scrolls them.
+- **Tabs** (`FUN_1405ebd50`, Body first): FACE = head list (**Verified**: the row is skipped with no head and gets `setEnabled(count > 1)`, the
+  heads being the race's of the gender with a `texture map` (`FUN_140074680`) that are `playable` (`FUN_140079bb0`); **Observed**: a
+  Scorchlander of either gender shows its one head with "1/1" and dimmed arrows; every head of the playable base races is `playable`; Meitou: the look
+  of a character who already wears another of the race's heads keeps it, and the list holds it while it is worn) + XML Face ranges + colours; BODY = "Idle stance" slider, then `Skin Tone`
+  (vec3 interpolated; only with more than one colour), then XML Body ranges, then other colours (order also seen in the original's
   screen); Meitou adds `Metal shine` (0..100) last on BODY for a race with `is robot` (skeletons; `LookMetalShine`): the float
   `meitou metal shine` on the look record (the original ignores it; RESET and a new race's look drop it), 65 without it, the metal share of the
   body's bare parts, seen only with the Advanced materials metal part on, so not in the Faithful look ([character
-  renderer](character-renderer.md), "Metal"); HAIR = Hair (attach slot 2) and Beard (13) lists with
-  "None" (if more than one entry), hair colour multi-slider `Hair Colour` / `Hair Saturation` / `Hair Brightness` 0..100. No Personality tab, no
-  Age. Plain ranges store the integer as the float key; target ranges store value x 0.01 in `target`, a negative value x -0.01 in
-  `target_opposite` (the editor shows the reverse). Meitou: women get no beard list (generator rule).
+  renderer](character-renderer.md), "Metal"); HAIR = a Hair (attach slot 2) and a Beard (13) list, each made when the race lists a `playable` hair of
+  that slot and enabled, as the head list is, only with more than one entry (**Verified**), then the hair colour multi-slider `Hair Colour` /
+  `Hair Saturation` / `Hair Brightness` 0..100. Meitou: both lists start with "None" and hold the hairs that are not `playable` too, and a list with
+  "None" alone is left out. No Personality tab, no Age. Plain ranges store the integer as the float key; target ranges store value x 0.01 in `target`,
+  a negative value x -0.01 in `target_opposite` (the editor shows the reverse). Meitou: women get no beard list (generator rule).
 - **Idle stance**: slider 1..n over a list built once (`FUN_14007d480`, from the idle list of `FUN_1405bbd40`): ANIMATION records in the
   original's list order (`FUN_1406c0420`: the per-type map by string id, [boost-unordered](formats/boost-unordered.md)), not data order, that
   are `idle`, not `disabled`, `weather type` < 1, `layer` not `overlay`, `has weapon L` and `R` both 0, not `crouched`. Writes
@@ -467,7 +473,8 @@ exe decompile unless marked; Meitou: `CharacterDraft` (data), `EditCharacter` / 
   delta x sens x dt x -0.1); the wheel zooms (zoom -= wheel x sens x dt x 0.6, clamped). **Observed**: FACE and HAIR give head mode, BODY body.
   Meitou (`EditorOrbit`, `CharacterRenderer.Editor`, `WorldObjectRenderer.Stage`, `PlayerInterface.EditorBackdrop`): while the editor is open the
   world is not drawn (objects keep streaming); the edited character and the platform (a loose instance, its stage frame the character's turned
-  half round) are drawn into a UNORM stage texture with that lighting (`AtmosphereShaders.stageLight`, fog distance -2), which the interface puts
+  half round; the character upright on it, without the lean of a bed it lies in or of its carrier) are drawn into a UNORM stage texture with that
+  lighting (`AtmosphereShaders.stageLight`, fog distance -2), which the interface puts
   over `SandyGround.dds`, centred between the panels by a projection shift instead of the -3 offset. Orbit starts, limits and zooms are the
   exe's; drag and wheel speeds are engine choices. Its looks are close-ups: meshes without generated LOD levels, which were 99 % of a mesh's
   preparation (a hair 1-2 s; measured 2026-10-21), and the looks the next click can give (next RANDOMISE ALL roll, other gender, neighbouring

@@ -783,14 +783,18 @@ public sealed partial class World
     internal void PrepareSeatViewBatch() => _ = ArrivalResultOf();
 
     /// <summary>
-    /// Pre-warms shared batch caches and per-faction ordinal slots before parallel <see cref="CachedFactionViewsOf"/> calls run across distinct
-    /// factions.
+    /// Pre-warms shared batch caches, owned-property sets and per-faction ordinal slots before parallel <see cref="CachedFactionViewsOf"/> calls run
+    /// across distinct factions.
     /// </summary>
     internal void PrepareFactionViewBatch(IReadOnlyList<PlayerFaction> factions)
     {
         int maxOrdinal = -1;
         for (int i = 0; i < factions.Count; i++)
+        {
             if (factions[i].Ordinal > maxOrdinal) maxOrdinal = factions[i].Ordinal;
+
+            _ = Fixtures.OwnedProperties(factions[i].Index);
+        }
 
         if (maxOrdinal < 0) return;
 
@@ -1111,8 +1115,10 @@ public sealed partial class World
         s.RecordId = cold?.RecordId ?? "";
         s.SquadId = cold?.SquadId ?? -1;
         s.IsPlayer = cold?.IsPlayer ?? false;
-        s.IsTrader = talk?.Trades(this, i)
+        bool withoutTalk = true;
+        s.IsTrader = talk?.Trades(this, i, out withoutTalk)
             ?? (cold is { IsPlayer: false, FormerVendor: false, SquadId: >= 0 } && Squads.Find(cold.SquadId)?.Shop is not null);
+        s.TradesWithoutTalk = s.IsTrader && withoutTalk;
         s.IsDiplomat = cold?.NpcClass == FundamentalType.Diplomat;
         s.WantsToTalk = _dialogues?.HasInterrupt(id) ?? false;
     }

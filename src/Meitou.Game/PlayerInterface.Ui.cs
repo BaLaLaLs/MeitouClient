@@ -289,6 +289,7 @@ sealed partial class PlayerInterface
         FaithfulScreens.Register(Multiplayer.MultiplayerLayouts.PlayersScreen, Multiplayer.MultiplayerLayouts.Players(), modal: true);
         FaithfulScreens.Register(Multiplayer.MultiplayerLayouts.MotdScreen, Multiplayer.MultiplayerLayouts.Motd(), modal: true);
         FaithfulScreens.Register(Multiplayer.MultiplayerLayouts.WarningScreen, Multiplayer.MultiplayerLayouts.Warning(), modal: true);
+        FaithfulScreens.Register(Multiplayer.MultiplayerLayouts.RulesScreen, Multiplayer.MultiplayerLayouts.ServerRules(), modal: true);
         FaithfulScreens.Register(ExchangeWindow.ScreenId, ExchangeWindow.Layout(), modal: false);
         FaithfulScreens.Register(Building.ShopSignPicker.ScreenId, Multiplayer.MultiplayerLayouts.ShopSignPicker(), modal: false);
         FeedbackPanel.ButtonLayout = MyGuiTemplates.Expand(FeedbackPanel.FeedbackButtonLayout(), UiResources);
@@ -1231,7 +1232,7 @@ sealed partial class PlayerInterface
         && (FaithfulScreens.IsOpen("menu") || FaithfulScreens.IsOpen("new-game") || FaithfulScreens.IsOpen("load")
             || FaithfulScreens.IsOpen("import") || FaithfulScreens.IsOpen("save") || FaithfulScreens.IsOpen("dialogue")
             || FaithfulScreens.IsOpen("message") || MultiplayerDialog.IsOpen || HostMenu.IsOpen || Players.IsOpen || Motd.IsOpen
-            || Warning.IsOpen);
+            || Warning.IsOpen || RulesPrompt.IsOpen);
 
     /// <summary>
     /// What a base was arranged from: when it changes, the base is arranged again.
@@ -1369,7 +1370,8 @@ sealed partial class PlayerInterface
             ? static id => id is "stats" or "build" or "overview" or "prospect" or ExchangeWindow.ScreenId or "menu" or "new-game" or "load" or "import" or "save"
                 or "dialogue" or "message" or "editor" or "file" or Multiplayer.MultiplayerLayouts.DialogScreen
                 or Multiplayer.MultiplayerLayouts.HostScreen or Multiplayer.MultiplayerLayouts.PlayersScreen
-                or Multiplayer.MultiplayerLayouts.MotdScreen or Multiplayer.MultiplayerLayouts.WarningScreen or Building.ShopSignPicker.ScreenId
+                or Multiplayer.MultiplayerLayouts.MotdScreen or Multiplayer.MultiplayerLayouts.WarningScreen
+                or Multiplayer.MultiplayerLayouts.RulesScreen or Building.ShopSignPicker.ScreenId
                 or DevTools.DebugRelationsLayout.Screen
             : null;
         _modalControlsStart = -1;
@@ -1427,11 +1429,19 @@ sealed partial class PlayerInterface
     void AddFrameControls(List<UiControl> controls, bool hud)
     {
         if (hud) TutorialWindow.AddTutorialHighlight(controls);
-        if (!NativeMeitouHud) MessageRoller.AddNotice(controls);
         if (!NativeMeitouHud && Chat.Typing) ChatPanel.Add(controls);
-        if (!NativeMeitouHud && hud) Exchange.AddBanner(controls);
-        if (!NativeMeitouHud && hud) TownShops.AddBanner(controls);
-        if (!NativeMeitouHud && hud) CarryOffers.AddBanner(controls);
+        if (!NativeMeitouHud)
+        {
+            float nextY = FaithfulBannerStartY(controls);
+            if (hud)
+            {
+                Exchange.AddBanner(controls, ref nextY);
+                TownShops.AddBanner(controls, ref nextY);
+                CarryOffers.AddBanner(controls, ref nextY);
+            }
+
+            MessageRoller.AddNotice(controls, nextY);
+        }
         InventoryWindows.AddInventoryDrag(controls);
         ItemsWindow.AddDrag(controls);
         OrdersPanel.AddJobDrag(controls);
@@ -1445,6 +1455,31 @@ sealed partial class PlayerInterface
         ContextMenuWindow.AddContextMenu(controls);
         FeedbackPanel.AddFeedbackButton(controls);
         MemoryWarning.AddMemoryWarning(controls);
+    }
+
+    /// <summary>
+    /// Top relative Y where Faithful HUD notification banners start, pushed below <c>PausedPanel</c> or <c>LoadingPanel</c> whenever visible in the
+    /// top-center band so banners never overlap them.
+    /// </summary>
+    float FaithfulBannerStartY(List<UiControl> controls)
+    {
+        float startY = 0.012f;
+        if (Width <= 0f || Height <= 0f) return startY;
+
+        foreach (var c in controls)
+        {
+            if (c.Name is not ("PausedPanel" or "LoadingPanel")) continue;
+            if (c.Bounds.Width <= 0f || c.Bounds.Height <= 0f) continue;
+
+            float x0 = c.Bounds.X / Width;
+            float x1 = (c.Bounds.X + c.Bounds.Width) / Width;
+            float y0 = c.Bounds.Y / Height;
+            float y1 = (c.Bounds.Y + c.Bounds.Height) / Height;
+            if (y0 < 0.35f && x0 < 0.72f && x1 > 0.28f)
+                startY = MathF.Max(startY, y1 + CarryOfferBanner.FaithfulBannerGap);
+        }
+
+        return startY;
     }
 
     /// <summary>
@@ -1518,6 +1553,7 @@ sealed partial class PlayerInterface
     /// </summary>
     bool UiAnimating => TitleOpen || CharacterEditor.EditorOpen || Frontend.ShowCredits || BiomeBanner.BiomeShown || WorldMap.MapShown
         || CharactersWindow.Shown || ItemsWindow.Shown || SpawnWindow.Shown || ResearchWindow.Shown || (!NativeMeitouHud && RelationsEditor.Shown)
+        || (!NativeMeitouHud && RulesPrompt.IsOpen && !RulesPrompt.TimerComplete)
         || PortraitBar.PortraitFlashes.Count > 0
         || TutorialWindow.TutorialFlashes.Count > 0 || SquadTabAlerts.Animating || FaithfulScreens.CapturesPointer || _uiHost.Animating;
 
@@ -2231,6 +2267,13 @@ sealed partial class PlayerInterface
         {
             if (UiMode == UiMode.Meitou && OpenOptions is not null) OpenOptions();
             else FaithfulScreens.Open("menu");
+            UpdateMenuPause();
+            return true;
+        }
+
+        if (RulesPrompt.IsOpen)
+        {
+            if (RulesPrompt.ReadOnly) RulesPrompt.CloseReadOnly();
             UpdateMenuPause();
             return true;
         }

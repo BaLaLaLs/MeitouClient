@@ -1373,7 +1373,7 @@ sealed class GamePages(SettingsMenu menu)
     }
 
     /// <summary>
-    /// The fight rows: attack slots, the stuck bolt and harpoon limit and late dodges and blocks.
+    /// The fight rows: attack slots, the stuck bolt and harpoon limit and group speed.
     /// </summary>
     void AddFightRows(List<SettingsMenu.Entry> result)
     {
@@ -1388,11 +1388,6 @@ sealed class GamePages(SettingsMenu menu)
             "Characters set to Group keep pace with their group when they fight back or use Attack Move. Off lets them run at their own speed.",
             Toggle: new("Keep group speed in combat", () => menu.Config.KeepGroupSpeedInCombat,
                 v => menu.SetWorldSwitch(WorldSwitch.KeepGroupSpeedInCombat, v), Remaster: true, OnOff: true)));
-        result.Add(new("Late dodges and blocks",
-            "Balance change: a dodge or block that succeeds its roll but starts a moment late still works, "
-            + "instead of failing as in the game. Makes skilled fighters much harder to wear down when several enemies attack at once.",
-            Toggle: new("Late dodges and blocks", () => menu.Config.LateDefences,
-                v => { menu.Config.LateDefences = v; menu.LateDefencesChanged?.Invoke(v); }, Remaster: true, OnOff: true)));
     }
 
     /// <summary>
@@ -1415,7 +1410,8 @@ sealed class GamePages(SettingsMenu menu)
                 v => { menu.Config.OffscreenHealing = v; menu.OffscreenChanged?.Invoke(); }, Remaster: true, OnOff: true)));
         result.Add(new("Wild squads stay",
             "Animals, bandits and other wild squads keep their characters, wounds and places when the area around them unloads, "
-            + "and are there again when you come back. In the game they are removed and new ones are made.",
+            + "and are there again when you come back. Each area keeps at most as many squads as it makes itself; the rest are removed. "
+            + "In the game all of them are removed and new ones are made.",
             Toggle: new("Wild squads stay", () => menu.Config.KeepWild,
                 v => { menu.Config.KeepWild = v; menu.OffscreenChanged?.Invoke(); }, Remaster: true, OnOff: true)));
         result.Add(new("Knocked out stay",
@@ -1556,9 +1552,9 @@ sealed class GamePages(SettingsMenu menu)
             Toggle: new("Copper drills", () => menu.Config.CopperDrills,
                 v => menu.SetWorldSwitch(WorldSwitch.CopperDrills, v), Remaster: true, OnOff: true)));
         result.Add(new("Research town buildings",
-            "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, the Hive Commune Hut, storage, "
-            + "cages, torches and tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the "
-            + "game's own. One a mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay.",
+            "Buildings and furniture of the game's own that no research unlocks, such as the swamp and Lagoon houses, storage, cages, torches and "
+            + "tier V walls, unlock with the research for the player's buildings of their size or use, at prices in line with the game's own. One a "
+            + "mod already unlocks is left to that mod. Off, they are not offered, as in the game; ones already built stay.",
             Toggle: new("Research town buildings", () => menu.Config.StockBuildings,
                 v => menu.SetWorldSwitch(WorldSwitch.StockBuildings, v), OnOff: true)));
         result.Add(new("Clothes keep blood stains",
