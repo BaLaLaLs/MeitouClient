@@ -61,13 +61,13 @@ sealed class CharacterFeed(GameHost host)
     /// <summary>
     /// The game seconds between the previous snapshot and the current one, which a looping clip's time is carried across
     /// (<see cref="CharacterPoseBlending.LayerTime"/>): a tick in a world of its own, a send's ticks on a replica (docs/replication.md "Transport
-    /// and fan-out"), none while the world stands.
+    /// and fan-out"; a loaded server's are longer, <see cref="ClockView.TickSeconds"/>), none while the world stands.
     /// </summary>
     float SnapshotSeconds()
     {
         long ticks = host.Session.CurrentSnapshot.Tick - host.Session.PreviousSnapshot.Tick;
 
-        return (float)(Math.Max(0, ticks) / SimulationClock.TickRate);
+        return Math.Max(0, ticks) * host.Session.CurrentSnapshot.Clock.TickSeconds;
     }
 
     /// <summary>
@@ -246,6 +246,18 @@ sealed class CharacterFeed(GameHost host)
     /// where its carrier stands).
     /// </summary>
     internal Vector3 TrackedPosition(CharacterSnapshot c) => DrawnPosition(Tracked(c));
+
+    /// <summary>
+    /// Interpolated held pose for a carrier drawn from its pilot's replicated transform.
+    /// </summary>
+    internal (Vector3 At, Matrix4x4 Turn) HeldPose(CharacterSnapshot c)
+    {
+        IndexPrevious();
+        var (position, yaw, rotation, _) = DrawnPlace(host.Session.CurrentSnapshot, c, host.Session.SimulationAlpha);
+        var turn = rotation is { } q ? Matrix4x4.CreateFromQuaternion(q) : Matrix4x4.CreateRotationY(yaw);
+
+        return (position, turn);
+    }
 
     /// <summary>
     /// The drawn facing of <paramref name="body"/>'s carrier between the last two snapshots (<paramref name="fallback"/> without it).
@@ -456,6 +468,18 @@ sealed class CharacterFeed(GameHost host)
             list.Add(instance);
             if (hatless is not null) HatLooks.ListHidden(list.Items, in instance, hatless);
         }
+
+        AddGarru(list, current);
+    }
+
+    /// <summary>
+    /// Include the tow team in both world draw paths.
+    /// </summary>
+    void AddGarru(CharacterDrawList list, WorldSnapshot current)
+    {
+        var christmas = current.Rules.Christmas;
+        if (christmas.Rider is { } rider && christmas.Has(ChristmasState.Sleigh) && CurrentOf(current, rider) is { } pilot)
+            host.Gpu?.Markers?.Christmas?.AddGarru(list, pilot);
     }
 
     /// <summary>
@@ -489,7 +513,7 @@ sealed class CharacterFeed(GameHost host)
     /// </summary>
     CharacterInstance Drawn(CharacterSnapshot c, CharacterAppearance look, Vector3 position, float yaw,
         IReadOnlyList<CharacterPose> poses, Quaternion? rotation, BonePose? bones, bool hidden, bool fullRate) =>
-        new(DrawKey(c.Id), look, position, yaw, poses)
+        new(DrawKey(c.Id), host.Gpu?.Markers?.Christmas?.Dress(c, look) ?? look, position, yaw, poses)
         {
             WeaponDrawn = c.WeaponDrawn,
             RangedDrawn = c.RangedDrawn,
@@ -599,6 +623,7 @@ sealed class CharacterFeed(GameHost host)
         }
         if (editing is null)
         {
+            AddGarru(list, current);
             host.Decapitation.AddHeads(list);
             host.CustomStartPreview.AddInstances(list, eye);
             if (host.Player.UiVisible && !host.Player.TitleOpen)

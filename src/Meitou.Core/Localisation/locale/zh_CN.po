@@ -669,6 +669,9 @@ msgstr "DLSS 预设"
 msgid "FSR version"
 msgstr "FSR 版本"
 
+msgid "FSR 4 variant"
+msgstr "FSR 4 变体"
+
 msgid "Which DLSS model runs. Default picks one per render scale; L and M ghost less than K, L at the highest cost."
 msgstr "使用哪个 DLSS 模型。默认按渲染比例选择；L 和 M 的拖影比 K 少，其中 L 开销最大。"
 
@@ -4942,6 +4945,9 @@ msgstr "DLSS 模型。默认按渲染比例选择；L 和 M 的拖影比 K 少�
 msgid "Which FSR runs. Auto picks FSR 4 on AMD graphics cards that run it, else FSR 3.1."
 msgstr "使用哪个 FSR。自动：能运行 FSR 4 的 AMD 显卡用 FSR 4，否则用 FSR 3.1。"
 
+msgid "Which FSR 4.1.2 network runs. Auto lets the library choose; forcing a network only works with the fsr4up-vk library on Linux."
+msgstr "使用哪个 FSR 4.1.2 网络。自动：由库自行选择；强制指定网络仅在 Linux 的 fsr4up-vk 库上生效。"
+
 msgid "How far away characters are drawn (the game's NPC View Range)."
 msgstr "角色被绘制的距离（游戏的 NPC 视野范围）。"
 
@@ -8434,6 +8440,9 @@ msgstr "{1}的帮派"
 
 msgid "Not every character could join {1}."
 msgstr "并非所有角色都能加入{1}。"
+
+msgid "{1} has no room for all your characters. It must have fewer characters or squads before you can join."
+msgstr "{1}没有足够的空位容纳你的所有角色。该派系需要先减少角色或小队数量，你才能加入。"
 
 msgid "Characters another player of your faction has selected stay behind."
 msgstr "本势力其他玩家选中的角色会留下。"
@@ -12784,3 +12793,18 @@ msgstr "控制盟友是否可在此据点内建造（放置的建筑归据点所
 
 msgid "Your characters are frozen and safe until you accept."
 msgstr "在您同意之前，您的角色将保持冻结并处于安全状态。"
+
+msgid "Your characters are in combat, near enemies or held captive and will stay in the world if you leave now. Return to the main menu or quit anyway?"
+msgstr "你的角色正在战斗、靠近敌人或被俘，现在离开他们会留在世界中。仍要返回主菜单或退出吗？"
+
+msgid "Your characters are in combat, near enemies or held captive and will stay in the world if you leave now. Leave anyway?"
+msgstr "你的角色正在战斗、靠近敌人或被俘，现在离开他们会留在世界中。仍要离开吗？"
+
+msgid "Your characters are in combat, near enemies or held captive and will stay in the world if you exit now. Exit anyway?"
+msgstr "你的角色正在战斗、靠近敌人或被俘，现在退出他们会留在世界中。仍要退出吗？"
+
+msgid "Leave the game in play to join {1}? Your characters are in combat, near enemies or held captive and will stay in the world if you leave now."
+msgstr "离开当前游戏并加入 {1}？你的角色正在战斗、靠近敌人或被俘，现在离开他们会留在世界中。"
+
+msgid "Leave the game in play to join {1}?"
+msgstr "离开当前游戏并加入 {1}？"

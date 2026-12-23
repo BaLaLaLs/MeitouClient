@@ -945,6 +945,9 @@ msgstr "DLSS プリセット"
 msgid "FSR version"
 msgstr "FSR のバージョン"
 
+msgid "FSR 4 variant"
+msgstr "FSR 4 のバリアント"
+
 msgid "Damage floaters"
 msgstr "ダメージ表示"
 
@@ -2847,6 +2850,9 @@ msgstr "枷をはめる"
 msgid "QUIT"
 msgstr "ゲーム終了"
 
+msgid "Quality"
+msgstr "品質"
+
 msgid "Quality preset"
 msgstr "品質プリセット"
 
@@ -3563,6 +3569,9 @@ msgstr "DLSS のモデル。デフォルトは描画スケールに応じて選�
 
 msgid "Which FSR runs. Auto picks FSR 4 on AMD graphics cards that run it, else FSR 3.1."
 msgstr "使う FSR。自動では、FSR 4 を実行できる AMD のグラフィックカードなら FSR 4、それ以外は FSR 3.1 を選びます。"
+
+msgid "Which FSR 4.1.2 network runs. Auto lets the library choose; forcing a network only works with the fsr4up-vk library on Linux."
+msgstr "使う FSR 4.1.2 ネットワーク。自動では、選択をライブラリに任せます。ネットワークを強制指定できるのは、Linux の fsr4up-vk ライブラリのみです。"
 
 msgid "The FEEDBACK button at the top right during play. Off, it still shows on the title screen and in the Esc menu."
 msgstr "プレイ中に右上に表示されるフィードバックボタン。オフでも、タイトル画面と Esc メニューには表示されます。"
@@ -7613,6 +7622,9 @@ msgstr "{1}の勢力"
 
 msgid "Not every character could join {1}."
 msgstr "一部のキャラクターは{1}に加われませんでした。"
+
+msgid "{1} has no room for all your characters. It must have fewer characters or squads before you can join."
+msgstr "{1}には、あなたの全キャラクターを受け入れる空きがありません。参加するには、先に相手派閥のキャラクターか部隊を減らす必要があります。"
 
 msgid "Characters another player of your faction has selected stay behind."
 msgstr "同じ勢力の他のプレイヤーが選択しているキャラクターは残ります。"
@@ -11971,3 +11983,18 @@ msgstr "同盟勢力がこの拠点内で建築できるかを設定します（
 
 msgid "Your characters are frozen and safe until you accept."
 msgstr "同意するまで、あなたのキャラクターは凍結され安全な状態に保たれます。"
+
+msgid "Your characters are in combat, near enemies or held captive and will stay in the world if you leave now. Return to the main menu or quit anyway?"
+msgstr "キャラクターが戦闘中、敵の近く、または捕らわれているため、今離れるとワールドに残ります。それでもメインメニューに戻るか終了しますか？"
+
+msgid "Your characters are in combat, near enemies or held captive and will stay in the world if you leave now. Leave anyway?"
+msgstr "キャラクターが戦闘中、敵の近く、または捕らわれているため、今離れるとワールドに残ります。それでも離れますか？"
+
+msgid "Your characters are in combat, near enemies or held captive and will stay in the world if you exit now. Exit anyway?"
+msgstr "キャラクターが戦闘中、敵の近く、または捕らわれているため、今終了するとワールドに残ります。それでも終了しますか？"
+
+msgid "Leave the game in play to join {1}? Your characters are in combat, near enemies or held captive and will stay in the world if you leave now."
+msgstr "プレイ中のゲームを離れて {1} に参加しますか？キャラクターが戦闘中、敵の近く、または捕らわれているため、今離れるとワールドに残ります。"
+
+msgid "Leave the game in play to join {1}?"
+msgstr "プレイ中のゲームを離れて {1} に参加しますか？"
