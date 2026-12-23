@@ -9681,6 +9681,9 @@ msgstr "Só eu"
 msgid "Only your faction's leaders can make or end an alliance."
 msgstr "Apenas os líderes da sua facção podem formar ou encerrar uma aliança."
 
+msgid "Only your faction's leaders can run its shop counters."
+msgstr "Apenas os líderes da sua facção podem administrar os balcões de loja dela."
+
 msgid "Open the shop so visiting players can buy stocked goods and fill your buy orders."
 msgstr "Abra a loja para que visitantes possam comprar produtos em estoque e atender às suas ordens de compra."
 
@@ -10835,6 +10838,12 @@ msgstr "Rainhas da Colmeia podem comer"
 
 msgid "Robot races with a hunger rate, such as the Hive Queen, eat food and fetch it from storage. When off, robot races never eat, so a captured or recruited Hive Queen starves."
 msgstr "Raças robóticas com taxa de fome, como a Rainha da Colmeia, comem alimentos e os buscam no armazenamento. Desligado, raças robóticas nunca comem, fazendo uma Rainha capturada ou recrutada morrer de fome."
+
+msgid "Eat from a food store with a full bag"
+msgstr "Comer da loja de comida com a mochila cheia"
+
+msgid "A hungry character whose bag has no room for the food a store would hand over eats a bite from the store. In the game the take needs room, so a bag filled with anything (ore, bars, crops) leaves the character idle and hungry."
+msgstr "Um personagem faminto cuja mochila não tem espaço para a comida que o armazenamento entregaria come um bocado do armazenamento. No jogo a retirada precisa de espaço, então uma mochila cheia de qualquer coisa (minério, barras, colheitas) deixa o personagem parado e faminto."
 
 msgid "{1}% (max {2}%)"
 msgstr "{1}% (máx. {2}%)"
@@ -12379,3 +12388,6 @@ msgstr "Construção aliada"
 
 msgid "Controls whether allies may build inside this outpost (placed structures belong to the outpost owner): Off, Ally, or Coalition."
 msgstr "Controla se aliados podem construir dentro deste posto avançado (as estruturas colocadas pertencem ao dono do posto): Desativado, Aliado ou Coalizão."
+
+msgid "Your characters are frozen and safe until you accept."
+msgstr "Seus personagens permanecem congelados e seguros até você aceitar."

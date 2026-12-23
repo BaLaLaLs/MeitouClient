@@ -799,9 +799,9 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
 - **Items used up:** a registered system implementing `IItemUseObserver` receives `ItemUsedUp(World, in ItemUsed)` inside the step that
   used an item, once the item has changed: the tick, the `ItemUseKind`, the item record's string id, the user (none for a machine, a
   research order or an upgrade pulling from the building's own stock), the building it went into or came from (a construction, machine or
-  research bench site, a cut fixture; else null), the amount (charges for `Eaten`, `FirstAid` and `Ammunition`, where one bolt shot is one
+  research bench site, a cut fixture, a food store bitten from; else null), the amount (charges for `Eaten`, `FirstAid` and `Ammunition`, where one bolt shot is one
   charge; else units) and whether a whole unit left the inventory or storage. The kinds: food bites (each bite, the eater's own, its
-  backpack's or a squad mate's backpack's food; a limb counts as the bite it gave), first-aid, robot and splint kit charges spent, crossbow
+  backpack's or a squad mate's backpack's food, or a food store's with a full bag; a limb counts as the bite it gave), first-aid, robot and splint kit charges spent, crossbow
   shots, building materials delivered or pulled from the building itself (a later dismantle's refund is not reported), tools broken
   cutting locks or shackles, maps read, blueprints learned, machine inputs (production, crafting, generator fuel, farm water, furnace
   smelting), research costs, and the units of the clicked stack a mod's item use took out of the user's inventory, whatever the handler
@@ -876,6 +876,17 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   read of the ask, the character's own state and world state the tick has settled. A throw or an answer that is negative or not finite keeps
   the rate; the filter is still asked for the rest of that tick and not from the next, and the fault enters the state hash. Without a filter
   nothing is asked. Engine API, not in the original.
+- <a id="shelter"></a>**Shelter:** a registered system implementing `IShelterSource` (`Meitou.Simulation.Weather`) shelters places no building of the game
+  covers (caves, tents, awnings): `ShelterAt(World, in ShelterAsk)` answers for a point (a character's feet, a building's position) `None`, `Roof`
+  (the region's weather does not reach a character or take a corpse's flies, no rain on a farm or rain collector)
+  or `Enclosed` (also no acid ground, burning or gas, no wind for a generator, a light building works by day, and the weapon's
+  indoors modifier in the fight and on the HUD). The most sheltered answer of all
+  mods counts. It makes no building: `Sight.Inside`, floors, ownership, orders, sight and what is drawn (rain, lamps, a turning rotor) stay as they
+  are, acid water still burns, and the game's own `is shelter` buildings keep stopping acid rain alone. Asked in the parallel phases for each
+  character and each light, farm, rain collector and wind generator not in a building, every update: quick, thread-safe,
+  a pure read of the ask and world state the tick has settled. A throw or
+  an unknown answer is `None`; the source is still asked for the rest of that tick and not from the next, and the fault enters the state hash.
+  Without a source nothing is asked. Engine API, not in the original.
 - **Combat reads** (`Meitou.Simulation.Combat` / `Bodies`; pure reads of the settled tick, any thread): `CombatSystem.AttackSkill(world, slot)`
   (the melee attack skill every blow is contested with: the fist rating unarmed, else trained melee attack plus the gear's and weapon's attack
   bonus, indoors modifier, less the dust penalty), `MeleeDefence(world, slot, guard)` (the block contest's defence) and `EffectiveDodge(world,

@@ -181,6 +181,36 @@ public sealed class FeedSystem(ItemFactory items, FeedSettings? settings = null)
     internal static void EatNow(World world, int slot) => Look(world, slot, mouth: false);
 
     /// <summary>
+    /// A bite from the store <paramref name="storeId"/> without taking the food into the character's bag (Fixes "Eat from a food store with a full
+    /// bag", <see cref="World.FullBagStoreEatFix"/>): the same choice and bite as <see cref="Look"/>, on the store's inventory. False when there is
+    /// no <see cref="StoreBite"/>.
+    /// </summary>
+    internal static bool EatFromStore(World world, int slot, string storeId, Inventory store)
+    {
+        var table = world.Characters;
+        if (!table.Next[slot].Alive || table.Cold(slot) is not { Medical: { } med } cold || StoreBite(world, cold, store) is not { } food) return false;
+
+        Eat(world, slot, med, store, food, storeId);
+        return true;
+    }
+
+    /// <summary>
+    /// The food in <paramref name="store"/> the character would bite there now (<see cref="Best"/>); null when
+    /// <see cref="World.FullBagStoreEatFix"/> is off, it is not hungry or the store holds none. The food run's room test and the bite both ask this,
+    /// so no run starts for a bite that would be refused at the store. Read-only (the look rounds' workers ask it).
+    /// </summary>
+    internal static ItemInstance? StoreBite(World world, CharacterCold cold, Inventory store)
+    {
+        if (!world.FullBagStoreEatFix || cold is not { Medical: { Dead: false } med, Race: { } race, Mouth: null } || !CanEat(world, race)) return null;
+
+        bool animal = !med.HasStatsObject;
+        if (animal && (SquadAiRules.For(world, cold) & SquadAi.Feed) == 0) return null;
+        if (!WantsFood(world, cold, med) || med.Fed > 0 || !(med.Hunger < HungryBelow)) return null;
+
+        return Best(store.Items, race, animal);
+    }
+
+    /// <summary>
     /// One character's look for a bite (<see cref="SlowWorld"/>): a limb in the mouth when it is due (only with <paramref name="mouth"/>), else
     /// the hungry bite from its own items, its backpack or a mate's.
     /// </summary>
@@ -545,9 +575,10 @@ public sealed class FeedSystem(ItemFactory items, FeedSettings? settings = null)
     /// <summary>
     /// One bite (<c>FUN_1405d0780</c>): min(charges, 300 - hunger, 50) comes off the item (a limb, <c>item function</c> 17, is eaten whole for 30),
     /// which goes when nothing is left; the stomach gets a hundredth of it. With more than one unit in the stack the next unit starts full (engine
-    /// choice: food does not stack in the data). Observers hear the bite (<see cref="ItemUseKind.Eaten"/>).
+    /// choice: food does not stack in the data). Observers hear the bite (<see cref="ItemUseKind.Eaten"/>), with
+    /// <paramref name="site"/> the store it was bitten from (null: a character's own or a mate's food).
     /// </summary>
-    static void Eat(World world, int slot, MedicalState med, Inventory? from, ItemInstance item)
+    static void Eat(World world, int slot, MedicalState med, Inventory? from, ItemInstance item, string? site = null)
     {
         bool limb = item.ItemFunction == 17;
         float amount = limb ? 30 : item.Charges;
@@ -565,6 +596,6 @@ public sealed class FeedSystem(ItemFactory items, FeedSettings? settings = null)
         var at = world.Characters.Next[slot].Position;
         world.Floaters?.Enqueue(Floater.Ate(world.Characters.IdOf(slot), at, item.ShownName()));
         world.EmitSound(SoundKind.Eat, slot, at);
-        ItemUseObservers.Report(world, ItemUseKind.Eaten, item.Record, world.Characters.IdOf(slot), null, amount, finished);
+        ItemUseObservers.Report(world, ItemUseKind.Eaten, item.Record, world.Characters.IdOf(slot), site, amount, finished);
     }
 }

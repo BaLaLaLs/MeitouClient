@@ -1663,9 +1663,11 @@ When `<data folder>/multiplayer/rules.txt` exists on the server and contains at 
 player's first join (or whenever the file changes its hash), the client opens the rules modal (`"server-rules"`, after any moderator warning and
 before the MOTD): rules appear sequentially with a 5-second reading pause before each next rule releases (and 5 seconds after the final rule),
 each rule must be individually checked, and once all reading intervals finish the player must type "I understand" (in their language or English)
-to enable Accept (or click Leave server to disconnect; Esc does not dismiss). Accepting sends `ClientMessage.RulesAccepted` with the hash,
-recorded per identity in `moderation.json` (`rulesAccepted[]`). `/rules` in chat reopens the server's rules read-only. Metal runtime is untested
-beyond compilation (`-p:MeitouMetal=true`).
+to enable Accept (or click Leave server to disconnect; Esc does not dismiss). Accepting sends `ClientMessage.RulesAccepted` with the hash, recorded per identity in `moderation.json` (`rulesAccepted[]`). While a joining
+player has not yet accepted the current rules, their seat stays away (`PlayerSeat.AwaitingRules`), departed characters do not return to the world,
+unattended non-departed characters stay held (`JoinHold` without the 2-minute timeout), and gameplay commands are ignored until acceptance; returning
+players see a note that their characters are frozen and safe until they accept. `/rules` in chat reopens the server's rules read-only. Metal runtime
+is untested beyond compilation (`-p:MeitouMetal=true`).
 
 ### Hosted rules
 
@@ -1951,6 +1953,8 @@ name, the channel tooltip and Metal have not run against a live server; the cont
   joined when it first shows held on a connection (a load does not tell it again) and left when that connection closes or a reconnect replaces it.
   These notices are yellow (`ChatInk.Notice`; other notices are the palette's BadBright). When the last held seat of a faction leaves, its living characters
   are given Rest in that seat's name (`AwayRest`): they sit where they can, as the order allows, and stay sat until a player orders them again.
+  Squads the player does not lead (`Squad.Independent`) get no such order, nor does anyone one of their members carries (an order to a carried character
+  goes to its carrier): nobody could select them to end it.
   Characters whose squad no present player commands then leave the world (docs/simulation.md "Logging off").
 - **Link lost**: a replica whose link ends while it plays (a kick, the server stopped, the network lost) logs `replica   <reason>` (`GameHost.RunStopping`, every loop). A
   server joined from the title first joins again when the link was lost ("Same process", reconnect); else it, or a game the Multiplayer window started

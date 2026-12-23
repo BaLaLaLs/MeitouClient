@@ -10075,6 +10075,9 @@ msgstr "仅自己"
 msgid "Only your faction's leaders can make or end an alliance."
 msgstr "只有派系领袖才能缔结或解除同盟。"
 
+msgid "Only your faction's leaders can run its shop counters."
+msgstr "只有派系领袖才能管理派系的商店柜台。"
+
 msgid "Open the shop so visiting players can buy stocked goods and fill your buy orders."
 msgstr "开启商店，让来访玩家能够购买库存商品并向你的收购订单出售物品。"
 
@@ -11228,6 +11231,12 @@ msgstr "蜂巢女王可以进食"
 
 msgid "Robot races with a hunger rate, such as the Hive Queen, eat food and fetch it from storage. When off, robot races never eat, so a captured or recruited Hive Queen starves."
 msgstr "具有饥饿速率的机器人种族（如蜂巢女王）会进食并从食物储存箱取食。关闭时，机器人种族从不进食，被俘或招募的蜂巢女王会饿死。"
+
+msgid "Eat from a food store with a full bag"
+msgstr "背包已满时从食物存储进食"
+
+msgid "A hungry character whose bag has no room for the food a store would hand over eats a bite from the store. In the game the take needs room, so a bag filled with anything (ore, bars, crops) leaves the character idle and hungry."
+msgstr "饥饿角色的背包放不下储存箱会交出的食物时，会直接从储存箱咬一口。原版游戏中取出食物需要空位，因此装满矿石、金属条、作物等任何物品的背包会让角色闲着挨饿。"
 
 msgid "{1}% (max {2}%)"
 msgstr "{1}% (最高 {2}%)"
@@ -12772,3 +12781,6 @@ msgstr "盟友建造"
 
 msgid "Controls whether allies may build inside this outpost (placed structures belong to the outpost owner): Off, Ally, or Coalition."
 msgstr "控制盟友是否可在此据点内建造（放置的建筑归据点所有者所有）：关、盟友或联盟。"
+
+msgid "Your characters are frozen and safe until you accept."
+msgstr "在您同意之前，您的角色将保持冻结并处于安全状态。"

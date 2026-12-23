@@ -9260,6 +9260,9 @@ msgstr "나만 보기"
 msgid "Only your faction's leaders can make or end an alliance."
 msgstr "세력 지도자만 동맹을 맺거나 종료할 수 있습니다."
 
+msgid "Only your faction's leaders can run its shop counters."
+msgstr "세력 지도자만 세력의 판매대를 운영할 수 있습니다."
+
 msgid "Open the shop so visiting players can buy stocked goods and fill your buy orders."
 msgstr "상점을 열어 방문한 플레이어가 재고를 구매하고 구매 주문에 물품을 판매할 수 있게 합니다."
 
@@ -10415,6 +10418,12 @@ msgstr "하이브 여왕 식사 허용"
 
 msgid "Robot races with a hunger rate, such as the Hive Queen, eat food and fetch it from storage. When off, robot races never eat, so a captured or recruited Hive Queen starves."
 msgstr "하이브 여왕처럼 배고픔 비율이 있는 로봇 종족이 음식을 먹고 보관함에서 가져올 수 있게 합니다. 끄면 로봇 종족이 전혀 먹지 않아 포획하거나 영입한 하이브 여왕이 굶어 죽습니다."
+
+msgid "Eat from a food store with a full bag"
+msgstr "가방이 가득해도 음식 창고에서 먹기"
+
+msgid "A hungry character whose bag has no room for the food a store would hand over eats a bite from the store. In the game the take needs room, so a bag filled with anything (ore, bars, crops) leaves the character idle and hungry."
+msgstr "창고가 건넬 음식을 넣을 자리가 없는 배고픈 캐릭터가 창고에서 한입 먹습니다. 원작에서는 가져오려면 자리가 필요하므로, 광석이나 철괴, 작물 등 무엇이든 가방이 가득하면 캐릭터가 가만히 서서 굶주립니다."
 
 msgid "{1}% (max {2}%)"
 msgstr "{1}% (최대 {2}%)"
@@ -11959,3 +11968,6 @@ msgstr "동맹 건설"
 
 msgid "Controls whether allies may build inside this outpost (placed structures belong to the outpost owner): Off, Ally, or Coalition."
 msgstr "동맹 세력이 이 거점 안에서 건설할 수 있는지 설정합니다(배치된 건물은 거점 소유자 소속이 됩니다): 끔, 동맹 또는 연합."
+
+msgid "Your characters are frozen and safe until you accept."
+msgstr "동의하기 전까지 캐릭터는 동결되어 안전하게 보호됩니다."

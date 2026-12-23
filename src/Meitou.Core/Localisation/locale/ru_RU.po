@@ -9266,6 +9266,9 @@ msgstr "Только я"
 msgid "Only your faction's leaders can make or end an alliance."
 msgstr "Только лидеры вашей фракции могут заключить или разорвать союз."
 
+msgid "Only your faction's leaders can run its shop counters."
+msgstr "Только лидеры вашей фракции могут управлять её прилавками."
+
 msgid "Open the shop so visiting players can buy stocked goods and fill your buy orders."
 msgstr "Откройте магазин, чтобы посетители могли покупать товары со склада и выполнять ваши заказы на покупку."
 
@@ -10423,6 +10426,12 @@ msgstr "Королевы Улья могут есть"
 
 msgid "Robot races with a hunger rate, such as the Hive Queen, eat food and fetch it from storage. When off, robot races never eat, so a captured or recruited Hive Queen starves."
 msgstr "Роботизированные расы с расходом голода, такие как Королева Улья, едят пищу и берут её со склада. Если выключено, роботы никогда не едят, и пленённая или нанятая Королева Улья умирает от голода."
+
+msgid "Eat from a food store with a full bag"
+msgstr "Есть из хранилища еды с полной сумкой"
+
+msgid "A hungry character whose bag has no room for the food a store would hand over eats a bite from the store. In the game the take needs room, so a bag filled with anything (ore, bars, crops) leaves the character idle and hungry."
+msgstr "Голодный персонаж, в сумке которого нет места для еды, которую выдало бы хранилище, откусывает от хранилища. В оригинальной игре для взятия нужно место, поэтому сумка, забитая чем угодно (рудой, слитками, урожаем), оставляет персонажа без дела и голодным."
 
 msgid "{1}% (max {2}%)"
 msgstr "{1}% (макс. {2}%)"
@@ -11967,3 +11976,6 @@ msgstr "Стройка союзников"
 
 msgid "Controls whether allies may build inside this outpost (placed structures belong to the outpost owner): Off, Ally, or Coalition."
 msgstr "Определяет, могут ли союзники строить в этом форпосте (размещённые постройки принадлежат владельцу форпоста): Выкл, Союзник или Коалиция."
+
+msgid "Your characters are frozen and safe until you accept."
+msgstr "Ваши персонажи заморожены и в безопасности, пока вы не примете правила."

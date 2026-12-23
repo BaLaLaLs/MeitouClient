@@ -9260,6 +9260,9 @@ msgstr "自分のみ"
 msgid "Only your faction's leaders can make or end an alliance."
 msgstr "同盟を結んだり解消したりできるのは派閥のリーダーのみです。"
 
+msgid "Only your faction's leaders can run its shop counters."
+msgstr "派閥の販売カウンターを管理できるのは派閥のリーダーのみです。"
+
 msgid "Open the shop so visiting players can buy stocked goods and fill your buy orders."
 msgstr "店を開くと、訪れたプレイヤーが在庫を購入したり買い注文に売却したりできます。"
 
@@ -10415,6 +10418,12 @@ msgstr "ハイブクイーンが食事できるようにする"
 
 msgid "Robot races with a hunger rate, such as the Hive Queen, eat food and fetch it from storage. When off, robot races never eat, so a captured or recruited Hive Queen starves."
 msgstr "ハイブクイーンのように空腹率を持つロボット種族が食料を食べ、保管庫から取りに行けるようにします。オフの場合、ロボット種族は一切食事しないため、捕獲または仲間にしたハイブクイーンが餓死します。"
+
+msgid "Eat from a food store with a full bag"
+msgstr "荷物がいっぱいでも食料庫から食べる"
+
+msgid "A hungry character whose bag has no room for the food a store would hand over eats a bite from the store. In the game the take needs room, so a bag filled with anything (ore, bars, crops) leaves the character idle and hungry."
+msgstr "保管庫が渡す食料を入れる空きがない空腹のキャラクターが、保管庫から一口食べます。原作では取り出しに空きが必要なため、鉱石や地金、作物など何であれ荷物がいっぱいだと、そのキャラクターは動かず空腹のままです。"
 
 msgid "{1}% (max {2}%)"
 msgstr "{1}% (最大 {2}%)"
@@ -11959,3 +11968,6 @@ msgstr "同盟の建築"
 
 msgid "Controls whether allies may build inside this outpost (placed structures belong to the outpost owner): Off, Ally, or Coalition."
 msgstr "同盟勢力がこの拠点内で建築できるかを設定します（設置した建物は拠点の所有者のものになります）：オフ、同盟、連合。"
+
+msgid "Your characters are frozen and safe until you accept."
+msgstr "同意するまで、あなたのキャラクターは凍結され安全な状態に保たれます。"
