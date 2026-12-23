@@ -695,8 +695,11 @@ public static class HubProtocol
     /// Version 96 adds <see cref="Player.SeatView.CharactersStayOnLeave"/> for the disconnect warning when characters cannot leave the world yet.
     /// Version 97 adds <see cref="Meitou.Data.World.MapKind.Clear"/> patches, virtual zone origin / atomic camera shift fields on
     /// <see cref="WorldSnapshot"/>, and <see cref="Construction.BuildingSnapshot.Hibernated"/>.
+    /// Version 98 adds sleigh controls and Santa calls to the Christmas state and debug command.
+    /// Version 99 adds individual holiday costumes.
+    /// Version 100 publishes the Local chat radius with the world rules.
     /// </summary>
-    public const int Version = 97;
+    public const int Version = 100;
 
     /// <summary>
     /// The longest round trip a ping reports (a minute), in milliseconds.

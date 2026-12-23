@@ -83,6 +83,17 @@ public sealed record WorldSettings
     public int ChristmasParts { get; init; }
 
     /// <summary>
+    /// Horizontal Local chat reach published to listeners even when voice chat is disabled.
+    /// </summary>
+    public float ChatLocalRadius { get; init; } = Data.World.KenshiCamera.LeashRadius;
+
+    /// <summary>
+    /// Optional host calendar, read on the input thread so a running session crosses both midnight boundaries.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Func<int>? ChristmasSchedule { get; init; }
+
+    /// <summary>
     /// The world seed; with the entity and the purpose it keys every random roll.
     /// </summary>
     public ulong Seed { get; init; }
@@ -1992,6 +2003,12 @@ public sealed partial class World : IDisposable
     void RunInputs(CharacterTable table, TickProfile? prof)
     {
         table.Phase = TablePhase.Inputs;
+        if (Settings.ChristmasSchedule?.Invoke() is { } parts && Christmas.Parts != parts)
+        {
+            if ((parts & ChristmasState.Sleigh) == 0) Sleigh.Land(this);
+            Christmas = Christmas with { Parts = parts };
+        }
+
         var due = TakeDue();
         TakeTerrain(due);
         prof?.Lap(TickProfile.Inputs);

@@ -1333,14 +1333,27 @@ sealed class UserConfig
     public bool LuckyrenMode { get; set; }
 
     /// <summary>
-    /// Local Christmas switches. A fresh profile follows December until changed.
+    /// Opt out of the annual Christmas special, including the main menu.
     /// </summary>
-    public int? ChristmasParts { get; set; }
+    public bool DisableChristmas { get; set; }
 
     /// <summary>
-    /// Initial decorations for the menu and local worlds.
+    /// Individually disabled decorations and effects. Map-wide weather is opt-in.
     /// </summary>
-    internal int ChristmasMask => ChristmasParts ?? (DateTime.Now.Month == 12 ? Simulation.ChristmasState.Part("all") : 0);
+    public int DisabledChristmasEffects { get; set; } = DefaultDisabledChristmasEffects;
+
+    /// <summary>
+    /// Snowfall and overcast skies start off.
+    /// </summary>
+    internal const int DefaultDisabledChristmasEffects = Simulation.ChristmasState.Snow | Simulation.ChristmasState.Cloudy;
+
+    /// <summary>
+    /// Local time from midnight on 23 December up to, but excluding, New Year's Day.
+    /// </summary>
+    internal int ChristmasMask => !DisableChristmas && DateTime.Now is { Month: 12, Day: >= 23 }
+        ? Simulation.ChristmasState.Part("all") & ~DisabledChristmasEffects
+        : 0;
+
     /// <summary>
     /// Classic arcade big-head mode: enlarges every character's head (humans, custom races and animals) around the neck-head joint
     /// (Advanced settings; an easter egg, off by default; <see cref="Rendering.Characters.BigHeadMode"/>).

@@ -11215,8 +11215,8 @@ msgstr "Numero massimo di combattenti che possono attaccare un boss contemporane
 msgid "Boss respawn"
 msgstr "Ricomparsa dei boss"
 
-msgid "A unique character dead or imprisoned for this many game hours is made again (0: never)."
-msgstr "Un personaggio unico morto o imprigionato da queste ore di gioco viene ricreato (0: mai)."
+msgid "A unique character dead, imprisoned or unconscious for this many game hours is made again (0: never)."
+msgstr "Un personaggio unico morto, imprigionato o privo di sensi da queste ore di gioco viene ricreato (0: mai)."
 
 msgid "Boss pursuit radius"
 msgstr "Raggio di inseguimento dei boss"
@@ -12002,3 +12002,90 @@ msgstr "Lasciare la partita in corso per unirti a {1}? I tuoi personaggi sono in
 
 msgid "Leave the game in play to join {1}?"
 msgstr "Lasciare la partita in corso per unirti a {1}?"
+
+msgid "Land"
+msgstr "Atterra"
+
+msgid "Ho ho ho!"
+msgstr "Oh oh oh!"
+
+msgid "{1} km/h"
+msgstr "{1} km/h"
+
+msgid "{1} m"
+msgstr "{1} m"
+
+msgid "Extras"
+msgstr "Extra"
+
+msgid "Disable Christmas"
+msgstr "Disattiva Natale"
+
+msgid "Hide Christmas effects from December 23 through December 31."
+msgstr "Nascondi gli effetti natalizi dal 23 al 31 dicembre."
+
+msgid "Christmas"
+msgstr "Natale"
+
+msgid "Spawn sleigh"
+msgstr "Chiama slitta"
+
+msgid "Despawn sleigh"
+msgstr "Rimuovi slitta"
+
+msgid "Select a conscious player character first."
+msgstr "Seleziona un personaggio giocante cosciente."
+
+msgid "Belly"
+msgstr "Pancia"
+
+msgid "Hat"
+msgstr "Cappello"
+
+msgid "Beard"
+msgstr "Barba"
+
+msgid "EXTRAS"
+msgstr "EXTRA"
+
+msgid "Santa gi"
+msgstr "Gi di Babbo Natale"
+
+msgid "Santa trousers"
+msgstr "Pantaloni di Natale"
+
+msgid "Snow everywhere"
+msgstr "Neve ovunque"
+
+msgid "Overcast skies"
+msgstr "Cielo coperto"
+
+msgid "Christmas tree"
+msgstr "Albero di Natale"
+
+msgid "Snowman"
+msgstr "Pupazzo di neve"
+
+msgid "Christmas lights"
+msgstr "Luci di Natale"
+
+msgid "Wrap dropped items"
+msgstr "Incartare gli oggetti a terra"
+
+msgid "Santa hats"
+msgstr "Cappelli di Babbo Natale"
+
+msgid "White beards"
+msgstr "Barbe bianche"
+
+msgid "Santa's sleigh"
+msgstr "Slitta di Babbo Natale"
+
+msgid "Sleigh trails"
+msgstr "Scie della slitta"
+
+msgid "Sleigh bells"
+msgstr "Campanelli della slitta"
+
+msgid "Garru team"
+msgstr "Tiro di garru"

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Meitou.Data.Characters;
+using Meitou.Game.Host;
 using Meitou.Game.Host.WorldSync;
 using Meitou.Game.Rendering.Frame;
 using Meitou.Simulation;
@@ -19,9 +20,14 @@ sealed class ChristmasScene(GameHost host, ChristmasModels models)
     const long GarruKey = long.MinValue + (9L << 40);
 
     /// <summary>
-    /// Keep a stable appearance while the pilot wears the same equipment.
+    /// Cache each skinned costume only as long as its base appearance remains in use.
     /// </summary>
-    (CharacterAppearance Base, CharacterAppearance Full)? _pilotLook;
+    readonly KenshmasOutfits _outfits = new();
+
+    /// <summary>
+    /// The two runners' paths in world space, sampled from the interpolated sleigh pose.
+    /// </summary>
+    readonly SleighTrail _trail = new(models.Spark);
 
     /// <summary>
     /// Visible prop instances for this frame.
@@ -34,17 +40,17 @@ sealed class ChristmasScene(GameHost host, ChristmasModels models)
     internal void HideWrappedItems()
     {
         var snapshot = host.Session.CurrentSnapshot;
-        if (!snapshot.Rules.Christmas.Has(Gifts) || host.Gpu?.MarkersHidden == true) return;
+        if ((host.Session.ChristmasParts & Gifts) == 0 || host.Gpu?.MarkersHidden == true) return;
 
         foreach (var item in snapshot.GroundItems)
-            if (Wrapped(item, snapshot)) host.GroundItemSync.HiddenGroundKeys.Add(GroundItemSync.GroundId(item.Id));
+            if (Wrapped(item, host.Session)) host.GroundItemSync.HiddenGroundKeys.Add(GroundItemSync.GroundId(item.Id));
     }
 
     /// <summary>
     /// Leave placed loot and severed limbs alone.
     /// </summary>
-    internal static bool Wrapped(GroundItemSnapshot item, WorldSnapshot snapshot) =>
-        snapshot.Rules.Christmas.Has(Gifts) && item.Dropped && item.Fall is null;
+    internal static bool Wrapped(GroundItemSnapshot item, ClientSession session) =>
+        (session.ChristmasParts & Gifts) != 0 && item.Dropped && item.Fall is null;
 
     /// <summary>
     /// A stable rotation shared by drawing and picking.
@@ -52,11 +58,24 @@ sealed class ChristmasScene(GameHost host, ChristmasModels models)
     internal static Quaternion GiftRotation(int id) => Quaternion.CreateFromAxisAngle(Vector3.UnitY, id);
 
     /// <summary>
+    /// Local weather preferences during the active seasonal window, independent of the current region.
+    /// </summary>
+    internal int LocalEffects => host.TitleScreen.TitleVisible || host.Session.CurrentSnapshot.Rules.Christmas.Parts == 0
+        ? 0
+        : host.Config.ChristmasMask;
+
+    /// <summary>
+    /// A paused world holds flakes still. Null skips the draw entirely.
+    /// </summary>
+    internal float? SnowTime { get; private set; }
+
+    /// <summary>
     /// The title uses local preferences even before a world is joined.
     /// </summary>
-    internal void Prepare(WorldCamera camera)
+    internal void Prepare(WorldCamera camera, bool outdoors)
     {
         Draws.Clear();
+        SnowTime = outdoors && (LocalEffects & Snow) != 0 ? (float)host.Session.ShownGameSeconds : null;
         if (host.TitleScreen.TitleVisible)
         {
             if (host.TitleScreen.ChristmasAnchor is { } anchor)
@@ -73,22 +92,28 @@ sealed class ChristmasScene(GameHost host, ChristmasModels models)
 
         var snapshot = host.Session.CurrentSnapshot;
         var state = snapshot.Rules.Christmas;
-        if (state.Parts == 0) return;
+        int parts = host.Session.ChristmasParts;
+        if (parts == 0) return;
 
-        if (state.Has(Tree | Snowman) && host.PopData?.Sites.FirstOrDefault(t => t.Record.Id == "18919-Newwworld.mod") is { } hub
+        if ((parts & (Tree | Snowman)) != 0 && host.PopData?.Sites.FirstOrDefault(t => t.Record.Id == "18919-Newwworld.mod") is { } hub
             && Vector3.DistanceSquared(camera.Eye, hub.Position) < 4000 * 4000)
         {
             // Keep the Wanderer start at the town centre clear.
-            Display(state.Parts, hub.Position - new Vector3(45, 0, 27), 0, 1);
+            Display(parts, hub.Position - new Vector3(45, 0, 27), 0, 1);
         }
 
-        if (state.Has(Lights)) Roofs(camera.Eye);
-        if (state.Has(Hats | Beards | Sleigh)) Costumes(snapshot, state);
-        if (!state.Has(Gifts)) return;
+        if ((parts & Lights) != 0) Roofs(camera.Eye);
+        if ((parts & Sleigh) != 0 && state.Rider is { } rider)
+        {
+            foreach (var c in snapshot.Characters)
+                if (c.Id == rider && VisiblePlayer(c) && c.Body is not { Dead: true }) Team(c);
+        }
+
+        if ((parts & Gifts) == 0) return;
 
         foreach (var item in snapshot.GroundItems)
         {
-            if (!Wrapped(item, snapshot) || host.GroundItemSync.HiddenGround.Contains(item.Id)) continue;
+            if (!Wrapped(item, host.Session) || host.GroundItemSync.HiddenGround.Contains(item.Id)) continue;
             if (Vector3.DistanceSquared(camera.Eye, item.Position) > 1600 * 1600) continue;
 
             Draws.Add((models.Present, item.Position, Matrix4x4.CreateFromQuaternion(GiftRotation(item.Id))));
@@ -113,97 +138,14 @@ sealed class ChristmasScene(GameHost host, ChristmasModels models)
     Vector3 Ground(Vector3 at) => new(at.X, host.ActiveGround(at.X, at.Z), at.Z);
 
     /// <summary>
-    /// Apply a temporary forward bulge to the drawn body and skinned layers without changing saved sliders or mod layers.
+    /// Dress player humanoids without changing saved sliders, facial hair or equipment.
     /// </summary>
     internal CharacterAppearance Dress(CharacterSnapshot c, CharacterAppearance look)
     {
         var state = host.Session.CurrentSnapshot.Rules.Christmas;
-        if (!Riding(c, state) || !state.Has(Belly) || state.Undressed.Contains(c.Faction) || host.Gpu?.MarkersHidden == true)
-            return look;
+        if (!c.IsPlayer || c.Animal || host.Config.ChristmasMask == 0 || host.Gpu?.MarkersHidden == true) return look;
 
-        if (_pilotLook is { } cached && ReferenceEquals(cached.Base, look)) return cached.Full;
-
-        var full = look.WithBulges([.. look.Bulges, ChristmasModels.BellyShape]);
-        _pilotLook = (look, full);
-
-        return full;
-    }
-
-    /// <summary>
-    /// The living rider wears the pilot costume while the ride is active.
-    /// </summary>
-    static bool Riding(CharacterSnapshot c, ChristmasState state) =>
-        state.Rider == c.Id && state.Has(Sleigh) && c.Body is not { Dead: true };
-
-    /// <summary>
-    /// Draw on posed, visible humanoids only.
-    /// </summary>
-    void Costumes(WorldSnapshot snapshot, ChristmasState state)
-    {
-        if (host.ActiveCharacters is not { } characters) return;
-
-        foreach (var c in snapshot.Characters)
-        {
-            if (!VisiblePlayer(c)) continue;
-
-            long key = host.Characters.DrawKey(c.Id);
-            bool rider = Riding(c, state);
-            if (rider) Team(c);
-            if (state.Undressed.Contains(c.Faction)) continue;
-
-            if (state.Has(Hats | Beards) && characters.CostumeFrame(key, "Bip01 Head") is { } head)
-            {
-                if (state.Has(Hats)) Draws.Add((models.Hat, head.Translation, head));
-                if (state.Has(Beards)) Draws.Add((models.Beard, head.Translation, head));
-            }
-
-            if (rider && state.Has(Jacket)) Coat(key, state.Has(Belly));
-        }
-    }
-
-    /// <summary>
-    /// Stretch the six-unit jacket up the posed torso to keep the collar at the neck as the pilot leans.
-    /// </summary>
-    void Coat(long key, bool roomy)
-    {
-        if (host.ActiveCharacters is not { } characters || characters.CostumeFrame(key, ChristmasModels.BellyShape.Bone) is not { } spine) return;
-
-        if (characters.BonePosition(key, "Bip01 Neck") is { } neck)
-        {
-            var axis = (neck - spine.Translation) / 6;
-            spine.M21 = axis.X;
-            spine.M22 = axis.Y;
-            spine.M23 = axis.Z;
-        }
-
-        Draws.Add((roomy ? models.RoomyJacket : models.Jacket, spine.Translation, spine));
-        Sleeve(key, "Bip01 L UpperArm", "Bip01 L Forearm", "Bip01 L Hand");
-        Sleeve(key, "Bip01 R UpperArm", "Bip01 R Forearm", "Bip01 R Hand");
-    }
-
-    /// <summary>
-    /// Fit two padded pieces to the pilot's actual pose.
-    /// </summary>
-    void Sleeve(long key, string upper, string lower, string hand)
-    {
-        if (host.ActiveCharacters is not { } characters || characters.BonePosition(key, upper) is not { } shoulder
-            || characters.BonePosition(key, lower) is not { } elbow || characters.BonePosition(key, hand) is not { } wrist) return;
-
-        Segment(models.Sleeve, shoulder, elbow);
-        Segment(models.Cuff, elbow, wrist);
-    }
-
-    /// <summary>
-    /// A three-unit sleeve points along positive Z in the bake, with its pivot at the proximal joint.
-    /// </summary>
-    void Segment(ChristmasModels.Surface[] mesh, Vector3 start, Vector3 end)
-    {
-        var axis = end - start;
-        if (axis.LengthSquared() < .01f) return;
-
-        var up = MathF.Abs(Vector3.Normalize(axis).Y) > .95f ? Vector3.UnitX : Vector3.UnitY;
-        var turn = Matrix4x4.CreateWorld(Vector3.Zero, -axis, up);
-        Draws.Add((mesh, start, Matrix4x4.CreateScale(1, 1, axis.Length() / 3) * turn));
+        return _outfits.Dress(look, state, c.Id, host.PopData?.Db, host.Session.ChristmasParts);
     }
 
     /// <summary>
@@ -213,7 +155,7 @@ sealed class ChristmasScene(GameHost host, ChristmasModels models)
     {
         var (feet, turn) = host.Characters.HeldPose(pilot);
 
-        return (feet - Vector3.TransformNormal(new Vector3(0, 2.45f, 0), turn), turn);
+        return (feet - Vector3.TransformNormal(new Vector3(0, DeckHeight, 0), turn), turn);
     }
 
     /// <summary>
@@ -223,7 +165,64 @@ sealed class ChristmasScene(GameHost host, ChristmasModels models)
     {
         var (origin, turn) = Hitch(pilot);
         Draws.Add((models.Sleigh, origin, turn));
-        Draws.Add((models.Reins, origin, turn));
+        if ((host.Session.ChristmasParts & Garru) != 0) Harness(origin, turn);
+
+        Sparkles(pilot, origin, turn);
+    }
+
+    /// <summary>
+    /// Shear each span vertically between the two grounded pairs. The baked traces run from the first pair to the second.
+    /// </summary>
+    void Harness(Vector3 origin, Matrix4x4 turn)
+    {
+        float previous = 0;
+        for (int row = 0; row < Rows; row++)
+        {
+            var left = Feet(origin, turn, row * 2);
+            var right = Feet(origin, turn, row * 2 + 1);
+            float lift = (left.Lift + right.Lift) / 2;
+            float gradient = (lift - previous) / (row == 0 ? FirstPair : PairSpacing);
+            var span = turn;
+            span.M32 += gradient;
+
+            var start = origin;
+            if (row > 0)
+            {
+                start += Vector3.TransformNormal(Vector3.UnitZ * ((row - 1) * PairSpacing), turn);
+                start.Y += previous - FirstPair * gradient;
+            }
+
+            Draws.Add((row == 0 ? models.Reins : models.Traces, start, span));
+            previous = lift;
+        }
+    }
+
+    /// <summary>
+    /// Blend the team's rigid flight pose into individual terrain contacts as the runners touch down.
+    /// </summary>
+    (Vector3 Position, float Lift) Feet(Vector3 origin, Matrix4x4 turn, int index)
+    {
+        var offset = new Vector3(index % 2 == 0 ? -9f : 9f, -3f, FirstPair + index / 2 * PairSpacing);
+        var position = origin + Vector3.TransformNormal(offset, turn);
+        float ground = host.ActiveGround(position.X, position.Z);
+        float clearance = origin.Y - host.ActiveGround(origin.X, origin.Z);
+        float height = float.Lerp(ground, Math.Max(position.Y, ground), Math.Clamp(clearance / 40, 0, 1));
+
+        return (position with { Y = height }, height - position.Y);
+    }
+
+    /// <summary>
+    /// Let old sparks fade in a hover. Landing or disabling the effect clears both streams immediately.
+    /// </summary>
+    void Sparkles(CharacterSnapshot pilot, Vector3 origin, Matrix4x4 turn)
+    {
+        if ((host.Session.ChristmasParts & Trails) == 0 || host.Session.CurrentSnapshot.Rules.Christmas.Altitude == 0)
+        {
+            _trail.Clear();
+            return;
+        }
+
+        _trail.Draw(this, pilot.Id, origin, turn, host.Session.ShownGameSeconds, host.Characters.SleighMoving(pilot));
     }
 
     /// <summary>
@@ -231,17 +230,16 @@ sealed class ChristmasScene(GameHost host, ChristmasModels models)
     /// </summary>
     internal void AddGarru(CharacterDrawList list, CharacterSnapshot pilot)
     {
-        if (host.Gpu?.MarkersHidden == true || host.TitleScreen.TitleVisible || !VisiblePlayer(pilot) || pilot.Body is { Dead: true }) return;
+        if ((host.Session.ChristmasParts & (Sleigh | Garru)) != (Sleigh | Garru) || host.Gpu?.MarkersHidden == true || host.TitleScreen.TitleVisible
+            || !VisiblePlayer(pilot) || pilot.Body is { Dead: true }) return;
         if (host.PopData?.Appearances?.Create("42201-rebirth.mod", null, 0) is not { } look) return;
 
         var (origin, turn) = Hitch(pilot);
-        bool running = host.Characters.PreviousById.TryGetValue(pilot.Id, out var before)
-            && (before.Position.X != pilot.Position.X || before.Position.Z != pilot.Position.Z);
+        bool running = host.Characters.SleighMoving(pilot);
 
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < Rows * 2; i++)
         {
-            var offset = new Vector3(i == 0 ? -9f : 9f, -3f, 40f);
-            var position = origin + Vector3.TransformNormal(offset, turn);
+            var (position, _) = Feet(origin, turn, i);
             float time = (float)host.Session.ShownGameSeconds + i * .13f;
             var pose = new CharacterPose(running ? "run" : "idle1", time, 1);
 

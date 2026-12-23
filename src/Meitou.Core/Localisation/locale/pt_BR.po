@@ -11631,8 +11631,8 @@ msgstr "Número máximo de combatentes que podem atacar um chefe corpo a corpo a
 msgid "Boss respawn"
 msgstr "Reaparecimento de chefes"
 
-msgid "A unique character dead or imprisoned for this many game hours is made again (0: never)."
-msgstr "Um personagem único morto ou preso há este número de horas de jogo é criado de novo (0: nunca)."
+msgid "A unique character dead, imprisoned or unconscious for this many game hours is made again (0: never)."
+msgstr "Um personagem único morto, preso ou inconsciente há este número de horas de jogo é criado de novo (0: nunca)."
 
 msgid "Boss pursuit radius"
 msgstr "Raio de perseguição dos chefes"
@@ -12418,3 +12418,90 @@ msgstr "Sair da partida atual para entrar em {1}? Seus personagens estão em com
 
 msgid "Leave the game in play to join {1}?"
 msgstr "Sair da partida atual para entrar em {1}?"
+
+msgid "Land"
+msgstr "Pousar"
+
+msgid "Ho ho ho!"
+msgstr "Ho ho ho!"
+
+msgid "{1} km/h"
+msgstr "{1} km/h"
+
+msgid "{1} m"
+msgstr "{1} m"
+
+msgid "Extras"
+msgstr "Extras"
+
+msgid "Disable Christmas"
+msgstr "Desativar Natal"
+
+msgid "Hide Christmas effects from December 23 through December 31."
+msgstr "Oculte os efeitos de Natal de 23 a 31 de dezembro."
+
+msgid "Christmas"
+msgstr "Natal"
+
+msgid "Spawn sleigh"
+msgstr "Chamar trenó"
+
+msgid "Despawn sleigh"
+msgstr "Remover trenó"
+
+msgid "Select a conscious player character first."
+msgstr "Selecione um personagem do jogador consciente."
+
+msgid "Belly"
+msgstr "Barriga"
+
+msgid "Hat"
+msgstr "Gorro"
+
+msgid "Beard"
+msgstr "Barba"
+
+msgid "EXTRAS"
+msgstr "EXTRAS"
+
+msgid "Santa gi"
+msgstr "Quimono de Natal"
+
+msgid "Santa trousers"
+msgstr "Calças de Natal"
+
+msgid "Snow everywhere"
+msgstr "Neve em todo o mapa"
+
+msgid "Overcast skies"
+msgstr "Céu nublado"
+
+msgid "Christmas tree"
+msgstr "Árvore de Natal"
+
+msgid "Snowman"
+msgstr "Boneco de neve"
+
+msgid "Christmas lights"
+msgstr "Luzes de Natal"
+
+msgid "Wrap dropped items"
+msgstr "Embrulhar itens no chão"
+
+msgid "Santa hats"
+msgstr "Gorros de Papai Noel"
+
+msgid "White beards"
+msgstr "Barbas brancas"
+
+msgid "Santa's sleigh"
+msgstr "Trenó do Papai Noel"
+
+msgid "Sleigh trails"
+msgstr "Rastros do trenó"
+
+msgid "Sleigh bells"
+msgstr "Sinos do trenó"
+
+msgid "Garru team"
+msgstr "Parelha de garrus"

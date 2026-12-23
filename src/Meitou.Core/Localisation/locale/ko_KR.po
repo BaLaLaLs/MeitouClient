@@ -11211,8 +11211,8 @@ msgstr "우두머리 한 명을 동시에 근접 공격할 수 있는 최대 인
 msgid "Boss respawn"
 msgstr "보스 재등장"
 
-msgid "A unique character dead or imprisoned for this many game hours is made again (0: never)."
-msgstr "고유 캐릭터가 죽거나 갇힌 채 이만큼의 게임 시간이 지나면 다시 만들어집니다(0: 안 함)."
+msgid "A unique character dead, imprisoned or unconscious for this many game hours is made again (0: never)."
+msgstr "고유 캐릭터가 죽거나 갇히거나 의식을 잃은 채 이만큼의 게임 시간이 지나면 다시 만들어집니다(0: 안 함)."
 
 msgid "Boss pursuit radius"
 msgstr "우두머리 추격 반경"
@@ -11998,3 +11998,90 @@ msgstr "진행 중인 게임을 나가고 {1}에 참가하시겠습니까? 캐�
 
 msgid "Leave the game in play to join {1}?"
 msgstr "진행 중인 게임을 나가고 {1}에 참가하시겠습니까?"
+
+msgid "Land"
+msgstr "착륙"
+
+msgid "Ho ho ho!"
+msgstr "호호호!"
+
+msgid "{1} km/h"
+msgstr "{1} km/h"
+
+msgid "{1} m"
+msgstr "{1} m"
+
+msgid "Extras"
+msgstr "추가 기능"
+
+msgid "Disable Christmas"
+msgstr "크리스마스 비활성화"
+
+msgid "Hide Christmas effects from December 23 through December 31."
+msgstr "12월 23일부터 31일까지 크리스마스 효과를 숨깁니다."
+
+msgid "Christmas"
+msgstr "크리스마스"
+
+msgid "Spawn sleigh"
+msgstr "썰매 소환"
+
+msgid "Despawn sleigh"
+msgstr "썰매 제거"
+
+msgid "Select a conscious player character first."
+msgstr "먼저 의식이 있는 플레이어 캐릭터를 선택하세요."
+
+msgid "Belly"
+msgstr "배"
+
+msgid "Hat"
+msgstr "모자"
+
+msgid "Beard"
+msgstr "수염"
+
+msgid "EXTRAS"
+msgstr "추가 기능"
+
+msgid "Santa gi"
+msgstr "산타 도복"
+
+msgid "Santa trousers"
+msgstr "산타 바지"
+
+msgid "Snow everywhere"
+msgstr "전 지역에 눈"
+
+msgid "Overcast skies"
+msgstr "흐린 하늘"
+
+msgid "Christmas tree"
+msgstr "크리스마스트리"
+
+msgid "Snowman"
+msgstr "눈사람"
+
+msgid "Christmas lights"
+msgstr "크리스마스 조명"
+
+msgid "Wrap dropped items"
+msgstr "바닥에 놓은 물건 포장"
+
+msgid "Santa hats"
+msgstr "산타 모자"
+
+msgid "White beards"
+msgstr "흰 수염"
+
+msgid "Santa's sleigh"
+msgstr "산타의 썰매"
+
+msgid "Sleigh trails"
+msgstr "썰매 잔상"
+
+msgid "Sleigh bells"
+msgstr "썰매 방울 소리"
+
+msgid "Garru team"
+msgstr "가루 썰매 팀"
