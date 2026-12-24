@@ -1023,8 +1023,8 @@ msgstr "植生がビルボード画像に切り替わる距離。"
 msgid "Distances"
 msgstr "距離"
 
-msgid "Distances, shadows, detail and Meitou's effects together, by class of graphics card. Low is the same as --low-end."
-msgstr "距離、影、詳細、Meitou のエフェクトをまとめて、グラフィックカードのクラスごとに設定します。低は --low-end と同じです。"
+msgid "Distances, shadows, detail and Meitou's effects together, by class of graphics card. Potato is the same as --low-end."
+msgstr "距離、影、詳細、Meitou のエフェクトをまとめて、グラフィックカードのクラスごとに設定します。「ポンコツ」は --low-end と同じです。"
 
 msgid "Distant towns"
 msgstr "遠くの町"
@@ -1154,6 +1154,9 @@ msgstr "露出"
 
 msgid "Extreme"
 msgstr "エクストリーム"
+
+msgid "Potato"
+msgstr "ポンコツ"
 
 msgid "Eye catchlights"
 msgstr "瞳のキャッチライト"
@@ -1959,6 +1962,9 @@ msgstr "種類"
 msgid "Korean"
 msgstr "韓国語"
 
+msgid "Ukrainian"
+msgstr "ウクライナ語"
+
 msgid "LIMBS"
 msgstr "手足"
 
@@ -2130,8 +2136,8 @@ msgstr "カメラを見る"
 msgid "Loot into backpack"
 msgstr "略奪品をバックパックへ"
 
-msgid "Low holds off: {1}."
-msgstr "低ではオフのまま：{1}。"
+msgid "{1} holds off Meitou's: {2}."
+msgstr "{1} では Meitou 版をオフのまま：{2}。"
 
 msgid "Low impact"
 msgstr "影響小"
@@ -2139,8 +2145,8 @@ msgstr "影響小"
 msgid "Low power"
 msgstr "電力不足"
 
-msgid "Low quality applied: {1} off until you keep them on."
-msgstr "低品質を適用しました：オンに保つまで {1} はオフです。"
+msgid "{1} quality applied: Meitou's {2} off until you keep them on."
+msgstr "{1} の品質を適用しました：オンに保つまで Meitou 版の {2} はオフです。"
 
 msgid "Lower is cheaper and softer."
 msgstr "低いほど軽く柔らかくなります。"
@@ -2583,8 +2589,8 @@ msgstr "オブジェクト"
 msgid "Off (flat ambient)"
 msgstr "オフ（平坦な環境光）"
 
-msgid "Off at Low quality. Choose Meitou to keep it on at Low."
-msgstr "低品質ではオフ。低でもオンにするには Meitou を選んでください。"
+msgid "Off at Potato and Low quality. Choose Meitou to keep it on there."
+msgstr "「ポンコツ」と「低」の品質ではオフ。オンのままにするには Meitou を選んでください。"
 
 msgid "Offline: saved posts"
 msgstr "オフライン：保存済みの投稿"
@@ -5326,6 +5332,12 @@ msgstr "簡易地形シェーディング"
 msgid "Faster ground for weak graphics: one biome and two texture layers a pixel, no bump detail. Blends between biomes show harder edges."
 msgstr "性能の低いグラフィック向けに地面を高速化します。1ピクセルあたり1つのバイオームと2つのテクスチャ層のみで、凹凸の詳細はありません。バイオームの境目がくっきりします。"
 
+msgid "Simple shadow filter"
+msgstr "簡易影フィルター"
+
+msgid "Faster shadows for weak graphics: 4 samples a pixel instead of 12. Edges are smooth instead of grainy."
+msgstr "性能の低いグラフィック向けに影を高速化します。1ピクセルあたりのサンプル数が12から4に減ります。影の縁はざらつかず滑らかになります。"
+
 #. machine-translated
 msgid "Loading the target builds..."
 msgstr "対象ビルドを読み込み中..."
@@ -6065,8 +6077,8 @@ msgid "• Windowed 1920×1080, Vulkan, VSync & frame limit off, HDR off"
 msgstr "• ウィンドウ 1920×1080、Vulkan、垂直同期・FPS上限オフ、HDRオフ"
 
 #. machine-translated
-msgid "• Chosen quality tier (Meitou look), TAA at 100% scale (Low: no AA at 83%), no upscaler"
-msgstr "• 選択した品質ティア（Meitou ルック）、TAA 100% スケール（低: AA なし 83%）、アップスケーラーなし"
+msgid "• Chosen quality tier (Meitou look), TAA at 100% scale (Low: FXAA, Potato: no AA at 75%), no upscaler"
+msgstr "• 選択した品質ティア（Meitou ルック）、TAA 100% スケール（低: FXAA、ポンコツ: AA なし 75%）、アップスケーラーなし"
 
 #. machine-translated
 msgid "• Ray tracing only on Ultra and Extreme"
@@ -10278,6 +10290,21 @@ msgstr "紐付け解除"
 msgid "Unlink the chest from its bed before setting its own rent."
 msgstr "個別の賃料を設定する前に、収納箱とベッドの紐付けを解除してください。"
 
+msgid "Dynamic hair fitting"
+msgstr "動的ヘアフィット"
+
+msgid "Vanilla Hair Culling"
+msgstr "バニラ準拠の髪非表示"
+
+msgid "Dynamic Hair Fitting"
+msgstr "動的ヘアフィット"
+
+msgid "the game hides a character's whole hair mesh under almost every hat; Meitou fits hair inside open hats, crowns and hoods with a cached 3D signed distance field while keeping full helmets hidden (docs/character-renderer.md \"Dynamic hair fitting\")"
+msgstr "元のゲームではほとんどの帽子で髪メッシュ全体が非表示になりますが、Meitouではキャッシュされた3D符号付き距離場を使って開いた帽子・冠・フードの内側に髪を収め、フルフェイス兜では引き続き髪を隠します (docs/character-renderer.md \"Dynamic hair fitting\")"
+
+msgid "Fit hair procedurally under open hats, crowns and hoods instead of hiding it completely; full helmets still hide hair."
+msgstr "開いた帽子・冠・フードの下で髪を完全に隠さずプロシージャルに収めます。フルフェイス兜では引き続き髪を非表示にします。"
+
 msgid "[online]"
 msgstr "[オンライン]"
 
@@ -10376,6 +10403,9 @@ msgstr "こちらも宣戦布告すると戦争が始まります。"
 
 msgid "Age"
 msgstr "年齢"
+
+msgid "This player is an admin of this server"
+msgstr "このプレイヤーはこのサーバーの管理者です"
 
 msgid "This player is carrying a Meitou weapon"
 msgstr "このプレイヤーは Meitou 武器を所持しています"

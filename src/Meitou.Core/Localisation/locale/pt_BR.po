@@ -2065,6 +2065,9 @@ msgstr "Japonês"
 msgid "Korean"
 msgstr "Coreano"
 
+msgid "Ukrainian"
+msgstr "Ucraniano"
+
 msgid "No news yet."
 msgstr "Nenhuma novidade ainda."
 
@@ -4102,8 +4105,8 @@ msgstr "Ilimitado"
 msgid "Delete preset?"
 msgstr "Excluir predefinição?"
 
-msgid "Low holds off: {1}."
-msgstr "Baixo mantém desligado: {1}."
+msgid "{1} holds off Meitou's: {2}."
+msgstr "{1} mantém desligado do Meitou: {2}."
 
 msgid "Sky"
 msgstr "Céu"
@@ -4183,8 +4186,8 @@ msgstr "A área de transferência não contém código de predefinição (MT1:�
 msgid "Could not write the preset: "
 msgstr "Não foi possível gravar a predefinição: "
 
-msgid "Off at Low quality. Choose Meitou to keep it on at Low."
-msgstr "Desligado na qualidade Baixa. Escolha Meitou para mantê-lo ligado no Baixo."
+msgid "Off at Potato and Low quality. Choose Meitou to keep it on there."
+msgstr "Desligado na qualidade Batata e Baixa. Escolha Meitou para mantê-lo ligado."
 
 msgid "Copy"
 msgstr "Copiar"
@@ -4224,11 +4227,14 @@ msgstr "Digite um nome ou pressione Esc para cancelar."
 msgid "Extreme"
 msgstr "Extremo"
 
-msgid "Distances, shadows, detail and Meitou's effects together, by class of graphics card. Low is the same as --low-end."
-msgstr "Distâncias, sombras, detalhe e os efeitos do Meitou juntos, por classe de placa de vídeo. Baixo é o mesmo que --low-end."
+msgid "Potato"
+msgstr "Batata"
 
-msgid "Low quality applied: {1} off until you keep them on."
-msgstr "Qualidade Baixa aplicada: {1} desligados até você mantê-los ligados."
+msgid "Distances, shadows, detail and Meitou's effects together, by class of graphics card. Potato is the same as --low-end."
+msgstr "Distâncias, sombras, detalhe e os efeitos do Meitou juntos, por classe de placa de vídeo. Batata é o mesmo que --low-end."
+
+msgid "{1} quality applied: Meitou's {2} off until you keep them on."
+msgstr "Qualidade {1} aplicada: {2} do Meitou desligados até você mantê-los ligados."
 
 msgid "{1} quality applied."
 msgstr "Qualidade {1} aplicada."
@@ -5767,6 +5773,12 @@ msgstr "Sombreamento de terreno simples"
 msgid "Faster ground for weak graphics: one biome and two texture layers a pixel, no bump detail. Blends between biomes show harder edges."
 msgstr "Chão mais rápido para gráficos fracos: um bioma e duas camadas de textura por pixel, sem detalhe de relevo. As transições entre biomas mostram bordas mais marcadas."
 
+msgid "Simple shadow filter"
+msgstr "Filtro de sombras simples"
+
+msgid "Faster shadows for weak graphics: 4 samples a pixel instead of 12. Edges are smooth instead of grainy."
+msgstr "Sombras mais rápidas para placas de vídeo fracas: 4 amostras por pixel em vez de 12. As bordas ficam suaves em vez de granuladas."
+
 #. machine-translated
 msgid "Loading the target builds..."
 msgstr "Carregando as versões-alvo..."
@@ -6494,8 +6506,8 @@ msgid "• Windowed 1920×1080, Vulkan, VSync & frame limit off, HDR off"
 msgstr "• Janela 1920×1080, Vulkan, VSync e limite de FPS desligados, HDR desligado"
 
 #. machine-translated
-msgid "• Chosen quality tier (Meitou look), TAA at 100% scale (Low: no AA at 83%), no upscaler"
-msgstr "• Nível de qualidade escolhido (visual Meitou), TAA em escala de 100% (Baixo: sem AA a 83%), sem upscaler"
+msgid "• Chosen quality tier (Meitou look), TAA at 100% scale (Low: FXAA, Potato: no AA at 75%), no upscaler"
+msgstr "• Nível de qualidade escolhido (visual Meitou), TAA em escala de 100% (Baixo: FXAA, Batata: sem AA a 75%), sem upscaler"
 
 #. machine-translated
 msgid "• Ray tracing only on Ultra and Extreme"
@@ -10698,6 +10710,21 @@ msgstr "Desvincular"
 msgid "Unlink the chest from its bed before setting its own rent."
 msgstr "Desvincule o baú da cama antes de definir um aluguel próprio."
 
+msgid "Dynamic hair fitting"
+msgstr "Ajuste dinâmico de cabelo"
+
+msgid "Vanilla Hair Culling"
+msgstr "Ocultação original de cabelo"
+
+msgid "Dynamic Hair Fitting"
+msgstr "Ajuste dinâmico de cabelo"
+
+msgid "the game hides a character's whole hair mesh under almost every hat; Meitou fits hair inside open hats, crowns and hoods with a cached 3D signed distance field while keeping full helmets hidden (docs/character-renderer.md \"Dynamic hair fitting\")"
+msgstr "o jogo oculta toda a malha de cabelo do personagem sob quase todo chapéu; o Meitou ajusta o cabelo dentro de chapéus abertos, coroas e capuzes com um campo de distância 3D em cache, mantendo oculto sob elmos fechados (docs/character-renderer.md \"Dynamic hair fitting\")"
+
+msgid "Fit hair procedurally under open hats, crowns and hoods instead of hiding it completely; full helmets still hide hair."
+msgstr "Ajusta o cabelo de forma procedural sob chapéus abertos, coroas e capuzes em vez de ocultá-lo por completo; elmos fechados continuam ocultando o cabelo."
+
 msgid "[online]"
 msgstr "[online]"
 
@@ -10796,6 +10823,9 @@ msgstr "A guerra começa quando você também a declarar."
 
 msgid "Age"
 msgstr "Idade"
+
+msgid "This player is an admin of this server"
+msgstr "Este jogador é um administrador deste servidor"
 
 msgid "This player is carrying a Meitou weapon"
 msgstr "Este jogador está carregando uma arma Meitou"

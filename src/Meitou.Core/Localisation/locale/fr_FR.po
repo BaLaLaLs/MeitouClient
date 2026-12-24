@@ -1023,8 +1023,8 @@ msgstr "Distance à laquelle la végétation passe en images billboard."
 msgid "Distances"
 msgstr "Distances"
 
-msgid "Distances, shadows, detail and Meitou's effects together, by class of graphics card. Low is the same as --low-end."
-msgstr "Distances, ombres, détail et effets de Meitou ensemble, par classe de carte graphique. Bas équivaut à --low-end."
+msgid "Distances, shadows, detail and Meitou's effects together, by class of graphics card. Potato is the same as --low-end."
+msgstr "Distances, ombres, détail et effets de Meitou ensemble, par classe de carte graphique. Patate équivaut à --low-end."
 
 msgid "Distant towns"
 msgstr "Villes lointaines"
@@ -1154,6 +1154,9 @@ msgstr "Exposition"
 
 msgid "Extreme"
 msgstr "Extrême"
+
+msgid "Potato"
+msgstr "Patate"
 
 msgid "Eye catchlights"
 msgstr "Reflets dans les yeux"
@@ -1959,6 +1962,9 @@ msgstr "Type"
 msgid "Korean"
 msgstr "Coréen"
 
+msgid "Ukrainian"
+msgstr "Ukrainien"
+
 msgid "LIMBS"
 msgstr "MEMBRES"
 
@@ -2130,8 +2136,8 @@ msgstr "Regarder la caméra"
 msgid "Loot into backpack"
 msgstr "Butin dans le sac à dos"
 
-msgid "Low holds off: {1}."
-msgstr "Bas laisse désactivé : {1}."
+msgid "{1} holds off Meitou's: {2}."
+msgstr "{1} laisse désactivé de Meitou : {2}."
 
 msgid "Low impact"
 msgstr "Faible impact"
@@ -2139,8 +2145,8 @@ msgstr "Faible impact"
 msgid "Low power"
 msgstr "Énergie faible"
 
-msgid "Low quality applied: {1} off until you keep them on."
-msgstr "Qualité Basse appliquée : {1} désactivés jusqu'à ce que vous les gardiez activés."
+msgid "{1} quality applied: Meitou's {2} off until you keep them on."
+msgstr "Qualité {1} appliquée : {2} de Meitou désactivés jusqu'à ce que vous les gardiez activés."
 
 msgid "Lower is cheaper and softer."
 msgstr "Plus bas coûte moins et adoucit."
@@ -2583,8 +2589,8 @@ msgstr "Objets"
 msgid "Off (flat ambient)"
 msgstr "Désactivé (ambiance uniforme)"
 
-msgid "Off at Low quality. Choose Meitou to keep it on at Low."
-msgstr "Désactivé en qualité Basse. Choisissez Meitou pour le garder activé en Basse."
+msgid "Off at Potato and Low quality. Choose Meitou to keep it on there."
+msgstr "Désactivé en qualité Patate et Basse. Choisissez Meitou pour le garder activé."
 
 msgid "Offline: saved posts"
 msgstr "Hors ligne : publications enregistrées"
@@ -5328,6 +5334,12 @@ msgstr "Rendu du terrain simplifié"
 msgid "Faster ground for weak graphics: one biome and two texture layers a pixel, no bump detail. Blends between biomes show harder edges."
 msgstr "Sol plus rapide pour les cartes graphiques modestes : un biome et deux couches de texture par pixel, sans détail de relief. Les transitions entre biomes ont des bords plus nets."
 
+msgid "Simple shadow filter"
+msgstr "Filtre des ombres simplifié"
+
+msgid "Faster shadows for weak graphics: 4 samples a pixel instead of 12. Edges are smooth instead of grainy."
+msgstr "Des ombres plus rapides pour les petites cartes graphiques : 4 échantillons par pixel au lieu de 12. Les bords sont lisses au lieu d'être granuleux."
+
 #. machine-translated
 msgid "Loading the target builds..."
 msgstr "Chargement des versions cibles..."
@@ -6067,8 +6079,8 @@ msgid "• Windowed 1920×1080, Vulkan, VSync & frame limit off, HDR off"
 msgstr "• Fenêtré 1920×1080, Vulkan, VSync et limite de FPS désactivés, HDR désactivé"
 
 #. machine-translated
-msgid "• Chosen quality tier (Meitou look), TAA at 100% scale (Low: no AA at 83%), no upscaler"
-msgstr "• Niveau de qualité choisi (style Meitou), TAA à 100 % (Bas : sans AA à 83 %), sans upscaler"
+msgid "• Chosen quality tier (Meitou look), TAA at 100% scale (Low: FXAA, Potato: no AA at 75%), no upscaler"
+msgstr "• Niveau de qualité choisi (style Meitou), TAA à 100 % (Bas : FXAA, Patate : sans AA à 75 %), sans upscaler"
 
 #. machine-translated
 msgid "• Ray tracing only on Ultra and Extreme"
@@ -10282,6 +10294,21 @@ msgstr "Délier"
 msgid "Unlink the chest from its bed before setting its own rent."
 msgstr "Déliez le coffre de son lit avant de lui fixer son propre loyer."
 
+msgid "Dynamic hair fitting"
+msgstr "Ajustement dynamique des cheveux"
+
+msgid "Vanilla Hair Culling"
+msgstr "Masquage d'origine des cheveux"
+
+msgid "Dynamic Hair Fitting"
+msgstr "Ajustement dynamique des cheveux"
+
+msgid "the game hides a character's whole hair mesh under almost every hat; Meitou fits hair inside open hats, crowns and hoods with a cached 3D signed distance field while keeping full helmets hidden (docs/character-renderer.md \"Dynamic hair fitting\")"
+msgstr "le jeu masque l'ensemble du maillage des cheveux sous presque tous les couvre-chefs ; Meitou ajuste les cheveux à l'intérieur des chapeaux ouverts, couronnes et capuches grâce à un champ de distance signé 3D mis en cache tout en conservant le masquage sous les casques fermés (docs/character-renderer.md \"Dynamic hair fitting\")"
+
+msgid "Fit hair procedurally under open hats, crowns and hoods instead of hiding it completely; full helmets still hide hair."
+msgstr "Ajuste les cheveux de façon procédurale sous les chapeaux ouverts, couronnes et capuches au lieu de les masquer entièrement ; les casques fermés les masquent toujours."
+
 msgid "[online]"
 msgstr "[en ligne]"
 
@@ -10380,6 +10407,9 @@ msgstr "La guerre commence quand vous la déclarez à votre tour."
 
 msgid "Age"
 msgstr "Âge"
+
+msgid "This player is an admin of this server"
+msgstr "Ce joueur est un administrateur de ce serveur"
 
 msgid "This player is carrying a Meitou weapon"
 msgstr "Ce joueur porte une arme Meitou"

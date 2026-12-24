@@ -1023,8 +1023,8 @@ msgstr "식생이 빌보드 이미지로 바뀌는 거리."
 msgid "Distances"
 msgstr "거리"
 
-msgid "Distances, shadows, detail and Meitou's effects together, by class of graphics card. Low is the same as --low-end."
-msgstr "거리, 그림자, 세부, Meitou 효과를 그래픽 카드 등급별로 한꺼번에 설정합니다. 낮음은 --low-end와 같습니다."
+msgid "Distances, shadows, detail and Meitou's effects together, by class of graphics card. Potato is the same as --low-end."
+msgstr "거리, 그림자, 세부, Meitou 효과를 그래픽 카드 등급별로 한꺼번에 설정합니다. 감자는 --low-end와 같습니다."
 
 msgid "Distant towns"
 msgstr "먼 마을"
@@ -1154,6 +1154,9 @@ msgstr "노출"
 
 msgid "Extreme"
 msgstr "익스트림"
+
+msgid "Potato"
+msgstr "감자"
 
 msgid "Eye catchlights"
 msgstr "눈동자 반사광"
@@ -1959,6 +1962,9 @@ msgstr "종류"
 msgid "Korean"
 msgstr "한국어"
 
+msgid "Ukrainian"
+msgstr "우크라이나어"
+
 msgid "LIMBS"
 msgstr "팔다리"
 
@@ -2130,8 +2136,8 @@ msgstr "카메라 보기"
 msgid "Loot into backpack"
 msgstr "전리품을 배낭에"
 
-msgid "Low holds off: {1}."
-msgstr "낮음에서 꺼진 채 유지: {1}."
+msgid "{1} holds off Meitou's: {2}."
+msgstr "{1}에서 꺼진 채 유지되는 Meitou 효과: {2}."
 
 msgid "Low impact"
 msgstr "영향 적음"
@@ -2139,8 +2145,8 @@ msgstr "영향 적음"
 msgid "Low power"
 msgstr "전력 부족"
 
-msgid "Low quality applied: {1} off until you keep them on."
-msgstr "낮음 품질 적용: 켜 두기 전까지 {1} 꺼짐."
+msgid "{1} quality applied: Meitou's {2} off until you keep them on."
+msgstr "{1} 품질 적용됨: 켜 두기 전까지 Meitou의 {2} 꺼짐."
 
 msgid "Lower is cheaper and softer."
 msgstr "낮을수록 가볍고 부드럽습니다."
@@ -2583,8 +2589,8 @@ msgstr "오브젝트"
 msgid "Off (flat ambient)"
 msgstr "끔 (평평한 환경광)"
 
-msgid "Off at Low quality. Choose Meitou to keep it on at Low."
-msgstr "낮음 품질에서 꺼짐. 낮음에서도 켜 두려면 Meitou를 고르세요."
+msgid "Off at Potato and Low quality. Choose Meitou to keep it on there."
+msgstr "감자와 낮음 품질에서 꺼짐. 켜 두려면 Meitou를 고르세요."
 
 msgid "Offline: saved posts"
 msgstr "오프라인: 저장된 게시물"
@@ -5326,6 +5332,12 @@ msgstr "간단한 지형 셰이딩"
 msgid "Faster ground for weak graphics: one biome and two texture layers a pixel, no bump detail. Blends between biomes show harder edges."
 msgstr "성능이 낮은 그래픽을 위한 더 빠른 지면: 픽셀당 바이옴 하나와 텍스처 레이어 두 개, 요철 디테일 없음. 바이옴 사이 경계가 더 뚜렷해집니다."
 
+msgid "Simple shadow filter"
+msgstr "간단한 그림자 필터"
+
+msgid "Faster shadows for weak graphics: 4 samples a pixel instead of 12. Edges are smooth instead of grainy."
+msgstr "성능이 낮은 그래픽을 위한 빠른 그림자입니다. 픽셀당 샘플을 12개 대신 4개만 사용합니다. 가장자리가 거칠지 않고 매끄럽습니다."
+
 #. machine-translated
 msgid "Loading the target builds..."
 msgstr "대상 빌드를 불러오는 중..."
@@ -6065,8 +6077,8 @@ msgid "• Windowed 1920×1080, Vulkan, VSync & frame limit off, HDR off"
 msgstr "• 창 모드 1920×1080, Vulkan, VSync 및 프레임 제한 끔, HDR 끔"
 
 #. machine-translated
-msgid "• Chosen quality tier (Meitou look), TAA at 100% scale (Low: no AA at 83%), no upscaler"
-msgstr "• 선택한 품질 등급(Meitou 스타일), TAA 100% 스케일(낮음: 83% AA 없음), 업스케일러 없음"
+msgid "• Chosen quality tier (Meitou look), TAA at 100% scale (Low: FXAA, Potato: no AA at 75%), no upscaler"
+msgstr "• 선택한 품질 등급(Meitou 스타일), TAA 100% 스케일(낮음: FXAA, 감자: 75% AA 없음), 업스케일러 없음"
 
 #. machine-translated
 msgid "• Ray tracing only on Ultra and Extreme"
@@ -10278,6 +10290,21 @@ msgstr "연결 해제"
 msgid "Unlink the chest from its bed before setting its own rent."
 msgstr "단독 임대료를 설정하기 전에 보관함과 침대의 연결을 해제하세요."
 
+msgid "Dynamic hair fitting"
+msgstr "동적 머리카락 맞춤"
+
+msgid "Vanilla Hair Culling"
+msgstr "원본 머리카락 숨김"
+
+msgid "Dynamic Hair Fitting"
+msgstr "동적 머리카락 맞춤"
+
+msgid "the game hides a character's whole hair mesh under almost every hat; Meitou fits hair inside open hats, crowns and hoods with a cached 3D signed distance field while keeping full helmets hidden (docs/character-renderer.md \"Dynamic hair fitting\")"
+msgstr "원본 게임은 대부분의 모자 아래에서 머리카락 메시 전체를 숨깁니다. Meitou는 캐시된 3D 부호 거리장을 사용해 열린 모자·관·후드 안쪽에 머리카락을 맞추고, 완전 밀폐형 투구에서는 기존처럼 숨깁니다 (docs/character-renderer.md \"Dynamic hair fitting\")"
+
+msgid "Fit hair procedurally under open hats, crowns and hoods instead of hiding it completely; full helmets still hide hair."
+msgstr "열린 모자·관·후드 아래에서 머리카락을 완전히 숨기지 않고 절차적으로 맞춥니다. 밀폐형 투구는 계속 머리카락을 숨깁니다."
+
 msgid "[online]"
 msgstr "[접속 중]"
 
@@ -10376,6 +10403,9 @@ msgstr "이쪽도 선포하면 전쟁이 시작됩니다."
 
 msgid "Age"
 msgstr "나이"
+
+msgid "This player is an admin of this server"
+msgstr "이 플레이어는 이 서버의 관리자입니다"
 
 msgid "This player is carrying a Meitou weapon"
 msgstr "이 플레이어는 Meitou 무기를 소지하고 있습니다"
