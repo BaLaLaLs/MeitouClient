@@ -22,9 +22,19 @@ public sealed record ChristmasState
         Wardrobe = Hats | Beards | Belly | Clothing;
 
     /// <summary>
+    /// Decorative lights on the Meitou menu and HUD.
+    /// </summary>
+    public const int UiLights = 65536;
+
+    /// <summary>
+    /// Seasonal main menu location and decorations.
+    /// </summary>
+    public const int AshlandsMenu = 131072;
+
+    /// <summary>
     /// Foot height above the runners, shared by terrain sampling and the mounted pilot transform.
     /// </summary>
-    public const float DeckHeight = 5.1f;
+    public const float DeckHeight = 3.75f;
 
     /// <summary>
     /// Available seasonal switches.
@@ -37,6 +47,8 @@ public sealed record ChristmasState
         "tree" => Tree,
         "snowman" => Snowman,
         "lights" => Lights,
+        "ui-lights" => UiLights,
+        "ashlands-menu" => AshlandsMenu,
         "sleigh" => Sleigh,
         "belly" => Belly,
         "jacket" => Jacket,
@@ -47,7 +59,7 @@ public sealed record ChristmasState
         "bells" => Bells,
         "calls" => Calls,
         "garru" => Garru,
-        "all" => Wardrobe | Gifts | Tree | Snowman | Lights | Sleigh | Trails | Bells | Calls | Snow | Cloudy | Garru,
+        "all" => Wardrobe | Gifts | Tree | Snowman | Lights | UiLights | AshlandsMenu | Sleigh | Trails | Bells | Calls | Snow | Cloudy | Garru,
         _ => 0,
     };
 
@@ -65,6 +77,11 @@ public sealed record ChristmasState
     /// Tow team layout in local model units, also used to sample terrain ahead.
     /// </summary>
     public const int Rows = 3, FirstPair = 40, PairSpacing = 32;
+
+    /// <summary>
+    /// Distance from the centre line to either animal in a pair.
+    /// </summary>
+    internal const float PairOffset = 9;
 
     /// <summary>
     /// Selected cruise speed in km/h.
@@ -90,6 +107,46 @@ public sealed record ChristmasState
     /// Character carrying the sleigh, including generation to avoid reuse after removal.
     /// </summary>
     public CharacterId? Rider { get; init; }
+
+    /// <summary>
+    /// Seats on the upholstered bench, including the pilot.
+    /// </summary>
+    public const int Capacity = 2;
+
+    /// <summary>
+    /// Lateral displacement of the pilot from the deck centre. A solo pilot uses the middle of the bench.
+    /// </summary>
+    public float PilotOffset() => Rider.HasValue && Passengers.Count > 0 ? SeatOffset : 0;
+
+    /// <summary>
+    /// Distance from the bench centre to either seat when occupied by two riders.
+    /// </summary>
+    internal const float SeatOffset = 3.1f;
+
+    /// <summary>
+    /// A parked sleigh reserves its pilot seat even when a carried passenger is already aboard.
+    /// </summary>
+    public bool CanEmbark() => Rider is null || HasPassengerSpace();
+
+    /// <summary>
+    /// Only the side seat accepts a character transferred from a shoulder.
+    /// </summary>
+    public bool HasPassengerSpace() => Passengers.Count < Capacity - 1;
+
+    /// <summary>
+    /// Other riders in boarding order. The first takes the controls when the pilot leaves.
+    /// </summary>
+    public IReadOnlyList<CharacterId> Passengers { get; init; } = [];
+
+    /// <summary>
+    /// Deck transform while the sleigh is parked without a pilot.
+    /// </summary>
+    public Carriers.ModClipPose? Parked { get; init; }
+
+    /// <summary>
+    /// Whether this character occupies any seat.
+    /// </summary>
+    public bool Aboard(CharacterId id) => Rider == id || Passengers.Contains(id);
 
     /// <summary>
     /// Individual wardrobe choices. Unspecified parts follow the current role.
@@ -125,7 +182,7 @@ public sealed record ChristmasState
 }
 
 /// <summary>
-/// Per-character switches survive changes of equipment and pilot within this session.
+/// Saved per-character switches survive changes of equipment and pilot.
 /// </summary>
 public readonly record struct ChristmasOutfit(CharacterId Character, int Specified, int Enabled);
 
@@ -156,7 +213,10 @@ public sealed record ChristmasCostume(bool On) : SimCommand
         if (!world.Characters.TryResolveNext(id, out int slot)) return;
         if (world.Characters.Cold(slot) is not { IsPlayer: true, Animal: null } || !seat.MayOrder(world.Characters, id)) return;
 
-        var outfits = state.Outfits.Where(o => o.Character != id && world.Characters.TryResolveNext(o.Character, out _)).ToList();
+        // Offline players keep their suspended characters while another player changes clothes.
+        var outfits = state.Outfits
+            .Where(o => o.Character != id && world.Characters.TryResolveKept(o.Character, out _))
+            .ToList();
         var previous = state.Outfits.FirstOrDefault(o => o.Character == id);
         int enabled = (previous.Enabled & ~Part) | (On ? Part : 0);
         outfits.Add(new ChristmasOutfit(id, previous.Specified | Part, enabled));
@@ -175,16 +235,39 @@ public sealed record DebugChristmas(string Part, bool On, CharacterId? Rider) : 
     public int Value { get; init; }
 
     /// <summary>
+    /// Exact carried character seen by the admin when choosing the transfer. Rider identifies the carrier.
+    /// </summary>
+    public CharacterId? Carried { get; init; }
+
+    /// <summary>
     /// Recheck the target against the simulation when the command arrives.
     /// </summary>
     internal void Apply(World world)
     {
         if (!world.Christmas.Has(ChristmasState.Sleigh)) return;
 
-        if (Part == "ride")
+        if (Part == "ride" && !On)
         {
-            if (On && Rider is { } id) world.Sleigh.Mount(world, id);
-            else if (!On) world.Sleigh.Land(world);
+            world.Sleigh.Land(world);
+            return;
+        }
+
+        if (Part == "unload")
+        {
+            if (Rider is { } passenger && world.Christmas.Passengers.Contains(passenger)) world.Sleigh.Disembark(world, passenger);
+            return;
+        }
+
+        if (Part is "ride" or "embark" or "disembark" or "load")
+        {
+            if (Rider is not { } id || world.Players.SeatOf(this) is not { } seat || !seat.MayOrder(world.Characters, id)) return;
+
+            if (Part == "load")
+            {
+                if (Carried is { } body) world.Sleigh.LoadPassenger(world, id, body);
+            }
+            else if (Part == "disembark") world.Sleigh.Disembark(world, id);
+            else world.Sleigh.Mount(world, id, seat.Id, Part == "ride");
 
             return;
         }

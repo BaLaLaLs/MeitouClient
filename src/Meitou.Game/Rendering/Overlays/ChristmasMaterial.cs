@@ -1,4 +1,5 @@
 using System.Numerics;
+using Meitou.Data.Textures;
 using Meitou.Game.Rendering.Frame;
 using Meitou.Game.Rendering.Gpu;
 using Meitou.Game.Rendering.Sky;
@@ -42,7 +43,7 @@ sealed class ChristmasMaterial : IDisposable
         """;
 
     /// <summary>
-    /// Finishes 5 and 6 use the sleigh atlas and cutout spruce needles. The remaining finishes share the weathering masks.
+    /// Finishes 5 through 7 use the sleigh, tree and Skeleton Arm atlases. The remaining finishes share the weathering masks.
     /// </summary>
     const string Fragment = """
         #version 330 core
@@ -63,7 +64,6 @@ sealed class ChristmasMaterial : IDisposable
             if (uPaint.a >= 5.0)
             {
                 vec4 texel = texture(uMasks, vLocal.xy);
-                if (uPaint.a == 6.0 && texel.a < 0.44) discard;
                 float light = uPaint.a == 6.0 ? 0.81 + 0.36 * vLight.x : 0.53 + 0.69 * vLight.x;
                 fragColour = vec4(texel.rgb * light, 1.0);
                 return;
@@ -72,7 +72,22 @@ sealed class ChristmasMaterial : IDisposable
             vec3 w = vWeight * vWeight;
             w /= max(dot(w, vec3(1.0)), 0.0001);
             vec3 p = vLocal * (uPaint.a == 3.0 ? 0.42 : 0.114);
+            if (uPaint.a < 0.0) p = vLocal * 0.32;
             vec4 mask = texture(uMasks, p.zy) * w.x + texture(uMasks, p.xz) * w.y + texture(uMasks, p.xy) * w.z;
+            // Packed snow keeps blue shadows and small highlights in the grain, without the workshop's ochre weathering.
+            if (uPaint.a < 0.0)
+            {
+                float light = smoothstep(0.35, 1.05, vLight.x);
+                vec3 ice = mix(vec3(0.56, 0.68, 0.84), vec3(0.98, 1.0, 1.0), light);
+                vec3 crystal = fract(floor(vLocal * 6.0) * vec3(0.1031, 0.1030, 0.0973));
+                crystal += dot(crystal, crystal.yzx + 33.33);
+                float fleck = fract((crystal.x + crystal.y) * crystal.z);
+                float grain = (mask.r - 0.5) * 0.39 + (fleck - 0.5) * 0.105;
+                float sparkle = smoothstep(0.94, 1.0, fleck) * (0.08 + 0.16 * vLight.y);
+                fragColour = vec4(ice + grain + sparkle, 1.0);
+                return;
+            }
+
             vec3 base = uPaint.rgb;
             float dust = mask.r - 0.5;
             vec3 worn = mix(base, vec3(0.64, 0.51, 0.34), 0.16);
@@ -111,7 +126,12 @@ sealed class ChristmasMaterial : IDisposable
     /// <summary>
     /// The repeating detail map with a full mip chain.
     /// </summary>
-    readonly GpuTexture _texture, _boards, _needles;
+    readonly GpuTexture _texture, _boards, _treeAtlas;
+
+    /// <summary>
+    /// Optional installed Skeleton Arm texture.
+    /// </summary>
+    readonly GpuTexture? _arms;
 
     /// <summary>
     /// Shared binding for the two repeating maps.
@@ -121,7 +141,7 @@ sealed class ChristmasMaterial : IDisposable
     /// <summary>
     /// Views with the same linear mip-filtering sampler.
     /// </summary>
-    readonly SampledTexture _weathering, _timber, _spruce;
+    readonly SampledTexture _weathering, _timber, _tree, _limbs;
 
     /// <summary>
     /// Prepare the tile views once for both backends.
@@ -138,32 +158,36 @@ sealed class ChristmasMaterial : IDisposable
         _paint = _program.Uniform("uPaint");
         _depth = _program.Sampler("uSceneDepth");
 
-        _texture = Upload(gpu, models.Masks, ChristmasModels.Size, "Christmas weathering");
-        _boards = Upload(gpu, models.Boards, ChristmasModels.BoardSize, "Sleigh planks");
-        _needles = Upload(gpu, models.Needles, ChristmasModels.NeedleSize, "Spruce needles");
+        _texture = Upload(gpu, models.Masks, "Christmas weathering");
+        _boards = Upload(gpu, models.Boards, "Sleigh planks");
+        _treeAtlas = Upload(gpu, models.TreeAtlas, "Christmas tree");
         const TextureWrapMode wrap = TextureWrapMode.Repeat;
         var sampler = gpu.Samplers.Get(SamplerDesc.FromGl(TextureMinFilter.LinearMipmapLinear, TextureMagFilter.Linear,
             wrap, wrap, wrap, false, DepthFunction.Lequal, false, 1, false, 0));
         _masks = _program.Sampler("uMasks");
         _weathering = new SampledTexture(sampler, _texture.View());
-        _spruce = new SampledTexture(sampler, _needles.View());
+        _tree = new SampledTexture(sampler, _treeAtlas.View());
         _timber = new SampledTexture(sampler, _boards.View());
+
+        if (models.Arms is { } arms) _arms = Upload(gpu, arms, "Skeleton Arms");
+        _limbs = _arms is null ? _weathering : new SampledTexture(sampler, _arms.View());
     }
 
     /// <summary>
     /// Average each channel independently as linear data.
     /// </summary>
-    static GpuTexture Upload(IGpuContext gpu, byte[] masks, int size, string name)
+    static GpuTexture Upload(IGpuContext gpu, RgbaImage image, string name)
     {
-        var levels = TerrainTextures.Mips(masks, size);
+        var levels = TerrainTextures.Mips(image.Pixels, image.Width, image.Height);
         using var batch = gpu.Uploads.Begin();
-        var texture = batch.Create(new TextureDesc(InternalFormat.Rgba8, size, size, levels.Length,
+        var texture = batch.Create(new TextureDesc(InternalFormat.Rgba8, image.Width, image.Height, levels.Length,
             Use: TextureUse.Sampled | TextureUse.TransferDst, Name: name));
 
         for (int i = 0; i < levels.Length; i++)
         {
-            uint side = (uint)size >> i;
-            batch.Write(texture, i, 0, new PixelRect(0, 0, side, side), levels[i]);
+            uint width = (uint)Math.Max(1, image.Width >> i);
+            uint height = (uint)Math.Max(1, image.Height >> i);
+            batch.Write(texture, i, 0, new PixelRect(0, 0, width, height), levels[i]);
         }
 
         return texture;
@@ -188,7 +212,13 @@ sealed class ChristmasMaterial : IDisposable
         _program.Set(_offset, relative);
         _program.Set(_rotation, in turn);
         _program.Set(_paint, surface.Paint);
-        _program.Bind(_masks, surface.Paint.W switch { 5 => _timber, 6 => _spruce, _ => _weathering });
+        _program.Bind(_masks, surface.Paint.W switch
+        {
+            5 => _timber,
+            6 => _tree,
+            SnowmanArms.Finish => _limbs,
+            _ => _weathering,
+        });
         _program.Flush(cmd);
         cmd.Draw((uint)surface.Count, 1, (uint)surface.First, 0);
     }
@@ -201,6 +231,7 @@ sealed class ChristmasMaterial : IDisposable
         _program.Dispose();
         _texture.Dispose();
         _boards.Dispose();
-        _needles.Dispose();
+        _treeAtlas.Dispose();
+        _arms?.Dispose();
     }
 }

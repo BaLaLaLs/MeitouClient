@@ -1322,7 +1322,7 @@ public static partial class SaveCapture
         string ownerFactionId, bool isLeader, bool orders, int? portraitSerial = null, int? handleSerial = null)
     {
         // The seasonal mount belongs to the session. A save must resume on walkable ground.
-        if (world.Christmas.Rider == id) position = world.Sleigh.LandingPoint(world, position);
+        if (world.Christmas.Aboard(id)) position = world.Sleigh.LandingPoint(world, position);
 
         var hot = (Position: position, Yaw: yaw);
         bool isNew = sc is null;
@@ -1381,6 +1381,7 @@ public static partial class SaveCapture
         StrippedGearSave.Write(g, cold);
         SlaveSave.Write(g, cold, data);
         SavedKit.WriteHiddenSlots(g, cold);
+        ChristmasOutfitSave.Write(g, world.Christmas, id);
         if (cold.SlaveState != 0 && Kidnap.ObedientSlave.OwnerOf(world, cold) is { } owner) s_memoryPass?.Slavers.Add((g, owner));
         if (cold.SlaveState != 0 && world.Players.IsOtherHuman(cold.SlaveOwner))
             s_memoryPass?.ClanSlaves.Add((cold, Kidnap.ObedientSlave.OwnerOf(world, cold) ?? CharacterId.None));
