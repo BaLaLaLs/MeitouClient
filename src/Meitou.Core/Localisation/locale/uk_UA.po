@@ -719,7 +719,7 @@ msgid "Smart acceleration"
 msgstr "Розумне прискорення"
 
 msgid "Choose a route for each task and switch automatically if it fails."
-msgstr "Для кожного завдання маршрут вибирається автоматично. У разі збою програма перемкнеться на інший маршрут."
+msgstr "Автоматично вибирати маршрут для кожного завдання й змінювати його в разі збою."
 
 msgid "Direct to GitHub"
 msgstr "Напряму до GitHub"
@@ -773,10 +773,10 @@ msgid "Checking..."
 msgstr "Перевірка..."
 
 msgid "News: {2} answered {1}"
-msgstr "Новини — {2} повернув код {1}"
+msgstr "Сервер новин {2} повернув код {1}"
 
 msgid "News: {1} not reachable"
-msgstr "Новини — не вдалося підключитися до {1}"
+msgstr "Сервер новин {1} недоступний"
 
 msgid "The download timed out."
 msgstr "Час очікування завантаження минув."
@@ -13392,14 +13392,14 @@ msgstr "Введіть /unstuck у чаті, щоб перемістити об�
 msgid "Faction tag"
 msgstr "Тег фракції"
 
-msgid "Over 30 characters"
-msgstr "Понад 30 персонажів"
+msgid "Always"
+msgstr "Завжди"
 
 msgid "Player tag dots"
 msgstr "Крапки замість тегів гравців"
 
-msgid "Replace overlapping overhead player name tags with small faction dots in multiplayer. Over 30 characters uses dots only when more than 30 player characters are on screen."
-msgstr "Замінює перекривні теги імен гравців над головою маленькими крапками фракції в мультиплеєрі. «Понад 30 персонажів» використовує крапки лише коли на екрані понад 30 персонажів гравців."
+msgid "Replace overlapping overhead player name tags with small faction dots in multiplayer when more than this many player characters are on screen. Always uses dots at any count; Off never uses dots."
+msgstr "Замінює перекривні теги імен гравців над головою маленькими крапками фракції в мультиплеєрі, коли на екрані більше вказаної кількості персонажів гравців. Завжди використовує крапки за будь-якої кількості; Вимк. не використовує крапки."
 
 msgid "Blood"
 msgstr "Кров"
