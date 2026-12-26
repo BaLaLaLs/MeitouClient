@@ -100,7 +100,7 @@ Keys: `listen`, `listenBind`, `transport`, `playerMode`, `maxPlayers`, `public`,
 `interactionTime`, `navPrebake`, `navPrebakeRadius`, `ragdollProxy`, `animationProxy`, `simThreads`, `pinCores`, `hugePages`, `vendorRespawn`, `dailyRestock`,
 `dailyNpcWages`, `npcShoppingAllowance`, `npcConsumePurchases`, `npcPriceCeiling` ([NPC shopping](simulation.md#npc-shopping)),
 `marketOrderExpiry`, `hideUnfundedBuyOrders`, `suspendAbandonedShops` ([player market cleanup](simulation.md#player-market-cleanup)),
-`outpostUpkeep` (a string of four daily prices in tier order, e.g. `"100,200,400,800"`, or `0` to disable),
+`outpostUpkeep` (a string of four daily prices in tier order, e.g. `"250,500,1000,2000"`, or `0` to disable),
 `townPropertyUpkeep`, `townHouseBuyback` ([property upkeep and house returns](simulation.md#property-upkeep)),
 `perPlayerVendorCats`, `bossAttackSlots`, `bossRespawn`, `bossLeash`, `bossGuards`, `bossGuardRespawn`,
 `nestRespawn`, [`relocateNests`](simulation.md#nest-respawn-meitou-only), `lootRespawn`, `uniqueRespawn`, `barRecruitRespawn`, `npcRedress`, `bossRegear`,
@@ -282,6 +282,7 @@ frame thread. The web console runs the same commands:
 - `warnings [player|identity] [--json]`: every warning, the newest first, or one player's (a name of a seat or of an earlier warning); JSON `id`,
   `identity`, `name`, `reason`, `by`, `at` and `seen` (once confirmed)
 - `say <text...>`: announces to every player in chat and on screen (admins in game can also type `/announce <text>` or `/say <text>`)
+- `tell <player|identity> <text...>` (alias `whisper`): sends a private server message to one online player in chat and on screen (not published to the dashboard chat transcript)
 - `channels [--json] | add <name> [--default] [--no-opt-out] [--invite-only] [--password <pw>] | set <name> [--default on|off] [--opt-out on|off] [--invite-only on|off] [--password <pw>|off] | delete <name> | allow-players <on|off> | global-opt-out <on|off> | reload`: lists or manages persistent custom chat channels and Global chat opt-out (`multiplayer/channels.json`)
 - `kick <player|identity>`, `ban <player|identity> <minutes|0> [reason...] [--no-ip | --ip <address>]`, `unban <player|identity|ip>`, `mute <player|identity>`, `unmute <player|identity>`, `warn <player|identity> <reason...>`: accepts `key_...`/`steam_...` or an unambiguous player name (quote names with spaces); `ban` bans by both identity and IP by default (`--no-ip` for identity only, `--ip <address>` for an explicit IP) and `unban` also accepts a banned IP; a warning is shown to the player at once, or when they next join, until they type "I understand" ([moderation](replication.md#moderation))
 - `unstuck <player|identity> [character|--all] [--release]`: immediately relocates a player's selected, named or all living characters to the nearest safe walkable spot outside foreign player towns (`--release` also frees imprisoned characters, including orphaned holds whose cage is gone)
