@@ -11460,6 +11460,9 @@ msgstr "Quem pode negociar neste balcão e ver seus anúncios na aba Mercado. Pr
 msgid "Who may work here, haul to and from it, and use its inventory and crafting queue. Private: only your faction. Ally: permanent allies. Coalition: allies and coalition mates. Public: everyone."
 msgstr "Quem pode trabalhar aqui, transportar itens e usar o inventário e a fila de produção. Privado: só sua facção. Aliado: aliados permanentes. Coalizão: aliados e membros de coalizão. Público: todos."
 
+msgid "Who may use this bed. Private: only your faction. Ally: permanent allies. Coalition: allies and coalition mates. Public: everyone."
+msgstr "Quem pode usar esta cama. Privado: só sua facção. Aliado: aliados permanentes. Coalizão: aliados e membros de coalizão. Público: todos."
+
 msgid "Your coalition has reached the server faction limit."
 msgstr "Sua coalizão atingiu o limite de facções do servidor."
 
@@ -12185,6 +12188,12 @@ msgstr "Reposição de recrutas de bar"
 
 msgid "Depleted generic bar recruit squads in living towns are replenished after this many game hours (0: never)."
 msgstr "Esquadrões genéricos de recrutas de bar esgotados em cidades vivas são repostos após tantas horas de jogo (0: nunca)."
+
+msgid "Bar recruit despawn"
+msgstr "Desaparecimento de recrutas de bar"
+
+msgid "Unhired generic bar recruits in living towns despawn after this many game hours to free their slot (0: never)."
+msgstr "Recrutas genéricos de bar não contratados em cidades vivas desaparecem após tantas horas de jogo para liberar sua vaga (0: nunca)."
 
 msgid "Offer to spar"
 msgstr "Propor duelo de treino"
@@ -13755,6 +13764,12 @@ msgstr "Oculta as respostas do jogador a falas exclusivas de robôs quando quem 
 msgid "{1} is offline."
 msgstr "{1} está offline."
 
+msgid "No NPC break-ins when offline"
+msgstr "Sem invasões de NPCs offline"
+
+msgid "NPCs do not bash doors, gates or walls, or pick locks, to enter an offline clan's base."
+msgstr "NPCs não arrombam portas, portões ou muros nem forçam fechaduras para entrar na base de um clã offline."
+
 msgid "No war on offline clans"
 msgstr "Sem guerra contra clãs offline"
 
@@ -13951,3 +13966,27 @@ msgstr "Postos, manutenção e expiração"
 
 msgid "Active player outposts pay daily upkeep by tier at midnight while online (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved clan ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
 msgstr "Postos ativos pagam manutenção diária por nível à meia-noite enquanto estiver online (sem dívidas; veja Terrenos -> Livro de taxas). Itens de acampamento, móveis soltos fora de edifícios ou postos e projetos vazios expiram após 72 horas de jogo desocupados, incluindo baús e seu conteúdo. Ruínas de clãs dissolvidos expiram após 72 horas reais sem reivindicação, postos vazios são removidos e servidores podem desmontar edifícios de facções solo inativas para um estoque resgatável."
+
+msgid "Prosthetic unarmed damage bonus"
+msgstr "Bônus de dano desarmado de próteses"
+
+msgid "Fitted prosthetics add their unarmed damage bonus to martial arts attacks. In the game the stat is shown on the item tooltip but never applied."
+msgstr "Próteses instaladas somam seu bônus de dano desarmado aos ataques de artes marciais. No jogo, o atributo aparece na dica do item, mas nunca é aplicado."
+
+msgid "Reset controls"
+msgstr "Redefinir controles"
+
+msgid "Reset controls?"
+msgstr "Redefinir controles?"
+
+msgid "Restore all camera settings, mouse options and key bindings to their defaults?"
+msgstr "Restaurar todas as configurações de câmera, opções de mouse e atalhos de teclas para os padrões?"
+
+msgid "Controls restored to defaults."
+msgstr "Controles restaurados para os padrões."
+
+msgid "Active player outposts pay daily upkeep by tier at midnight (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved clan ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
+msgstr "Postos ativos pagam manutenção diária por nível à meia-noite (sem dívidas; veja Terrenos -> Livro de taxas). Itens de acampamento, móveis soltos fora de edifícios ou postos e projetos vazios expiram após 72 horas de jogo desocupados, incluindo baús e seu conteúdo. Ruínas de clãs dissolvidos expiram após 72 horas reais sem reivindicação, postos vazios são removidos e servidores podem desmontar edifícios de facções solo inativas para um estoque resgatável."
+
+msgid "You restarted less than five minutes ago. You can restart again in {1,num} seconds."
+msgstr "Você recomeçou há menos de cinco minutos. Poderá recomeçar de novo em {1,num} segundos."

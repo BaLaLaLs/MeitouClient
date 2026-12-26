@@ -11048,6 +11048,9 @@ msgstr "Кто может торговать за этим прилавком и
 msgid "Who may work here, haul to and from it, and use its inventory and crafting queue. Private: only your faction. Ally: permanent allies. Coalition: allies and coalition mates. Public: everyone."
 msgstr "Кто может здесь работать, носить грузы и пользоваться инвентарём и очередью крафта. Личное: только ваша фракция. Союзник: постоянные союзники. Коалиция: союзники и участники коалиции. Общее: все."
 
+msgid "Who may use this bed. Private: only your faction. Ally: permanent allies. Coalition: allies and coalition mates. Public: everyone."
+msgstr "Кто может пользоваться этой кроватью. Личное: только ваша фракция. Союзник: постоянные союзники. Коалиция: союзники и участники коалиции. Общее: все."
+
 msgid "Your coalition has reached the server faction limit."
 msgstr "Ваша коалиция достигла лимита фракций сервера."
 
@@ -11773,6 +11776,12 @@ msgstr "Пополнение рекрутов в барах"
 
 msgid "Depleted generic bar recruit squads in living towns are replenished after this many game hours (0: never)."
 msgstr "Опустевшие обычные отряды рекрутов в барах живых городов пополняются через указанное число игровых часов (0: никогда)."
+
+msgid "Bar recruit despawn"
+msgstr "Исчезновение рекрутов в барах"
+
+msgid "Unhired generic bar recruits in living towns despawn after this many game hours to free their slot (0: never)."
+msgstr "Ненанятые обычные рекруты в барах живых городов исчезают через указанное число игровых часов, освобождая место (0: никогда)."
 
 msgid "Offer to spar"
 msgstr "Предложить спарринг"
@@ -13343,6 +13352,12 @@ msgstr "Скрывает варианты ответа игрока на реп�
 msgid "{1} is offline."
 msgstr "{1} не в сети."
 
+msgid "No NPC break-ins when offline"
+msgstr "Запрет взломов НПС вне сети"
+
+msgid "NPCs do not bash doors, gates or walls, or pick locks, to enter an offline clan's base."
+msgstr "НПС не ломают двери, ворота и стены и не взламывают замки, чтобы проникнуть на базу клана не в сети."
+
 msgid "No war on offline clans"
 msgstr "Запрет войн против кланов не в сети"
 
@@ -13543,3 +13558,27 @@ msgstr "Форпосты, содержание и срок жизни"
 
 msgid "Active player outposts pay daily upkeep by tier at midnight while online (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved clan ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
 msgstr "Активные форпосты игроков в полночь платят ежедневное содержание по уровню, пока кто-то из фракции в сети (без долга; смотрите «Участки -> Книга сборов»). Отдельные походные объекты, мебель вне зданий и форпостов и пустые планы построек исчезают через 72 игровых часа простоя, включая контейнеры с содержимым. Руины распущенных кланов исчезают через 72 реальных часа без захвата, пустые форпосты удаляются, а сервер может автоматически разбирать постройки неактивных одиночных фракций в забираемый тайник."
+
+msgid "Prosthetic unarmed damage bonus"
+msgstr "Бонус безоружного урона протезов"
+
+msgid "Fitted prosthetics add their unarmed damage bonus to martial arts attacks. In the game the stat is shown on the item tooltip but never applied."
+msgstr "Установленные протезы добавляют свой бонус безоружного урона к атакам боевыми искусствами. В игре эта характеристика отображается в подсказке предмета, но никогда не применяется."
+
+msgid "Reset controls"
+msgstr "Сбросить управление"
+
+msgid "Reset controls?"
+msgstr "Сбросить управление?"
+
+msgid "Restore all camera settings, mouse options and key bindings to their defaults?"
+msgstr "Восстановить все настройки камеры, параметры мыши и назначения клавиш по умолчанию?"
+
+msgid "Controls restored to defaults."
+msgstr "Управление сброшено к значениям по умолчанию."
+
+msgid "Active player outposts pay daily upkeep by tier at midnight (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved clan ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
+msgstr "Активные форпосты игроков в полночь платят ежедневное содержание по уровню (без долга; смотрите «Участки -> Книга сборов»). Отдельные походные объекты, мебель вне зданий и форпостов и пустые планы построек исчезают через 72 игровых часа простоя, включая контейнеры с содержимым. Руины распущенных кланов исчезают через 72 реальных часа без захвата, пустые форпосты удаляются, а сервер может автоматически разбирать постройки неактивных одиночных фракций в забираемый тайник."
+
+msgid "You restarted less than five minutes ago. You can restart again in {1,num} seconds."
+msgstr "Вы начали заново менее пяти минут назад. Снова начать можно через {1,num} с."

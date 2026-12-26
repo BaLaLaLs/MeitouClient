@@ -913,10 +913,21 @@ public static class SaveLoader
             Target = MissionTownOf(platoon.Record, data),
             Guest = platoon.Record.Bools.GetValueOrDefault(SavedPlatoon.GuestKey),
             Regenerate = remade,
+            MovedOut = !travels && MovedOut(platoon.Record),
         };
         ReadSavedState(p, platoon);
         Register(world, platoon, loaded, context, p, sp, unmade, travels);
     }
+
+    /// <summary>
+    /// Whether a town's platoon had its house bought (<see cref="Platoon.MovedOut"/>), as the original's purchase and
+    /// <see cref="SaveCapture"/> leave its record: a resident (<c>is resident</c>, <c>sqt</c> 1), not persistent, no <c>homebuilding</c>, not declared
+    /// dead (which clears <c>persistent</c> too). A <c>slaves</c> squad counts in the same pool and takes over its owner's <c>persistent</c>, but it
+    /// is no resident.
+    /// </summary>
+    static bool MovedOut(FcsRecord record) =>
+        record.Bools.GetValueOrDefault("is resident") && record.Ints.GetValueOrDefault("sqt", 2) == 1
+        && !record.Bools.GetValueOrDefault("persistent", true) && !record.Bools.GetValueOrDefault("dead") && Hand.Read(record, "homebuilding").IsNull;
 
     /// <summary>
     /// The squad template a saved NPC platoon is made from: the one it names, or "blank squad" when the data holds no such template
@@ -1127,11 +1138,15 @@ public static class SaveLoader
     {
         string template = platoon.SquadTemplate;
 
+        // A captive split off its squad (the "captured NPC" package, FUN_14079c1c0) is made at its own place, its cage's, not with its town (#1271).
+        if (platoon.Record.Strings.GetValueOrDefault("currentPackage") == PopulationSystem.CapturedPackage) return true;
+
+        // A resident with a home building is never a roaming squad; a stale RoamsKey from an older save must not strip its HomeBuilding.
+        if (platoon.Record.Bools.GetValueOrDefault("is resident") && IsResident(platoon)) return false;
+
         // One Meitou saved as roaming roams (SaveCapture.RoamsKey): the package it ran when saved may be the bar's of a town it had stopped in.
         if (platoon.Record.Bools.GetValueOrDefault(SaveCapture.RoamsKey)) return true;
 
-        // A captive split off its squad (the "captured NPC" package, FUN_14079c1c0) is made at its own place, its cage's, not with its town (#1271).
-        if (platoon.Record.Strings.GetValueOrDefault("currentPackage") == PopulationSystem.CapturedPackage) return true;
         if (platoon.Record.Bools.GetValueOrDefault("is resident")) return false;
 
         // `sqt` 1 is the town's resident pool (residents and bar squads, docs/formats/save.md "PLATOON keys"): the platoon belongs to its town,

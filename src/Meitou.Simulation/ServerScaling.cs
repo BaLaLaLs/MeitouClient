@@ -41,6 +41,12 @@ public sealed record ServerScaling
     public bool NoOfflineRaids { get; init; }
 
     /// <summary>
+    /// Prevent NPCs from bashing doors, gates or walls, or picking/cutting locks, to break into an offline faction's buildings or outposts
+    /// (<c>--no-offline-break-ins</c>, default on; docs/replication.md "Server rules").
+    /// </summary>
+    public bool NoOfflineBreakIns { get; init; } = true;
+
+    /// <summary>
     /// Prevent declaring war on (or provoking war against) offline human factions (<c>--no-offline-war</c>; docs/simulation.md "War and peace").
     /// </summary>
     public bool NoOfflineWar { get; init; }
@@ -184,6 +190,27 @@ public sealed record ServerScaling
     public OutpostPrices? OutpostUpkeep { get; init; }
 
     /// <summary>
+    /// Charge property and outpost upkeep at midnight even when the faction has no online member (<c>--offline-upkeep</c>; default off).
+    /// </summary>
+    public bool OfflineUpkeep { get; init; }
+
+    /// <summary>
+    /// Skip recurring house lease and inn rental charges when the tenant has no online member (<c>--no-offline-rent</c>; default off).
+    /// </summary>
+    public bool NoOfflineRent { get; init; }
+
+    /// <summary>
+    /// Game hours an overdue house lease or inn rental rent is retried before ending (<c>--rent-grace-hours</c>; default 24, 0 ends immediately).
+    /// </summary>
+    public float RentGraceHours { get; init; } = (float)Construction.HouseLeases.GraceHours;
+
+    /// <summary>
+    /// Bill NPC-town property upkeep, outpost upkeep, house leases and inn rentals per real UTC day (24 real hours) instead of per in-game day
+    /// (<c>--real-day-billing</c>; default off).
+    /// </summary>
+    public bool RealDayBilling { get; init; }
+
+    /// <summary>
     /// Former trader time limit switch retained for mods built against 0.39.1. Shared traders ignore it.
     /// </summary>
     public bool TraderTimeLimit { get; init; }
@@ -283,6 +310,13 @@ public sealed record ServerScaling
     /// <see cref="MaxRespawnHours"/>.
     /// </summary>
     public float BarRecruitRespawnHours { get; init; } = 24;
+
+    /// <summary>
+    /// Unhired non-unique bar recruits in living non-player towns despawn after this many game hours to free their slot for replenishment
+    /// (<c>--bar-recruit-despawn</c>; docs/simulation.md "Bar recruit respawn"). Set to 0 to disable. From 0 to
+    /// <see cref="MaxRespawnHours"/>.
+    /// </summary>
+    public float BarRecruitDespawnHours { get; init; } = 48;
 
     /// <summary>
     /// An NPC whose worn gear a player took gets its record's clothes, armour and weapons again in the emptied slots after this many game hours
@@ -462,10 +496,15 @@ public sealed record ServerScaling
     public bool NoRoadBuilding { get; init; }
 
     /// <summary>
-    /// The most houses one human faction may own or rent in one town (<c>--max-houses-per-town</c>; docs/simulation.md "House cap"); 0, the
-    /// default: no cap. From 0 to <see cref="MaxHouseCap"/>.
+    /// Default house cap per town (<see cref="MaxHousesPerTown"/>).
     /// </summary>
-    public int MaxHousesPerTown { get; init; }
+    public const int DefaultMaxHousesPerTown = 1;
+
+    /// <summary>
+    /// The most houses one human faction may own or rent in one town (<c>--max-houses-per-town</c>; docs/simulation.md "House cap"); default 1,
+    /// 0: no cap. From 0 to <see cref="MaxHouseCap"/>.
+    /// </summary>
+    public int MaxHousesPerTown { get; init; } = DefaultMaxHousesPerTown;
 
     /// <summary>
     /// The highest house cap a server may set.

@@ -1640,6 +1640,7 @@ Whatever the rules, the characters of players who are not there leave the world 
   door damage, machine work, farm growth and power consumption pause even with another player nearby. Natural deposits outside a player town remain
   mineable when the last miner's faction goes offline.
 - `noOfflineRaids` independently prevents hostile campaigns from targeting offline factions. Active raids retreat on their next manager update.
+- `noOfflineBreakIns` (`--no-offline-break-ins [on|off]`, default on) stops NPCs from bashing doors, gates or walls, or picking or cutting locks, to enter an offline faction's buildings or outposts. It also stops goal `270` from targeting an offline outpost's fortifications. Players are not blocked by this rule; `freezeOffline` still blocks both.
 - `localRaidSpawns` (default Clans only, overridable in both modes) places hostile raids just outside the targeted player outpost when the countdown ends.
   Upcoming Events names the target outpost. Scheduled delays stand.
   Territorial rolls and immediate requests count down the straight-line trip from home at the campaign leader's unloaded speed.
@@ -1695,6 +1696,9 @@ Whatever the rules, the characters of players who are not there leave the world 
 - `barRecruitRespawn` (`--bar-recruit-respawn <hours>`, 0-2400, default 24, 0 = never) replenishes depleted non-unique bar recruit squads in living
   non-player towns that many game hours after first found short ([bar recruit respawn](simulation.md#bar-recruit-respawn-meitou-only)); server only,
   not in `WorldRules`.
+- `barRecruitDespawn` (`--bar-recruit-despawn <hours>`, 0-2400, default 48, 0 = never) despawns unhired non-unique bar recruits in living
+  non-player towns after that many game hours to free their slot ([bar recruit respawn](simulation.md#bar-recruit-respawn-meitou-only)); server only,
+  not in `WorldRules`.
 - `npcRedress` (`--npc-redress <hours>`, 0-2400, default 24, 0 = never) gives an NPC whose worn gear a player took new gear that many game hours
   later ([NPC redress](simulation.md#npc-redress-meitou-only)); server only, not in `WorldRules`.
 - `bossRegear` (`--boss-regear <hours>`, 0-2400, default 72, 0 = never) re-gears emptied slots of a looted or partially looted unique boss that many
@@ -1720,7 +1724,7 @@ Whatever the rules, the characters of players who are not there leave the world 
   units) beyond any road's half-width (`WorldRules.NoRoadBuilding`, protocol 89); interior placements and non-obstacle camp items stay allowed. When
   active, build mode draws nearby roads and their no-build boundary strips alongside `TownRangeRing`, and the world map's Roads layer shades the
   clearance corridors.
-- `maxHousesPerTown` (`--max-houses-per-town <n>`, 0-1000, default 0 = no cap) is the most houses one human faction may own or rent in one
+- `maxHousesPerTown` (`--max-houses-per-town <n>`, 0-1000, default 1, 0 = no cap) is the most houses one human faction may own or rent in one
   town ([house cap](simulation.md#house-cap)); server only, not in `WorldRules`: a refused purchase posts why.
 - `charactersPerPlayer` (`--characters-per-player <n>`, 1-2048, default 10) is the character cap each human player adds to their faction in
   Clans mode (`ServerScaling.CharactersPerPlayer`, `WorldRules.CharactersPerPlayer`, protocol 55; also on the Host game page).
@@ -1787,9 +1791,9 @@ default). The keys older builds kept directly under `multiplayer` (`freezeOfflin
 `interactionTime`, `motd`) are moved there the first time the window opens (`ServerRules.AdoptOlderSettings`).
 
 - **Both modes**: [`spawnTowns`](dedicated-server.md#server-config), `motd`, `noCameraLeash` ("Free camera"), `interactionTime`, `vendorRespawn`, `dailyRestock`,
-  `bossRespawn`, `bossLeash`, `bossGuards`, `bossGuardRespawn`, `nestRespawn`, `lootRespawn`, `uniqueRespawn`, `barRecruitRespawn`, `npcRedress`, `blueprintRecovery`, `noTakeovers`, `npcRelationsChange`, `noBossAssassination`, `noRoadBuilding`, `releaseNormalSpeed`, `noVoice`, `voiceRadius`,
+  `bossRespawn`, `bossLeash`, `bossGuards`, `bossGuardRespawn`, `nestRespawn`, `lootRespawn`, `uniqueRespawn`, `barRecruitRespawn`, `barRecruitDespawn`, `npcRedress`, `blueprintRecovery`, `noTakeovers`, `npcRelationsChange`, `noBossAssassination`, `noRoadBuilding`, `releaseNormalSpeed`, `noVoice`, `voiceRadius`,
   `noMeitouChatHighlight`, `noFeedbackSaves`, `localRaidSpawns`.
-- **Clans only** (they act between factions of different players, of which co-op has one): `freezeOffline`, `noOfflineRaids`, `raidScaling`, `noOfflineWar`, `offlineCagesOpen`,
+- **Clans only** (they act between factions of different players, of which co-op has one): `freezeOffline`, `noOfflineRaids`, `noOfflineBreakIns`, `raidScaling`, `noOfflineWar`, `offlineCagesOpen`,
   `mutualWar`, `pvpZone`, `noSparring`, `sparringXp`, `warOpenReinforcements`, `maxCoalitionFactions`, `bossLootClaimSeconds`, `perPlayerVendorCats`, `noLandlords`,
   `reclaimNotice`, `maxHousesPerTown`, `noPlayerShops`, `localHiddenSlots`, `sharedHiddenSlots`, `chatLocalRadius`, `learnInPlace`. While the Host page's mode is
   Co-op these are greyed, read "Clans only", keep their values and are not passed to the server. With a clans game's save selected (its clans

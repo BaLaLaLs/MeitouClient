@@ -2147,6 +2147,12 @@ public sealed class CharacterCold
     internal Population.NpcRecoveryState? Recovery { get; set; }
 
     /// <summary>
+    /// Game hour (<see cref="World.GameHours"/>) when this unhired generic bar recruit's despawn clock started
+    /// (<see cref="Population.BarRecruitRespawn"/>); below 0 when unset. Saved by <see cref="Saving.BarRecruitSave"/>. Hashed only while set.
+    /// </summary>
+    internal double BarRecruitSince { get; set; } = -1;
+
+    /// <summary>
     /// The backing store of <see cref="KidnapVictim"/>.
     /// </summary>
     bool _kidnapVictim;
@@ -2463,6 +2469,11 @@ public sealed class CharacterCold
     /// Hashed with <see cref="Bashing"/>.
     /// </summary>
     public (System.Numerics.Vector2 Goal, byte Mode)? DoorWay { get; set; }
+
+    /// <summary>
+    /// The <see cref="GoalHeight"/> of the walk <see cref="DoorWay"/> takes up again (NaN: it had none). Set with it and, as that height, not hashed.
+    /// </summary>
+    internal float DoorWayHeight { get; set; } = float.NaN;
 
     /// <summary>
     /// What holds the walker on its <see cref="DoorWay"/>, and the provenance of the walk it began on (<see cref="Running"/> then): the way is a step of
@@ -3980,6 +3991,11 @@ public sealed class CharacterTable
         if (k.FormerVendor) hasher.Add(0x46566E64);
         if (k.FormerUnique) hasher.Add(0x46556E71);
         k.Stripped?.AddTo(ref hasher);
+        if (k.BarRecruitSince >= 0)
+        {
+            hasher.Add(0x42617252);
+            hasher.Add(k.BarRecruitSince);
+        }
         if (k.KidnapVictim) hasher.Add(0x4B696476);
         if (k.Freed) hasher.Add(0x46726564);
         if (k.Ordered) hasher.Add(0x4F72646E);

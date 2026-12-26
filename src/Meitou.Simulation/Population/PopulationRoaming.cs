@@ -296,11 +296,11 @@ public sealed partial class PopulationSystem
     /// <c>persistent</c>, an occupier of a town, docs/game/ai.md "Package classes"; never a platoon declared <see cref="Platoon.Dead"/>, which clears
     /// the flag), else not in spawn mode 3 (<see cref="Platoon.ReplacedHome"/>) and held by a faction campaign whose record is not in phase 2
     /// (<see cref="CampaignKept"/>; the original's empty-squad refusal is <c>RemoveWiped</c> before this runs). The Meitou switches
-    /// (<see cref="KeepWild"/> for a save's wild one, else <see cref="KeepRoamers"/>) keep the rest, and a code mod's spawn is always kept
-    /// (<see cref="Platoon.ModSpawned"/>; engine API).
+    /// (<see cref="KeepWild"/> for a save's wild one, else <see cref="KeepRoamers"/>) keep the rest but one whose house was bought
+    /// (<see cref="Platoon.MovedOut"/>), and a code mod's spawn is always kept (<see cref="Platoon.ModSpawned"/>; engine API).
     /// </summary>
     bool Kept(Platoon p) =>
-        OriginalKeeps(p) || !p.Dead && (p.ModSpawned || !p.ReplacedHome && (HeldByWildSwitch(p) ? KeepWild : KeepRoamers));
+        OriginalKeeps(p) || !p.Dead && (p.ModSpawned || !p.ReplacedHome && !p.MovedOut && (HeldByWildSwitch(p) ? KeepWild : KeepRoamers));
 
     /// <summary>
     /// Whether <see cref="KeepWild"/> decides on a platoon rather than <see cref="KeepRoamers"/>: a save's wild one, or slaves made with one.
@@ -349,7 +349,7 @@ public sealed partial class PopulationSystem
         // One that has not moved has not left, wherever in the town it stood: at a gate or in a house past the reach, which a stand-in cannot test
         // with the town out of the world. Slaves are moved in the serial pass (FollowMasters).
         bool moved = p.Position != from || p.MasterPlatoon >= 0;
-        if (moved && p.Stay is { } stay && !p.Wild && LeftTown(world, stay.Town, p.Position)) p.Stay = null;
+        if (moved && p.Stay is { } stay && !p.Wild && LeftTown(world, stay.Town, p.Position)) p.Stay = stay.OnTheRoad;
     }
 
     /// <summary>
@@ -923,6 +923,11 @@ public sealed partial class PopulationSystem
         KeepCharacters(world, p, squad);
         foreach (var m in squad.Members) { world.Uniques.Left(m); RemoveMember(world, m); }
         BecomeStandIn(world, p, squad);
+        if (p.Pinned && (uint)p.Origin < (uint)_data.Sites.Count)
+        {
+            var site = _data.Sites[p.Origin];
+            p.Position = new Vector2(site.Position.X, site.Position.Z);
+        }
     }
 
     /// <summary>
@@ -1148,8 +1153,9 @@ public sealed partial class PopulationSystem
 
         p.Purse = squad.Purse;
 
-        // One on the road takes the town it is in when it comes back as already entered, like a squad just made (AiSystem.Attach).
-        if (!p.Pinned && squad.Ai is not null) p.Stay = Ai.TownStay.Of(squad) is { Town.IsNone: false } stay ? stay : null;
+        // One on the road takes the town it is in when it comes back as already entered, like a squad just made (AiSystem.Attach), and goes on to
+        // the town its package was taking it to.
+        if (!p.Pinned && squad.Ai is not null) p.Stay = Ai.TownStay.Of(squad) is { } stay && (!stay.Town.IsNone || stay.Mission is not null) ? stay : null;
 
         // Meitou: a roaming squad the population made keeps its characters from now on.
         if (p.Stored is null && p.Saved is null && !p.Pinned) p.Stored = new StoredSquad { Name = squad.Name, Pinned = false };

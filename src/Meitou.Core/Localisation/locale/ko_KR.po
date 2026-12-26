@@ -11040,6 +11040,9 @@ msgstr "이 판매대에서 거래하고 시장 탭에서 품목을 볼 수 있�
 msgid "Who may work here, haul to and from it, and use its inventory and crafting queue. Private: only your faction. Ally: permanent allies. Coalition: allies and coalition mates. Public: everyone."
 msgstr "여기서 작업·운반하고 인벤토리와 제작 대기열을 사용할 수 있는 대상. 비공개: 내 세력만. 동맹: 영구 동맹. 연합: 동맹 및 연합원. 공개: 모두."
 
+msgid "Who may use this bed. Private: only your faction. Ally: permanent allies. Coalition: allies and coalition mates. Public: everyone."
+msgstr "이 침대를 사용할 수 있는 대상. 비공개: 내 세력만. 동맹: 영구 동맹. 연합: 동맹 및 연합원. 공개: 모두."
+
 msgid "Your coalition has reached the server faction limit."
 msgstr "당신의 연합이 서버 세력 상한에 도달했습니다."
 
@@ -11765,6 +11768,12 @@ msgstr "술집 신병 보충"
 
 msgid "Depleted generic bar recruit squads in living towns are replenished after this many game hours (0: never)."
 msgstr "살아 있는 마을에서 소진된 일반 술집 신병 분대가 지정한 게임 시간 후에 보충됩니다(0: 안 함)."
+
+msgid "Bar recruit despawn"
+msgstr "술집 신병 퇴장"
+
+msgid "Unhired generic bar recruits in living towns despawn after this many game hours to free their slot (0: never)."
+msgstr "살아 있는 마을에서 고용되지 않은 일반 술집 신병이 지정한 게임 시간 후에 사라져 자리를 비웁니다(0: 안 함)."
 
 msgid "Offer to spar"
 msgstr "대련 신청"
@@ -13335,6 +13344,12 @@ msgstr "화자가 로봇이 아니고 로봇 사지도 장착하지 않은 경�
 msgid "{1} is offline."
 msgstr "{1}은(는) 오프라인 상태입니다."
 
+msgid "No NPC break-ins when offline"
+msgstr "오프라인 시 NPC 침입 금지"
+
+msgid "NPCs do not bash doors, gates or walls, or pick locks, to enter an offline clan's base."
+msgstr "NPC가 오프라인 클랜의 기지에 들어가기 위해 문, 성문, 성벽을 부수거나 자물쇠를 따지 않습니다."
+
 msgid "No war on offline clans"
 msgstr "오프라인 클랜 선전포고 금지"
 
@@ -13527,3 +13542,27 @@ msgstr "전초기지, 유지비 및 만료"
 
 msgid "Active player outposts pay daily upkeep by tier at midnight while online (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved clan ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
 msgstr "활성 플레이어 전초기지는 접속 중인 자정마다 등급별 일일 유지비를 냅니다(부채 없음, 부지 -> 비용 장부에서 확인). 건물이나 전초기지 밖의 단독 야영 시설, 단독 가구, 빈 건축 계획은 비어 있는 상태로 게임 내 72시간이 지나면 보관함과 내용물까지 함께 만료됩니다. 해산된 클랜의 폐허는 미점유 상태로 실제 72시간이 지나면 사라지고, 빈 전초기지는 제거되며, 서버에 따라 장기 미접속 1인 세력의 건물이 자동 해체되어 수령 가능한 보관함에 재료가 반환될 수 있습니다."
+
+msgid "Prosthetic unarmed damage bonus"
+msgstr "의체 맨손 피해 보너스"
+
+msgid "Fitted prosthetics add their unarmed damage bonus to martial arts attacks. In the game the stat is shown on the item tooltip but never applied."
+msgstr "장착한 의체의 맨손 피해 보너스를 무술 공격에 더합니다. 원본 게임에서는 아이템 툴팁에만 표시되고 실제로는 적용되지 않습니다."
+
+msgid "Reset controls"
+msgstr "조작 초기화"
+
+msgid "Reset controls?"
+msgstr "조작을 초기화할까요?"
+
+msgid "Restore all camera settings, mouse options and key bindings to their defaults?"
+msgstr "모든 카메라 설정, 마우스 옵션 및 키 지정을 기본값으로 복원할까요?"
+
+msgid "Controls restored to defaults."
+msgstr "조작이 기본값으로 복원되었습니다."
+
+msgid "Active player outposts pay daily upkeep by tier at midnight (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved clan ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
+msgstr "활성 플레이어 전초기지는 자정마다 등급별 일일 유지비를 냅니다(부채 없음, 부지 -> 비용 장부에서 확인). 건물이나 전초기지 밖의 단독 야영 시설, 단독 가구, 빈 건축 계획은 비어 있는 상태로 게임 내 72시간이 지나면 보관함과 내용물까지 함께 만료됩니다. 해산된 클랜의 폐허는 미점유 상태로 실제 72시간이 지나면 사라지고, 빈 전초기지는 제거되며, 서버에 따라 장기 미접속 1인 세력의 건물이 자동 해체되어 수령 가능한 보관함에 재료가 반환될 수 있습니다."
+
+msgid "You restarted less than five minutes ago. You can restart again in {1,num} seconds."
+msgstr "다시 시작한 지 5분이 지나지 않았습니다. {1,num}초 후에 다시 시작할 수 있습니다."

@@ -22,14 +22,14 @@ sealed class ExchangePanel(PlayerInterface player)
     int _count = 1;
 
     /// <summary>
-    /// Quality tier staged for the next Buy order click (<see cref="ShopQuality.Any"/> for any quality, or <c>0..5</c>).
+    /// Quality tier staged for the next Sell or Buy order click (<see cref="ShopQuality.Any"/> for any quality, or <c>0..5</c>).
     /// </summary>
     sbyte _qualityGrade = ShopQuality.Any;
 
     /// <summary>
-    /// When true and <see cref="_qualityGrade"/> is <c>0..4</c>, buy orders require an exact quality match.
+    /// When true and <see cref="_qualityGrade"/> is <c>0..4</c>, sale prices and buy orders require an exact quality match.
     /// </summary>
-    bool _exactQuality;
+    bool _exactQuality = true;
 
     /// <summary>
     /// Asset page.
@@ -56,7 +56,7 @@ sealed class ExchangePanel(PlayerInterface player)
         _terms = 0;
         _count = 1;
         _qualityGrade = ShopQuality.Any;
-        _exactQuality = false;
+        _exactQuality = true;
     }
 
     #endregion
@@ -178,7 +178,7 @@ sealed class ExchangePanel(PlayerInterface player)
                 if (row.Kind is not (ExchangeRowKind.ShopSellPrice or ExchangeRowKind.ShopBuyOrder)) continue;
 
                 string label = row.Detail.Length > 0 ? row.Label + " (" + row.Detail + ")" : row.Label;
-                list.Add(Button(label, row.Button, view.Revision + ":" + i));
+                list.Add(Button(label, row.Button, view.Revision + ":" + i) with { Item = row.Item });
             }
 
             if (list.Count == 0)

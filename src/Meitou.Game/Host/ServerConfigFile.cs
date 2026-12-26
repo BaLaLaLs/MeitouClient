@@ -38,7 +38,7 @@ static class ServerConfigFile
         ("--public", false), ("--server-name", true), ("--public-port", true),
         ("--pause-when-empty", false), ("--admin-pause-key", true),
         ("--release-normal-speed", true), ("--slowshift", true), ("--adaptive-send-rate", true),
-        ("--send-rate", true), ("--motd", true), ("--freeze-offline", false), ("--no-offline-raids", false), ("--local-raid-spawns", true),
+        ("--send-rate", true), ("--motd", true), ("--freeze-offline", false), ("--no-offline-raids", false), ("--no-offline-break-ins", true), ("--local-raid-spawns", true),
         ("--raid-scaling", true), ("--no-offline-war", false), ("--offline-cages-open", false),
         ("--force-camera-leash", false), ("--no-camera-leash", false), ("--free-building-moves", false),
         ("--local-hidden-slots", false), ("--shared-hidden-slots", false), ("--dye-all-gear", true),
@@ -50,10 +50,11 @@ static class ServerConfigFile
         ("--daily-npc-wages", false), ("--npc-shopping-allowance", true), ("--npc-consume-purchases", false),
         ("--npc-price-ceiling", true), ("--market-order-expiry", true), ("--hide-unfunded-buy-orders", false),
         ("--suspend-abandoned-shops", false),
-        ("--town-property-upkeep", true), ("--outpost-upkeep", true), ("--town-house-buyback", true),
+        ("--town-property-upkeep", true), ("--outpost-upkeep", true), ("--offline-upkeep", false), ("--town-house-buyback", true),
+        ("--no-offline-rent", false), ("--rent-grace-hours", true), ("--real-day-billing", false),
         ("--boss-attack-slots", true), ("--boss-respawn", true), ("--boss-leash", true), ("--boss-guards", true),
         ("--boss-guard-respawn", true), ("--nest-respawn", true), ("--relocate-nests", false), ("--loot-respawn", true),
-        ("--unique-respawn", true), ("--bar-recruit-respawn", true), ("--npc-redress", true), ("--boss-regear", true),
+        ("--unique-respawn", true), ("--bar-recruit-respawn", true), ("--bar-recruit-despawn", true), ("--npc-redress", true), ("--boss-regear", true),
         ("--town-guard-respawn", true),
         ("--police-respawn", true),
         ("--civilian-respawn", true),
@@ -276,7 +277,7 @@ static class ServerConfigFile
         string option = entry.Option;
 
         bool onOff = option is "--free-orphaned-slaves" or "--slowshift" or "--adaptive-send-rate" or "--admin-pause-key"
-            or "--npc-door-repair" or "--remove-empty-outposts" or "--local-raid-spawns";
+            or "--npc-door-repair" or "--remove-empty-outposts" or "--local-raid-spawns" or "--no-offline-break-ins";
         if (onOff && value is JsonValue toggle && toggle.TryGetValue(out bool enabled))
             return [option, enabled ? "on" : "off"];
 

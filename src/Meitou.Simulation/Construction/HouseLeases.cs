@@ -45,9 +45,44 @@ public sealed class HouseLeases
     public const double PeriodHours = 24;
 
     /// <summary>
-    /// The game hours an overdue rent is retried before the house goes back to its landlord.
+    /// Default game hours an overdue rent is retried before the house goes back to its landlord.
     /// </summary>
     public const double GraceHours = 24;
+
+    /// <summary>
+    /// Lower bound for Unix hour timestamps (year 2011) used to detect switching between real-day and game-day rent billing across reloads.
+    /// </summary>
+    const double MinUnixHours = 360_000;
+
+    /// <summary>
+    /// Current rent billing clock in hours: real UTC hours when <see cref="ServerScaling.RealDayBilling"/> is set, else <see cref="World.GameHours"/>.
+    /// </summary>
+    internal static double BillingHours(World world) => world.Settings.Server?.RealDayBilling == true
+        ? (double)DateTimeOffset.UtcNow.ToUnixTimeSeconds() / TimeSpan.SecondsPerHour
+        : world.GameHours;
+
+    /// <summary>
+    /// Whether <paramref name="due"/> belongs to the other billing clock (game hours vs real UTC hours) after toggling <see cref="ServerScaling.RealDayBilling"/>.
+    /// </summary>
+    internal static bool NeedsClockReset(World world, double due) =>
+        (world.Settings.Server?.RealDayBilling == true) != (due >= MinUnixHours);
+
+    /// <summary>
+    /// Overdue rent grace period in hours for this world (<see cref="ServerScaling.RentGraceHours"/>, default <see cref="GraceHours"/>).
+    /// </summary>
+    internal static double EffectiveGraceHours(World world) => world.Settings.Server?.RentGraceHours ?? GraceHours;
+
+    /// <summary>
+    /// Whether an offline tenant skips a due rent payment on this server (<see cref="ServerScaling.NoOfflineRent"/>).
+    /// </summary>
+    internal static bool SkipOfflineCharge(World world, PlayerFaction tenant, bool warned) =>
+        world.Settings.Server?.NoOfflineRent == true && !warned && !world.Players.HasOnlineMember(tenant);
+
+    /// <summary>
+    /// Advances a due timestamp past <paramref name="now"/> in whole <see cref="PeriodHours"/> steps so skipped offline days are not back-billed.
+    /// </summary>
+    internal static double NextDueAfter(double due, double now) =>
+        due + (Math.Floor((now - due) / PeriodHours) + 1) * PeriodHours;
 
     /// <summary>
     /// The leases by house building key.
@@ -92,7 +127,7 @@ public sealed class HouseLeases
     internal void Start(World world, PopulationData data, string building, string name, int landlord, int tenant, long rent)
     {
         var lease = new Lease(name, landlord, HouseReclaims.IdOf(data, landlord), tenant, HouseReclaims.IdOf(data, tenant), rent,
-            world.GameHours + PeriodHours, false, -1, world.Buildings.Find(building) is not null);
+            BillingHours(world) + PeriodHours, false, -1, world.Buildings.Find(building) is not null);
         _leases[building] = lease;
     }
 
@@ -174,7 +209,9 @@ public sealed class HouseLeases
             TenantGone(world, data, building, lease);
         else if (!world.Landlords || lease.EndsAt >= 0 && world.GameHours >= lease.EndsAt)
             HandBack(world, data, building, lease, refund: true, Loc.Tr("The lease of {1} ended.", lease.Name));
-        else if (world.GameHours >= lease.Due)
+        else if (NeedsClockReset(world, lease.Due))
+            _leases[building] = lease with { Due = BillingHours(world) + PeriodHours, Warned = false };
+        else if (BillingHours(world) >= lease.Due)
             Charge(world, data, building, lease);
     }
 
@@ -200,7 +237,14 @@ public sealed class HouseLeases
     /// </summary>
     void Charge(World world, PopulationData data, string building, Lease lease)
     {
+        double now = BillingHours(world);
         var tenant = world.Players.Of(lease.Tenant)!;
+        if (SkipOfflineCharge(world, tenant, lease.Warned))
+        {
+            _leases[building] = lease with { Due = NextDueAfter(lease.Due, now) };
+            return;
+        }
+
         var landlord = world.Players.Of(lease.Landlord)!;
         if (tenant.Money >= lease.Rent)
         {
@@ -217,7 +261,8 @@ public sealed class HouseLeases
             return;
         }
 
-        if (world.GameHours >= lease.Due + GraceHours)
+        double grace = EffectiveGraceHours(world);
+        if (now >= lease.Due + grace)
         {
             HandBack(world, data, building, lease, refund: false, Loc.Tr("The lease of {1} ended: the rent was not paid.", lease.Name));
             return;
@@ -227,7 +272,7 @@ public sealed class HouseLeases
 
         _leases[building] = lease with { Warned = true };
         Tell(world, lease, Loc.Tr("The rent of c.{1,num} for {2} is overdue; the house goes back to its landlord in {3,num} hours unless it is paid.",
-            lease.Rent, lease.Name, GraceHours));
+            lease.Rent, lease.Name, grace));
     }
 
     /// <summary>
@@ -260,7 +305,7 @@ public sealed class HouseLeases
     {
         if (world.Players.Of(lease.Landlord) is not { } landlord || world.Players.Of(lease.Tenant) is not { } tenant) return;
 
-        double unused = Math.Clamp((lease.Due - world.GameHours) / PeriodHours, 0, 1);
+        double unused = Math.Clamp((lease.Due - BillingHours(world)) / PeriodHours, 0, 1);
         long refund = Math.Min((long)(lease.Rent * unused), Math.Max(0, landlord.Money));
         landlord.Money -= refund;
         tenant.Money += refund;
@@ -318,7 +363,7 @@ public sealed class HouseLeases
     static HouseLeaseView MakeView(World world, string building, Lease lease)
     {
         double endsIn = lease.EndsAt >= 0 ? Math.Max(0, lease.EndsAt - world.GameHours) : -1;
-        return new HouseLeaseView(building, lease.Name, lease.Landlord, lease.Tenant, lease.Rent, lease.Due - world.GameHours, endsIn,
+        return new HouseLeaseView(building, lease.Name, lease.Landlord, lease.Tenant, lease.Rent, lease.Due - BillingHours(world), endsIn,
             world.ReclaimNoticeHours);
     }
 

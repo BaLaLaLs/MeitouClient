@@ -222,7 +222,8 @@ public sealed class Squad
     public bool HomeFilled { get; set; }
     /// <summary>
     /// The squad moved out of a house the player bought and was given no other (<see cref="Ai.AiSystem.Evict"/>): a save writes its platoon not
-    /// persistent, as the original's purchase leaves one (docs/formats/save.md "NPC platoons"). Not saved or hashed: only the save writer reads it.
+    /// persistent, as the original's purchase leaves one (docs/formats/save.md "NPC platoons"), and it never takes another building of the town
+    /// (<see cref="Platoon.MovedOut"/> keeps it while the squad is away). Not hashed here: the platoon's is.
     /// </summary>
     public bool MovedOut { get; set; }
     /// <summary>
@@ -280,6 +281,11 @@ public sealed class Squad
     /// The game hour the squad came into <see cref="StayTown"/>; kept on leaving it, as the original's +0x140 is.
     /// </summary>
     public double StaySince { get; set; }
+    /// <summary>
+    /// The town (site index) a wild squad's bar package was taking it to when it left the world (<see cref="Ai.TownStay.Mission"/>), from its return
+    /// to its board; hashed while set.
+    /// </summary>
+    internal int? StayMission { get; set; }
     /// <summary>
     /// The town and arrival hour a player platoon's save record held (<see cref="Saving.CurrentTownSave"/>), until the AI first looks at the squad
     /// and applies them (then null); hashed while held.
@@ -929,6 +935,7 @@ public sealed class SquadRegistry
             hasher.Add(s.StaySince);
         }
 
+        if (s.StayMission is { } mission) hasher.Add(mission + 0x4D69);
         s.SavedTown?.Hash(ref hasher);
     }
 

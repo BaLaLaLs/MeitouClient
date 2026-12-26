@@ -304,7 +304,7 @@ combat state or nearby enemies, so offline players' squads never wake zones or f
 `World.DepartOffline`) and at each population check, an unattended character leaves immediately once it is not carried, imprisoned or in a fight (`CharacterCold.InCombat`),
 its combat logout timer (`ServerScaling.LogoutSeconds`, 60 game seconds from leaving combat or being directly fought/targeted) has expired, no awake character of another
 faction fights it, and none that regards it as an enemy aims its task at it or stands within 1500 (the outdoor sight range; an unattended character threatens only whom it
-fights, so logged-off clans do not hold each other). A client's leave and exit dialogs warn, and ask for confirmation, when any of its characters would stay: worked out
+fights, so logged-off clans do not hold each other, and a prisoner in a cage or on a pole threatens nobody, so a base's captives do not hold its owners). A client's leave and exit dialogs warn, and ask for confirmation, when any of its characters would stay: worked out
 once as the dialog opens (`LeaveCheck`, `IServerJoin.CharactersStayOnLeave`) from what the client shows, with the timer from `WorldRules.LogoutSeconds`, so an enemy
 it was not sent (away from the camera) or a fight before it connected is not counted. Leaving, a character gets out of bed and drops a carried player. A carried NPC
 leaves and returns on its shoulder. A reciprocal NPC carry also follows the carrier's offline freeze. The suspended NPC keeps its squad loaded
@@ -1396,7 +1396,8 @@ survivors, or from the HUD's top button shown while every one of its characters 
 or from the message box that asks once when nobody is left (`RestartPrompt`: a player seated on a wiped-out clan, or whose last character died), from the start the game
 was begun with (`PlayerRoster.StartId`, set by `StartPlayer` and [saved](formats/save.md#clans); the Wanderer start
 when unknown); the client picks none. Confirmation sends `RestartClanCommand` (seat key 208) with the old faction; its `StartId` is not read. The
-server admits one remote restart per player identity every five real minutes, including across reconnects to the same hub.
+server admits one remote restart per player identity every five real minutes, including across reconnects to the same hub; one refused for it
+tells the player how many seconds are left (`CommandGate.Admit`).
 It checks the faction, moves the seat and its binding to a fresh clan, and offers first-join creation. The old clan's members die in place with their gear and it is
 [dissolved](#dissolved-clans) at once, so the new clan takes its name ("<player>'s Faction", not a numbered one), unless it is the main
 faction or another seat or saved binding still plays it. The world continues.
@@ -1562,7 +1563,7 @@ Mutual war, both UI styles) or at each world a server starts by `--mutual-war` (
 
 - **Coalitions** (`CoalitionRegistry`): temporary tactical groupings of human factions in `FreeClans` mode, separate from permanent `FactionTreaty.Allied` treaties and without merging bases, inventories, or squad ownership. No default faction cap (`--max-coalition-factions`, default `0` = unlimited) and no leave cooldown. The lead's diplomacy row shows a pending invitation as Invited - withdraw invite, which withdraws it (`CoalitionWithdrawInviteCommand`, `SeatView.CoalitionInvitesSent`). A faction belongs to at most one coalition, cannot invite or join a coalition containing a war enemy, and must leave its coalition before declaring war on or joining a war against a coalition mate. `FactionRelations` overlays active coalition pairs via `IsCoalitionMate` / `IsTacticalAlly` (war `-100` takes precedence over ally/coalition `+100`), sharing combat targeting, defence, medic AI, manual direct pick-up of downed tactical allies without a carry offer (the automatic rescue job never picks up another human faction's character), `ChatChannel.Coalition` chat, live world map pips, and in-game tactical pings (`TacticalPingCommand`: `Rally`, `Target`, `Defend`, `Medic`, 15 s TTL, rate-limited per player). Persisted in `clans.json` and covered by `ICoalitionObserver` / `IWarObserver` mod hooks.
 - **N-to-N wars** (`WarRegistry`): first-class multi-faction wars with two belligerent sides (`SideA` attackers, `SideB` defenders), each led by a war leader, tracking per-faction casualties. Declaring war (`WarDeclareBlocCommand`) pulls all permanent allies and coalition mates of both the attacker and defender by default (excluding mutual allies of both sides). Under `MutualWar`, war starts as a `WarProposal` until the defending war leader accepts (with optional side opt-outs); without `MutualWar`, it begins immediately. Mid-war reinforcements (`WarRequestJoinCommand` / `WarRespondJoinCommand`) require approval from both war leaders by default (or only the joined side's leader with `--war-open-reinforcements`). Peace can be ended via **Bloc peace** (between the two war leaders) or **Separate peace** (a non-leader faction exiting against the opposing war leader). `WarRegistry.SyncTreaties` derives pairwise `FactionTreaty.War` edges; old saves with raw war treaties migrate cleanly on load.
-- **Four-tier access** (`AccessTier`: `Private`, `Ally`, `Coalition`, `Public`): controls building entry (`BuildSite.EntryAccess`, `FixtureRegistry` door access), storage/crafting/workbench usage (`BuildSite.UseAccess`), shop counter trading & market visibility (`BuildSite.TradeAccess`, separate from `UseAccess` so public counters remain safe from inventory looting), outpost trade visibility (`OutpostTradeVisibility.Coalition` / `Private`), autonomous storage hauling (`HaulReach.Coalition`), and custom map pins (`MapPinScope.Coalition`). `Coalition` grants access to both permanent allies and coalition mates (`FactionRelations.IsTacticalAlly`). Permanent allies and coalition mates can also repair each other's gates, doors and buildings (`PlayerRoster.MayRepair`, `DiplomacySection.CanRepair`, and `ConstructionSystem.EngineerPick`).
+- **Four-tier access** (`AccessTier`: `Private`, `Ally`, `Coalition`, `Public`): controls building entry (`BuildSite.EntryAccess`, `FixtureRegistry` door access), storage/crafting/workbench and player-built bed usage (`BuildSite.UseAccess`; private by default, waking disallowed player sleepers when narrowed, and active inn rentals still take precedence while leased), shop counter trading & market visibility (`BuildSite.TradeAccess`, separate from `UseAccess` so public counters remain safe from inventory looting), outpost trade visibility (`OutpostTradeVisibility.Coalition` / `Private`), autonomous storage hauling (`HaulReach.Coalition`), and custom map pins (`MapPinScope.Coalition`). `Coalition` grants access to both permanent allies and coalition mates (`FactionRelations.IsTacticalAlly`). Permanent allies and coalition mates can also repair each other's gates, doors and buildings (`PlayerRoster.MayRepair`, `DiplomacySection.CanRepair`, and `ConstructionSystem.EngineerPick`).
 - **Outpost ally building** (`OutpostBuildAccess`: `Off` default, `Ally`, `Coalition`; `PlayerTown.AllyBuildAccess`, `SetTownAllyBuildAccess`, saved under `meitou ally build access`, reset to `Off` on property transfer): a per-outpost multiplayer setting on the town panel (both Meitou and Faithful UIs in `FreeClans` mode). When enabled and the outpost's owner is not offline-frozen (`PlayerRoster.MayBuildInTown`), permitted permanent allies or coalition mates may place exterior buildings inside the outpost's radius (`PlacementTown.AllyAllowed`) and interior furniture or snap-node attachments inside/on buildings owned by the outpost's owner (`DiplomacySection.CanBuildInOutpost`, `CanBuildInSite`); placed structures belong to the outpost owner and join the outpost (reassessed normally, and the ally's Engineer job picks up unfinished sites there too). The exterior buffer zone outside the outpost's radius stays blocked so allies do not create overlapping outposts or accidentally donate nearby bases.
 
 #### Boss loot claim
@@ -1636,16 +1637,18 @@ approvals. Settlement rechecks both signers' authority, squad control for outgoi
 limits and ownership. Both offers leave inventory before placement, so a backpack being traded away cannot receive goods.
 Each stack goes to the first eligible character in range with room (selection, active squad, then faction), excluding outgoing members.
 If any stack fails, both inventories are restored before money, members or property change hands.
-In both columns, and in a counter's rows naming a stocked or
-sellable item, an item is named with its grade (`ShopQuality.LabelWithGrade`: `Katana [Edge]`) and its row shows the item's full tooltip, the one
+In both columns, and in a counter's rows naming a stocked, carried or
+sellable item (including the owner's list, grouped per record and grade tier), an item is named with its grade (`ShopQuality.LabelWithGrade`: `Katana [Edge]`) and its row shows the item's full tooltip, the one
 its inventory cell shows (`ExchangeRow.Item`, `ExchangeTerm.Item`), in both UI styles.
 
 Select or right-click a completed indoor Shop Counter to trade (hovering shows the `talk` pointer with or without a selection, quick right-click
 opens its trade menu, and holding right-click still offers `Trade`, `Inventory`, and own `Dismantle`); owners can open their counter in both
 singleplayer (for townsfolk sales and custom prices) and multiplayer (for player trading as well). The faction's owner and leaders enable it,
 toggle `Sell to townsfolk` (off by default), and set per-item, per-quality sale prices (exact quality wins, then highest matching minimum grade,
-then any-quality fallback) and buy limits from sample goods in the counter, selected inventories, or the all-items catalog; active sale prices and
-buy orders are listed in the right column with Clear / Remove actions. Zero stops a listing. When `Sell to townsfolk` is enabled, NPC shoppers
+then any-quality fallback; the quality picker defaults to `Exact only` and toggles to `or higher`) and buy limits from sample goods in the counter,
+selected inventories, or the all-items catalog; active sale prices
+(each counting the stocked units that resolve to it) and buy orders are listed in the right column with Clear / Remove actions, sorted A-Z by item name
+and highest quality first (as are the owner's item list and customer rows). Zero stops a listing. When `Sell to townsfolk` is enabled, NPC shoppers
 (`NpcTrade`) buy from the counter and its linked shop-stock storages and pay the counter's custom quality-specific sale price (falling back to the
 built-in market price when unpriced). Customers in reach buy or sell one unit per click, including at closed outposts: the first selected
 character with an open inventory in [trading range](game/economy.md#trading-range) of the counter (40 of its footprint or 60 of its position, as an
@@ -1800,7 +1803,7 @@ Only built: no live run and no test covers it.
 
 #### House cap
 
-**Engine** (not in the original; `HouseCap` in `Construction/`). With `--max-houses-per-town <n>` (server only, off by default) a human faction
+**Engine** (not in the original; `HouseCap` in `Construction/`). With `--max-houses-per-town <n>` (server only, default 1, 0 disables) a human faction
 holding n houses of one town takes no other house there: buying it from the town (a static town's or an admin-placed one), buying or renting it
 on the house market, accepting it as an offer or claiming it from a dissolved clan is refused with a message, and the offer stays open. A house
 counts for the faction that owns it (a tenant too) and for the landlord renting it out; plots of outposts do not count. An operator's `property`
@@ -1812,8 +1815,8 @@ does not ask, and houses held over the cap stay. Only built: no live run and no 
 (a bought or admin-placed town house, or a plot, [eminent domain](#eminent-domain)) is listed for rent at a rent per game day
 (`ListHouseForRentCommand`, the market listing's `Rent`). Renting it (`RentListedHouseCommand`) pays the first day and hands it to the tenant with
 `PropertyTransfers.Give`, so doors, beds, storages, jobs and a held outpost's gates serve the tenant as an owner; no deed is written.
-- **Rent.** Taken from the tenant's money for the landlord every 24 game hours, online or not. One it cannot pay is retried each tick and posted to
-  both once; 24 game hours after it fell due the house goes back.
+- **Rent.** Taken from the tenant's money for the landlord every 24 game hours (online or offline unless `noOfflineRent` skips offline due dates).
+  One it cannot pay is retried each tick and posted to both once; `rentGraceHours` (default 24) game hours after it fell due the house goes back.
 - **Ending.** The tenant hands it back at once, no refund (`EndLeaseCommand`). The landlord gives the server's reclaim notice and refunds the unused
   part of the day when it runs out. A dissolved or replaced tenant (index and id) gives it back; a gone landlord leaves it to the tenant. The
   house goes back with what is in it, the tenant's furniture and storages included (`PropertyScope.OfLease`, found without landlords too).
@@ -1833,7 +1836,7 @@ combo rentals inside player-owned buildings or outposts.
   (`SetInnRentCommand`, 0 unlists), and may link storage chests in the same building/outpost to a bed (`LinkInnChestCommand`) so both rent as one
   combo.
 - **Renting and billing.** Another human faction rents the unit (`RentInnUnitCommand`), paying the first 24 game hours; rent auto-renews every 24
-  hours with a 24-hour grace period (`GraceHours`). The tenant ends the lease at once without refund (`EndInnLeaseCommand`); the landlord gives
+  hours (skipping offline due dates with `noOfflineRent`) with a `rentGraceHours` grace period (default 24, `GraceHours`). The tenant ends the lease at once without refund (`EndInnLeaseCommand`); the landlord gives
   `reclaimNotice` hours of notice and refunds the unused part of the day when it expires. Leftover items in rented chests stay with the owner on
   expiry; any non-allowed sleeper is woken and non-allowed container windows closed.
 - **Access.** While leased, only the tenant faction may sleep in the bed or open/put/take/arrange the chest (`PlayerRoster.MayUse`,
@@ -2101,7 +2104,7 @@ limb: the sever's third argument gates the item, 1 from a blow, the medical tick
 fitted and removed by holding them onto or off the limbs window's slots (a `*_replace` section takes a LIMB_REPLACEMENT of its side on a stump; lifting a fitted one leaves a
 stump; [held item](#items-and-eating), rules in [character-stats.md](game/character-stats.md)) or by a right click (`QuickMoveItem`).
 
-**Engine**. Multiplayer drops carry a real-time deadline (`meitou drop expiry` on the loose ITEM, Unix seconds as text). Severed limbs
+**Engine**. Multiplayer drops carry a real-time deadline (`meitou drop expiry` on the loose ITEM, Unix seconds as text; disabled in co-op). Severed limbs
 last at most one hour. Weapons, crossbows, armour and prosthetics explicitly discarded from inventory or loot last at most 24 hours.
 The timer ends on pickup. Bags, camp and slot loot, older unmarked drops and other placements have no such timer.
 
@@ -2547,7 +2550,8 @@ finds no door to open and clears the house flag of a shop that is still locked, 
   8 bashers on it), restricted rows open (the attacker is an NPC). A plan that bashes sets `Bashing` to the gate's main door, and the door basher takes over,
   standing on the attacker's side of the leaf. Under `AssaultGoals` (goal 270 `AssaultFortificationsPreferGates`, `DutyGoals`), an NPC raider in a non-destroyed hostile player-owned status town plans `270 -> 272 -> 67 Running` onto the route gate (locked or closed unlocked) or town wall facing its region, leaving an unreachable ranged retaliation fight to do so while turret hits keep `Alarm`/`HitReplan` without forcing melee retaliation. Under `GatePlan` (row 4 pursuit), `BlockedForFight` treats locked routes (state 3), closed-unlocked gates when `AggressiveTowards > 1` (bandits, state 2), and turret gunners on walls behind closed fortifications after `WalkEnd.Failed` as needing a gate/wall bash. A locked gate of the attacker's own faction is unlocked, not bashed (`LockSystem.UnlocksOwn`: row 78 Unlocking door, list B 70 `isObjectMine`, then 122; the lock worked 3.3 s at the leaf, then the gate opens and stays open): **Observed** from the TaskData rows, so town guards get out after a target beyond their locked gate (#595); not for an animal target: the Tech Hunters' Ancient Lab gate in Mourn stays shut on the Great White Gorillo behind it (#645). Checked before the house doors. When no gate leads to the target, 270's wall fallback smashes the nearest wall of the attacker's region (`LockSystem.Smash`, [locks](game/locks.md#doors)). A raider whose walk ends short of bash reach loses the walk: its gate or wall goes into its ignore map, and 270 and the wall fallback pass over ignored targets (engine choice).
   An unarmed attacker plans it too, with its fists (`DoorPlan.BasherHolds`). An NPC person's melee chase waits on a blocked route (`PursuitSystem.BashesFirst`)
-  instead of failing its path through the gate, a basher keeps its target (`CombatSystem.CanRepick`), and a check that plans no bash gives the target up
+  instead of failing its path through the gate, a basher keeps its target (`CombatSystem.CanRepick`) until an enemy near it ends the bash
+  (`LockSystem.ThreatStops`), and a check that plans no bash gives the target up
   (`LockSystem.PlanFails`), so the fight picks another (#1686).
   Coverage: `GateRegionTests` (labelling), `DoorTests.A_bandit_outside_a_locked_gate_plans_to_bash_it_and_none_once_it_is_broken` (the plan).
 - **Beds** (`Locks/BedSystem`, serial; facts in [locks](game/locks.md#beds)): bed fixtures are the town interiors' beds and, registered with the player's
@@ -2591,8 +2595,8 @@ finds no door to open and clears the house flag of a shop that is still locked, 
   carried), `Sheathe` (a weapon in hand put away first by every pick and cut, one update, [locks](game/locks.md#lockpicking-task_picklock-76-task_picklock_shackles-201)), `Break` (strength > 3 x hardness); `CutLock` / `Break` also serve doors, containers and cages (Use Tools / Use Strength, `LockSystem.Force.cs`, [locks](game/locks.md#player-orders-on-locks)).
   A player-faction character (only, as the original) picking a lock or shackles at the lock gets the floating bar (`CharacterSnapshot.Bar`, drawn in the
   `Kenshi_ProgressBarPanel` layout hanging under the feet, [task bars](game/ui-screens.md#task-bars)). No bar for cutting.
-- **Bashing doors** (`LockSystem.Bash`, `DoorPlan`; rules in [locks](game/locks.md)): every 30 ticks an NPC attacking whose target is inside a building
-  whose doors are all locked (`IsShut`; inside: nearer the door fixture's origin than its farthest door spot) while it is outside plans row 4 with the
+- **Bashing doors** (`LockSystem.Bash`, `DoorPlan`; rules in [locks](game/locks.md)): every 30 ticks an NPC attacking whose target is in another building
+  than its own (`SightMap.LocationBuildingOf`, on top of it too; state 59 asks no other building, **Verified** `FUN_140597030`) with no door open plans row 4 with the
   original's rows (85 → 72 / 81 / 287 → 82); a plan with a bash takes the building's main door (lowest door index with a spot) (`CharacterCold.Bashing`).
   Only door states and 90 DESTINATION_NOT_BLOCKED_BY_FORTIFICATIONS (`LockSystem.NotBlocked`, as for gates) are evaluated (the rest of row 4 is held); the desire is `scoreAggressiveAction` (no war-campaign case); an animal's natural weapon
   counts. The pursuit leaves it alone; it walks to 12 out from the leaf until within the door's reach (25, x2 standing, the leaf for the marker, no
@@ -2600,6 +2604,8 @@ finds no door to open and clears the house flag of a shop that is still locked, 
   door is passed by the walk, so the bandit branch (bashing unlocked doors) and the break-out (287) are not acted out.
   Broken: lock unlocked, door broken and opening, the pursuit resumes. Engine: no crime for NPCs, the `Unlocked` sound for
   `Break`; headless (no door gate, no spots) nothing is bashed. Player characters never bash.
+  A target outdoors is shut in by no door. Before, a target nearer a door fixture's origin than its door counted as inside: people whose enemy
+  stood near a closed gate, on their own side of it, bashed the gate instead of fighting (**Observed**, a walled bar's gate shut, #3830).
 
 ## Arrest and jail
 
@@ -3170,7 +3176,7 @@ abandoned holdings according to `ServerScaling`:
 
 **Engine**. Multiplayer servers expire standalone camping structures (`building category` `CAMPING`), standalone furniture (`is interior furniture` or
 `is exterior furniture` with no parent building, wall parent or outpost, and not `creates player town` or `links together`) and empty build plans
-after 72 in-game hours, once vacant (containers expire regardless of contents). Furniture or camp items inside a building or outpost do not expire.
+after 72 in-game hours, once vacant (containers expire regardless of contents; disabled in co-op). Furniture or camp items inside a building or outpost do not expire.
 Any progress or material delivery protects a non-furniture partial build indefinitely; upgrades and dismantling are excluded.
 A dissolved clan's player-built ruins remain claimable for 72 real hours before removal starts, one root site per real second, children first.
 Claiming cancels ruin removal. Leased, carried, hibernated and occupied sites wait. Wall pieces follow their root. No refund. Deadlines start on
@@ -3768,7 +3774,8 @@ Dedicated servers charge `townPropertyUpkeep` (default 2%, 0 disables) on the re
 once per game day. This includes registered purchases, takeovers and admin-placed town houses. A leased house bills its landlord.
 Separately, `outpostUpkeep` charges a fixed daily price per active player-built outpost at its current tier. Clans defaults to
 250, 500, 1000 and 2000 cats for tiers 0 through 3. Other modes default to zero. Hibernated outposts and placed towns are excluded.
-Both fees apply only to factions with at least one online member at midnight.
+Both fees apply only to factions with at least one online member at midnight, unless `offlineUpkeep` is enabled.
+With `realDayBilling` (`--real-day-billing`), property upkeep, outpost upkeep, house leases and inn rentals bill per real UTC day (24 real hours) instead of per in-game day.
 Sellers receive the full price for counter sales and filled purchase orders, including in player towns.
 
 - `Construction/PropertyUpkeep` initializes without charging, then bills elapsed days at midnight. Fractional cats carry per faction.
@@ -3863,8 +3870,10 @@ after the unique states are refreshed):
   If the boss becomes due while a wiped home squad is still loaded in its town (including with carried or caged corpses that never decay or
   unload, or before loose-corpse decay), `RemakeWipedHome` splits off its remaining bodies and converts the home into an unloaded regenerating
   stand-in at the town site so it rebuilds with the boss on the next activation.
-  Once its dead are cleared away it stays a stand-in out of the world (`KeepsEmptied`, as a shop squad waiting for its vendor does)
-  rather than being dropped, and is made afresh at its next activation, with the unique once due. Saved, it is a town platoon with no
+  Once its dead are cleared away it stays a stand-in out of the world (`KeepsEmptied`, as a shop squad waiting for its vendor does, pulled back to
+  its home town so a carried-off boss does not strand it in the wild) rather than being dropped, and is made afresh at its next activation, with the
+  unique once due (`HomeOutOfWorld` clears `AwaitsLeave` and returns every matching regenerating stand-in to its town so duplicate or carried-off
+  stand-ins cannot block the return). Saved, it is a town platoon with no
   characters; with the option on, a load makes such a platoon whose template names a returning unique that is timed, away or has no entry (the unique
   table is read before the platoons) a stand-in to be made afresh (`SaveLoader.AwaitsBoss`, as `AwaitsVendor`) instead of leaving it in the
   save, where the unique, once due, would find no home and its entry be erased with no squad left to make it (#2887).
@@ -4020,6 +4029,11 @@ a multi-clan server bars empty out permanently. Engine rules (`Population/BarRec
   non-unique pick as its leader (`AddRecruit`). `Recruits list Empire` needs it: one recruit and 1 to 3 `UC Bar patron`, who stay
   when the recruit is hired and open no hire dialogue (**Verified**: the templates in the base data; **Observed**: every Talk with a drifter in a
   live server's dialogue log opened a hire dialogue or the surgeon's, none with a patron).
+- **Bar recruit despawn** (`--bar-recruit-despawn <hours>`, `barRecruitDespawn`, default 48 game hours, 0 to disable; `ServerScaling.BarRecruitDespawnHours`):
+  unhired non-unique bar recruits (characters in a town's generic bar squads whose dialogue can join the player's squad, excluding patrons, surgeons,
+  mercenaries and uniques) stamp `meitou bar recruit since` on first sight and despawn once that many game hours elapse while conscious, free and out of
+  combat. Despawning removes the recruit (and empties/despawns the squad when no other living NPCs remain) so `BarRecruitRespawn` frees and refills the
+  slot with a fresh town-appropriate recruit.
 
 ### Town recovery
 
@@ -4132,7 +4146,7 @@ to the next tick. A free hostile target is attacked instead; a caged one (kept i
 
 - **Effects built**: locks, interrupts, `change relations`, trade, relations, the three attacks, take and give money, faction rank (DA 35, read by DC 10), the surgeon's editor
   (paid by the line, `EditCharacter.Paid`), assign and clear bounty, lock this dialogue, DA 37 / 38 (a campaign's phase), `trigger campaign` (`PopulationSystem.TriggerFromDialogue`: the rules in
-  [campaigns](game/factions-squads-towns.md#campaigns); `world state` conditions read the live states), recruiting (DA 3 / 18, `DialogueSystem.Recruit`), crowd
+  [campaigns](game/factions-squads-towns.md#campaigns); `world state` conditions read the live states, whose `player ally` / `player enemy` a talk asks of its own player's faction and a campaign of the player whose town is its target, not the first player's), recruiting (DA 3 / 18, `DialogueSystem.Recruit`), crowd
   triggers, `give item`, `change AI` and `AI contract` (`Ai.ChangeAi`, `Ai.StartContract` with the target: `Blackboard.MissionTarget`, followed by goals aimed at the
   squad mission through `AiMind.FollowTarget`; on its end the leader's `contract end talk passive`), DA 25 / 53 (`FixtureRegistry.TagEscaped` / `FreeSlave`) and DA 29
   (`ArrestSystem.ArrestFromDialogue`), DA 43 (the bail list, [Arrest and jail](#arrest-and-jail)), DA 13, 14, 19-21, 23, 28, 54 (`DialogueSystem.Acts`); the rest is listed in [dialogue](game/dialogue.md#meitou-design).
@@ -4642,13 +4656,19 @@ their contents, beds, dummies) and seats go, occupants let out first; its loose-
 renderer, navmesh and lamps lay it out without its interior layout (`BuildingPlacement.WithoutInterior`: `FixtureRegistry.PublishedEmptied`,
 or a bought ruin's site placement). The pieces of its residents' camp standing on it (as a Hub squatters' ruin's campfire and camp beds) and
 the camp's debris round it go too, the camp's pieces beside it when the town unloads, and a town never lays one round the player's buildings ([nest debris](formats/zones.md#nest-debris-and-loot), #857). Every squad living in it (engine reading: the original takes the owner faction's, whose town
-housed them) moves to a random other house of its town that is for sale (by the original's finder), else has none; its members plan
-again. Their town never houses residents in a building the player owns (`ResidentHomes.Assign`, `AiSystem.AssignHome`), so nobody
-lives there to call the buyer a trespasser. Saved as `owner faction ID` with
+housed them) is left without a home and its members leave on a patrol at once: the original looks for another building of the town for sale,
+but its finder never holds a house ([what it does](game/ui-screens.md#selected-building)). Only the code mods' takeover and ruin
+([modding](modding.md)) give the squad another house of its town for sale. Their town never houses residents in a building the player owns (`ResidentHomes.Assign`, `AiSystem.AssignHome`), so nobody
+lives there to call the buyer a trespasser. A squad that moved out (`Squad.MovedOut`, `Platoon.MovedOut`) takes no other building of the town, after a load
+or an unload either: the original looks for a home only at the purchase, and `AI::findHome` (`FUN_14099f370`, **Verified** read) names a homeless platoon's
+home town, no building. The purchase also clears the platoon's persistent flag (`FUN_1407ad6c0`, **Verified** read), so the squad no longer comes and goes
+with its town and is gone for good once it is outside the loaded zones ([keep test](game/factions-squads-towns.md#1-object-model)); the Meitou switch
+that keeps roaming squads does not hold it. Saved as `owner faction ID` with
 `sell home` false; a loaded player owner that is not the level's counts as bought (saved again; not with `meitou taken over`, a code mod's
 furnished takeover, [modding](modding.md) "Taking over buildings"), is applied before the fixtures are made and empties the house again
 (a container's contents from an older save are dropped at its place); a squad of an older save living
-in it moves out when its AI attaches. Not built: the sound emitters of interior furniture (ovens; `WorldObjects.Emitters`, made once from
+in it, or one of the town's that had not come into the world yet when the house was bought, moves out when its AI attaches, its members leaving
+on the same patrol. Not built: the sound emitters of interior furniture (ovens; `WorldObjects.Emitters`, made once from
 the level data) stay.
 
 ## Open questions and known gaps

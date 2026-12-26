@@ -812,6 +812,11 @@ public sealed unsafe class SkyRenderer : IDisposable
     }
 
     /// <summary>
+    /// The sky's colour towards the sun, which tints the weather's particles (<see cref="Particles.ParticleRenderer.SkyColour"/>).
+    /// </summary>
+    public Vector3 ParticleSky => _state.Valid ? _state.CloudSun : Vector3.One;
+
+    /// <summary>
     /// The sun height the shadow pass tests against its cut-off (<see cref="ShadowPass.MinSunHeight"/>): the real sun's, but while the planet is
     /// lighting the land (planetshine on, some light of it) never under the horizon, so the shadows go on all night along the published direction.
     /// </summary>
@@ -1538,7 +1543,13 @@ public sealed unsafe class SkyRenderer : IDisposable
     /// <see cref="Draw(Matrix4x4, SkyColours, bool)"/> with optional suppression of cloud layers (used by the water reflection pass when
     /// <see cref="Water.WaterFeatures.CloudReflections"/> is off).
     /// </summary>
-    public void Draw(Matrix4x4 viewProjection, SkyColours colours, bool behind, bool hideClouds)
+    public void Draw(Matrix4x4 viewProjection, SkyColours colours, bool behind, bool hideClouds) =>
+        Draw(viewProjection, colours, behind, hideClouds, scissor: null);
+
+    /// <summary>
+    /// <see cref="Draw(Matrix4x4, SkyColours, bool, bool)"/> into the pixels of <paramref name="scissor"/> only (null: the pass's own rectangle).
+    /// </summary>
+    internal void Draw(Matrix4x4 viewProjection, SkyColours colours, bool behind, bool hideClouds, PixelRect? scissor)
     {
         if (!Matrix4x4.Invert(viewProjection, out var inverse)) return;
         Poll();   // a timestamp pair is readable only for a few frames after its own (the arena's ring), so collect them as they come
@@ -1549,7 +1560,7 @@ public sealed unsafe class SkyRenderer : IDisposable
                 ? (_skyHighClouds ??= new SkyProg(Gpu, Vertex, SkyHighCloudsFragment, "sky high clouds"))
                 : _sky;
         Prepare(program, inverse, colours, hideClouds);
-        Record(program, behind);
+        Record(program, behind, scissor);
         _skyTimer.End();
     }
 
@@ -1569,7 +1580,7 @@ public sealed unsafe class SkyRenderer : IDisposable
     /// Draws the sky as a guest of the open pass: depth not written, one fullscreen triangle; tested only <paramref name="behind"/> the scene
     /// (where the depth is still the cleared one).
     /// </summary>
-    void Record(SkyProg program, bool behind)
+    void Record(SkyProg program, bool behind, PixelRect? scissor)
     {
         var cmd = Gpu.BeginGuest(program == _simple ? "sky simple" : "sky");
         var targets = Gpu.CurrentTargets();
@@ -1579,7 +1590,7 @@ public sealed unsafe class SkyRenderer : IDisposable
             ? Gpu.CurrentState() with { DepthTest = true, DepthWrite = false, Compare = DepthFunction.Equal }
             : Gpu.CurrentState() with { DepthTest = false, DepthWrite = false };
         cmd.SetViewport(targets.Viewport);
-        cmd.SetScissor(targets.Scissor);
+        cmd.SetScissor(scissor ?? targets.Scissor);
         cmd.SetRaster(drawState.Cull, drawState.Front);
         cmd.SetDepth(drawState.DepthTest, drawState.DepthWrite, drawState.Compare);
         cmd.SetDepthBias(drawState.BiasEnable, drawState.BiasConstant, drawState.BiasSlope);

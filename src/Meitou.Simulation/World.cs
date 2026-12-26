@@ -795,6 +795,12 @@ public sealed partial class World : IDisposable
     /// </summary>
     public bool FullBagStoreEatFix { get; set; } = true;
     /// <summary>
+    /// Fitted prosthetics add their <c>unarmed damage bonus</c> (<see cref="Bodies.MedicalState.UnarmedDamageBonus"/>) to martial arts blows
+    /// (Fixes settings, Meitou); off, the bonus is shown on the tooltip but ignored, as in the game
+    /// (docs/optional-fixes.md "Prosthetic unarmed damage bonus does nothing").
+    /// </summary>
+    public bool LimbUnarmedDamageFix { get; set; } = true;
+    /// <summary>
     /// Multiplayer's Learn in place (the server's <c>--learn-in-place</c>, Meitou, off by default; docs/game/loot-recovery.md "Learn in place"): a blueprint or map item is read
     /// where it lies, for the reader's faction, and never moves (<see cref="Trading.BlueprintReading"/>); off, they are taken and read as in the game.
     /// </summary>
@@ -843,6 +849,13 @@ public sealed partial class World : IDisposable
     /// (<see cref="Population.BarRecruitRespawn"/>); 0: never, as in the game.
     /// </summary>
     public float BarRecruitRespawnHours => Settings.Server?.BarRecruitRespawnHours ?? 0;
+
+    /// <summary>
+    /// The server's bar recruit despawn (<c>--bar-recruit-despawn</c>, Meitou; docs/simulation.md "Bar recruit respawn"): unhired generic bar
+    /// recruits in living non-player towns despawn after this many game hours to free their slot (<see cref="Population.BarRecruitRespawn"/>);
+    /// 0: never, as in the game.
+    /// </summary>
+    public float BarRecruitDespawnHours => Settings.Server?.BarRecruitDespawnHours ?? 0;
     /// <summary>
     /// The server's NPC redress (<c>--npc-redress</c>, Meitou; docs/simulation.md "NPC redress"): an NPC whose worn gear a player took gets new
     /// gear of its record in the emptied slots this many game hours after a player last took from it or gave to it

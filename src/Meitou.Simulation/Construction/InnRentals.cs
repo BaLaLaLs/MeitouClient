@@ -414,7 +414,7 @@ public sealed class InnRentals
         string name = UnitName(data.Db, site);
         world.Players.Upkeep.Ledger.Transfer(world, tenant.Index, landlord.Index, name, rent, PropertyTransactionKind.Rent);
         var lease = new Lease(name, landlord.Index, HouseReclaims.IdOf(data, landlord.Index), tenant.Index, HouseReclaims.IdOf(data, tenant.Index),
-            rent, world.GameHours + PeriodHours, false, -1);
+            rent, HouseLeases.BillingHours(world) + PeriodHours, false, -1);
         _leases[primary] = lease;
         TenantRevision++;
         EvictSleeper(world, primary, tenant.Index);
@@ -525,7 +525,13 @@ public sealed class InnRentals
             return;
         }
 
-        if (world.GameHours >= lease.Due) Charge(world, primary, lease);
+        if (HouseLeases.NeedsClockReset(world, lease.Due))
+        {
+            _leases[primary] = lease with { Due = HouseLeases.BillingHours(world) + PeriodHours, Warned = false };
+            return;
+        }
+
+        if (HouseLeases.BillingHours(world) >= lease.Due) Charge(world, primary, lease);
     }
 
     /// <summary>
@@ -533,7 +539,14 @@ public sealed class InnRentals
     /// </summary>
     void Charge(World world, string primary, Lease lease)
     {
+        double now = HouseLeases.BillingHours(world);
         var tenant = world.Players.Of(lease.Tenant)!;
+        if (HouseLeases.SkipOfflineCharge(world, tenant, lease.Warned))
+        {
+            _leases[primary] = lease with { Due = HouseLeases.NextDueAfter(lease.Due, now) };
+            return;
+        }
+
         var landlord = world.Players.Of(lease.Landlord)!;
         if (tenant.Money >= lease.Rent)
         {
@@ -550,7 +563,8 @@ public sealed class InnRentals
             return;
         }
 
-        if (world.GameHours >= lease.Due + GraceHours)
+        double grace = HouseLeases.EffectiveGraceHours(world);
+        if (now >= lease.Due + grace)
         {
             EndLease(world, primary, lease, refund: false, Loc.Tr("The lease of {1} ended: the rent was not paid.", lease.Name));
             return;
@@ -560,7 +574,7 @@ public sealed class InnRentals
 
         _leases[primary] = lease with { Warned = true };
         Tell(world, lease, Loc.Tr("The rent of c.{1,num} for {2} is overdue; the lease ends in {3,num} hours unless it is paid.",
-            lease.Rent, lease.Name, GraceHours));
+            lease.Rent, lease.Name, grace));
     }
 
     /// <summary>
@@ -623,7 +637,7 @@ public sealed class InnRentals
     {
         if (world.Players.Of(lease.Landlord) is not { } landlord || world.Players.Of(lease.Tenant) is not { } tenant) return;
 
-        double unused = Math.Clamp((lease.Due - world.GameHours) / PeriodHours, 0, 1);
+        double unused = Math.Clamp((lease.Due - HouseLeases.BillingHours(world)) / PeriodHours, 0, 1);
         long refund = Math.Min((long)(lease.Rent * unused), Math.Max(0, landlord.Money));
         landlord.Money -= refund;
         tenant.Money += refund;
@@ -636,7 +650,13 @@ public sealed class InnRentals
     /// <summary>
     /// Wakes any occupant of the bed <paramref name="primary"/> whose faction is not <paramref name="allowedFaction"/>.
     /// </summary>
-    static void EvictSleeper(World world, string primary, int allowedFaction)
+    static void EvictSleeper(World world, string primary, int allowedFaction) =>
+        EvictSleepers(world, primary, faction => faction == allowedFaction);
+
+    /// <summary>
+    /// Wakes any occupant of the bed fixtures on <paramref name="primary"/> whose faction fails <paramref name="allowed"/>.
+    /// </summary>
+    internal static void EvictSleepers(World world, string primary, Func<int, bool> allowed)
     {
         foreach (var f in world.Fixtures.OfBuilding(primary))
         {
@@ -645,7 +665,7 @@ public sealed class InnRentals
             foreach (var id in f.Occupants.ToArray())
             {
                 if (id.IsNone || !world.Characters.TryResolveNext(id, out int slot)) continue;
-                if (world.Characters.Cold(slot) is { } cold && cold.Faction != allowedFaction)
+                if (world.Characters.Cold(slot) is { } cold && !allowed(cold.Faction))
                     world.Fixtures.LeaveBed(world, id);
             }
         }
@@ -731,7 +751,7 @@ public sealed class InnRentals
             : (IReadOnlyList<InnLinkTarget>)[];
 
         long shownRent = hasLease ? lease.Rent : hasRate ? rate : 0;
-        double hoursToDue = hasLease ? lease.Due - world.GameHours : 0;
+        double hoursToDue = hasLease ? lease.Due - HouseLeases.BillingHours(world) : 0;
         double endsIn = hasLease && lease.EndsAt >= 0 ? Math.Max(0, lease.EndsAt - world.GameHours) : -1;
         string name = UnitName(data.Db, primarySite);
         string? linkedBedName = isLinkedChest ? name : null;
@@ -766,7 +786,7 @@ public sealed class InnRentals
             bool isBed = site is not null && IsBedSite(data.Db, site);
             double endsIn = lease.EndsAt >= 0 ? Math.Max(0, lease.EndsAt - world.GameHours) : -1;
             var view = new InnRentalView(primary, primary, lease.Name, isBed, IsLinkedChest: false, lease.Landlord, lease.Tenant, lease.Rent,
-                linked, [], lease.Due - world.GameHours, endsIn, world.ReclaimNoticeHours, LinkedBedName: null);
+                linked, [], lease.Due - HouseLeases.BillingHours(world), endsIn, world.ReclaimNoticeHours, LinkedBedName: null);
             var pos = site?.Position ?? Vector3.Zero;
             string record = site?.Record ?? "";
             string town = site is not null

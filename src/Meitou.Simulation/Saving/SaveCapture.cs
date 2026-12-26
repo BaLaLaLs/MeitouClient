@@ -592,7 +592,17 @@ public static partial class SaveCapture
     /// </summary>
     static void WriteCurrentTown(FcsRecord record, Ai.Blackboard? board)
     {
-        if (board is not null) WriteCurrentTown(record, board.InTown, board.InTownSince);
+        if (board is not null) WriteCurrentTown(record, Ai.TownStay.Of(board));
+    }
+
+    /// <summary>
+    /// Writes a stay's town and arrival hour, and the town its squad's bar package goes to under <see cref="AiSave.MissionTownKey"/> (a record of a
+    /// squad without one keeps what it holds).
+    /// </summary>
+    static void WriteCurrentTown(FcsRecord record, Ai.TownStay stay)
+    {
+        WriteCurrentTown(record, stay.Town, stay.Since);
+        if (stay.Mission is { } site && s_memoryPass?.TownHands is { } hands) hands(CampaignTown.OfSite(site)).Write(record, AiSave.MissionTownKey);
     }
 
     /// <summary>
@@ -1432,6 +1442,7 @@ public static partial class SaveCapture
         FormerUniqueSave.Write(g, cold);
         StrippedGearSave.Write(g, cold);
         NpcRecoverySave.Write(g, cold);
+        BarRecruitSave.Write(g, cold);
         SlaveSave.Write(g, cold, data);
         SavedKit.WriteHiddenSlots(g, cold);
         SavedKit.WriteHeadgearHair(g, cold);
@@ -1818,7 +1829,7 @@ public static partial class SaveCapture
         bool made = sp.Wild is not null && !(p is not null && PackageSave.OwnPersistent(p));
         if (squad is not null) PackageSave.Write(platoon.Record, squad.Ai, data, made);
         if (squad?.Ai is { } board) WriteCurrentTown(platoon.Record, board);
-        else if (p?.Stay is { } stay) WriteCurrentTown(platoon.Record, stay.Town, stay.Since);
+        else if (p?.Stay is { } stay) WriteCurrentTown(platoon.Record, stay);
         if (squad is not null) HomeLockSave.Write(platoon.Record, world, squad);
         else if (p is not null) HomeLockSave.Write(platoon.Record, world, data, sp, p);
 
@@ -1871,7 +1882,8 @@ public static partial class SaveCapture
     /// A save's platoon whose saved home is a house the player has bought or taken over since: the purchase moved it out (<see cref="Ai.AiSystem.Evict"/>, again at
     /// each load), so it is written as the original's purchase leaves it (<b>Observed</b>, ShopCounterSold, docs/formats/save.md "NPC platoons"):
     /// <c>homebuilding</c> its new home, else the null handle; that entry of its owned list (<c>owned stuff count</c>, <c>owned&lt;k&gt;</c>) replaced
-    /// by the new home, else dropped; <c>persistent</c> false when it has no home. <c>is resident</c>, <c>sqt</c> and <c>hometown</c> stay.
+    /// by the new home, else dropped; <c>persistent</c> false when it has no home, but for a house taken over, which is no purchase (<see cref="Ai.AiSystem.Evict"/>).
+    /// <c>is resident</c>, <c>sqt</c> and <c>hometown</c> stay.
     /// </summary>
     static void WriteMovedOut(SaveGame game, World world, PopulationData data, FcsRecord record, SavedPlatoon sp, Platoon p, Squad? squad)
     {
@@ -1883,7 +1895,7 @@ public static partial class SaveCapture
         var hand = home is not null && home.Key != old.Key ? HomeHandle(game, home) : null;
         (hand ?? Hand.Null).Write(record, "homebuilding");
         WriteOwned(record, oldHand, hand);
-        if (hand is null) record.Bools["persistent"] = false;
+        if (hand is null && !world.Fixtures.IsTakenOver(old.Key)) record.Bools["persistent"] = false;
     }
 
     /// <summary>
@@ -2410,7 +2422,7 @@ public static partial class SaveCapture
         SavePlatoon WriteWorldSquad(Squad squad, Platoon? roamer, List<FreshMember> members, SavePlatoon? into, bool declared)
         {
             var written = WritePlatoon(
-                HomeOf(squad, roamer), squad.Faction, squad.TemplateId, squad.Purse, roamer is { Pinned: false }, squad.HomeBuilding,
+                HomeOf(squad, roamer), squad.Faction, squad.TemplateId, squad.Purse, roamer is { Pinned: false, MovedOut: false }, squad.HomeBuilding,
                 squad.Ai?.Current?.Id ?? roamer?.Package,
                 members, squad.Shop, ai: AiSave.OfSquad(squad), memory: SnapshotOf(_world, squad.Id),
                 imprisoned: roamer?.Imprisoned ?? false, dead: roamer?.Dead ?? declared, intact: roamer?.IntactFlag ?? squad.Ai?.Intact ?? true,
@@ -2421,14 +2433,20 @@ public static partial class SaveCapture
                 slaveCreated: roamer?.SlaveCreated ?? squad.SlaveCreated,
                 canRegenerate: roamer?.CanRegenerate ?? !squad.SlaveCreated);
 
-            // Moved out of a house the player bought with no other home: not persistent, as the original's purchase leaves it (WriteMovedOut).
-            if (squad.MovedOut && squad.HomeBuilding is null) written.Record.Bools["persistent"] = false;
-            PackageSave.Write(written.Record, squad.Ai, _data, roamer is { Pinned: false } && !PackageSave.OwnPersistent(roamer));
+            // Moved out of a house the player bought with no other home: a resident no longer persistent, as the original's purchase leaves it.
+            if (squad.MovedOut && squad.HomeBuilding is null) MarkMovedOut(written.Record);
+            PackageSave.Write(written.Record, squad.Ai, _data, roamer is { Pinned: false, MovedOut: false } && !PackageSave.OwnPersistent(roamer));
             WriteCurrentTown(written.Record, squad.Ai);
             HomeLockSave.Write(written.Record, _world, squad);
             if (roamer is not null && into is null) WriteBaseTown(written.Record, roamer);
             return written;
         }
+
+        /// <summary>
+        /// A squad whose house was bought, as the original's purchase leaves it (<see cref="WriteMovedOut"/>): <c>is resident</c> stays,
+        /// <c>persistent</c> goes. The loader knows it by the two.
+        /// </summary>
+        static void MarkMovedOut(FcsRecord record) => (record.Bools["is resident"], record.Bools["persistent"]) = (true, false);
 
         /// <summary>
         /// Squads stored since they left the world: a town's since its town unloaded, a roaming one (Meitou) since it first left.
@@ -2457,8 +2475,9 @@ public static partial class SaveCapture
                     imprisoned: p.Imprisoned, dead: p.Dead, intact: p.IntactFlag,
                     into: into, missionTown: p.Target, slaveCreated: p.SlaveCreated, canRegenerate: p.CanRegenerate);
                 if (p.Persistent) _written[p.Id].Record.Bools["persistent"] = true;   // a split-off prisoner's platoon
+                if (p.MovedOut) MarkMovedOut(_written[p.Id].Record);   // its house was bought
                 NoteSlaves(_written[p.Id].Record, stored.SquadId);
-                if (p.Stay is { } stay) WriteCurrentTown(_written[p.Id].Record, stay.Town, stay.Since);
+                if (p.Stay is { } stay) WriteCurrentTown(_written[p.Id].Record, stay);
                 WriteBaseTown(_written[p.Id].Record, p);
                 if (p.Guest) WriteGuestAnchor(_written[p.Id].Record, stored.Anchor);
                 if (p.Guest || Vector2.DistanceSquared(p.Position, stored.Anchor) > 1) _written[p.Id].Position = Ground(_world, p.Position);

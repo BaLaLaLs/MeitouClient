@@ -11040,6 +11040,9 @@ msgstr "この販売カウンターで取引し市場タブで出品を見られ
 msgid "Who may work here, haul to and from it, and use its inventory and crafting queue. Private: only your faction. Ally: permanent allies. Coalition: allies and coalition mates. Public: everyone."
 msgstr "ここで作業・運搬し、インベントリや製作キューを使える対象。非公開：自派閥のみ。同盟：恒久同盟。連合：同盟と連合メンバー。公開：全員。"
 
+msgid "Who may use this bed. Private: only your faction. Ally: permanent allies. Coalition: allies and coalition mates. Public: everyone."
+msgstr "このベッドを使える対象。非公開：自派閥のみ。同盟：恒久同盟。連合：同盟と連合メンバー。公開：全員。"
+
 msgid "Your coalition has reached the server faction limit."
 msgstr "あなたの連合はサーバーの派閥上限に達しています。"
 
@@ -11765,6 +11768,12 @@ msgstr "酒場の新兵補充"
 
 msgid "Depleted generic bar recruit squads in living towns are replenished after this many game hours (0: never)."
 msgstr "存続中の町で減った一般の酒場新兵部隊は、指定のゲーム内時間後に補充されます（0：なし）。"
+
+msgid "Bar recruit despawn"
+msgstr "酒場の新兵消滅"
+
+msgid "Unhired generic bar recruits in living towns despawn after this many game hours to free their slot (0: never)."
+msgstr "存続中の町で雇われていない一般の酒場新兵は、指定のゲーム内時間後に消滅して枠を空けます（0：なし）。"
 
 msgid "Offer to spar"
 msgstr "手合わせを申し込む"
@@ -13335,6 +13344,12 @@ msgstr "話者がロボットでも義肢装着者でもない場合、ロボッ
 msgid "{1} is offline."
 msgstr "{1}はオフラインです。"
 
+msgid "No NPC break-ins when offline"
+msgstr "オフライン時のNPC侵入禁止"
+
+msgid "NPCs do not bash doors, gates or walls, or pick locks, to enter an offline clan's base."
+msgstr "NPCはオフラインクランの拠点に入るために扉や門、壁を破壊したり、ピッキングを行ったりしません。"
+
 msgid "No war on offline clans"
 msgstr "オフラインクランへの宣戦布告禁止"
 
@@ -13527,3 +13542,27 @@ msgstr "拠点・維持費・期限切れ"
 
 msgid "Active player outposts pay daily upkeep by tier at midnight while online (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved clan ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
 msgstr "稼働中のプレイヤー拠点はオンライン中の毎日0時にティア別の維持費が差し引かれます（負債なし。区画 -> 料金台帳で確認可能）。建物や拠点外の単独キャンプ用品・単独家具・未着工の建築予定は未使用のままゲーム内72時間で消滅します（収納箱は中身ごと消滅）。解散したクランの廃墟は未確保のまま現実時間72時間で消滅し、空の拠点は撤去されます。サーバー設定により非アクティブな単独派閥の建物が自動解体され、受取用保管庫に資材が返還される場合もあります。"
+
+msgid "Prosthetic unarmed damage bonus"
+msgstr "義肢の素手ダメージボーナス"
+
+msgid "Fitted prosthetics add their unarmed damage bonus to martial arts attacks. In the game the stat is shown on the item tooltip but never applied."
+msgstr "装着した義肢の素手ダメージボーナスを武術攻撃に加算します。元のゲームではアイテムのツールチップに表示されるだけで、実際には適用されません。"
+
+msgid "Reset controls"
+msgstr "操作設定をリセット"
+
+msgid "Reset controls?"
+msgstr "操作設定をリセットしますか？"
+
+msgid "Restore all camera settings, mouse options and key bindings to their defaults?"
+msgstr "すべてのカメラ設定、マウスオプション、キー割り当てを既定値に戻しますか？"
+
+msgid "Controls restored to defaults."
+msgstr "操作設定を既定値に戻しました。"
+
+msgid "Active player outposts pay daily upkeep by tier at midnight (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved clan ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
+msgstr "稼働中のプレイヤー拠点は毎日0時にティア別の維持費が差し引かれます（負債なし。区画 -> 料金台帳で確認可能）。建物や拠点外の単独キャンプ用品・単独家具・未着工の建築予定は未使用のままゲーム内72時間で消滅します（収納箱は中身ごと消滅）。解散したクランの廃墟は未確保のまま現実時間72時間で消滅し、空の拠点は撤去されます。サーバー設定により非アクティブな単独派閥の建物が自動解体され、受取用保管庫に資材が返還される場合もあります。"
+
+msgid "You restarted less than five minutes ago. You can restart again in {1,num} seconds."
+msgstr "前回のやり直しから5分経っていません。あと{1,num}秒でもう一度やり直せます。"
