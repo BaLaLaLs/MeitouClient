@@ -304,10 +304,12 @@ static class SettingHints
         InputAction.TogglePhotoMode => "Photo mode: the simulation pauses, the interface hides, and a free camera with a lens, roll, exposure, "
             + "time of day and composition guides takes pictures.",
         InputAction.OpenChat => "On a server: start typing a chat message (Enter sends it, Tab changes the channel, Esc cancels).",
+        InputAction.ToggleChat => "On a server: show or hide the chat panel.",
         InputAction.TogglePlayers => "On a server: open or close the players window.",
         InputAction.AttackMove => "Hold and right click the ground: the selected characters walk there and attack the nearest enemy to that spot.",
         InputAction.PushToTalk => "On a server: hold to talk on proximity voice chat (Push to talk mode).",
         InputAction.ToggleVoiceMute => "On a server: mute or unmute your microphone for proximity voice chat.",
+        InputAction.ToggleConsole => "Open or close the developer console (Delete or Backspace unbinds it).",
         _ => $"Choose the control for {SettingsMenu.ActionLabel(action).ToLowerInvariant()}.",
     };
 }

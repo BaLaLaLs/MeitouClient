@@ -629,10 +629,12 @@ internal sealed unsafe class GiProbes : IDisposable
         var block = WriteConstants(scene, g, phases, phase, lamps, out var ground);
 
         var cmd = BeginProbePasses();
+        var trace = GiDiagnostics.Begin(_ctx, cmd);
         if (moved) Invalidate(cmd, block, bases);
         if (Relocate) PublishOffsets(cmd, bases, block);
         Trace(cmd, scene, variant.Trace, variant.TracePipeline, block, ground, lamps, listed);
         cmd.Barrier(ComputeAfterCompute);
+        GiDiagnostics.End(_ctx, trace, GiDiag.GpuProbesTrace, cmd);
 
         // Two segments, so that the pass meter (StageClock.Sub) times the trace and the blend apart.
         cmd.EndLabel();
@@ -640,9 +642,11 @@ internal sealed unsafe class GiProbes : IDisposable
         StageClock.Sub("gi trace");
         cmd = (CommandList)_ctx.BeginNative("gi blend");
         cmd.BeginLabel("gi blend");
+        var blend = GiDiagnostics.Begin(_ctx, cmd);
         if (Relocate) RelocateListed(cmd, bases, block, listed);
         Blend(cmd, variant.Blend, variant.BlendPipeline, block, bases, listed);
         cmd.Barrier(ComputeAfterCompute);
+        GiDiagnostics.End(_ctx, blend, GiDiag.GpuProbesBlend, cmd);
         cmd.EndLabel();
         _ctx.EndNative(cmd);
         _updated = true;
@@ -800,7 +804,9 @@ internal sealed unsafe class GiProbes : IDisposable
     {
         var cmd = (CommandList)_ctx.BeginNative("gi probes");
         cmd.BeginLabel("gi probes");
+        var barrier = GiDiagnostics.Begin(_ctx, cmd);
         cmd.Barrier(BarrierBatch.Full);
+        GiDiagnostics.End(_ctx, barrier, GiDiag.GpuProbesBarrier, cmd);
         if (StageClock.OnClose is not null)
         {
             cmd.EndLabel();
@@ -1195,7 +1201,9 @@ internal sealed unsafe class GiProbes : IDisposable
             (19, DescriptorType.StorageBuffer), (20, DescriptorType.StorageBuffer), (21, DescriptorType.StorageBuffer),
             (22, DescriptorType.StorageBuffer),
         ];
-        _surfelGather = _ctx.Shaders.Compute(CharacterLightShaders.Gather, "gi character surfels", gatherBindings, GpuSetLayout.Bindless);
+        bool subgroup32 = _ctx.Device.HasWave32Subgroups;
+        _surfelGather = _ctx.Shaders.Compute(CharacterLightShaders.GatherFor(subgroup32), "gi character surfels", gatherBindings,
+            subgroup32 ? 32u : 0u, GpuSetLayout.Bindless);
         _surfelGatherPipeline = _ctx.Pipelines.Get(new ComputePipelineDesc(_surfelGather.Value, "gi character surfels"));
         _lightExpand = _ctx.Shaders.Compute(CharacterLightShaders.Expand, "gi character light spread", [(0, DescriptorType.StorageBuffer)]);
         _lightExpandPipeline = _ctx.Pipelines.Get(new ComputePipelineDesc(_lightExpand, "gi character light spread"));

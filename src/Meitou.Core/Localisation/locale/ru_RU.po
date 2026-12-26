@@ -593,6 +593,36 @@ msgstr "КОНТЕЙНЕР"
 msgid "COPY LINK"
 msgstr "КОПИРОВАТЬ ССЫЛКУ"
 
+msgid "OPEN LINK"
+msgstr "ОТКРЫТЬ ССЫЛКУ"
+
+msgid "Check my feedback for activity"
+msgstr "Проверять активность по моим отзывам"
+
+msgid "On the main menu, check your submitted GitHub feedback issues for new comments or status changes."
+msgstr "В главном меню проверяет отправленные вами задачи на GitHub на наличие новых комментариев или изменений статуса."
+
+msgid "NEW ACTIVITY ON YOUR FEEDBACK"
+msgstr "НОВАЯ АКТИВНОСТЬ ПО ВАШЕМУ ОТЗЫВУ"
+
+msgid "There is new activity on your feedback on GitHub. Click a link to open it:"
+msgstr "Появилась новая активность по вашим отзывам на GitHub. Нажмите на ссылку, чтобы открыть её:"
+
+msgid "new comments"
+msgstr "новые комментарии"
+
+msgid "closed"
+msgstr "закрыта"
+
+msgid "reopened"
+msgstr "открыта снова"
+
+msgid "new comments, closed"
+msgstr "новые комментарии, закрыта"
+
+msgid "new comments, reopened"
+msgstr "новые комментарии, открыта снова"
+
 msgid "CREDITS"
 msgstr "АВТОРЫ"
 
@@ -1173,8 +1203,11 @@ msgstr "СБЫТ ПРЕДМЕТА"
 msgid "FSR 3"
 msgstr "FSR 3"
 
-msgid "FSR 3: any GPU, needs the FidelityFX library. DLSS: Windows with an RTX 40 or later, needs Streamline's frame generation DLLs."
-msgstr "FSR 3: любой GPU, нужна библиотека FidelityFX. DLSS: Windows с RTX 40 или новее, нужны DLL генерации кадров Streamline."
+msgid "FSR 4"
+msgstr "FSR 4"
+
+msgid "FSR 3: any GPU, needs the FidelityFX library. DLSS: Windows with an RTX 40 or later, needs Streamline's frame generation DLLs. FSR 4: RX 9000 or later, needs the optional ML frame generation library."
+msgstr "FSR 3: любой GPU, нужна библиотека FidelityFX. DLSS: Windows с RTX 40 или новее, нужны DLL генерации кадров Streamline. FSR 4: RX 9000 или новее, нужна дополнительная библиотека генерации кадров с машинным обучением."
 
 msgid "Fade cloud shadows in fog, so foggy places stay lit."
 msgstr "Ослаблять тени облаков в тумане, чтобы туманные места оставались освещёнными."
@@ -3528,8 +3561,8 @@ msgstr "Взять моды и их порядок загрузки из это�
 msgid "Tech level:"
 msgstr "Тех. уровень:"
 
-msgid "Bugs and other reports become public GitHub issues (with version, settings and load order); feature requests are posted to #suggestions on Discord."
-msgstr "Ошибки и прочие отчёты становятся публичными задачами на GitHub (с версией, настройками и порядком загрузки); предложения функций публикуются в #suggestions в Discord."
+msgid "Tell us what went wrong or what you think. It becomes a public issue on GitHub, with your Meitou version, settings and load order."
+msgstr "Расскажите, что пошло не так или что вы думаете. Это станет публичной задачей на GitHub с вашей версией Meitou, настройками и порядком загрузки."
 
 msgid "Temperature"
 msgstr "Температура"
@@ -3561,11 +3594,8 @@ msgstr "Качество текстур 0-4 (игра)"
 msgid "Texture resolution; terrain changes need a restart."
 msgstr "Разрешение текстур; изменения местности требуют перезапуска."
 
-msgid "Thanks for the feedback! It is now issue #{1} on GitHub."
-msgstr "Спасибо за отзыв! Теперь это задача #{1} на GitHub."
-
-msgid "Thanks for the feedback! It is now a post in #suggestions on Discord."
-msgstr "Спасибо за отзыв! Теперь это публикация в #suggestions в Discord."
+msgid "Thanks for the feedback! It is now issue #{1} on GitHub:\n{2}\n\nPlease check in on it periodically in case we need more info to reproduce it."
+msgstr "Спасибо за отзыв! Теперь это задача #{1} на GitHub:\n{2}\n\nПожалуйста, периодически заглядывайте туда на случай, если нам понадобятся подробности для воспроизведения."
 
 msgid "That key is reserved. Choose another key, or Esc to cancel."
 msgstr "Эта клавиша зарезервирована. Выберите другую или нажмите Esc для отмены."
@@ -7032,6 +7062,15 @@ msgstr "Авторазмер"
 msgid "Reset the squad bar size to fit the current squad automatically."
 msgstr "Сбрасывает размер панели отряда на автоматическую подгонку."
 
+msgid "Default height"
+msgstr "Стандартная высота"
+
+msgid "Reset the inspector to its default height."
+msgstr "Возвращает инспектору стандартную высоту."
+
+msgid "Drag the top or bottom edge to resize."
+msgstr "Перетащите верхний или нижний край, чтобы изменить размер."
+
 msgid "Drag edge or corner to resize."
 msgstr "Потяните край или угол для изменения размера."
 
@@ -8679,6 +8718,15 @@ msgstr "---Предложения имущества---"
 msgid "The host gave this faction to {1}."
 msgstr "Хост передал эту фракцию игроку {1}."
 
+msgid "The server stops in {1}."
+msgstr "Сервер остановится через {1}."
+
+msgid "The server stops in {1}: {2}"
+msgstr "Сервер остановится через {1}: {2}"
+
+msgid "The server is not stopping after all."
+msgstr "Остановка сервера отменена."
+
 msgid "{1} joined the game."
 msgstr "{1} присоединился к игре."
 
@@ -8951,6 +8999,9 @@ msgstr "Сообщение дня"
 
 msgid "PvP zone: {1}"
 msgstr "PvP-зона: {1}"
+
+msgid "Left PvP zone: {1}"
+msgstr "Вы покинули PvP-зону: {1}"
 
 msgid "Characters standing in the PvP zone may attack and rob each other without a war, and doing so starts none."
 msgstr "Персонажи в PvP-зоне могут нападать друг на друга и грабить без войны, и это не начинает войну."
@@ -9551,6 +9602,9 @@ msgstr "---Кого забрать---"
 msgid "Leave this faction and choose which characters to take into your new clan."
 msgstr "Покиньте эту фракцию и выберите, каких персонажей забрать в свой новый клан."
 
+msgid "The character leaves for good with everything it carries and becomes an NPC. To take your characters out of this faction, use Leave faction on the Clan tab instead."
+msgstr "Персонаж уйдёт навсегда со всем, что несёт, и станет NPC. Чтобы забрать своих персонажей из этой фракции, используйте «Покинуть фракцию» на вкладке «Клан»."
+
 msgid "Confirm leave"
 msgstr "Подтвердить выход"
 
@@ -9758,6 +9812,9 @@ msgstr "Ворота:"
 msgid "Reclaimed by eminent domain in {1,num} hours; your faction is paid c.{2,num}. Empty it before then."
 msgstr "Будет изъят через {1,num} ч.; ваша фракция получит c.{2,num}. Освободите его до этого."
 
+msgid "Expires in:"
+msgstr "Исчезнет через:"
+
 msgid "Reclaimed in:"
 msgstr "Изъятие через:"
 
@@ -9928,6 +9985,9 @@ msgstr "Надето"
 
 msgid "Outpost"
 msgstr "Аванпост"
+
+msgid "Outposts"
+msgstr "Аванпосты"
 
 msgid "Near {1}"
 msgstr "Рядом с {1}"
@@ -10325,6 +10385,12 @@ msgstr "Игроки: {1}"
 msgid "Hide slot"
 msgstr "Скрыть слот"
 
+msgid "Hide hair"
+msgstr "Скрыть волосы"
+
+msgid "Show hair"
+msgstr "Показать волосы"
+
 msgid "Show slot"
 msgstr "Показать слот"
 
@@ -10424,8 +10490,8 @@ msgstr "Ждёт напарников"
 msgid "Machine volume"
 msgstr "Громкость механизмов"
 
-msgid "Volume of the working machines' hum and grinding: drills, wells, generators, wind generators, batteries, processors, stills, looms, benches and lamps (the game: 100%)."
-msgstr "Громкость гула и скрежета работающих механизмов: буров, колодцев, генераторов, ветрогенераторов, аккумуляторов, переработчиков, перегонных кубов, ткацких станков, верстаков и ламп (игра: 100%)."
+msgid "Volume of the working machines' hum and grinding: drills, wells, generators, wind generators, batteries, processors, stills, looms, benches, ovens, lamps and miners (the game: 100%)."
+msgstr "Громкость гула и скрежета работающих механизмов: буров, колодцев, генераторов, ветрогенераторов, аккумуляторов, переработчиков, перегонных кубов, ткацких станков, верстаков, печей, ламп и рудокопов (игра: 100%)."
 
 msgid "Meitou needs a graphics card with Vulkan 1.3 and found none it can use. Update your graphics card's driver; some older cards cannot run Meitou. log.txt lists each graphics device and why it was skipped."
 msgstr "Meitou нужна видеокарта с Vulkan 1.3, но подходящей не нашлось. Обновите драйвер видеокарты; на некоторых старых видеокартах Meitou не запустится. В log.txt перечислены все графические устройства и причины, по которым они не подошли."
@@ -10552,6 +10618,12 @@ msgstr "{1} · голос заглушён"
 
 msgid "voice muted"
 msgstr "голос заглушён"
+
+msgid "{1} · mic muted"
+msgstr "{1} · микрофон выкл."
+
+msgid "mic muted"
+msgstr "микрофон выкл."
 
 msgid "Voice volume"
 msgstr "Громкость голоса"
@@ -11276,6 +11348,12 @@ msgstr "Возрождение гнёзд"
 msgid "A wiped-out nest stands again after this many game hours (0: never)."
 msgstr "Уничтоженное гнездо появляется снова через столько игровых часов (0: никогда)."
 
+msgid "Relocate nests"
+msgstr "Перемещать гнёзда"
+
+msgid "When nests respawn, try a new spot in the same zone."
+msgstr "При возрождении гнезда искать другое место в той же зоне."
+
 msgid "Loot respawn"
 msgstr "Возрождение добычи"
 
@@ -11375,6 +11453,33 @@ msgstr "Заморозить кланы не в сети"
 msgid "A clan with no player online is suspended, its characters and buildings protected."
 msgstr "Клан без игроков в сети приостанавливается, его персонажи и постройки защищены."
 
+msgid "Spawn raids near outposts"
+msgstr "Появление налётчиков у аванпостов"
+
+msgid "After the countdown, raiders appear outside the targeted outpost and approach on foot."
+msgstr "Когда отсчёт закончится, налётчики появятся за пределами выбранного аванпоста и подойдут к нему пешком."
+
+msgid "Raid strength"
+msgstr "Сила налёта"
+
+msgid "Each extra outpost adds {1}% to raid strength, up to {2}."
+msgstr "Каждый дополнительный аванпост усиливает налёты на {1}%, максимум до {2}."
+
+msgid "Each tier adds {1}% to raids on that outpost."
+msgstr "Каждый уровень аванпоста усиливает налёты на него на {1}%."
+
+msgid "Raids use the server's base strength."
+msgstr "Сила налётов определяется базовой настройкой сервера."
+
+msgid "{1}-{2}"
+msgstr "{1}-{2}"
+
+msgid "Raid size"
+msgstr "Масштаб налёта"
+
+msgid "Raids seek 50% more fighters per extra outpost the clan owns or per tier of the target, up to triple strength."
+msgstr "За каждый дополнительный аванпост клана или уровень цели нападающие собирают на 50% больше бойцов, но не более чем втрое от обычного числа."
+
 msgid "No raids on offline clans"
 msgstr "Без набегов на кланы не в сети"
 
@@ -11471,6 +11576,9 @@ msgstr "Игру в режиме «Кланы» нельзя вернуть в �
 msgid "Overridden by host"
 msgstr "Задано хостом"
 
+msgid "Set when hosting starts"
+msgstr "Задаётся при запуске сервера"
+
 msgid "Rule"
 msgstr "Правило"
 
@@ -11545,12 +11653,6 @@ msgstr "Избранное"
 
 msgid "Favorite"
 msgstr "В избранное"
-
-msgid "Pin server"
-msgstr "Закрепить сервер"
-
-msgid "Unpin server"
-msgstr "Открепить сервер"
 
 msgid "Remove favorite"
 msgstr "Убрать из избранного"
@@ -11654,6 +11756,12 @@ msgstr "Восстановление снаряжения NPC"
 msgid "An NPC whose worn gear a player took gets clothes, armour and weapons again after this many game hours (0: never)."
 msgstr "NPC, с которого игрок снял снаряжение, снова получает одежду, броню и оружие через указанное число игровых часов (0: никогда)."
 
+msgid "Boss gear respawn"
+msgstr "Восстановление снаряжения боссов"
+
+msgid "A looted or partially looted unique boss re-gears emptied slots after this many game hours unless kidnapped (0: never)."
+msgstr "Полностью или частично обчищенный уникальный босс вновь экипирует пустые ячейки через указанное число игровых часов, если не похищен (0: никогда)."
+
 msgid "Bar recruit respawn"
 msgstr "Пополнение рекрутов в барах"
 
@@ -11677,6 +11785,12 @@ msgstr "Отключить спарринги"
 
 msgid "Disable one-on-one sparring between clans."
 msgstr "Отключить спарринги один на один между кланами."
+
+msgid "Sparring XP"
+msgstr "Опыт в спарринге"
+
+msgid "Multiplier on combat XP gained while sparring (0: none, 1: normal)."
+msgstr "Множитель боевого опыта в спарринге (0: нет, 1: обычный)."
 
 msgid "Kenshi game files differ"
 msgstr "Файлы Kenshi отличаются"
@@ -12330,3 +12444,1096 @@ msgstr "Разрешить выход из глобального чата"
 
 msgid "Allow players to opt out of Global chat; server announcements still reach everyone."
 msgstr "Разрешает игрокам скрыть глобальный чат; объявления сервера по-прежнему получают все."
+
+msgid "Hub spin"
+msgstr "Облёт Хаба"
+
+msgid "Rapid rotation at maximum zoom out"
+msgstr "Быстрое вращение при максимальном отдалении камеры"
+
+msgid "Hub spin: rapid rotation at maximum zoom out"
+msgstr "Быстрый облёт Хаба при максимальном отдалении камеры"
+
+msgid "Fast orbit"
+msgstr "Быстрое вращение"
+
+msgid "Reset population"
+msgstr "Сбросить население"
+
+msgid "This deletes everybody in the world, your own squads too. Towns stay empty. Save first if you want to play on.\n\nDelete everybody?"
+msgstr "Это удалит всех в мире, включая ваши отряды. Города останутся пустыми. Сначала сохранитесь, если хотите играть дальше.\n\nУдалить всех?"
+
+msgid "Nothing needed fixing. Yay!"
+msgstr "Исправлять нечего. Ура!"
+
+msgid "Snapped {1} buildings."
+msgstr "Привязано построек: {1}."
+
+msgid "Deleted {1} duplicated buildings."
+msgstr "Удалено повторных построек: {1}."
+
+msgid "Fixed {1} building states."
+msgstr "Исправлено состояний построек: {1}."
+
+msgid "Extra starting towns"
+msgstr "Дополнительные стартовые города"
+
+msgid "Separate town names or IDs with commas. Leave blank for the original start only."
+msgstr "Укажите названия или идентификаторы городов через запятую. Оставьте поле пустым, чтобы сохранить только исходную точку старта."
+
+msgid "Start in {1}"
+msgstr "Место старта - {1}"
+
+msgid "Terrain Features"
+msgstr "Объекты рельефа"
+
+msgid "Are you sure you want to save the mod?"
+msgstr "Вы уверены, что хотите сохранить мод?"
+
+msgid "{1} enabled mods scanned"
+msgstr "Проверено включённых модов: {1}"
+
+msgid "{1} files"
+msgstr "файлов: {1}"
+
+msgid "{1} record conflicts, {2} asset overrides, {3} dependency issues"
+msgstr "Конфликтов записей: {1}, замен файлов: {2}, проблем с зависимостями: {3}"
+
+msgid "{1} records"
+msgstr "записей: {1}"
+
+msgid "Add category"
+msgstr "Добавить категорию"
+
+msgid "Add starter categories"
+msgstr "Добавить базовые категории"
+
+msgid "Affected mods"
+msgstr "Затронутые моды"
+
+msgid "All header dependencies are met in load order."
+msgstr "Все зависимости из заголовков соблюдены в порядке загрузки."
+
+msgid "Animations"
+msgstr "Анимации"
+
+msgid "Asset overrides"
+msgstr "Замены файлов"
+
+msgid "Category"
+msgstr "Категория"
+
+msgid "Category '{1}' added."
+msgstr "Категория «{1}» добавлена."
+
+msgid "Category '{1}' already exists."
+msgstr "Категория «{1}» уже существует."
+
+msgid "Category name"
+msgstr "Название категории"
+
+msgid "Category options"
+msgstr "Параметры категории"
+
+msgid "Click to pick another random color"
+msgstr "Нажмите, чтобы выбрать другой случайный цвет"
+
+msgid "Click to randomize category color"
+msgstr "Нажмите, чтобы случайно изменить цвет категории"
+
+msgid "Code"
+msgstr "Код"
+
+msgid "Conflict report copied to the clipboard."
+msgstr "Отчёт о конфликтах скопирован в буфер обмена."
+
+msgid "Conflicting records"
+msgstr "Конфликтующие записи"
+
+msgid "Conflicts"
+msgstr "Конфликты"
+
+msgid "Conflicts ({1})"
+msgstr "Конфликты ({1})"
+
+msgid "Copied {1} enabled mods to the clipboard."
+msgstr "Скопировано включённых модов: {1}."
+
+msgid "Copied preset '{1}' ({2} enabled mods) to the clipboard."
+msgstr "Профиль «{1}» (включённых модов: {2}) скопирован в буфер обмена."
+
+msgid "Copy enabled mod list (for feedback)"
+msgstr "Копировать список включённых модов (для отзыва)"
+
+msgid "Copy preset '{1}' (enabled mods)"
+msgstr "Копировать профиль «{1}» (включённые моды)"
+
+msgid "Copy report"
+msgstr "Копировать отчёт"
+
+msgid "Copy shareable list (for Paste)"
+msgstr "Копировать список для обмена (для Вставки)"
+
+msgid "Copy the active mod list or selected preset to the clipboard"
+msgstr "Скопировать текущий список модов или выбранный профиль в буфер обмена"
+
+msgid "Delete category"
+msgstr "Удалить категорию"
+
+msgid "Delete category '{1}'? Its {2} mods will move to Uncategorized."
+msgstr "Удалить категорию «{1}»? Её моды ({2}) будут перенесены в «Без категории»."
+
+msgid "Dependencies ({1})"
+msgstr "Зависимости ({1})"
+
+msgid "Dependency issues"
+msgstr "Проблемы зависимостей"
+
+msgid "Dependency issues: {1}"
+msgstr "Проблемы зависимостей: {1}"
+
+msgid "Disable all in category"
+msgstr "Отключить все в категории"
+
+msgid "Disabled ({1})"
+msgstr "Отключены ({1})"
+
+msgid "Drop mods here"
+msgstr "Перетащите моды сюда"
+
+msgid "Enable all in category"
+msgstr "Включить все в категории"
+
+msgid "Enable at least two mods to check for conflicts."
+msgstr "Включите как минимум два мода, чтобы проверить конфликты."
+
+msgid "Enter a name for the new mod category:"
+msgstr "Введите название новой категории модов:"
+
+msgid "Filter by mod, record or file"
+msgstr "Фильтр по моду, записи или файлу"
+
+msgid "Found {1} record conflicts, {2} asset overrides and {3} dependency issues."
+msgstr "Найдено: конфликтов записей — {1}, замен файлов — {2}, проблем зависимостей — {3}."
+
+msgid "Hide expected patch overrides"
+msgstr "Скрыть ожидаемые замены патчей"
+
+msgid "Hide overrides where the later mod lists the earlier mod in its .mod header dependencies or references"
+msgstr "Скрывает замены, если более поздний мод указывает более ранний в зависимостях или ссылках заголовка .mod"
+
+msgid "Check conflicts"
+msgstr "Проверить конфликты"
+
+msgid "Checking {1} enabled mods for conflicts..."
+msgstr "Проверка конфликтов среди {1} включённых модов..."
+
+msgid "Kanban"
+msgstr "Канбан"
+
+msgid "Loads after the mod that requires it"
+msgstr "Загружается после мода, которому требуется"
+
+msgid "Loads before required mod: {1}"
+msgstr "Загружается до требуемого мода: {1}"
+
+msgid "Missing or disabled"
+msgstr "Отсутствует или отключён"
+
+msgid "Missing or disabled dependency: {1}"
+msgstr "Отсутствует или отключена зависимость: {1}"
+
+msgid "Mod conflicts"
+msgstr "Конфликты модов"
+
+msgid "Mod conflicts ({1} enabled mods)"
+msgstr "Конфликты модов (включённых модов: {1})"
+
+msgid "Move category left"
+msgstr "Переместить категорию влево"
+
+msgid "Move category right"
+msgstr "Переместить категорию вправо"
+
+msgid "Move to bottom"
+msgstr "В самый низ"
+
+msgid "Move to top"
+msgstr "В самый верх"
+
+msgid "New category"
+msgstr "Новая категория"
+
+msgid "New category..."
+msgstr "Новая категория..."
+
+msgid "No conflicts found among {1} enabled mods."
+msgstr "Конфликтов среди {1} включённых модов не найдено."
+
+msgid "No conflicts match the filter."
+msgstr "Нет конфликтов, подходящих под фильтр."
+
+msgid "No dependency issues match the filter."
+msgstr "Нет проблем зависимостей, подходящих под фильтр."
+
+msgid "Or start with common Kenshi load-order categories, each with its own color:"
+msgstr "Или начните с типовых категорий порядка загрузки Kenshi с разными цветами:"
+
+msgid "Organize mods into color-coded category columns"
+msgstr "Организуйте моды по цветным столбцам категорий"
+
+msgid "Overridden asset files"
+msgstr "Заменённые файлы ресурсов"
+
+msgid "overridden by"
+msgstr "перекрыт модом"
+
+msgid "Overridden on {1} entries by: {2}"
+msgstr "Перекрыто записей ({1}) модами: {2}"
+
+msgid "Overrides {1} entries from: {2}"
+msgstr "Перекрывает записи ({1}) из: {2}"
+
+msgid "Patch"
+msgstr "Патч"
+
+msgid "Patches"
+msgstr "Патчи"
+
+msgid "Pick color"
+msgstr "Выбрать цвет"
+
+msgid "Races & Factions"
+msgstr "Расы и фракции"
+
+msgid "Randomize color"
+msgstr "Случайный цвет"
+
+msgid "Record conflicts"
+msgstr "Конфликты записей"
+
+msgid "Rename category"
+msgstr "Переименовать категорию"
+
+msgid "Re-scan"
+msgstr "Проверить снова"
+
+msgid "Scan enabled mods for conflicting records, overridden asset files and dependency issues"
+msgstr "Проверить включённые моды на конфликты записей, замены файлов ресурсов и проблемы зависимостей"
+
+msgid "Show mods as a vertical load-order list"
+msgstr "Показать моды вертикальным списком в порядке загрузки"
+
+msgid "Starter categories added."
+msgstr "Базовые категории добавлены."
+
+msgid "There are no enabled mods to copy."
+msgstr "Нет включённых модов для копирования."
+
+msgid "UI & Graphics"
+msgstr "Интерфейс и графика"
+
+msgid "Uncategorized"
+msgstr "Без категории"
+
+msgid "Warning"
+msgstr "Предупреждение"
+
+msgid "Weapons & Armor"
+msgstr "Оружие и броня"
+
+msgid "World & Overhauls"
+msgstr "Мир и переработки"
+
+msgid "Enter a name for the preset:"
+msgstr "Введите название профиля:"
+
+msgid "Filter which mods are shown and how new mods behave"
+msgstr "Настроить отображение модов и поведение новых модов"
+
+msgid "Filters ({1})"
+msgstr "Фильтры ({1})"
+
+msgid "New preset"
+msgstr "Новый профиль"
+
+msgid "Save the current mod list and load order as a new preset"
+msgstr "Сохранить текущий список модов и порядок загрузки как новый профиль"
+
+msgid "Update the selected preset with the current mod list"
+msgstr "Обновить выбранный профиль текущим списком модов"
+
+msgid "Upcoming events"
+msgstr "Ближайшие события"
+
+msgid "Active"
+msgstr "Активно"
+
+msgid "Sell to townsfolk"
+msgstr "Продавать горожанам"
+
+msgid "Townsfolk: On"
+msgstr "Горожане: Вкл"
+
+msgid "Townsfolk: Off"
+msgstr "Горожане: Выкл"
+
+msgid "Allow NPC townsfolk to buy from this counter and its shop stock storages at your set prices (market price if unpriced)."
+msgstr "Разрешить NPC-горожанам покупать с этого прилавка и связанных складов магазина по вашим ценам (рыночная цена, если не задана)."
+
+msgid "Switch between matching this quality or higher, or only this exact quality."
+msgstr "Переключает между этим качеством или выше и только точным совпадением."
+
+msgid "Minimum or exact quality for gear sale prices and buy orders (ignored for non-gear items)."
+msgstr "Минимальное или точное качество для цен продажи и заказов на покупку снаряжения (игнорируется для прочих предметов)."
+
+msgid "Sell {1} ({2}) at c.{3} each from this counter's storage."
+msgstr "Продавать {1} ({2}) по c.{3} за штуку со склада этого прилавка."
+
+msgid "{1} prices"
+msgstr "{1} цен"
+
+msgid "{1,num} ending"
+msgstr "{1,num} истекает"
+
+msgid "{1,num} overdue"
+msgstr "{1,num} просрочено"
+
+msgid "+c.{1,num}/d"
+msgstr "+c.{1,num}/день"
+
+msgid "Access"
+msgstr "Доступ"
+
+msgid "Auto-renews daily"
+msgstr "Автопродление каждый день"
+
+msgid "Bed + Chests"
+msgstr "Кровать + Сундуки"
+
+msgid "Billing"
+msgstr "Оплата"
+
+msgid "Building type"
+msgstr "Тип здания"
+
+msgid "Buy a town house, build an outpost, or rent a property from the Market tab or an inn to manage it here."
+msgstr "Купите дом в городе, постройте аванпост или арендуйте жилье во вкладке Рынок или в таверне, чтобы управлять им здесь."
+
+msgid "Buy a town house or build an outpost to manage it here."
+msgstr "Купите дом в городе или постройте аванпост, чтобы управлять ими здесь."
+
+msgid "c.{1,num}/d"
+msgstr "c.{1,num}/день"
+
+msgid "Complete"
+msgstr "Завершено"
+
+msgid "Coordinates"
+msgstr "Координаты"
+
+msgid "Daily rent"
+msgstr "Аренда в день"
+
+msgid "Due in"
+msgstr "Срок через"
+
+msgid "End renting"
+msgstr "Завершить аренду"
+
+msgid "End renting {1}? It returns to its landlord immediately with everything inside. Rent already paid is not refunded."
+msgstr "Завершить аренду {1}? Дом сразу вернется владельцу вместе со всем содержимым. Уже уплаченная аренда не возвращается."
+
+msgid "Ending"
+msgstr "Истекает"
+
+msgid "Ending in"
+msgstr "Завершится через"
+
+msgid "Ending in {1,num} h on your notice."
+msgstr "Завершится через {1,num} ч по вашему уведомлению."
+
+msgid "Enter a new name for this outpost."
+msgstr "Введите новое название для этого аванпоста."
+
+msgid "Furniture"
+msgstr "Мебель"
+
+msgid "Income / day"
+msgstr "Доход / день"
+
+msgid "Inn"
+msgstr "Таверна"
+
+msgid "Inn bed"
+msgstr "Кровать в таверне"
+
+msgid "Inn unit"
+msgstr "Комната в таверне"
+
+msgid "Lease"
+msgstr "Договор аренды"
+
+msgid "Linked chests"
+msgstr "Связанные сундуки"
+
+msgid "Listed"
+msgstr "На рынке"
+
+msgid "Manage your owned and rented properties from anywhere."
+msgstr "Управляйте своими и арендованными владениями из любой точки мира."
+
+msgid "Manage your owned properties from anywhere."
+msgstr "Управляйте своими владениями из любой точки мира."
+
+msgid "Market listing"
+msgstr "На рынке"
+
+msgid "Next rent due"
+msgstr "Следующая оплата"
+
+msgid "No matching properties"
+msgstr "Подходящие владения не найдены"
+
+msgid "No properties match your filter."
+msgstr "Нет владений, соответствующих фильтру."
+
+msgid "No properties yet"
+msgstr "Владений пока нет"
+
+msgid "Outpost name"
+msgstr "Название аванпоста"
+
+msgid "Outpost plot"
+msgstr "Участок в аванпосте"
+
+msgid "Overdue"
+msgstr "Просрочено"
+
+msgid "Overdue (grace period)"
+msgstr "Просрочено (отсрочка)"
+
+msgid "Plot"
+msgstr "Участок"
+
+msgid "Plots"
+msgstr "Владения"
+
+msgid "Properties"
+msgstr "Владения"
+
+msgid "Reclaimed in {1,num} h"
+msgstr "Изъятие через {1,num} ч"
+
+msgid "Reclaiming"
+msgstr "Изъятие"
+
+msgid "Rename outpost"
+msgstr "Переименовать аванпост"
+
+msgid "Rent / day"
+msgstr "Аренда / день"
+
+msgid "Rent per day"
+msgstr "Аренда в день"
+
+msgid "Rented from"
+msgstr "Арендовано у"
+
+msgid "Rented out"
+msgstr "Сдано"
+
+msgid "Rented to"
+msgstr "Сдано"
+
+msgid "Ruined"
+msgstr "Разрушено"
+
+msgid "Search property, town, or faction..."
+msgstr "Поиск владения, города или фракции..."
+
+msgid "Search property or town..."
+msgstr "Поиск владения или города..."
+
+msgid "Select a property to view details and manage it remotely."
+msgstr "Выберите владение, чтобы просмотреть детали и управлять им удаленно."
+
+msgid "Storage chest"
+msgstr "Сундук хранилища"
+
+msgid "Sub-buildings"
+msgstr "Постройки"
+
+msgid "Town house"
+msgstr "Городской дом"
+
+msgid "PLOTS"
+msgstr "ВЛАДЕНИЯ"
+msgid "Search settings across every Graphics tab"
+msgstr "Поиск настроек по всем вкладкам графики"
+
+msgid "Showing {1} matching settings across all tabs"
+msgstr "Показано подходящих настроек по всем вкладкам: {1}"
+
+msgid "{1} modified"
+msgstr "изменено: {1}"
+
+msgid "Copy share code"
+msgstr "Копировать код обмена"
+
+msgid "Delete '{1}'"
+msgstr "Удалить «{1}»"
+
+msgid "Delete saved visual style '{1}'?"
+msgstr "Удалить сохранённый визуальный стиль «{1}»?"
+
+msgid "Delete visual style"
+msgstr "Удалить визуальный стиль"
+
+msgid "Import share code from clipboard"
+msgstr "Импортировать код из буфера обмена"
+
+msgid "Manage"
+msgstr "Управление"
+
+msgid "Restore all visual settings to the selected style"
+msgstr "Вернуть все визуальные настройки к выбранному стилю"
+
+msgid "Revert"
+msgstr "Сбросить"
+
+msgid "Revert changes to '{1}'"
+msgstr "Вернуть изменения к «{1}»"
+
+msgid "Save as new visual style..."
+msgstr "Сохранить как новый визуальный стиль..."
+
+msgid "Save custom visual styles, copy or import share codes, or delete saved styles"
+msgstr "Сохранять свои визуальные стили, копировать или импортировать коды обмена и удалять сохранённые стили"
+
+msgid "Save changes to '{1}'"
+msgstr "Сохранить изменения в «{1}»"
+
+msgid "Save visual style"
+msgstr "Сохранить визуальный стиль"
+
+msgid "Save your current visual settings as a reusable style:"
+msgstr "Сохраните текущие визуальные настройки как отдельный стиль:"
+
+msgid "Visual aesthetic preset (Faithful, Meitou, or your own). Separate from performance Quality."
+msgstr "Профиль внешнего вида (оригинал, Meitou или свой). Не зависит от качества производительности."
+
+msgid "Visual settings tweaked from this style. Changes are already saved to meitou.user.json."
+msgstr "Визуальные настройки изменены относительно этого стиля. Изменения уже сохранены в meitou.user.json."
+
+msgid "Visual style"
+msgstr "Визуальный стиль"
+
+msgid "Town Placement"
+msgstr "Размещение городов"
+
+msgid "Base-game Kenshi look: shows only original game settings and Faithful presets"
+msgstr "Оригинальный вид Kenshi: показывает только базовые настройки игры и профили оригинала"
+
+msgid "Enhanced Meitou look: shows all settings, effects and Meitou presets"
+msgstr "Улучшенный вид Meitou: показывает все настройки, эффекты и профили Meitou"
+
+msgid "Preset"
+msgstr "Профиль"
+
+msgid "Item placement group '{1}' has no valid items."
+msgstr "В группе предметов «{1}» нет подходящих предметов."
+
+msgid "Save Layout"
+msgstr "Сохранение обстановки"
+
+msgid "Interior editor"
+msgstr "Редактор интерьеров"
+
+msgid "This will remove this interior for all buildings of this type that reference it.\nAre you sure you want to delete it?"
+msgstr "Этот интерьер будет убран из всех зданий этого типа, где он используется.\nУдалить его?"
+
+msgid "This will remove this exterior for all buildings of this type that reference it.\nAre you sure you want to delete it?"
+msgstr "Этот экстерьер будет убран из всех зданий этого типа, где он используется.\nУдалить его?"
+
+msgid "Warning: Automatic building replacements are active. You may lose data editing existing interiors in this town"
+msgstr "Внимание: включена автоматическая замена зданий. При изменении существующих интерьеров этого города данные могут быть потеряны"
+
+msgid "Skipped {1} duplicated buildings and {2} duplicated nodes saving this layout"
+msgstr "При сохранении пропущено повторов: зданий {1}, узлов {2}"
+
+msgid "No navmesh loaded."
+msgstr "Навигационная сетка не загружена."
+
+msgid "Sector rebuild already in progress."
+msgstr "Пересборка сектора уже выполняется."
+
+msgid "Rebuilding navmesh sector {1}.{2}..."
+msgstr "Пересборка сектора навмеша {1}.{2}..."
+
+msgid "Rebuilt sector {1}.{2} ({3} ms)."
+msgstr "Сектор {1}.{2} пересобран ({3} мс)."
+
+msgid "Sector rebuild failed: {1}"
+msgstr "Не удалось пересобрать сектор: {1}"
+
+msgid "Projected {1} roads."
+msgstr "Спроецировано дорог: {1}."
+
+msgid "No roads needed projecting."
+msgstr "Проецирование дорог не потребовалось."
+
+msgid "Road overlay update already running."
+msgstr "Обновление слоя дорог уже выполняется."
+
+msgid "Nothing selected to render."
+msgstr "Нечего отрисовывать."
+
+msgid "Erasing road overlay..."
+msgstr "Стирание слоя дорог..."
+
+msgid "Rendering road overlay..."
+msgstr "Отрисовка слоя дорог..."
+
+msgid "Erased overlay ({1} blocks)."
+msgstr "Слой стёрт ({1} блоков)."
+
+msgid "Rendered overlay ({1} blocks)."
+msgstr "Слой отрисован ({1} блоков)."
+
+msgid "No overlay pixels changed."
+msgstr "Пиксели слоя не изменились."
+
+msgid "Overlay update failed: {1}"
+msgstr "Не удалось обновить слой: {1}"
+
+msgid "Validate Roads"
+msgstr "Проверка дорог"
+
+msgid "Release outside locked jails"
+msgstr "Освобождение за дверью запертой тюрьмы"
+
+msgid "When guards release you or someone pays your bail, you leave a locked jail outside its door to avoid a trespassing charge."
+msgstr "Если тюрьма заперта, после освобождения стражей или уплаты залога вы окажетесь снаружи, чтобы вас не обвинили в незаконном проникновении."
+
+msgid "active: {1}"
+msgstr "активно: {1}"
+
+msgid "{1} unavailable (see the log), using {2}"
+msgstr "{1} недоступно (см. журнал), используется {2}"
+
+msgid "{1} ({2})"
+msgstr "{1} ({2})"
+msgid "Voice"
+msgstr "Голос"
+
+msgid "Toggle Chat"
+msgstr "Показать/скрыть чат"
+
+msgid "On a server: show or hide the chat panel."
+msgstr "На сервере: показать или скрыть панель чата."
+
+msgid "Hide chat"
+msgstr "Скрыть чат"
+
+msgid "Show chat"
+msgstr "Показать чат"
+
+msgid "Show town limits"
+msgstr "Показать границы города"
+
+msgid "Draws town limits as a white circle with a fading wall in build mode and when hovering the town panel."
+msgstr "Рисует границы города белым кругом с прозрачной вверх стеной в режиме строительства и при наведении на панель города."
+
+msgid "Limits"
+msgstr "Границы"
+
+
+msgid "Weapons"
+msgstr "Оружие"
+
+msgid "Crossbows"
+msgstr "Арбалеты"
+
+msgid "Bags"
+msgstr "Сумки"
+
+msgid "Limbs"
+msgstr "Протезы"
+
+msgid "Food"
+msgstr "Еда"
+
+msgid "Medical"
+msgstr "Медицина"
+
+msgid "Maps"
+msgstr "Карты"
+
+msgid "{1} listed"
+msgstr "{1} в продаже"
+
+msgid "No orders"
+msgstr "Нет заявок"
+
+msgid "{1} sell"
+msgstr "{1} прод."
+
+msgid "{1} buy"
+msgstr "{1} пок."
+
+msgid "Show only listed"
+msgstr "Только с заявками"
+
+msgid "Select an item or Houses on the left to inspect market orders."
+msgstr "Выберите предмет или Дома слева, чтобы посмотреть заявки на рынке."
+
+msgid "Filter shop, town, owner, or quality..."
+msgstr "Фильтр по лавке, городу, владельцу или качеству..."
+
+msgid "Qty"
+msgstr "Кол-во"
+
+msgid "Distance"
+msgstr "Дистанция"
+
+msgid "No active orders for this item."
+msgstr "Нет активных заявок на этот предмет."
+
+msgid "No orders match your filter."
+msgstr "Нет заявок по вашему фильтру."
+
+msgid "No houses match your filter."
+msgstr "Нет домов по вашему фильтру."
+
+msgid "Filter house, town, or owner..."
+msgstr "Фильтр по дому, городу или владельцу..."
+
+
+msgid "Average price"
+msgstr "Средняя цена"
+
+msgid "Finances today"
+msgstr "Финансы за сегодня"
+
+msgid "Assessed value"
+msgstr "Оценочная стоимость"
+
+msgid "Est. daily upkeep"
+msgstr "Расходы в день (оценка)"
+
+msgid "Outposts are exempt. Landlords pay for rented houses."
+msgstr "Аванпосты освобождены от платы. За сданные дома платит владелец."
+
+msgid "Value or tier"
+msgstr "Стоимость или уровень"
+
+msgid "No properties subject to upkeep"
+msgstr "Нет недвижимости с платой за содержание"
+
+msgid "Outposts per day (tiers 0-3)  {1,num} / {2,num} / {3,num} / {4,num} cats"
+msgstr "Аванпосты за день (уровни 0-3)  {1,num} / {2,num} / {3,num} / {4,num} катов"
+
+msgid "Transactions"
+msgstr "Операции"
+
+msgid "Total"
+msgstr "Итого"
+
+msgid "Property upkeep"
+msgstr "Содержание владений"
+
+msgid "Building upkeep"
+msgstr "Содержание зданий"
+
+msgid "Gross sales"
+msgstr "Объём продаж"
+
+msgid "Shop fees"
+msgstr "Комиссии магазина"
+
+msgid "Sales tax paid"
+msgstr "Уплаченный налог с продаж"
+
+msgid "Shop proceeds"
+msgstr "Чистая выручка магазина"
+
+msgid "Tax income"
+msgstr "Налоговые поступления"
+
+msgid "Paid c.{1,num} in upkeep."
+msgstr "Расходы на содержание составили c.{1,num}."
+
+msgid "Paid c.{1,num} in rent."
+msgstr "За аренду уплачено c.{1,num}."
+
+msgid "Received c.{1,num} in rent."
+msgstr "За аренду получено c.{1,num}."
+
+msgid "Fee ledger"
+msgstr "Журнал платежей"
+
+msgid "No transactions yet"
+msgstr "Операций пока нет"
+
+msgid "Rent refund"
+msgstr "Возврат аренды"
+
+msgid "House purchase"
+msgstr "Покупка дома"
+
+msgid "House sale"
+msgstr "Продажа дома"
+
+msgid "Income"
+msgstr "Доходы"
+
+msgid "Expenses"
+msgstr "Расходы"
+
+msgid "Net"
+msgstr "Итого"
+
+msgid "+c.{1,num}"
+msgstr "+c.{1,num}"
+
+msgid "-c.{1,num}"
+msgstr "-c.{1,num}"
+
+msgid "Sell back to city"
+msgstr "Продать городу"
+
+msgid "Return to owner"
+msgstr "Вернуть владельцу"
+
+msgid "Sell {1} back to the city for c.{2,num}? Furniture and stored items go with the house."
+msgstr "Продать {1} городу за c.{2,num}? Мебель и вещи в хранилищах перейдут городу вместе с домом."
+
+msgid "Are you sure you want to return {1} to the owner of {2} for free? Furniture and stored items go with it."
+msgstr "Вы уверены, что хотите бесплатно вернуть {1} владельцу аванпоста «{2}»? Мебель и вещи в хранилищах также перейдут владельцу."
+
+msgid "This property can no longer be returned on those terms."
+msgstr "Вернуть недвижимость на этих условиях уже нельзя."
+
+msgid "Returned {1} to the outpost owner."
+msgstr "Вы вернули {1} владельцу аванпоста."
+
+msgid "Sold {1} back to the city for c.{2,num}."
+msgstr "Вы продали {1} городу за c.{2,num}."
+
+msgid "Houses in NPC towns cost {1,num}% of their assessed value per game day in upkeep."
+msgstr "Содержание домов в городах НИП стоит {1,num}% от оценочной стоимости за игровой день."
+
+msgid "In Properties, sell a house back to the city for {1,num}% of its current city price."
+msgstr "В разделе «Владения» можно продать дом городу за {1,num}% от его текущей цены в городе."
+
+msgid "Hide robot replies from organics"
+msgstr "Скрывать реплики роботов для органиков"
+
+msgid "Hides player replies to robot-only lines when the talker is neither a robot nor fitted with a robot limb. In the game, an organic talker whose squad includes a skeleton can say robot repair lines."
+msgstr "Скрывает варианты ответа игрока на реплики только для роботов, если говорящий не робот и не имеет протезов. В оригинале органик, в отряде которого есть скелет, может произносить реплики о ремонте робота."
+
+
+msgid "{1} is offline."
+msgstr "{1} не в сети."
+
+msgid "No war on offline clans"
+msgstr "Запрет войн против кланов не в сети"
+
+msgid "Wars cannot be declared on a clan with no player online."
+msgstr "Нельзя объявить войну клану, у которого нет игроков в сети."
+
+msgid "Simulation downshift"
+msgstr "Понижение частоты симуляции"
+
+msgid "Drops the simulation to 15 ticks per game second under heavy load: smoother frame rates at high speeds in crowds, but coarser physics, combat and AI steps while active."
+msgstr "Снижает симуляцию до 15 тиков в игровую секунду при высокой нагрузке: более плавная частота кадров на ускорении в толпе, но более грубые шаги физики, боя и ИИ во время работы."
+
+msgid "Camera leash"
+msgstr "Привязка камеры"
+
+msgid "{1,num}% / day"
+msgstr "{1,num}% / день"
+
+msgid "Clans & Squads"
+msgstr "Кланы и отряды"
+
+msgid "Each player leads their own faction ({1} characters per player on this server). Use the Clan tab to invite players, promote leaders, or split off with selected characters; delegate per-squad control in Squads."
+msgstr "Каждый игрок возглавляет свою фракцию ({1} персонажей на игрока на этом сервере). Во вкладке «Клан» можно приглашать игроков, назначать лидеров или отделиться с выбранными персонажами; управление отдельными отрядами передаётся во вкладке «Отряды»."
+
+msgid "Trade, Shops & Market"
+msgstr "Торговля, лавки и рынок"
+
+msgid "Right-click another player to barter Cats and items directly. Build a Shop Counter with linked Shop Stock and a Shop Sign to sell or post Buy Orders, and browse worldwide shops, orders, and listings in the Market tab. Servers may expire idle orders, hide unfunded ones, or cap NPC prices."
+msgstr "Нажмите ПКМ по другому игроку для прямого обмена катами и предметами. Постройте прилавок со связанным складом и вывеской, чтобы продавать товары или размещать заявки на покупку, и просматривайте все лавки, заявки и объекты во вкладке «Рынок». Сервер может закрывать неактивные заявки, скрывать необеспеченные или ограничивать цены для НИП."
+
+msgid "Renting & Property"
+msgstr "Аренда и недвижимость"
+
+msgid "List town houses, outpost plots, or inn beds and chests for daily rent, set four-tier building access, or click Give to transfer property. Inactive city houses and empty outposts can be reclaimed, and servers may cap houses per town or block road building."
+msgstr "Сдавайте городские дома, участки форпоста или кровати и сундуки таверны в посуточную аренду, настраивайте четыре уровня доступа к зданиям или передавайте владение кнопкой «Передать». Неактивные городские дома и пустые форпосты могут изыматься, а сервер может ограничивать число домов в городе или запрещать стройку у дорог."
+
+msgid "Coalitions & PvP"
+msgstr "Коалиции и PvP"
+
+msgid "Form Coalitions on the Faction tab to share allies, building repairs, Coalition chat, map pins, and boss loot claims; hold Alt and drag to drop world pings. Declare war or peace in Factions (Mutual War needs both sides; PvP zones allow open combat), or right-click a friendly player to spar or offer a consensual pick-up."
+msgstr "Создавайте коалиции во вкладке «Фракции», чтобы делить союзников, ремонт зданий, чат коалиции, метки на карте и право на добычу с боссов; удерживайте Alt и потяните, чтобы поставить пинг. Объявляйте войну или мир во «Фракциях» (взаимная война требует согласия обеих сторон; в PvP-зонах бой открыт) или нажмите ПКМ по союзному игроку для спарринга или переноски по согласию."
+
+msgid "By default, one fighter at a time attacks a boss in melee and bosses leash at 500 m from home. Deal over half the damage as a faction or Coalition for temporary exclusive loot and carry rights. Servers can adjust slots, leash, guards, respawns, re-gearing, and stealth-KO protection."
+msgstr "По умолчанию в ближнем бою босса атакует один боец за раз, а на расстоянии более 500 м от дома босс возвращается. Нанесите более половины урона фракцией или коалицией, чтобы получить временное исключительное право на добычу и переноску. Сервер может менять слоты, дальность, охрану, возрождение, переодевание и защиту от скрытного оглушения."
+
+msgid "Switch between Global, Faction, Coalition, Local, and custom channels, mention players with @name, or share map pins; servers can allow Global opt-out and highlight Meitou-weapon carriers. Proximity voice carries nearby speech with distance falloff; use /players to mute anyone."
+msgstr "Переключайтесь между общим, фракционным, коалиционным, локальным и пользовательскими каналами, упоминайте игроков через @имя и делитесь метками на карте; сервер может разрешать отключение общего чата и подсвечивать владельцев оружия Мейто. Голосовой чат поблизости затухает с расстоянием; используйте /players, чтобы заглушить любого."
+
+msgid "Offline & World Rules"
+msgstr "Офлайн и правила мира"
+
+msgid "On logout, characters leave at once in towns or your base, or after a combat timer elsewhere; servers can freeze offline factions, block offline raids and wars, and open offline cages. Game speed is voted, cameras default to faction leash, and servers can enable town recovery, daily restock, per-player vendor Cats, learn-in-place blueprints, and loot or nest respawns."
+msgstr "При выходе персонажи исчезают сразу в городах и на своей базе или после боевого таймера в остальных местах; сервер может замораживать офлайн-фракции, блокировать офлайн-рейды и войны и открывать офлайн-клетки. Скорость выбирается голосованием, камера по умолчанию привязана к фракции, а сервер может включать восстановление городов, ежедневное пополнение, отдельные каты торговцев, изучение чертежей на месте и возрождение добычи или гнёзд."
+
+msgid "Type /unstuck in chat to move selected characters out of terrain or another player's outpost to the nearest safe spot. If wiped out or starting over, use Restart Clan in the pause menu to found a fresh faction."
+msgstr "Введите /unstuck в чате, чтобы переместить выбранных персонажей из рельефа или чужого форпоста в ближайшую безопасную точку. При гибели клана или для нового старта выберите «Перезапустить клан» в меню паузы."
+
+msgid "Faction tag"
+msgstr "Тег фракции"
+
+msgid "Over 30 characters"
+msgstr "Более 30 персонажей"
+
+msgid "Player tag dots"
+msgstr "Точки вместо тегов игроков"
+
+msgid "Replace overlapping overhead player name tags with small faction dots in multiplayer. Over 30 characters uses dots only when more than 30 player characters are on screen."
+msgstr "Заменяет перекрывающиеся имена игроков над головой маленькими точками фракции в мультиплеере. «Более 30 персонажей» использует точки только когда на экране больше 30 персонажей игроков."
+
+msgid "Blood"
+msgstr "Кровь"
+
+msgid "Shows blood pools, smears, splashes and weapon/clothing blood (seeded from settings.cfg; the game: on)."
+msgstr "Показывает лужи, следы и брызги крови, а также кровь на оружии и одежде (берётся из settings.cfg; в игре: вкл.)."
+
+msgid "Debug menu"
+msgstr "Меню отладки"
+
+msgid "Enable the F10 (Ctrl+F10 on macOS) debug menu shortcut for developer tools and world repair. On by default."
+msgstr "Включает горячую клавишу F10 (Ctrl+F10 на macOS) меню отладки для инструментов разработчика и починки мира. По умолчанию вкл."
+
+msgid "Toggle Console"
+msgstr "Открыть/закрыть консоль"
+
+msgid "Open or close the developer console (Delete or Backspace unbinds it)."
+msgstr "Открывает или закрывает консоль разработчика (Delete или Backspace снимает назначение)."
+
+msgid "The FEEDBACK button during play (movable in HUD layout edit). Off, it still shows on the title screen and in the Esc menu."
+msgstr "Кнопка FEEDBACK во время игры (перемещается в редакторе HUD). При отключении остаётся в главном меню и меню Esc."
+
+msgid "Faithful shows only the game's loading screen pictures and replaces tips with the last mod's tips.txt. Meitou also shows mod pictures and merges tips from every enabled mod's tips.txt."
+msgstr "Оригинальный режим показывает только экраны загрузки игры и заменяет советы файлом tips.txt последнего мода. Meitou также показывает картинки модов и объединяет советы из tips.txt всех включённых модов."
+
+msgid "Storage size:"
+msgstr "Размер хранилища:"
+
+msgid "Max capacity:"
+msgstr "Макс. вместимость:"
+
+msgid "{1,num} x {2,num}"
+msgstr "{1,num} x {2,num}"
+
+msgid "Ignore"
+msgstr "Игнорировать"
+
+msgid "Unignore"
+msgstr "Не игнорировать"
+
+msgid "ignored"
+msgstr "игнорируется"
+
+msgid "{1} · ignored"
+msgstr "{1} · игнорируется"
+
+msgid "Removed buildings"
+msgstr "Удалённые постройки"
+
+msgid "Take all"
+msgstr "Забрать всё"
+
+msgid "Take 1"
+msgstr "Забрать 1"
+
+msgid "Dismiss"
+msgstr "Скрыть"
+
+msgid "No items left to claim."
+msgstr "Нет предметов для получения."
+
+msgid "Select a character first."
+msgstr "Сначала выберите персонажа."
+
+msgid "No room in inventory."
+msgstr "Нет места в инвентаре."
+
+msgid "{1,num} building removed"
+msgid_plural "{1,num} buildings removed"
+msgstr[0] "Удалена {1,num} постройка"
+msgstr[1] "Удалено {1,num} постройки"
+msgstr[2] "Удалено {1,num} построек"
+
+msgid "{1,num} item to claim"
+msgid_plural "{1,num} items to claim"
+msgstr[0] "{1,num} предмет к получению"
+msgstr[1] "{1,num} предмета к получению"
+msgstr[2] "{1,num} предметов к получению"
+
+msgid "{1,num} of your buildings was removed by an admin. Click the banner at the top to claim the ingredients."
+msgid_plural "{1,num} of your buildings were removed by an admin. Click the banner at the top to claim the ingredients."
+msgstr[0] "Администратор удалил {1,num} вашу постройку. Нажмите на баннер вверху, чтобы забрать материалы."
+msgstr[1] "Администратор удалил {1,num} ваши постройки. Нажмите на баннер вверху, чтобы забрать материалы."
+msgstr[2] "Администратор удалил {1,num} ваших построек. Нажмите на баннер вверху, чтобы забрать материалы."
+
+msgid "{1,num} of your buildings was removed by an admin."
+msgid_plural "{1,num} of your buildings were removed by an admin."
+msgstr[0] "Администратор удалил {1,num} вашу постройку."
+msgstr[1] "Администратор удалил {1,num} ваши постройки."
+msgstr[2] "Администратор удалил {1,num} ваших построек."
+
+msgid "Decay:"
+msgstr "Распад:"
+
+msgid "{1,num} game hrs"
+msgstr "{1,num} игр. ч."
+
+msgid "Decays after {1,num} in-game hours if placed outside a building or outpost."
+msgstr "Исчезнет через {1,num} игровых часов при размещении вне здания или аванпоста."
+
+msgid "Will decay in {1,num} game hrs (outside building/outpost)"
+msgstr "Исчезнет через {1,num} игр. ч. (вне здания/аванпоста)"
+
+msgid "Decays in {1} of in-game time unless inside a building or outpost."
+msgstr "Исчезнет через {1} игрового времени, если не находится внутри здания или аванпоста."
+
+msgid "Empty build plan expires in {1} of in-game time unless materials are delivered or building starts."
+msgstr "Пустой план постройки истекает через {1} игрового времени, если не доставить материалы или не начать стройку."
+
+msgid "This container will decay in {1} of in-game time, along with anything inside."
+msgstr "Этот контейнер исчезнет через {1} игрового времени вместе со всем содержимым."
+
+msgid "Decay warning: {1} left (in-game)"
+msgstr "Предупреждение о распаде: осталось {1} (игр.)"
+
+msgid "Decay warning: {1} left"
+msgstr "Предупреждение о распаде: осталось {1}"
+
+msgid "Removed when the timer reaches zero."
+msgstr "Будет удалено, когда таймер дойдёт до нуля."
+
+msgid "Outpost upkeep"
+msgstr "Содержание форпостов"
+
+msgid "{1,num}/{2,num}/{3,num}/{4,num}"
+msgstr "{1,num}/{2,num}/{3,num}/{4,num}"
+
+msgid "Outposts, Upkeep & Expiry"
+msgstr "Форпосты, содержание и срок жизни"
+
+msgid "Active player outposts pay daily upkeep by tier at midnight (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved clan ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
+msgstr "Активные форпосты игроков в полночь платят ежедневное содержание по уровню (без долга; смотрите «Участки -> Книга сборов»). Отдельные походные объекты, мебель вне зданий и форпостов и пустые планы построек исчезают через 72 игровых часа простоя, включая контейнеры с содержимым. Руины распущенных кланов исчезают через 72 реальных часа без захвата, пустые форпосты удаляются, а сервер может автоматически разбирать постройки неактивных одиночных фракций в забираемый тайник."

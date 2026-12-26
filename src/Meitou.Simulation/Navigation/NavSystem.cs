@@ -132,8 +132,8 @@ public sealed class NavSystem : IDisposable
     internal NavBuildStep BuildStep(ZoneCoordinate zone) => _service.StepOf(zone);
 
     /// <summary>
-    /// Has the builder serve the asked-for zones in the order <paramref name="world"/>'s player characters reach them: those their paths enter,
-    /// nearest along the path first, then the others by distance (<see cref="NavBuildQueue"/>). Call between ticks, with
+    /// Ranks missing meshes under player characters in <paramref name="world"/> first, then zones along their paths, then the rest by
+    /// distance (<see cref="NavBuildQueue"/>). Call between ticks, with
     /// <see cref="NavmeshWalkability.GameSpeed"/> set.
     /// </summary>
     public void Favour(World world) => _service.Favour(world, Walkability.GameSpeed);
@@ -579,6 +579,17 @@ public sealed class NavSystem : IDisposable
     {
         foreach (var zone in NavRuntimeBuildings.ZonesReached(position))
             RebuildZone(zone);
+    }
+
+    /// <summary>
+    /// The map features of <paramref name="zone"/> changed (the level editor): it and the zones round it, which a feature reaches into, are built
+    /// again.
+    /// </summary>
+    public void FeaturesChanged(ZoneCoordinate zone)
+    {
+        for (int x = zone.X - 1; x <= zone.X + 1; x++)
+            for (int y = zone.Y - 1; y <= zone.Y + 1; y++)
+                if (new ZoneCoordinate(x, y) is { IsInsideGrid: true } near) RebuildZone(near);
     }
 
     /// <summary>

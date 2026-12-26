@@ -33,7 +33,7 @@ public sealed record HubSettings
     public const int MostPlayers = 200;
 
     /// <summary>
-    /// When a client's connection has this many bytes queued (beyond the last whole-view frame's), the hub holds its frames until it drains; the frame
+    /// When a client's connection has this many bytes queued (beyond the last large frame's), the hub holds its frames until it drains; the frame
     /// that follows is a delta from the last send the client was sent, so nothing is restarted.
     /// </summary>
     public int MaxQueuedBytes { get; init; } = 256 * 1024;
@@ -55,7 +55,7 @@ public sealed record HubSettings
     public TimeSpan IdleTimeout { get; init; } = TimeSpan.FromSeconds(60);
 
     /// <summary>
-    /// A connection that has not said hello, or has no seat yet, after this long is dropped.
+    /// A connection that has not proven its key this long after it was made, or has no seat this long after that, is dropped.
     /// </summary>
     public TimeSpan JoinTimeout { get; init; } = TimeSpan.FromSeconds(15);
 

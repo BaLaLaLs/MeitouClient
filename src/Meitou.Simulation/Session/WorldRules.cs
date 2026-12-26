@@ -287,6 +287,32 @@ public sealed record WorldRules
     public bool Landlords { get; init; }
 
     /// <summary>
+    /// Daily upkeep as a percentage of the assessed value of houses in NPC towns.
+    /// </summary>
+    public float TownPropertyUpkeepPercent { get; init; }
+
+    /// <summary>
+    /// Active daily fees by outpost tier, null when disabled.
+    /// </summary>
+    public OutpostPrices? OutpostUpkeep { get; init; }
+
+    /// <summary>
+    /// Share of the current city price paid for a voluntary house return, in percent.
+    /// </summary>
+    public float TownHouseBuybackPercent { get; init; }
+
+    /// <summary>
+    /// Which multiplier Plots shows for the clan's outposts. Null outside a Clans server.
+    /// </summary>
+    public RaidScaling? RaidScaling { get; init; }
+
+    /// <summary>
+    /// How long after a fight a character stays in the world without its player, in game seconds (<see cref="ServerScaling.LogoutSeconds"/>); 0 when
+    /// not on a server.
+    /// </summary>
+    public float LogoutSeconds { get; init; }
+
+    /// <summary>
     /// Server character cap per human player in a faction in Clans mode (<see cref="ServerScaling.CharactersPerPlayer"/>); 0 when not on a server.
     /// </summary>
     public int CharactersPerPlayer { get; init; }
@@ -371,6 +397,11 @@ public sealed record WorldRules
         LearnInPlace = world.LearnInPlace,
         GroundItemLimit = world.GroundItems.Limit,
         Landlords = world.Landlords,
+        TownPropertyUpkeepPercent = world.Settings.Server?.TownPropertyUpkeepPercent ?? 0,
+        OutpostUpkeep = OutpostPrices.For(world),
+        TownHouseBuybackPercent = world.Settings.Server?.TownHouseBuybackPercent ?? 0,
+        RaidScaling = Population.RaidStrength.Rule(world),
+        LogoutSeconds = world.Settings.Server?.LogoutSeconds ?? 0,
         CharactersPerPlayer = world.Settings.Server?.CharactersPerPlayer ?? 0,
         CoopMaxFactionSize = world.Settings.Server?.CoopMaxFactionSize ?? 0,
         CoopMaxSquadSize = world.Settings.Server?.CoopMaxSquadSize ?? 0,

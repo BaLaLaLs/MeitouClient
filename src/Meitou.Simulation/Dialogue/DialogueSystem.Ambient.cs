@@ -228,7 +228,7 @@ public sealed partial class DialogueSystem
         if (Pick(world, c, from) is not { } first) return false;
 
         // An announcement cuts the camera to its speaker once a line of it is picked (FUN_140683f90, Verified).
-        if (ev == DialogueEvents.Announcement) _cuts.Started(world, npc);
+        if (ev == DialogueEvents.Announcement) _cuts.Started(world, npc, side);
         if (!force && Busy(first.Speaker, c)) return false;
 
         _starters.Started(npc, whom);
@@ -837,6 +837,11 @@ public sealed partial class DialogueSystem
     {
         foreach (var child in line.Children)
         {
+            if (child.Interjection)
+            {
+                if (FindInterjector(world, c, child) is not null) return true;
+                continue;
+            }
             if (!SpeakerOf(world, c, child, out var speaker)) continue;
             if (!Check(world, c, child, IsNpcSide(child.Speaker) ? speaker : c.Npc, c.Player, retarget: false)) continue;
             if (child.Speaker == Talker.Me || child.Texts.Any(t => t.Length > 0) || MoneySuffix(child).Length > 0) return true;

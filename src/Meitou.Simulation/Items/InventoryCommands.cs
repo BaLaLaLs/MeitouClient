@@ -65,6 +65,11 @@ public sealed record ArrangeInventory(CharacterId Character, bool Bag = false) :
 public sealed record SetSlotHidden(CharacterId Character, string Section, bool Hidden) : SimCommand;
 
 /// <summary>
+/// Sets the per-character override controlling whether hair renders while wearing headgear in the <c>head</c> slot.
+/// </summary>
+public sealed record SetHeadgearHair(CharacterId Character, HeadgearHairMode Mode) : SimCommand;
+
+/// <summary>
 /// Sets the dye on the worn item identified by its inventory position, section and record.
 /// </summary>
 public sealed record SetItemDye(CharacterId Character, int Index, string Section, string Record, bool Enabled) : SimCommand;
@@ -142,7 +147,7 @@ public static class InventoryCommands
     /// Whether <paramref name="wearer"/> may wear <paramref name="item"/> (null: no check): its race limits, an animal only what lists its race
     /// (<see cref="ItemInstance.WearableBy"/>).
     /// </summary>
-    static bool WearableBy(ItemInstance item, CharacterCold? wearer, string section)
+    internal static bool WearableBy(ItemInstance item, CharacterCold? wearer, string section)
             => item.WearableBy(WearAsks.Of(wearer, item.Record, section));
 
     /// <summary>
@@ -218,20 +223,15 @@ public static class InventoryCommands
 
     /// <summary>
     /// Fits a prosthetic <paramref name="unit"/> onto the stump of its limb slot, worn in that slot's section (a right click on it, a debug give with
-    /// equip): true when fitted, false when the section holds one already, null when it is no prosthetic of slot 0-3 or that limb is not a stump.
+    /// equip). Server recovery also accepts crushed limbs. True when fitted, false for an occupied section, null for an incompatible item or limb.
     /// </summary>
-    internal static bool? TryFitLimb(Inventory root, ItemInstance unit, CharacterCold cold, ItemFactory items)
+    internal static bool? TryFitLimb(Inventory root, ItemInstance unit, CharacterCold cold, ItemFactory items, bool allowCrushed = false)
     {
         if (unit.Type != FcsRecordType.LimbReplacement || items.Limb(unit.Record) is not { LimbSlot: >= 0 and <= 3 } limb) return null;
-        if (cold.Medical?.LimbPart(limb.LimbSlot) is not { Limb: Bodies.LimbState.Stump }) return null;
+        if (cold.Medical?.LimbPart(limb.LimbSlot) is not { } part) return null;
+        if (part.Limb != Bodies.LimbState.Stump && !(allowCrushed && part.Limb == Bodies.LimbState.Crushed)) return null;
 
-        string section = limb.LimbSlot switch
-        {
-            0 => "left_arm_replace",
-            1 => "right_arm_replace",
-            2 => "left_leg_replace",
-            _ => "right_leg_replace",
-        };
+        string section = Data.Gameplay.Bodies.LimbReplacement.SlotOf(limb.LimbSlot);
         if (root.Items.Exists(i => i.Section == section)) return false;
 
         (unit.Section, unit.X, unit.Y) = (section, 0, 0);
@@ -343,14 +343,10 @@ public static class InventoryCommands
     {
         int w = item.Rotated ? item.Height : item.Width;
         int h = item.Rotated ? item.Width : item.Height;
-        bool death = item.Death;
-        item.Death = false;
-        bool room = bagFirst && FitsInBag(item) && into.Backpack?.Contents is { } bag && bag.HasRoomIn("backpack_content", item)
+        return bagFirst && FitsInBag(item) && into.Backpack?.Contents is { } bag && bag.HasRoomIn("backpack_content", item, ignoreDeath: true)
             || EquipCell(into, item, w, h, wearer) is not null
             || CanWearBag(into, item, wearer)
-            || !MainClosed(wearer) && into.HasRoomIn("main", item);
-        item.Death = death;
-        return room;
+            || !MainClosed(wearer) && into.HasRoomIn("main", item, ignoreDeath: true);
     }
 
     /// <summary>

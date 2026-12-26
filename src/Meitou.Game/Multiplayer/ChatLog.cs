@@ -34,6 +34,11 @@ sealed record ChatEntry(ChatChannel? Channel, string Sender, string SenderTag, s
     public bool IsServer { get; init; }
 
     /// <summary>
+    /// Whether this line was sent by this player's own seat (not the server and matching the seat's name).
+    /// </summary>
+    public bool IsOwn { get; init; }
+
+    /// <summary>
     /// Whether the sender shouted the line (prefixed with <c>#</c>): drawn larger, bold and all caps in the Meitou UI.
     /// </summary>
     public bool IsShout { get; init; }
@@ -349,7 +354,8 @@ sealed class ChatLog(Action<string> announce)
         view is null && inAll is null ? _lines : [.. _lines.Where(e => MatchesTopic(e, view, inAll))];
 
     /// <summary>
-    /// Forgets the lines, the ignores, the players seen and the tip told when the server is another than <paramref name="remote"/>'s.
+    /// Forgets the lines, the ignores, the players seen and the tip told when the server is another than <paramref name="remote"/>'s, and loads the
+    /// persisted ignore list for <paramref name="remote"/>.
     /// </summary>
     void Follow(string? remote)
     {
@@ -358,10 +364,19 @@ sealed class ChatLog(Action<string> announce)
         _remote = remote;
         _lines.Clear();
         _ignored.Clear();
+        _ignoredNames.Clear();
         _presence.Forget();
         _guided = false;
         _shownAnswer = 0;
         _askedSave = _askedLoad = 0;
+
+        if (remote is { Length: > 0 } && RememberedIgnores is { } read)
+        {
+            foreach (string name in read(remote))
+            {
+                if (name.Trim() is { Length: > 0 } trimmed) _ignoredNames.Add(trimmed);
+            }
+        }
     }
 
     /// <summary>
@@ -379,35 +394,51 @@ sealed class ChatLog(Action<string> announce)
             return;
         }
 
-        // The server's own line (its operator's announcement) has no tag, which no player's has: it is named here and cannot be ignored.
+        string? ownName = ChatPings.OwnName(connection);
+        bool own = line.SenderTag.Length > 0 && line.Sender == ownName;
+
+        // This player's quick command back as chat means the server keeps its quick pair off.
+        if (own && HubChat.IsQuickCommand(line.Text, out var command)) Unask(command);
+        if (line.SenderTag.Length > 0 && (_ignored.ContainsKey(line.SenderTag) || _ignoredNames.Contains(line.Sender)))
+        {
+            _ignored[line.SenderTag] = line.Sender;
+            return;
+        }
+
+        string[] names = [.. ChatPings.HeldSeats(connection).Select(static s => s.Name)];
+        var entry = Delivered(line, names, ownName, own);
+
+        Add(entry);
+        if (arrival.Epoch == _speechEpoch && entry.IsServer && line.IsAnnouncement) announce(entry.Text);
+
+        if (line.Speaker.IsNone || arrival.Epoch != _speechEpoch) return;
+
+        _speech.RemoveAll(item => item.Bubble.Speaker == line.Speaker);
+        _speech.Add((new SpeechBubble(line.Speaker, entry.Text, Large: entry.IsShout), entry));
+    }
+
+    /// <summary>
+    /// Interpret a delivered line for a player or the server dashboard, which has no seat of its own.
+    /// </summary>
+    internal static ChatEntry Delivered(ChatLine line, IReadOnlyCollection<string> names, string? ownName = null, bool own = false)
+    {
+        // Only the server's own announcements have no sender tag.
         bool server = line.SenderTag.Length == 0;
-
-        // This player's quick command back as chat text means the server keeps its quick pair off, so nothing answers it.
-        if (!server && HubChat.IsQuickCommand(line.Text, out var command) && line.Sender == ChatPings.OwnName(connection))
-            Unask(command);
-        if (!server && _ignored.ContainsKey(line.SenderTag)) return;
-
         string sender = server ? Loc.Tr("Server") : line.Sender;
         bool shout = TryShout(line.Text, out string shouted) && !server;
         string text = shout ? shouted : line.Text;
-        var mentions = MentionsOf(line, text, server, connection);
-        var entry = new ChatEntry(line.Channel, sender, line.SenderTag, text, Stopwatch.GetTimestamp())
+        var mentions = MentionsOf(text, ownName, own, names);
+        return new ChatEntry(line.Channel, sender, line.SenderTag, text, Stopwatch.GetTimestamp())
         {
             IsAdmin = line.IsAdmin,
             HasMeitou = line.HasMeitou,
             IsServer = server,
+            IsOwn = own,
             IsShout = shout,
             Mentions = mentions,
             CustomChannelId = line.CustomChannelId,
             CustomChannelName = line.CustomChannelName,
         };
-        Add(entry);
-        if (arrival.Epoch == _speechEpoch && server && line.IsAnnouncement) announce(text);
-
-        if (line.Speaker.IsNone || arrival.Epoch != _speechEpoch) return;
-
-        _speech.RemoveAll(item => item.Bubble.Speaker == line.Speaker);
-        _speech.Add((new SpeechBubble(line.Speaker, text, Large: shout), entry));
     }
 
     /// <summary>
@@ -431,15 +462,11 @@ sealed class ChatLog(Action<string> announce)
     }
 
     /// <summary>
-    /// The mentions of <paramref name="connection"/>'s held seats in <paramref name="text"/> of <paramref name="line"/>, one of this player's seat
-    /// its own unless the line is this player's (not the <paramref name="server"/>'s line and sent by that name), and the shared places in it, in
-    /// order.
+    /// Mentions of held seats and shared places in display order.
     /// </summary>
-    static IReadOnlyList<ChatMention> MentionsOf(ChatLine line, string text, bool server, ReplicaConnection connection)
+    static IReadOnlyList<ChatMention> MentionsOf(string text, string? ownName, bool ownLine, IReadOnlyCollection<string> names)
     {
-        string? ownName = ChatPings.OwnName(connection);
-        string[] names = [.. ChatPings.HeldSeats(connection).Select(static s => s.Name)];
-        var mentions = ChatPings.FindAll(text, names, ownName, ownLine: !server && line.Sender == ownName);
+        var mentions = ChatPings.FindAll(text, names, ownName, ownLine);
         return [.. mentions.Concat(ChatLocation.FindAll(text)).OrderBy(static m => m.Start)];
     }
 
@@ -538,33 +565,62 @@ sealed class ChatLog(Action<string> announce)
     readonly Dictionary<string, string> _ignored = [];
 
     /// <summary>
-    /// Ignores every sender named <paramref name="name"/> (any case) among the lines, and drops their lines; tells the player what was done.
+    /// Player names this player ignores on this server (persisted per server so ignores survive reconnects and restarts, and work before the player
+    /// speaks in chat).
+    /// </summary>
+    readonly HashSet<string> _ignoredNames = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Reads the persisted ignored player names for a server address.
+    /// </summary>
+    public Func<string, IReadOnlyList<string>>? RememberedIgnores { get; set; }
+
+    /// <summary>
+    /// Persists an add or remove of an ignored player name for a server address.
+    /// </summary>
+    public Action<string, string, bool>? SetRememberedIgnore { get; set; }
+
+    /// <summary>
+    /// Ignores <paramref name="name"/> (any case) on this server, binding any tags already seen in chat, dropping their lines and speech bubbles, and
+    /// persisting the ignore across reconnects and server restarts; tells the player what was done.
     /// </summary>
     public void Ignore(string name)
     {
-        var tags = _lines.Where(e => !e.IsNotice && e.SenderTag.Length > 0 && Named(e.Sender, name)).Select(e => e.SenderTag).ToHashSet();
-        if (tags.Count == 0)
-        {
-            Notice(Loc.Tr("No one named {1} has written in the chat.", name));
-            return;
-        }
+        string trimmed = name.Trim();
+        if (trimmed.Length == 0) return;
 
-        foreach (string tag in tags) _ignored[tag] = name;
+        _ignoredNames.Add(trimmed);
+        if (_remote is { Length: > 0 }) SetRememberedIgnore?.Invoke(_remote, trimmed, true);
 
-        _lines.RemoveAll(e => tags.Contains(e.SenderTag));
-        _speech.RemoveAll(item => tags.Contains(item.Entry.SenderTag));
-        Notice(Loc.Tr("You ignore {1}.", name));
+        var tags = _lines.Where(e => !e.IsNotice && e.SenderTag.Length > 0 && Named(e.Sender, trimmed)).Select(e => e.SenderTag).ToHashSet();
+        foreach (string tag in tags) _ignored[tag] = trimmed;
+
+        _lines.RemoveAll(e => !e.IsNotice && e.SenderTag.Length > 0 && (tags.Contains(e.SenderTag) || Named(e.Sender, trimmed)));
+        _speech.RemoveAll(item => item.Entry.SenderTag.Length > 0
+            && (tags.Contains(item.Entry.SenderTag) || Named(item.Entry.Sender, trimmed)));
+        Notice(Loc.Tr("You ignore {1}.", trimmed));
     }
 
     /// <summary>
-    /// Stops ignoring the senders ignored as <paramref name="name"/>; tells the player what was done.
+    /// Stops ignoring <paramref name="name"/> (both by bound tag and remembered name) and removes them from the persisted list; tells the player
+    /// what was done.
     /// </summary>
     public void Unignore(string name)
     {
-        var tags = _ignored.Where(p => Named(p.Value, name)).Select(p => p.Key).ToList();
+        string trimmed = name.Trim();
+        var tags = _ignored.Where(p => Named(p.Value, trimmed)).Select(p => p.Key).ToList();
         foreach (string tag in tags) _ignored.Remove(tag);
 
-        Notice(tags.Count > 0 ? Loc.Tr("You no longer ignore {1}.", name) : Loc.Tr("You do not ignore {1}.", name));
+        bool removedName = _ignoredNames.Remove(trimmed);
+        if (tags.Count > 0 || removedName)
+        {
+            if (_remote is { Length: > 0 }) SetRememberedIgnore?.Invoke(_remote, trimmed, false);
+
+            Notice(Loc.Tr("You no longer ignore {1}.", trimmed));
+            return;
+        }
+
+        Notice(Loc.Tr("You do not ignore {1}.", trimmed));
     }
 
     /// <summary>
@@ -572,7 +628,7 @@ sealed class ChatLog(Action<string> announce)
     /// </summary>
     public void ListIgnored()
     {
-        var names = _ignored.Values.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var names = _ignored.Values.Concat(_ignoredNames).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         Notice(names.Count > 0 ? Loc.Tr("Ignored: {1}", string.Join(", ", names)) : Loc.Tr("You ignore no one."));
     }
 
@@ -580,6 +636,12 @@ sealed class ChatLog(Action<string> announce)
     /// Whether <paramref name="senderTag"/> is currently ignored by this player.
     /// </summary>
     public bool IsIgnored(string senderTag) => senderTag.Length > 0 && _ignored.ContainsKey(senderTag);
+
+    /// <summary>
+    /// Whether <paramref name="name"/> (any case) is currently ignored by this player.
+    /// </summary>
+    public bool IsIgnoredName(string name) =>
+        name.Length > 0 && (_ignoredNames.Contains(name) || _ignored.Values.Any(v => Named(v, name)));
 
     /// <summary>
     /// Whether <paramref name="sender"/> is the name <paramref name="name"/> (any case).

@@ -88,6 +88,22 @@ sealed class CharacterFeed(GameHost host)
         c.Carry is null && c.DrawnPose is { } pose ? pose.Position : c.Position;
 
     /// <summary>
+    /// Position of the nearest bed within 30 units of <paramref name="at"/> (the bed a sleeping character occupies); null when none is nearby.
+    /// </summary>
+    internal static Vector3? BedPositionNear(IReadOnlyList<Simulation.Locks.BedSpot> beds, Vector3 at)
+    {
+        Vector3? best = null;
+        float bestD2 = 30f * 30f;
+        for (int i = 0; i < beds.Count; i++)
+        {
+            float d2 = Vector3.DistanceSquared(beds[i].Position, at);
+            if (d2 < bestD2) (best, bestD2) = (beds[i].Position, d2);
+        }
+
+        return best;
+    }
+
+    /// <summary>
     /// Where a character is drawn: between the last two snapshots, by the simulation's alpha (a carried body on its carrier's left shoulder, or at
     /// its display-only <see cref="CharacterSnapshot.DrawnPose"/> when active).
     /// </summary>
@@ -238,10 +254,17 @@ sealed class CharacterFeed(GameHost host)
     }
 
     /// <summary>
-    /// Where the camera looks for <paramref name="c"/>: <see cref="Tracked"/>'s drawn position, with no carry offset (a carried body is looked at
+    /// Where the camera looks for <paramref name="c"/>: <see cref="Tracked"/>'s bed position while lying in a bed (matching the original's
+    /// <c>FUN_1405ce680</c> instead of the side use-node position, #3731), else its drawn position with no carry offset (a carried body is looked at
     /// where its carrier stands).
     /// </summary>
-    internal Vector3 TrackedPosition(CharacterSnapshot c) => DrawnPosition(Tracked(c));
+    internal Vector3 TrackedPosition(CharacterSnapshot c)
+    {
+        var tracked = Tracked(c);
+        if (tracked.InBed && BedPositionNear(host.Session.CurrentSnapshot.Beds, tracked.Position) is { } bedPos) return bedPos;
+
+        return DrawnPosition(tracked);
+    }
 
     /// <summary>
     /// Resolve world cosmetics before tool variants so loading readiness and the draw list request the same appearance.
@@ -580,6 +603,8 @@ sealed class CharacterFeed(GameHost host)
             Build = c.Build,
             Rotation = rotation,
             Blood = c.BloodAmounts,
+            HiddenRegions = c.HiddenRegions,
+            ShownRegions = c.ShownRegions,
         };
 
     /// <summary>
@@ -630,12 +655,12 @@ sealed class CharacterFeed(GameHost host)
         bool hidden = host.Interiors.HiddenIndoors.Contains(c.Id);
         var pos = EffectivePosition(c);
         var instance = new CharacterInstance(DrawKey(c.Id), look, pos, CharacterPoseBlending.DrawnYaw(c), [])
-            { Scale = c.Scale, Hidden = hidden, Build = c.Build, IsPlayer = c.IsPlayer };
+            { Scale = c.Scale, Hidden = hidden, Build = c.Build, IsPlayer = c.IsPlayer, Character = c.Id };
         list.Distant.Add(instance);
         if (hatless is not null) HatLooks.ListHidden(list.Distant, in instance, hatless);
         if (heldPending is not null)
             list.Distant.Add(new CharacterInstance(DrawKey(c.Id) ^ (1L << 55), heldPending, pos, CharacterPoseBlending.DrawnYaw(c), [])
-                { Hidden = true, IsPlayer = c.IsPlayer });
+                { Hidden = true, IsPlayer = c.IsPlayer, Character = c.Id });
     }
 
     /// <summary>
@@ -848,7 +873,7 @@ sealed class CharacterFeed(GameHost host)
         if (pending is null) return;
 
         list.Add(new CharacterInstance(DrawKey(c.Id) ^ (1L << 55), pending, instance.Position, instance.Yaw, instance.Poses)
-            { Hidden = true, IsPlayer = c.IsPlayer });
+            { Hidden = true, IsPlayer = c.IsPlayer, Character = c.Id });
     }
 
     /// <summary>
@@ -896,7 +921,7 @@ sealed class CharacterFeed(GameHost host)
         var anchor = AnchorOf(before, c, fill.Alpha);
         bool staged = inBar is null ? fill.Editing is not null : inBar is { Clip: not null };
         var instance = Drawn(c, look, position, yaw, poses, rotation, bones, hidden, fullRated)
-            with { Anchor = anchor, UnitMovement = c.InBed, Ik = IkModeOf(c, anchor, staged) };
+            with { Anchor = anchor, UnitMovement = c.InBed, Ik = IkModeOf(c, anchor, staged), Character = c.Id };
 
         if (photoLook.Weapon is { } weaponDrawn) instance = instance with { WeaponDrawn = weaponDrawn };
         if (photoLook.NoWeapon || photoLook.HeadPitch != 0)

@@ -142,6 +142,12 @@ sealed class WorldSwitch(Func<UserConfig, bool> setting, Action<UserConfig, bool
         w => w.TalkOverStarterFix, (w, on) => w.TalkOverStarterFix = on);
 
     /// <summary>
+    /// "Hide robot replies from organics" (<see cref="UserConfig.FixRobotReply"/>, <see cref="World.RobotReplyFix"/>).
+    /// </summary>
+    internal static readonly WorldSwitch RobotReply = new(c => c.FixRobotReply, (c, on) => c.FixRobotReply = on,
+        w => w.RobotReplyFix, (w, on) => w.RobotReplyFix = on);
+
+    /// <summary>
     /// "Freed prisoners always thank you" (<see cref="UserConfig.FixFreedThanks"/>, <see cref="World.FreedThanksFix"/>).
     /// </summary>
     internal static readonly WorldSwitch FreedThanks = new(c => c.FixFreedThanks, (c, on) => c.FixFreedThanks = on,
@@ -244,16 +250,22 @@ sealed class WorldSwitch(Func<UserConfig, bool> setting, Action<UserConfig, bool
         w => w.RotateItems, (w, on) => w.RotateItems = on);
 
     /// <summary>
+    /// "luckyren Mode" (<see cref="UserConfig.LuckyrenMode"/>, <see cref="World.Luckyren"/>).
+    /// </summary>
+    internal static readonly WorldSwitch Luckyren = new(c => c.LuckyrenMode, (c, on) => c.LuckyrenMode = on,
+        w => w.Luckyren, (w, on) => w.Luckyren = on);
+
+    /// <summary>
     /// Every switch.
     /// </summary>
     internal static readonly WorldSwitch[] All =
     [
         BenchFacing, SeatBeds, BedNodes, WokenCarry, KidnapRescue, FollowerDefence, PrisonPose, CagedAnimals, BagSearch,
         PickUpTheft, MissingMaterials, FetchAll, KeepMaterials, CoveredUpgrade, FreedSlaves,
-        SleepersStay, RepairBeds, ResearchOrder, AnimalStayClose, AnimalBed, RelaxWithLeader, TalkOverStarter, FreedThanks, HungerFloor, ShopRestockClear,
+        SleepersStay, RepairBeds, ResearchOrder, AnimalStayClose, AnimalBed, RelaxWithLeader, TalkOverStarter, RobotReply, FreedThanks, HungerFloor, ShopRestockClear,
         SlaveSale, StealthKoRetaliation, HungryRobotsEat, FullBagStoreEat, CounterTalk, AnimalsEatLimbs, KeepGroupSpeedInCombat,
         TakeIntoBackpack, DropFromLoot, RotateItems, FullHaulLoads,
-        CarryUnstoredOutput, CopperDrills, StockBuildings,
+        CarryUnstoredOutput, CopperDrills, StockBuildings, Luckyren,
     ];
 
     /// <summary>

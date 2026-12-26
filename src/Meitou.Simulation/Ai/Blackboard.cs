@@ -534,7 +534,8 @@ public sealed class Blackboard
     public double PatrolStart { get; set; }
 
     /// <summary>
-    /// The town (site index) a retreat or slave shipping package goes to, set when it starts; -1: none.
+    /// The town (site index) a retreat or slave shipping package goes to, or the one a homeless squad's bar package started with
+    /// (<see cref="SquadTown.StartBarTown"/>), set when it starts; -1: none.
     /// </summary>
     public int MissionTown { get; set; } = -1;
 
@@ -1933,6 +1934,12 @@ public sealed class AiMind
     /// hashed.
     /// </summary>
     public TownBuilding? ShopAt { get; set; }
+
+    /// <summary>
+    /// The shop counter in <see cref="ShopAt"/> it goes to and faces (a container's fixture id or a player's counter's site id); null in a building
+    /// without one. Drawn with the target, so not hashed.
+    /// </summary>
+    public string? ShopCounter { get; set; }
 
     /// <summary>
     /// The world tick of its next unit at the shop (<c>Task_Shopping</c>, goal 119: a second after it arrived, then a second after each sale); 0: the

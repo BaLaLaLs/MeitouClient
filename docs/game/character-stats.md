@@ -173,12 +173,20 @@ In order, per part: the hit multiplier, only while above 1, falls 0.01 a second 
 h - s < M - b) adds 0.05 dt `heal rate mult` R 0.4 to b and skips degeneration that tick; otherwise, while h < M and h > -3M,
 h -= 0.05 dt `bodypart degeneration rate` ChanceOfDeath degMult D 1.2 with D = clamp(((M-h-b)100/M - 20)/70, 0, 1), quartered
 when h + b > 0; degMult lerps 1.7..0.03 by toughness and is 0 for a non-vital robotic part (robot race or limb replacement)
-and in any bed. Healing: while h < M, b > 0 and the limb is not crushed (state 3), min(b, 0.05 dt `heal rate mult` R), x250
-on a robotic part, moves from b to h. R = M/100 x the organic rate (robotic for a robot race or a replacement); a stump
-(state 1) has base HP 5 and R = 2 x the organic rate without M/100. Repair (a repair bed): 0.05 dt `resting heal
-rate mult` x its rate comes off w (down to 0) and goes into b, held to at most M - h; with w at 0 it still goes into b, so the bed
-treats untreated damage too (**Observed**: a skeleton's limbs with wear only, damage only and both each gained HP at the same rate in a
-Skeleton Repair Bed, the last keeping its untreated gap until its wear was gone).
+and in any bed. While h < M, b > 0 and the limb is not crushed (state 3), healing moves min(b, 0.05 dt `heal rate mult` R x K)
+from b to h. K is 250 on a robotic part, 1 otherwise. R = M/100 x the organic rate (robotic for a robot race or a replacement); a stump
+(state 1) has base HP 5 and R = 2 x the organic rate without M/100.
+
+**Verified** (Steam 1.0.68 disassembly, `14064f9a8`..`14064fa58`; `PartRecoveryTests`): after that transfer, h > M - 0.01
+(double comparison) sets h to M. Repair then adds A = 0.05 dt `resting heal rate mult` x repair rate to b on every part,
+limiting h + b to the unworn maximum less (w - A) **before** flooring w - A at zero. Thus a full part can keep one step of
+treatment, and b can be negative when blunt wear has lowered M below h. The next tick can heal the new treatment.
+
+**Verified** (four base files, `BodyInstallTests`, `FUN_140652000` and `FUN_14064f5c0`): the intact, powered Skeleton Repair Bed
+(output 8, production multiplier 1) supplies 0.8 treatment per medical second to both a Greenlander's Skeleton Arm and a Skeleton.
+**Observed** in a Skeleton Repair Bed: a Skeleton's parts with wear only, untreated damage only and both gained HP at the same rate.
+The last kept its untreated gap until the wear was gone.
+
 Rig is held under 50 - (h - s); s falls 0.05 dt `stun recovery rate` `heal rate mult` R.
 In practice (**Observed**, original 1.0.65 via the harness, #904: a Re_Dev `vagrant bandits` squad beaten down by a `Slaver caravan`, untreated,
 camera on the caravan): the worst part's stun fell about 1.5 a game hour (90 to 77 in 8.6 h), so captives woke one by one over hours; Meitou's
@@ -199,9 +207,10 @@ one not at all (UWE's Prototype Skeleton Repair Bed has `output rate` 0.13, `pow
 state 1; hunger takes `bed hunger rate` in state 1 or KO or dead. State 2 (held in a cage) doubles the organic rate; a
 third x2 (both rates) needs a character slot 0x248 that returns 0 for `Character` and `CharacterHuman`.
 Meitou: `BodySystem.BedOf`, the bed fixture a character is held in (`BedSystem`) or an AI sleeps at; `RepairShare` the bed machine's
-`Health` x `Power` (1 for a town's placed bed, which has no machine). A multiplayer server (not the original's) multiplies a BF_BED's value by
-`--bedroll-heal-rate` when its clip is `sleeponfloor`, else by `--bed-heal-rate` (both 2 by default; `World.BedHealRate`), so the organic rate and the
-"Recovery rate" tooltip; it stacks with the Healing rate setting. Repair beds and blood recovery keep their rates.
+`Health` x `Power` (1 for a town's placed bed, which has no machine). A BF_BED's value is multiplied by `World.BedHealRate` (Advanced settings
+"Bedroll healing" when its clip is `sleeponfloor`, else "Bed healing"; `meitou.user.json` `bedrollHealRate` / `bedHealRate`, both 1 by default,
+0.25-10, live world settings in multiplayer too), scaling the organic rate and the "Recovery rate" tooltip and stacking with the Healing rate
+setting. Repair beds and blood recovery keep their rates.
 
 ### Blood and KO
 
@@ -434,7 +443,7 @@ trunc(max(base,section-min)*section-mult); a section flag forces base1 (flag sco
 **Verified** (decompile of the aggregates `FUN_140644e60`, read through `scoreFirstAidNeed` `FUN_140643ca0`; constants read from the exe). Medical `+0xac` (organic) and `+0xa8` (robot) are recomputed with the other aggregates;
 a dead patient reads -0.1 (`DAT_1416bc158`). Per part pct = 100 / M x (flesh + bandage) (M as [part state](#per-part-state-medicalsystemhealthpartstatus)). Organic parts (no robot race, no fitted limb) and robotic ones are taken apart,
 each with the least pct over its vital parts (`+0x32`) and over all of them (the organic minimum is `worstDamage` +0xa4); each x 0.01, 1 above 0.999. need = max(0.5 x (1 - worst), 1 - worst vital). The blood term
-(1 - blood / max blood) x max(0, bleeding `+0x78` - 1.5 x extra blood loss from bodyparts) x 10 replaces it, for a robot race in the robot score and otherwise in the organic one, when larger and above 0.2. Everything bandaged
+(1 - blood / max blood) x max(0, bleeding `+0x78` - 1.5 x extra blood loss from bodyparts) x 10 replaces it, for a robot race in the robot score and otherwise in the organic one, when larger and above 0.2. Here `extra blood loss from bodyparts` is the character's per-tick stump blood-loss sum (`MedicalState.ExtraBloodLoss`, 0 with no bleeding stump — not the global `CONSTANTS` value `1.0`). Everything bandaged
 is 0. The player's quick right click and the medic finders treat above 0.01 (`DAT_141682ad8`) as needing aid. Meitou: `MedicalState.FirstAidNeed`; the snapshot's `NeedsAid` / `NeedsRobotAid` are these tests, for every character.
 
 ### Splints

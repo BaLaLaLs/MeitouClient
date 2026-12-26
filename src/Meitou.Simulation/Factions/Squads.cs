@@ -175,6 +175,11 @@ public sealed class Squad
     /// </summary>
     public List<CharacterId> Members { get; } = [];
     /// <summary>
+    /// Members a code mod took out of the world while the squad is in it (<see cref="WithheldResidents"/>, engine API): kept as their characters, not
+    /// counted as members, written with the squad by a save and stored with it when it leaves the world. Hashed while any.
+    /// </summary>
+    public List<WithheldMember> Withheld { get; } = [];
+    /// <summary>
     /// The member the others follow (the role-2 leader, else the first member); <see cref="CharacterId.None"/> when none is alive.
     /// </summary>
     public CharacterId Leader
@@ -199,7 +204,12 @@ public sealed class Squad
     /// <summary>
     /// The squad's purse in cats (save key <c>money</c> of the platoon; a roaming squad carries it over its unloading). The economy stage spends it.
     /// </summary>
-    public long Money { get; set; }
+    public long Money { get => Purse.Money; set => Purse = Purse with { Money = value }; }
+
+    /// <summary>
+    /// The balance and its shopping day, transferred together to the unloaded platoon.
+    /// </summary>
+    internal SquadPurse Purse { get; set; }
     /// <summary>
     /// The squad's shop, when it is a trader (<see cref="Trading.TradeSystem"/>), or a squad of the player's faction a code mod gave one
     /// (<see cref="Trading.SetSquadShop"/>); null otherwise.
@@ -490,6 +500,11 @@ public sealed class SquadRegistry
     Squad[]? _dense;
 
     /// <summary>
+    /// Number of squad removals since the registry started.
+    /// </summary>
+    int _removals;
+
+    /// <summary>
     /// Whether any squad has had its own squad AI options this session (<see cref="Squad.OwnOptions"/>; set by <see cref="SquadManagement"/> and
     /// the save reader, never cleared): until then <see cref="AnyOwnOptions"/> answers without a pass. Derived, not saved or hashed.
     /// </summary>
@@ -499,6 +514,11 @@ public sealed class SquadRegistry
     /// The number of squads.
     /// </summary>
     public int Count => _squads.Count;
+
+    /// <summary>
+    /// Monotonic counter bumped whenever a squad is removed.
+    /// </summary>
+    internal int Removals => _removals;
 
     /// <summary>
     /// Dense array of all squads in id order, published with release semantics for safe parallel reads.
@@ -539,26 +559,73 @@ public sealed class SquadRegistry
     internal Squad[] Values => Dense();
 
     /// <summary>
+    /// The ids of <see cref="_idsOf"/>'s squads in its order, side by side: a pass that only wants some squads need not touch the others.
+    /// </summary>
+    int[] _ids = [];
+
+    /// <summary>
+    /// The list <see cref="_ids"/> was made of.
+    /// </summary>
+    Squad[]? _idsOf;
+
+    /// <summary>
+    /// Fills <paramref name="into"/> with the squads whose turn of <paramref name="turns"/> is <paramref name="turn"/>, in id order (serial).
+    /// </summary>
+    internal void OnTurn(int turns, int turn, List<Squad> into)
+    {
+        into.Clear();
+        var all = Dense();
+        if (turns <= 1)
+        {
+            into.AddRange(all);
+            return;
+        }
+
+        if (!ReferenceEquals(_idsOf, all)) (_ids, _idsOf) = (Array.ConvertAll(all, static s => s.Id), all);
+
+        for (int i = 0; i < _ids.Length; i++)
+            if ((_ids[i] & int.MaxValue) % turns == turn) into.Add(all[i]);
+    }
+
+    /// <summary>
     /// The squads of each faction in id order, made on first use after a change; null: to be made.
     /// </summary>
-    Dictionary<int, List<Squad>>? _byFaction;
+    Dictionary<int, Squad[]>? _byFaction;
+
+    /// <summary>
+    /// The last <see cref="_byFaction"/> before the changes noted since (<see cref="_changedFactions"/>, <see cref="_joined"/>).
+    /// </summary>
+    Dictionary<int, Squad[]> _grouped = [];
+
+    /// <summary>
+    /// The factions whose squads changed since <see cref="_grouped"/> was made.
+    /// </summary>
+    readonly HashSet<int> _changedFactions = [];
+
+    /// <summary>
+    /// The squads that were added, or came to another faction, since <see cref="_grouped"/> was made.
+    /// </summary>
+    readonly List<Squad> _joined = [];
 
     /// <summary>
     /// The squads of faction <paramref name="faction"/> in id order; safe for parallel reads.
     /// </summary>
-    internal IReadOnlyList<Squad> OfFaction(int faction) =>
+    internal Squad[] OfFaction(int faction) =>
         (Volatile.Read(ref _byFaction) ?? GroupByFaction()).TryGetValue(faction, out var own) ? own : [];
 
     /// <summary>
-    /// Makes <see cref="_byFaction"/> and publishes it whole.
+    /// Makes <see cref="_byFaction"/>, again only for the factions that changed, and publishes it whole. Changes nothing else, so readers may race.
     /// </summary>
-    Dictionary<int, List<Squad>> GroupByFaction()
+    Dictionary<int, Squad[]> GroupByFaction()
     {
-        var groups = new Dictionary<int, List<Squad>>();
-        foreach (var squad in Dense())
+        var groups = new Dictionary<int, Squad[]>(_grouped);
+        foreach (int faction in _changedFactions)
         {
-            if (!groups.TryGetValue(squad.Faction, out var own)) groups[squad.Faction] = own = [];
-            own.Add(squad);
+            var own = new SortedDictionary<int, Squad>();
+            foreach (var squad in groups.GetValueOrDefault(faction, [])) AddOwn(own, squad, faction);
+            foreach (var squad in _joined) AddOwn(own, squad, faction);
+
+            groups[faction] = [.. own.Values];
         }
 
         Volatile.Write(ref _byFaction, groups);
@@ -566,12 +633,38 @@ public sealed class SquadRegistry
     }
 
     /// <summary>
+    /// Adds <paramref name="squad"/> to <paramref name="own"/> while it is still registered and of <paramref name="faction"/>.
+    /// </summary>
+    void AddOwn(SortedDictionary<int, Squad> own, Squad squad, int faction)
+    {
+        if (squad.Faction == faction && ReferenceEquals(Find(squad.Id), squad)) own[squad.Id] = squad;
+    }
+
+    /// <summary>
+    /// Notes that the squads of <paramref name="faction"/> changed, <paramref name="joined"/> being one that came to it (null: one left). Serial.
+    /// </summary>
+    void FactionChanged(int faction, Squad? joined)
+    {
+        if (_byFaction is { } last)
+        {
+            _grouped = last;
+            _changedFactions.Clear();
+            _joined.Clear();
+        }
+
+        _changedFactions.Add(faction);
+        if (joined is not null) _joined.Add(joined);
+        Volatile.Write(ref _byFaction, null);
+    }
+
+    /// <summary>
     /// Moves <paramref name="squad"/> to another faction (<see cref="Defection.DefectSquad"/>, which updates what follows from it).
     /// </summary>
     internal void SetFaction(Squad squad, int faction)
     {
+        FactionChanged(squad.Faction, null);
         squad.SetFaction(faction);
-        Volatile.Write(ref _byFaction, null);
+        FactionChanged(faction, squad);
     }
 
     /// <summary>
@@ -610,7 +703,9 @@ public sealed class SquadRegistry
     /// </summary>
     public void Add(Squad squad)
     {
+        if (Find(squad.Id) is { } replaced) FactionChanged(replaced.Faction, null);
         _squads[squad.Id] = _byId[squad.Id] = squad;
+        FactionChanged(squad.Faction, squad);
         SquadsChanged();
     }
 
@@ -621,7 +716,6 @@ public sealed class SquadRegistry
     {
         _structureVersion++;
         Volatile.Write(ref _dense, null);
-        Volatile.Write(ref _byFaction, null);
     }
 
     /// <summary>
@@ -629,10 +723,13 @@ public sealed class SquadRegistry
     /// </summary>
     public bool Remove(int id)
     {
-        bool removed = _byId.Remove(id) & _squads.Remove(id);
-        if (removed) SquadsChanged();
+        if (!_byId.Remove(id, out var squad)) return false;
 
-        return removed;
+        _squads.Remove(id);
+        _removals++;
+        FactionChanged(squad.Faction, null);
+        SquadsChanged();
+        return true;
     }
 
     /// <summary>
@@ -663,7 +760,15 @@ public sealed class SquadRegistry
         {
             var squad = all[i];
             squad.LeaderCleared = false;
-            if (prune) PruneRemoved(squad.Members, table);
+            if (prune)
+            {
+                PruneRemoved(squad.Members, table);
+                if (squad.Dead && squad.Members.Count == 0)
+                {
+                    Remove(squad.Id);
+                    continue;
+                }
+            }
             if (squad.Leader.IsNone || !table.TryResolveKept(squad.Leader, out int slot)
                 || squad.Faction != playerFaction && IsDead(table, slot) && HasLivingMember(squad.Members, table))
                 squad.Leader = Successor(squad.Members, table);
@@ -726,7 +831,7 @@ public sealed class SquadRegistry
     /// <summary>
     /// Whether the character in <paramref name="slot"/> is dead (a corpse still in the table).
     /// </summary>
-    static bool IsDead(CharacterTable table, int slot) => table.Cold(slot)?.Medical?.Dead == true;
+    static bool IsDead(CharacterTable table, int slot) => (table.ColumnOf(ColdColumn.Posture)[slot] & (byte)PostureBits.Dead) != 0;
 
     /// <summary>
     /// Whether a character is an animal: its fighter or its look says so.
@@ -746,7 +851,7 @@ public sealed class SquadRegistry
             hasher.Add(s.Faction);
             hasher.Add(s.Town);
             hasher.Add(s.PlatoonId);
-            hasher.Add(s.Money);
+            s.Purse.Hash(ref hasher);
             hasher.Add(s.HomeCentre);
             hasher.Add(s.HomeRadius);
             if (s.PatrolPoint is { } patrol)
@@ -762,6 +867,7 @@ public sealed class SquadRegistry
             if (s.Resume) hasher.Add(0x52657375);
             if (s.Dead) hasher.Add(0x44656164);
             if (s.Autonomous) hasher.Add(0x4175746F);
+            foreach (var w in s.Withheld) hasher.Add(0x57746864 ^ Rng.StableHash(w.Mod));   // "Wthd": nothing for a squad withholding no one
             if (s.SavedPackage is { } saved) HashSavedPackage(ref hasher, saved);
             HashStay(ref hasher, s);
             if (s.LeftPackage is { } left) hasher.Add(0x4C667450 ^ Rng.StableHash(left));   // "LftP": only until the AI attaches a blackboard

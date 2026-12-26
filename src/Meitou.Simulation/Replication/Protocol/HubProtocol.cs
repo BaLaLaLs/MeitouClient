@@ -94,6 +94,13 @@ public enum ClientMessage : byte
     ChatChannelAction = 15,
 
     /// <summary>
+    /// The first message, in the hello's place, of somebody who only wants to know the server's mods (no fields): the hub answers with its
+    /// <see cref="ServerMessage.ModManifest"/> and closes. It carries no version, so a launcher of any build reads the mods of a server of any build:
+    /// this key, that one's and the manifest message's layout stay as they are (#3627).
+    /// </summary>
+    ModList = 16,
+
+    /// <summary>
     /// The host's proof, sent after the <see cref="Proof"/>: the challenge hashed with the session's host token (<see cref="JoinProof.HostAnswer"/>; a
     /// length, then its bytes), never the token. The hub marks the connection as the host's when it is right and answers with a
     /// <see cref="ServerMessage.HostGrant"/>.
@@ -242,6 +249,12 @@ public enum HostRequestKind : byte
     /// Makes a connected member the owner of their current faction. The text is the login, a line break and the faction id.
     /// </summary>
     RecoverOwnership = 15,
+
+    /// <summary>
+    /// Changes the server's world settings while it runs: the text is a JSON object of the changed settings only, keyed as in meitou.user.json. The
+    /// server applies them to its world and sends every client the new settings (<see cref="ServerMessage.WorldSettings"/>).
+    /// </summary>
+    WorldSettings = 16,
 }
 
 /// <summary>
@@ -441,6 +454,12 @@ public enum ServerMessage : byte
     /// The outcome of a custom chat channel action or an invitation/kick notice (<see cref="ChatChannelNotice"/>, docs/replication.md "Chat").
     /// </summary>
     ChatChannelNotice = 14,
+
+    /// <summary>
+    /// The settings the server's world plays by: a JSON object keyed as in meitou.user.json (docs/replication.md "World settings"). Sent after the
+    /// welcome and again whenever the host changes one.
+    /// </summary>
+    WorldSettings = 15,
 
     /// <summary>
     /// The hello was refused because the client's mods are not the server's: the server's <c>ModParityManifest</c> (a length, then its bytes); a
@@ -824,7 +843,7 @@ public static class HubProtocol
     /// Version 94 adds per-outpost ally build access (<see cref="Production.OutpostSnapshot.AllyBuildAccess"/>,
     /// <see cref="Construction.BuildingSnapshot.Town"/>, <see cref="Construction.SetTownAllyBuildAccess"/>).
     /// Version 95 adds Christmas rules and commands.
-    /// Version 96 adds <see cref="Player.SeatView.CharactersStayOnLeave"/> for the disconnect warning when characters cannot leave the world yet.
+    /// Version 96 adds <c>SeatView.CharactersStayOnLeave</c> for the disconnect warning when characters cannot leave the world yet.
     /// Version 97 adds <see cref="Meitou.Data.World.MapKind.Clear"/> patches, virtual zone origin / atomic camera shift fields on
     /// <see cref="WorldSnapshot"/>, and <see cref="Construction.BuildingSnapshot.Hibernated"/>.
     /// Version 98 adds sleigh controls and Santa calls to the Christmas state and debug command.
@@ -837,8 +856,53 @@ public static class HubProtocol
     /// <see cref="ServerMessage.ChatChannels"/>, <see cref="ServerMessage.ChatChannelNotice"/>).
     /// Version 104 adds <see cref="Meitou.Data.Characters.CharacterAppearance.HiddenHair"/> and
     /// <see cref="Meitou.Data.Characters.CharacterAppearance.HiddenHairPart"/> for dynamic hair fitting.
+    /// Version 105 adds <see cref="ClientMessage.ModList"/>.
+    /// Version 106 adds hidden body regions: <see cref="Meitou.Data.Characters.CharacterAppearance.HiddenRegions"/> on appearances and
+    /// <see cref="CharacterSnapshot.HiddenRegions"/> and <see cref="CharacterSnapshot.ShownRegions"/>, the code mods' live layers.
+    /// Version 107 adds the level editor's Reset Population (<see cref="DebugResetPopulation"/>).
+    /// Version 108 adds starting towns to the seat view and the chosen index to FinishCreation.
+    /// Version 109 adds the multi-member squad leader flag (<see cref="CharacterSnapshot.IsSquadLeader"/>).
+    /// Version 110 adds <see cref="SeatInterestMessage.VoiceMuted"/> and <see cref="Factions.SeatListing.VoiceMuted"/> so muted players show an
+    /// overhead muted speaker icon next to their name.
+    /// Version 111 adds the per-character head-slot hair toggle (<see cref="Meitou.Data.Characters.HeadgearHairMode"/>,
+    /// <see cref="CharacterSnapshot.HeadgearHair"/>, <see cref="Meitou.Data.Characters.CharacterAppearance.HeadgearHair"/>,
+    /// <see cref="Items.SetHeadgearHair"/>).
+    /// Version 112 adds player shop townsfolk toggle and per-quality sale price removal (<see cref="Trading.ExchangeRowKind.ShopTownsfolkToggle"/>,
+    /// <see cref="Trading.ExchangeRowKind.ShopRemovePrice"/>, <see cref="Trading.ExchangeView.SellToTownsfolk"/>).
+    /// Version 113 adds <see cref="WorldSnapshot.FactionProperties"/> for remote plot and rental management.
+    /// Version 114 adds the level editor's Town Placement (<see cref="DebugPutTown"/>, <see cref="DebugRemoveTown"/>) and numbers
+    /// <see cref="DebugResetPopulation"/> apart from <see cref="Items.SetHeadgearHair"/>.
+    /// Version 115 streams player buildings separately from the global snapshot and sends each seat its building coverage.
+    /// Version 116 adds <see cref="DebugSetRoads"/> for the level editor's Navmesh Tools.
+    /// Version 117 adds sparse byte changes for zone and faction machine lists.
+    /// Version 118 sends compact clock, character, panel and variable-length record changes and shares duplicate appearance data.
+    /// Version 119 sends the player campfire deadline on each building snapshot.
+    /// Version 120 generalizes the deadline to temporary buildings and unstarted sites, changing the building snapshot's field order.
+    /// Version 121 moves <see cref="WorldSnapshot.CameraCut"/> to the faction overlay with a cut id, and admits <see cref="Construction.BuildModeClosed"/> from remote seats.
+    /// Version 122 adds the faction's daily finances to each property.
+    /// Version 123 adds the faction property ledger and per-town sales tax switch.
+    /// Version 124 removes town tax controls from property snapshots and commands.
+    /// Version 125 adds quoted town house buybacks and voluntary plot returns.
+    /// Version 126 publishes the NPC town upkeep and buyback percentages in the world rules.
+    /// Version 127 sends the server's world settings (<see cref="ServerMessage.WorldSettings"/>) and lets the host change them while it runs
+    /// (<see cref="HostRequestKind.WorldSettings"/>).
+    /// Version 128 drops <c>SeatView.CharactersStayOnLeave</c>: the client works the disconnect warning out itself, with the server's logout timer in
+    /// the world rules (<see cref="WorldRules.LogoutSeconds"/>).
+    /// Version 129 sends the Clans raid size rule (<see cref="WorldRules.RaidScaling"/>) for Plots.
+    /// Version 130 adds the reference value subject to upkeep to each faction property in Plots.
+    /// Version 131 adds settable 3-letter faction tags (<see cref="Player.SetFactionTagCommand"/>, <see cref="Factions.HumanFactionView.Tag"/>,
+    /// <see cref="Player.SeatView.FactionTag"/>).
+    /// Version 132 adds the admin bulk dismantle stash (<see cref="Construction.DismantleStashCommand"/>, <see cref="Player.SeatView.DismantleStash"/>).
+    /// Version 133 sends the effective daily outpost prices for tiers 0 through 3 in the world rules.
+    /// Version 134 adds <see cref="Construction.BuildingSnapshot.ExpiryGameHours"/> for in-game hour decay of standalone camp items, one-off
+    /// furniture and empty build plans.
     /// </summary>
-    public const int Version = 104;
+    public const int Version = 134;
+
+    /// <summary>
+    /// The first <see cref="Version"/> whose servers answer a <see cref="ClientMessage.ModList"/>.
+    /// </summary>
+    public const int ModListVersion = 105;
 
     /// <summary>
     /// The longest round trip a ping reports (a minute), in milliseconds.
@@ -1127,6 +1191,15 @@ public static class HubProtocol
     {
         writer.WriteByte((byte)ServerMessage.HostGrant);
         writer.WriteByte(granted ? (byte)1 : (byte)0);
+    }
+
+    /// <summary>
+    /// Writes the server's world settings, <paramref name="json"/>.
+    /// </summary>
+    public static void WriteWorldSettings(WireWriter writer, string json)
+    {
+        writer.WriteByte((byte)ServerMessage.WorldSettings);
+        writer.WriteString(json);
     }
 
     /// <summary>

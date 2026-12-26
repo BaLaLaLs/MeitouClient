@@ -55,6 +55,11 @@ internal sealed class ReplicationCapture
     public WeakReference<World> WorldRef => new(_world);
 
     /// <summary>
+    /// Whether this publish stops the clock, including loading holds.
+    /// </summary>
+    internal bool Paused { get; private init; }
+
+    /// <summary>
     /// The tick of the publish.
     /// </summary>
     public long Tick => Parts.Tick;
@@ -104,9 +109,13 @@ internal sealed class ReplicationCapture
         }
 
         var factionParts = factions.ToDictionary(static f => f.Index, parts.FactionOf);
-        var seatParts = seats.DistinctBy(static s => s.Id).ToDictionary(static s => s.Id, parts.SeatOf);
+        var seatParts = new Dictionary<int, SeatPart>(seats.Count);
+        foreach (var seat in seats) seatParts[seat.Id] = parts.SeatOf(seat);
 
-        return new ReplicationCapture(world, parts, StealthMasks.Find(parts), factionParts, seatParts);
+        return new ReplicationCapture(world, parts, StealthMasks.Find(parts), factionParts, seatParts)
+        {
+            Paused = world.Snapshot.Clock.IsPaused,
+        };
     }
 
     /// <summary>

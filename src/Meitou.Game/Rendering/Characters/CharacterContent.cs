@@ -197,6 +197,11 @@ internal sealed class PartMaterial
     /// </summary>
     public bool SeeThrough;
     /// <summary>
+    /// An EMISSIVE item material (<c>MATERIAL_SPEC</c> <c>material type</c> 4): the normal map's alpha masks the glow (<c>1 - alpha</c>) instead
+    /// of clipping worn clothing.
+    /// </summary>
+    public bool Emissive;
+    /// <summary>
     /// A code mod's character surface hook that runs on the part (<see cref="CharacterSurfaceHooks"/>): its number + 1, 0 for none.
     /// </summary>
     public int SurfaceHook;
@@ -579,6 +584,28 @@ internal sealed class CharacterContent : IDisposable
     #region Content and lifetime
 
     /// <summary>
+    /// Cached body part labels keyed by mesh path so <see cref="AddBody"/> avoids per-character filename concatenation.
+    /// </summary>
+    static readonly ConcurrentDictionary<string, string> BodyLabelCache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Cached race body descriptions keyed by race string id so <see cref="BodyMaterial"/> avoids per-character formatting.
+    /// </summary>
+    static readonly ConcurrentDictionary<string, string> BodyDescCache = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Orders morph weight entries ordinally by pose name without allocating closures.
+    /// </summary>
+    static readonly Comparer<KeyValuePair<string, float>> MorphWeightComparer = Comparer<KeyValuePair<string, float>>.Create(
+        static (a, b) => string.CompareOrdinal(a.Key, b.Key));
+
+    /// <summary>
+    /// Thread-local sorting list and key builder reused by <see cref="AddMorph"/>.
+    /// </summary>
+    [ThreadStatic]
+    static (List<KeyValuePair<string, float>> Weights, StringBuilder Key)? s_morphScratch;
+
+    /// <summary>
     /// The device the meshes are uploaded to.
     /// </summary>
     readonly IGpuContext _gpu;
@@ -755,20 +782,92 @@ internal sealed class CharacterContent : IDisposable
     /// </summary>
     const int IconBones = -2;
     /// <summary>
-    /// The uploaded meshes by (lower-case path, bone count or <see cref="IconBones"/> or -1 unskinned, close-up, part map, the rule its hanging
-    /// mass was baked by); null: the file could not be read.
+    /// Case-insensitive comparer for base mesh cache tuples.
     /// </summary>
-    readonly Dictionary<(string Path, int Bones, bool Close, string? PartMap, GearSway.Bake? Sway), LoadedMesh?> _meshes = [];
+    sealed class MeshKeyComparer : IEqualityComparer<(string Path, int Bones, bool Close, string? PartMap, GearSway.Bake? Sway)>
+    {
+        /// <summary>
+        /// Shared singleton comparer instance.
+        /// </summary>
+        public static readonly MeshKeyComparer Instance = new();
+
+        public bool Equals((string Path, int Bones, bool Close, string? PartMap, GearSway.Bake? Sway) x,
+            (string Path, int Bones, bool Close, string? PartMap, GearSway.Bake? Sway) y) =>
+            x.Bones == y.Bones && x.Close == y.Close && Equals(x.Sway, y.Sway)
+            && string.Equals(x.Path, y.Path, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(x.PartMap, y.PartMap, StringComparison.OrdinalIgnoreCase);
+
+        public int GetHashCode((string Path, int Bones, bool Close, string? PartMap, GearSway.Bake? Sway) obj) =>
+            HashCode.Combine(
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Path),
+                obj.Bones,
+                obj.Close,
+                obj.PartMap is null ? 0 : StringComparer.OrdinalIgnoreCase.GetHashCode(obj.PartMap),
+                obj.Sway);
+    }
+
+    /// <summary>
+    /// Case-insensitive comparer for fitted armour mesh cache tuples.
+    /// </summary>
+    sealed class FittedMeshKeyComparer : IEqualityComparer<(string Path, int Bones, bool Close, string? PartMap, GearSway.Bake? Sway, MeshEdits Fit)>
+    {
+        /// <summary>
+        /// Shared singleton comparer instance.
+        /// </summary>
+        public static readonly FittedMeshKeyComparer Instance = new();
+
+        public bool Equals((string Path, int Bones, bool Close, string? PartMap, GearSway.Bake? Sway, MeshEdits Fit) x,
+            (string Path, int Bones, bool Close, string? PartMap, GearSway.Bake? Sway, MeshEdits Fit) y) =>
+            x.Bones == y.Bones && x.Close == y.Close && Equals(x.Sway, y.Sway) && Equals(x.Fit, y.Fit)
+            && string.Equals(x.Path, y.Path, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(x.PartMap, y.PartMap, StringComparison.OrdinalIgnoreCase);
+
+        public int GetHashCode((string Path, int Bones, bool Close, string? PartMap, GearSway.Bake? Sway, MeshEdits Fit) obj) =>
+            HashCode.Combine(
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Path),
+                obj.Bones,
+                obj.Close,
+                obj.PartMap is null ? 0 : StringComparer.OrdinalIgnoreCase.GetHashCode(obj.PartMap),
+                obj.Sway,
+                obj.Fit);
+    }
+
+    /// <summary>
+    /// Case-insensitive comparer for fitted hair mesh cache tuples.
+    /// </summary>
+    sealed class FittedHairKeyComparer : IEqualityComparer<(string Path, int Bones, bool Close, HairFit.Spec Fit)>
+    {
+        /// <summary>
+        /// Shared singleton comparer instance.
+        /// </summary>
+        public static readonly FittedHairKeyComparer Instance = new();
+
+        public bool Equals((string Path, int Bones, bool Close, HairFit.Spec Fit) x,
+            (string Path, int Bones, bool Close, HairFit.Spec Fit) y) =>
+            x.Bones == y.Bones && x.Close == y.Close && Equals(x.Fit, y.Fit)
+            && string.Equals(x.Path, y.Path, StringComparison.OrdinalIgnoreCase);
+
+        public int GetHashCode((string Path, int Bones, bool Close, HairFit.Spec Fit) obj) =>
+            HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Path), obj.Bones, obj.Close, obj.Fit);
+    }
+
+    /// <summary>
+    /// The uploaded meshes by (case-insensitive path, bone count or <see cref="IconBones"/> or -1 unskinned, close-up, part map, the rule its
+    /// hanging mass was baked by); null: the file could not be read.
+    /// </summary>
+    readonly Dictionary<(string Path, int Bones, bool Close, string? PartMap, GearSway.Bake? Sway), LoadedMesh?> _meshes =
+        new(MeshKeyComparer.Instance);
     /// <summary>
     /// Uploaded meshes modified at load time (<see cref="MeshEdits"/>: an armour fit, a look bulge), by their base mesh key plus the edits.
     /// </summary>
     readonly Dictionary<(string Path, int Bones, bool Close, string? PartMap, GearSway.Bake? Sway, MeshEdits Fit), LoadedMesh?>
-        _fittedMeshes = [];
+        _fittedMeshes = new(FittedMeshKeyComparer.Instance);
     /// <summary>
     /// Uploaded hair meshes deformed against headgear SDFs (<see cref="HairFit"/>), keyed by hair mesh, skeleton bone count, close-up flag and
     /// <see cref="HairFit.Spec"/> (headgear, body, quantized head origin and head morph hash).
     /// </summary>
-    readonly Dictionary<(string Path, int Bones, bool Close, HairFit.Spec Fit), LoadedMesh?> _fittedHairMeshes = [];
+    readonly Dictionary<(string Path, int Bones, bool Close, HairFit.Spec Fit), LoadedMesh?> _fittedHairMeshes =
+        new(FittedHairKeyComparer.Instance);
     /// <summary>
     /// Cached <c>Head</c>-bone bind origin and head-subtree bone bitmask per body mesh file, for non-blocking render-thread readiness checks.
     /// </summary>
@@ -804,16 +903,18 @@ internal sealed class CharacterContent : IDisposable
     /// The meshes prepared or being prepared, by the key of <see cref="_meshes"/>; an uploaded one is left as <see cref="Uploaded"/> so no worker
     /// prepares it again.
     /// </summary>
-    readonly ConcurrentDictionary<(string Path, int Bones, bool Close, string? PartMap, GearSway.Bake? Sway), Lazy<Prepared>> _prepared = new();
+    readonly ConcurrentDictionary<(string Path, int Bones, bool Close, string? PartMap, GearSway.Bake? Sway), Lazy<Prepared>> _prepared =
+        new(MeshKeyComparer.Instance);
     /// <summary>
     /// Fitted armour meshes prepared or being prepared on workers, by the key of <see cref="_fittedMeshes"/>.
     /// </summary>
     readonly ConcurrentDictionary<(string Path, int Bones, bool Close, string? PartMap, GearSway.Bake? Sway, MeshEdits Fit),
-        Lazy<Prepared>> _fittedPrepared = new();
+        Lazy<Prepared>> _fittedPrepared = new(FittedMeshKeyComparer.Instance);
     /// <summary>
     /// Fitted hair meshes prepared or being prepared on workers, by the key of <see cref="_fittedHairMeshes"/>.
     /// </summary>
-    readonly ConcurrentDictionary<(string Path, int Bones, bool Close, HairFit.Spec Fit), Lazy<Prepared>> _fittedHairPrepared = new();
+    readonly ConcurrentDictionary<(string Path, int Bones, bool Close, HairFit.Spec Fit), Lazy<Prepared>> _fittedHairPrepared =
+        new(FittedHairKeyComparer.Instance);
 
     /// <summary>
     /// A character mesh ready to draw: its GPU mesh, first material, bounding sphere, morphs, shadow and file levels, pick boxes, and neck
@@ -858,7 +959,7 @@ internal sealed class CharacterContent : IDisposable
     LoadedMesh? Mesh(string path, int? boneCount, float lodScale = 1, bool shadowLevels = false, LimbHide? limbs = null, bool close = false,
         bool icon = false, string? partMap = null, bool worn = false, GearSway.Bake? sway = null)
     {
-        var key = (path.ToLowerInvariant(), icon ? IconBones : boneCount ?? -1, close, partMap?.ToLowerInvariant(), sway);
+        var key = (path, icon ? IconBones : boneCount ?? -1, close, partMap, sway);
         if (_meshes.TryGetValue(key, out var cached))
         {
             if (cached is not null) cached.LastUsed = Environment.TickCount64;
@@ -876,7 +977,7 @@ internal sealed class CharacterContent : IDisposable
     /// </summary>
     Lazy<Prepared> Prepare(string path, int? boneCount, float lodScale, bool shadowLevels, float pixelsPerRadian, LimbHide? limbs = null,
         bool close = false, bool icon = false, string? partMap = null, bool worn = false, GearSway.Bake? sway = null) =>
-        _prepared.GetOrAdd((path.ToLowerInvariant(), icon ? IconBones : boneCount ?? -1, close, partMap?.ToLowerInvariant(), sway),
+        _prepared.GetOrAdd((path, icon ? IconBones : boneCount ?? -1, close, partMap, sway),
                 _ => new Lazy<Prepared>(
                     () => PrepareMesh(path, boneCount, lodScale, shadowLevels, pixelsPerRadian, limbs, close, icon, partMap, worn, sway)));
 
@@ -887,7 +988,7 @@ internal sealed class CharacterContent : IDisposable
     LoadedMesh? FittedMesh(string path, int? boneCount, float lodScale, LimbHide? limbs, bool close, bool worn, GearSway.Bake? sway,
         MeshEdits fit, bool shadowLevels = false, string? partMap = null)
     {
-        var key = (path.ToLowerInvariant(), boneCount ?? -1, close, partMap?.ToLowerInvariant(), sway, fit);
+        var key = (path, boneCount ?? -1, close, partMap, sway, fit);
         if (_fittedMeshes.TryGetValue(key, out var cached))
         {
             if (cached is not null) cached.LastUsed = Environment.TickCount64;
@@ -906,7 +1007,7 @@ internal sealed class CharacterContent : IDisposable
     /// </summary>
     Lazy<Prepared> PrepareFitted(string path, int? boneCount, float lodScale, float pixelsPerRadian, LimbHide? limbs, bool close, bool worn,
         GearSway.Bake? sway, MeshEdits fit, bool shadowLevels = false, string? partMap = null) =>
-        _fittedPrepared.GetOrAdd((path.ToLowerInvariant(), boneCount ?? -1, close, partMap?.ToLowerInvariant(), sway, fit),
+        _fittedPrepared.GetOrAdd((path, boneCount ?? -1, close, partMap, sway, fit),
                 _ => new Lazy<Prepared>(
                     () => PrepareMesh(path, boneCount, lodScale, shadowLevels, pixelsPerRadian, limbs, close, false, partMap, worn, sway, fit)));
 
@@ -916,7 +1017,7 @@ internal sealed class CharacterContent : IDisposable
     /// </summary>
     LoadedMesh? FittedHairMesh(string path, int? boneCount, float lodScale, LimbHide? limbs, bool close, bool worn, HairFit.Spec hairFit)
     {
-        var key = (path.ToLowerInvariant(), boneCount ?? -1, close, hairFit.WithoutMorphs());
+        var key = (path, boneCount ?? -1, close, hairFit.WithoutMorphs());
         if (_fittedHairMeshes.TryGetValue(key, out var cached))
         {
             if (cached is not null) cached.LastUsed = Environment.TickCount64;
@@ -934,7 +1035,7 @@ internal sealed class CharacterContent : IDisposable
     /// </summary>
     Lazy<Prepared> PrepareFittedHair(string path, int? boneCount, float lodScale, float pixelsPerRadian, LimbHide? limbs, bool close, bool worn,
         HairFit.Spec hairFit) =>
-        _fittedHairPrepared.GetOrAdd((path.ToLowerInvariant(), boneCount ?? -1, close, hairFit.WithoutMorphs()),
+        _fittedHairPrepared.GetOrAdd((path, boneCount ?? -1, close, hairFit.WithoutMorphs()),
                 _ => new Lazy<Prepared>(
                     () => PrepareMesh(path, boneCount, lodScale, false, pixelsPerRadian, limbs, close, false, null, worn: worn, hairFit: hairFit)));
 
@@ -952,8 +1053,8 @@ internal sealed class CharacterContent : IDisposable
         var messages = new List<string>();
         try
         {
-            var mesh = OgreMeshReader.ReadFile(path);
-            if (fit?.Fit is { } armourFit) ArmourClipFix.Apply(mesh, armourFit);
+            using var mesh = OgreMeshReader.ReadFile(path, pool: true);
+            if (fit?.Fit is { } armourFit) ArmourClipFix.Apply(mesh, armourFit, limbs?.Regions);
             if (MeshWeld.Enabled) OgreMeshWeld.Apply(mesh);
             HairDeformResult? hairResult = hairFit is not null ? HairFit.Apply(mesh, hairFit) : null;
             var model = Model.Build(mesh, boneCount, gameBinormals: !icon, tangentSign: icon);
@@ -1045,8 +1146,7 @@ internal sealed class CharacterContent : IDisposable
         foreach (var made in ready.Parts)
         {
             var part = made.Part;
-            var packed = GpuVertex.PackCharacter(part.Vertices);
-            int vertexBytes = packed.Length, indexBytes = made.All.Length * 4;
+            int vertexBytes = part.Vertices.Length * GpuVertex.CharacterSize, indexBytes = made.All.Length * 4;
 
             // Read by address where the device traces rays: the traced scene skins them (Gi.TracedCharacters).
             var rays = _gpu.HasRayQuery ? BufferUse.RayInput : 0;
@@ -1055,7 +1155,16 @@ internal sealed class CharacterContent : IDisposable
             // spike from its bind pose (VlcekM/MeitouClient#168). Storage usage lets the GPU bulge kernel read source vertices on Vulkan and Metal.
             var vertices = DeviceBuffer.Create(_gpu, (ulong)(vertexBytes + Vertex.Size), BufferUse.Vertex | BufferUse.Storage | rays, AllocationName);
             var indices = DeviceBuffer.Create(_gpu, (ulong)indexBytes, BufferUse.Index | rays, AllocationName);
-            uploads.Write(vertices, 0, packed);
+            byte[] packed = Data.BoundedBytePool.Streaming.Rent(vertexBytes);
+            try
+            {
+                GpuVertex.PackCharacter(part.Vertices, packed.AsSpan(0, vertexBytes));
+                uploads.Write(vertices, 0, packed.AsSpan(0, vertexBytes));
+            }
+            finally
+            {
+                Data.BoundedBytePool.Streaming.Return(packed);
+            }
             uploads.Write(indices, 0, MemoryMarshal.AsBytes(made.All.AsSpan()));
             Vector3 bindMin = new(float.MaxValue), bindMax = new(float.MinValue);
             foreach (ref readonly var v in part.Vertices.AsSpan())
@@ -1163,7 +1272,7 @@ internal sealed class CharacterContent : IDisposable
     /// </summary>
     LoadedMesh? NeckCapMesh(string bodyPath, LoadedMesh body, int bones, bool head)
     {
-        var key = (bodyPath.ToLowerInvariant() + (head ? "#head cap" : "#neck cap"), bones, false, (string?)null, (GearSway.Bake?)null);
+        var key = (bodyPath + (head ? "#head cap" : "#neck cap"), bones, false, (string?)null, (GearSway.Bake?)null);
         if (_meshes.TryGetValue(key, out var cached))
         {
             if (cached is not null) cached.LastUsed = Environment.TickCount64;
@@ -1223,7 +1332,7 @@ internal sealed class CharacterContent : IDisposable
     /// <summary>
     /// Icon meshes whose reading has been started on a worker (<see cref="IconMeshReady"/>).
     /// </summary>
-    readonly HashSet<string> _iconFetches = [];
+    readonly HashSet<string> _iconFetches = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>
     /// The reading <see cref="IconMeshReady"/> waits on, by item (null: nothing to wait for).
     /// </summary>
@@ -1318,7 +1427,7 @@ internal sealed class CharacterContent : IDisposable
         // Asked again every frame while it waits: the first answer's reading is kept by item.
         if (_iconReads.TryGetValue(item, out var started)) return started is null || started.IsValueCreated;
         string field = ItemIconStyle.MeshOf(item);
-        if (field.Length == 0 || FindMesh(field) is not { } path || _meshes.ContainsKey((path.ToLowerInvariant(), IconBones, true, null, null)))
+        if (field.Length == 0 || FindMesh(field) is not { } path || _meshes.ContainsKey((path, IconBones, true, null, null)))
         {
             _iconReads[item] = null;
             return true;
@@ -1327,7 +1436,7 @@ internal sealed class CharacterContent : IDisposable
         var lazy = Prepare(path, null, 1, false, LodPixelsPerRadian, close: true, icon: true);
         _iconReads[item] = lazy;
         if (lazy.IsValueCreated) return true;
-        if (_iconFetches.Add(path.ToLowerInvariant()))
+        if (_iconFetches.Add(path))
         {
             BackgroundWork.RunUrgent(() =>
             {
@@ -1409,8 +1518,8 @@ internal sealed class CharacterContent : IDisposable
     /// </summary>
     bool IsPrepared(string path, bool close)
     {
-        string key = path.ToLowerInvariant();
-        foreach (var (k, lazy) in _prepared) if (k.Path == key && k.Close == close && lazy.IsValueCreated) return true;
+        foreach (var (k, lazy) in _prepared)
+            if (k.Close == close && string.Equals(k.Path, path, StringComparison.OrdinalIgnoreCase) && lazy.IsValueCreated) return true;
         return false;
     }
 
@@ -1419,8 +1528,8 @@ internal sealed class CharacterContent : IDisposable
     /// </summary>
     bool IsFittedPrepared(string path, bool close, MeshEdits fit)
     {
-        string key = path.ToLowerInvariant();
-        foreach (var (k, lazy) in _fittedPrepared) if (k.Path == key && k.Close == close && k.Fit == fit && lazy.IsValueCreated) return true;
+        foreach (var (k, lazy) in _fittedPrepared)
+            if (k.Close == close && string.Equals(k.Path, path, StringComparison.OrdinalIgnoreCase) && k.Fit == fit && lazy.IsValueCreated) return true;
         return false;
     }
 
@@ -1429,8 +1538,8 @@ internal sealed class CharacterContent : IDisposable
     /// </summary>
     bool IsFittedHairPrepared(string path, bool close, HairFit.Spec fit)
     {
-        string key = path.ToLowerInvariant();
-        foreach (var (k, lazy) in _fittedHairPrepared) if (k.Path == key && k.Close == close && k.Fit == fit && lazy.IsValueCreated) return true;
+        foreach (var (k, lazy) in _fittedHairPrepared)
+            if (k.Close == close && string.Equals(k.Path, path, StringComparison.OrdinalIgnoreCase) && k.Fit == fit && lazy.IsValueCreated) return true;
         return false;
     }
 
@@ -1544,17 +1653,28 @@ internal sealed class CharacterContent : IDisposable
     #region Body marking
 
     /// <summary>
-    /// The head's entry in <see cref="LimbHide.LimbOfBone"/> (the limb slots are 0 to 3) and its body-vertex hide bit (between the part-map bits 4 to
-    /// 13 and the part index from 16).
+    /// The head's entry in <see cref="LimbHide.LimbOfBone"/> (the limb slots are 0 to 3) and its body-vertex hide bit (above the region index at
+    /// <see cref="RegionShift"/> and below the part index from 16).
     /// </summary>
     internal const int HeadLimb = 4, HeadBit = 1 << 14;
 
     /// <summary>
-    /// A body vertex's marks (Meitou's): <see cref="HandShift"/> + h for a vertex of hand h's bones (0 left, 1 right: <c>Bip01 L/R Hand</c> and its
-    /// fingers), which the instance's hidden hands hide; <see cref="BodyMark"/> on every body vertex, so the shader reads the instance's bits 16-17
-    /// as hidden hands on the body and as the boots' collapsed side elsewhere.
+    /// A body vertex's part-map part (Meitou's packing): bits 4 to 7 hold its index + 1 (0: none), the index of its colour's bit in the table
+    /// (<see cref="PartBitAt"/>), which the instance's hidden parts (flags bits 18-27) test.
     /// </summary>
-    internal const int HandShift = 20, BodyMark = 1 << 22;
+    internal const int PartShift = 4;
+
+    /// <summary>
+    /// A body vertex's region (Meitou's, docs/characters.md "Hidden body regions"): bits 8 to 12 hold its <see cref="BodyRegion"/> + 1 (0: none),
+    /// which the body's hidden regions (<see cref="CharacterRenderer"/> puts them in the w of last frame's matrix's fourth row) test.
+    /// </summary>
+    internal const int RegionShift = 8;
+
+    /// <summary>
+    /// A body vertex's mark (Meitou's): on every body vertex, so the shader reads the instance's bits 16-17 as the boots' collapsed side on worn
+    /// parts only.
+    /// </summary>
+    internal const int BodyMark = 1 << 22;
 
     /// <summary>
     /// The thickness a <see cref="MarkThickness"/> ray looks for: anything thicker lets no light through.
@@ -1570,7 +1690,12 @@ internal sealed class CharacterContent : IDisposable
     /// Which bone handle belongs to which limb slot (-1: none; <see cref="HeadLimb"/> the head) and the bind-pose heights below which a limb's
     /// vertices are its hideable part.
     /// </summary>
-    internal sealed record LimbHide(int[] LimbOfBone, float ArmBelow, float LegBelow, int[] PartOfBone, int[] HandOfBone);
+    internal sealed record LimbHide(int[] LimbOfBone, float ArmBelow, float LegBelow, int[] PartOfBone, BodyRegionMap Regions);
+
+    /// <summary>
+    /// Cached limb-hide maps keyed by race id, sex and skeleton rig.
+    /// </summary>
+    readonly ConcurrentDictionary<(string RaceId, bool Female, SkeletonRig Rig), LimbHide?> _limbHideCache = [];
 
     /// <summary>
     /// The limb map of a person's body (<c>read_part_map</c> <c>FUN_140075600</c>, docs/characters.md "Hidden body parts"): each LOCATIONAL_DAMAGE of
@@ -1578,15 +1703,26 @@ internal sealed class CharacterContent : IDisposable
     /// named ancestor's; an arm part is limb 0 or 1 and a leg 2 or 3 by whether its <c>collapse part</c> has a bit of 0x12 (the right side). Arms
     /// hide below 13.83 (male) or 14.1 (female), legs below 8.6. Null for an animal.
     /// </summary>
-    LimbHide? LimbHideOf(CharacterAppearance c, SkeletonRig rig)
+    LimbHide? LimbHideOf(CharacterAppearance c, SkeletonRig rig) => LimbHideOf(_db, c, rig);
+
+    /// <inheritdoc cref="LimbHideOf(CharacterAppearance, SkeletonRig)"/>
+    internal static LimbHide? LimbHideOf(GameDatabase db, CharacterAppearance c, SkeletonRig rig)
     {
         if (c.Animal is not null) return null;
+        return BuildLimbHide(db, c, rig);
+    }
+
+    /// <summary>
+    /// Builds the limb-hide and hand bone lookup tables for <paramref name="c"/> on <paramref name="rig"/>.
+    /// </summary>
+    static LimbHide BuildLimbHide(GameDatabase db, CharacterAppearance c, SkeletonRig rig)
+    {
         var claimed = new Dictionary<string, int>(StringComparer.Ordinal);
 
         // The same bones to the part's index in the health parts' order (MedicalState: BodyPartTemplate.PartOrder, stable).
         var claimedPart = new Dictionary<string, int>(StringComparer.Ordinal);
         var anatomy = c.Race.GetReferences("combat anatomy")
-            .Select(r => _db.Find(r.TargetStringId))
+            .Select(r => db.Find(r.TargetStringId))
             .Where(p => p is { Type: FcsRecordType.LocationalDamage })
             .Select(p => p!)
             .ToList();
@@ -1600,13 +1736,17 @@ internal sealed class CharacterContent : IDisposable
             var part = anatomy[partIndex];
             bool right = (part.GetInt("collapse part") & 0x12) != 0;
             int limb = part.GetInt("body part type") switch { 2 => right ? 1 : 0, 1 => right ? 3 : 2, 3 => HeadLimb, _ => -1 };
-            foreach (var key in new[] { "bone name", "bone name 2", "bone name 3" })
+            ClaimBone(part.GetString("bone name"), limb, rank[partIndex]);
+            ClaimBone(part.GetString("bone name 2"), limb, rank[partIndex]);
+            ClaimBone(part.GetString("bone name 3"), limb, rank[partIndex]);
+        }
+
+        void ClaimBone(string? bone, int limb, int partRank)
+        {
+            if (bone is { Length: > 0 })
             {
-                if (part.GetString(key) is { Length: > 0 } bone)
-                {
-                    claimed.TryAdd(bone, limb);
-                    claimedPart.TryAdd(bone, rank[partIndex]);
-                }
+                claimed.TryAdd(bone, limb);
+                claimedPart.TryAdd(bone, partRank);
             }
         }
 
@@ -1628,28 +1768,7 @@ internal sealed class CharacterContent : IDisposable
             }
         }
 
-        return new LimbHide(map, c.Female ? 14.1f : 13.83f, 8.6f, partMap, HandsOf(bones, byHandle, map.Length));
-    }
-
-    /// <summary>
-    /// Each bone's hand: 0 for <c>Bip01 L Hand</c> and the bones below it, 1 for <c>Bip01 R Hand</c>'s, -1 for the rest.
-    /// </summary>
-    static int[] HandsOf(IReadOnlyList<OgreBone> bones, Dictionary<int, OgreBone> byHandle, int count)
-    {
-        var hands = new int[count];
-        Array.Fill(hands, -1);
-        foreach (var b in bones)
-        {
-            for (var x = b; x is not null; x = x.Parent is { } p && byHandle.TryGetValue(p, out var parent) ? parent : null)
-            {
-                int hand = x.Name switch { "Bip01 L Hand" => 0, "Bip01 R Hand" => 1, _ => -1 };
-                if (hand < 0) continue;
-
-                hands[b.Handle] = hand;
-                break;
-            }
-        }
-        return hands;
+        return new LimbHide(map, c.Female ? 14.1f : 13.83f, 8.6f, partMap, BodyRegionMap.Of(rig, map, HeadLimb));
     }
 
     /// <summary>
@@ -1685,11 +1804,11 @@ internal sealed class CharacterContent : IDisposable
 
     /// <summary>
     /// Writes each body vertex's hide bits into its colour's Y (<c>FUN_140071f90</c>): bits 0 to 3 the limb of its heaviest bone, when the vertex
-    /// lies below that limb's height (bit 14 for a head bone's vertex, Meitou's: <see cref="HeadBit"/>); from bit 4 the part-map bit of the texel
-    /// under its UV (texel floor(size × uv), clamped; an exact colour of the table, alpha above 0; any other colour marks nothing); Meitou's hand
-    /// bits (<see cref="HandShift"/>) and <see cref="BodyMark"/>.
+    /// lies below that limb's height (bit 14 for a head bone's vertex, Meitou's: <see cref="HeadBit"/>); at <see cref="PartShift"/> the part-map part
+    /// of the texel under its UV (texel floor(size × uv), clamped; an exact colour of the table, alpha above 0; any other colour marks nothing); at
+    /// <see cref="RegionShift"/> its body region (Meitou's) and <see cref="BodyMark"/>.
     /// </summary>
-    static void MarkBody(Model model, LimbHide? hide, RgbaImage? partMap)
+    internal static void MarkBody(Model model, LimbHide? hide, RgbaImage? partMap)
     {
         foreach (var part in model.Parts)
         {
@@ -1720,11 +1839,10 @@ internal sealed class CharacterContent : IDisposable
                     int owner = (uint)bone < (uint)hide.PartOfBone.Length ? hide.PartOfBone[bone] : -1;
                     if ((uint)owner < 8) bits |= (owner + 1) << 16;
 
-                    // A hand's vertices, which a worn unarmed weapon may hide (Meitou's).
-                    int hand = (uint)bone < (uint)hide.HandOfBone.Length ? hide.HandOfBone[bone] : -1;
-                    if (hand >= 0) bits |= 1 << (HandShift + hand);
+                    // Its body region, which worn items and mods may hide (Meitou's).
+                    if (hide.Regions.At(bone, v.Position) is { } region) bits |= ((int)region + 1) << RegionShift;
                 }
-                if (partMap is not null) bits |= PartBitAt(partMap, v.Uv) << 4;
+                if (partMap is not null) bits |= PartIndex(PartBitAt(partMap, v.Uv)) << PartShift;
                 v.Colour.Y = bits | BodyMark;
             }
         }
@@ -1775,6 +1893,11 @@ internal sealed class CharacterContent : IDisposable
         var (r, g, b, a) = partMap[x, y];
         return a > 0 ? PartBit(r << 16 | g << 8 | b) : 0;
     }
+
+    /// <summary>
+    /// A part-map bit's index + 1, as a body vertex carries it (<see cref="PartShift"/>); 0 for none.
+    /// </summary>
+    internal static int PartIndex(int bit) => bit == 0 ? 0 : System.Numerics.BitOperations.TrailingZeroCount(bit) + 1;
 
     /// <summary>
     /// The part-map bit of a colour (docs/characters.md "Hidden body parts"); 0 for black and for a colour not in the table (the original logs it as
@@ -1910,36 +2033,52 @@ internal sealed class CharacterContent : IDisposable
         try
         {
             if (!File.Exists(file)) return false;
-            var bytes = File.ReadAllBytes(file);
-            var span = bytes.AsSpan();
-            if (span.Length < 12 || System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(span) != CurvatureMagic
-                || System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(span[4..]) != CurvatureVersion
-                || System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(span[8..]) != model.Parts.Count)
-                return false;
-            int at = 12;
-            foreach (var part in model.Parts)
+            using var handle = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.Read, FileOptions.SequentialScan);
+            int length = checked((int)RandomAccess.GetLength(handle));
+            byte[] bytes = Data.BoundedBytePool.Streaming.Rent(length);
+            try
             {
-                if (span.Length < at + 4) return false;
-                if (System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(span[at..]) != part.Vertices.Length) return false;
-                at += 4;
-                if (span.Length < at + part.Vertices.Length * 8) return false;
-                at += part.Vertices.Length * 8;
-            }
-            if (at != span.Length) return false;
-
-            // Verified whole before anything is written.
-            at = 12;
-            foreach (var part in model.Parts)
-            {
-                at += 4;
-                var v = part.Vertices;
-                for (int i = 0; i < v.Length; i++, at += 8)
+                int read = 0;
+                while (read < length)
                 {
-                    v[i].Colour.Z = System.Buffers.Binary.BinaryPrimitives.ReadSingleLittleEndian(span[at..]);
-                    v[i].Colour.W = System.Buffers.Binary.BinaryPrimitives.ReadSingleLittleEndian(span[(at + 4)..]);
+                    int n = RandomAccess.Read(handle, bytes.AsSpan(read, length - read), read);
+                    if (n == 0) break;
+                    read += n;
                 }
+                var span = bytes.AsSpan(0, read);
+                if (span.Length < 12 || System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(span) != CurvatureMagic
+                    || System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(span[4..]) != CurvatureVersion
+                    || System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(span[8..]) != model.Parts.Count)
+                    return false;
+                int at = 12;
+                foreach (var part in model.Parts)
+                {
+                    if (span.Length < at + 4) return false;
+                    if (System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(span[at..]) != part.Vertices.Length) return false;
+                    at += 4;
+                    if (span.Length < at + part.Vertices.Length * 8) return false;
+                    at += part.Vertices.Length * 8;
+                }
+                if (at != span.Length) return false;
+
+                // Verified whole before anything is written.
+                at = 12;
+                foreach (var part in model.Parts)
+                {
+                    at += 4;
+                    var v = part.Vertices;
+                    for (int i = 0; i < v.Length; i++, at += 8)
+                    {
+                        v[i].Colour.Z = System.Buffers.Binary.BinaryPrimitives.ReadSingleLittleEndian(span[at..]);
+                        v[i].Colour.W = System.Buffers.Binary.BinaryPrimitives.ReadSingleLittleEndian(span[(at + 4)..]);
+                    }
+                }
+                return true;
             }
-            return true;
+            finally
+            {
+                Data.BoundedBytePool.Streaming.Return(bytes);
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -2317,12 +2456,31 @@ internal sealed class CharacterContent : IDisposable
         asset.Morph = new MorphSource(bodyMorphs, c.PoseWeights, c.Shaved && bodyMorphs.HasCuttableHorns);
         if (bodyMorphs.Deltas(c.PoseWeights, asset.Morph.CutHorns) is not { } deltas) return;
 
-        var weights = c.PoseWeights
-            .OrderBy(p => p.Key, StringComparer.Ordinal)
-            .Select(p => FormattableString.Invariant($"{p.Key}={p.Value}"));
-        var key = string.Join(';', weights) + "@" + bodyPath + c.Shaved;
-        asset.MorphBase = Morphs.Add(key, deltas);
-        asset.MorphMaxDelta = MaxDeltaLength(deltas);
+        var scratch = s_morphScratch ??= ([], new StringBuilder(256));
+        var weights = scratch.Weights;
+        var sb = scratch.Key;
+        weights.Clear();
+        sb.Clear();
+        try
+        {
+            foreach (var entry in c.PoseWeights) weights.Add(entry);
+            if (weights.Count > 1) weights.Sort(MorphWeightComparer);
+
+            for (int i = 0; i < weights.Count; i++)
+            {
+                if (i > 0) sb.Append(';');
+                sb.Append(weights[i].Key).Append('=').Append(weights[i].Value.ToString(CultureInfo.InvariantCulture));
+            }
+            sb.Append('@').Append(bodyPath).Append(c.Shaved ? "True" : "False");
+            string key = sb.ToString();
+            asset.MorphBase = Morphs.Add(key, deltas);
+            asset.MorphMaxDelta = MaxDeltaLength(deltas);
+        }
+        finally
+        {
+            weights.Clear();
+            sb.Clear();
+        }
     }
 
     /// <summary>
@@ -2346,9 +2504,12 @@ internal sealed class CharacterContent : IDisposable
     /// </summary>
     void AddBody(CharacterAsset asset, CharacterAppearance c, LoadedMesh body, string bodyPath, GameRecord? effectiveHair)
     {
+        string label = BodyLabelCache.TryGetValue(bodyPath, out var cachedLabel)
+            ? cachedLabel
+            : BodyLabelCache.GetOrAdd(bodyPath, static p => "body " + Path.GetFileName(p));
         asset.Parts.Add(new AssetPart
         {
-            Label = $"body {Path.GetFileName(bodyPath)}",
+            Label = label,
             Mesh = body.Gpu,
             Shared = true,
             Material = BodyMaterial(c, effectiveHair),
@@ -2791,24 +2952,35 @@ internal sealed class CharacterContent : IDisposable
     /// </summary>
     PartMaterial BodyMaterial(CharacterAppearance c, GameRecord? effectiveHair)
     {
-        string f = c.Female ? " female" : "";
-
         // Shirt colour for vest colour masks: the first dyed vest's colour, as its meshes would be (the shader has one; the original's vest
         // colour source is Unknown).
-        var colour = c.BodyLayers.Take(3)
-            .Where(l => l.ForceDye || !ItemColours.HasDontColorise(l.Record))
-            .Select(l => l.Colour)
-            .FirstOrDefault(x => x is not null);
-        var allColour = c.BodyLayers.Take(3).Select(l => l.Colour).FirstOrDefault(x => x is not null);
+        GameRecord? colour = null;
+        GameRecord? allColour = null;
+        for (int i = 0; i < c.BodyLayers.Count && i < 3; i++)
+        {
+            var layer = c.BodyLayers[i];
+            if (layer.Colour is null) continue;
+            allColour ??= layer.Colour;
+            if (colour is null && (layer.ForceDye || !ItemColours.HasDontColorise(layer.Record))) colour = layer.Colour;
+        }
+
+        string desc = BodyDescCache.TryGetValue(c.Race.StringId, out var cachedDesc)
+            ? cachedDesc
+            : BodyDescCache.GetOrAdd(c.Race.StringId, _ => $"RACE '{c.Race.Name}' body");
+
+        string headAlphaField = c.Female ? "head alpha channel female" : "head alpha channel";
+        string headChannelField = c.Female ? "head channel female" : "head channel";
+        string headTextureField = c.Female ? "head texture female" : "head texture";
+
         var m = new PartMaterial
         {
             Shading = CharacterShaders.ShadeBody,
-            Description = $"RACE '{c.Race.Name}' body",
+            Description = desc,
             SkinTone = c.SkinToneParameter,
             HairColour = c.HairColour,
-            HairAlpha = Channel(effectiveHair?.GetInt("head alpha channel" + f, 1) ?? 1),
-            HairMult = Channel(effectiveHair?.GetInt("head channel" + f) ?? 0),
-            BeardAlpha = Channel(c.Beard?.GetInt("head alpha channel" + f, 1) ?? 1),
+            HairAlpha = Channel(effectiveHair?.GetInt(headAlphaField, 1) ?? 1),
+            HairMult = Channel(effectiveHair?.GetInt(headChannelField) ?? 0),
+            BeardAlpha = Channel(c.Beard?.GetInt(headAlphaField, 1) ?? 1),
             ShirtColour = colour is null ? Vector3.One : CharacterAppearance.Rgb(colour.GetInt("color 1")),
             AllShirtColour = allColour is null ? Vector3.One : CharacterAppearance.Rgb(allColour.GetInt("color 1")),
             HasShirtColour = colour is not null,
@@ -2831,8 +3003,8 @@ internal sealed class CharacterContent : IDisposable
         m.Tex[CharacterShaders.SlotHeadDiffuse] = Texture(Tex(c.Head, "texture map"), true);
         m.Tex[CharacterShaders.SlotHeadNormal] = Texture(Tex(c.Head, "normal map"), true);
         m.Tex[CharacterShaders.SlotHeadMask] = Texture(Tex(c.Head, "mask map"), true);
-        m.Tex[CharacterShaders.SlotHairOverlay] = Texture(Tex(effectiveHair, "head texture" + f), true);
-        m.Tex[CharacterShaders.SlotBeardOverlay] = Texture(Tex(c.Beard, "head texture" + f), true);
+        m.Tex[CharacterShaders.SlotHairOverlay] = Texture(Tex(effectiveHair, headTextureField), true);
+        m.Tex[CharacterShaders.SlotBeardOverlay] = Texture(Tex(c.Beard, headTextureField), true);
         for (int i = 0; i < c.BodyLayers.Count && i < 3; i++)
         {
             var layer = c.BodyLayers[i];
@@ -3043,13 +3215,27 @@ internal sealed class CharacterContent : IDisposable
     /// </summary>
     GameRecord? ClothingSpec(CharacterAppearance c, CharacterPart part, GameRecord item)
     {
-        var refs = item.GetReferences(c.Female && item.GetReferences("material female").Count > 0 ? "material female" : "material");
-        var spec = refs.OrderByDescending(r => r.Values.Value0).Select(r => _db.Find(r.TargetStringId))
-            .FirstOrDefault(s => s is { Type: FcsRecordType.MaterialSpecsClothing or FcsRecordType.MaterialSpec or FcsRecordType.MaterialSpecsWeapon });
+        var femaleRefs = c.Female ? item.GetReferences("material female") : null;
+        bool hasFemale = femaleRefs is { Count: > 0 };
+        var refs = hasFemale ? femaleRefs! : item.GetReferences("material");
+        GameRecord? spec = null;
+        int bestWeight = int.MinValue;
+        for (int i = 0; i < refs.Count; i++)
+        {
+            var r = refs[i];
+            if (spec is not null && r.Values.Value0 <= bestWeight) continue;
+
+            if (_db.Find(r.TargetStringId) is { Type: FcsRecordType.MaterialSpecsClothing or FcsRecordType.MaterialSpec or FcsRecordType.MaterialSpecsWeapon } candidate)
+            {
+                spec = candidate;
+                bestWeight = r.Values.Value0;
+            }
+        }
 
         // A generated loadout chose the clothing material (from "material"; "material female" still wins for women).
-        if (part.Material is { Type: FcsRecordType.MaterialSpecsClothing } chosen && !(c.Female && item.GetReferences("material female").Count > 0))
+        if (part.Material is { Type: FcsRecordType.MaterialSpecsClothing } chosen && !hasFemale)
             spec = chosen;
+
         return spec;
     }
 
@@ -3074,7 +3260,9 @@ internal sealed class CharacterContent : IDisposable
             m.Colour2 = new Vector4(CharacterAppearance.Rgb(dye.GetInt("color 2")), item.GetFloat("paint factor 2"));
         }
 
-        m.ClipOnNormalAlpha = worn && Tex(spec, "normal map") is not null;
+        bool emissive = spec.Type == FcsRecordType.MaterialSpec && spec.GetInt("material type") == 4;
+        m.Emissive = emissive;
+        m.ClipOnNormalAlpha = worn && !emissive && Tex(spec, "normal map") is not null;
         m.DoubleSided = spec.GetInt("material type") == 2;
         SetOpacityMap(m, spec);
         return m;

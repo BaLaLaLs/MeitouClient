@@ -55,6 +55,11 @@ internal sealed class HudBanners
     readonly HashSet<(CharacterId Carried, CharacterId Carrier)> _announcedCarried = [];
 
     /// <summary>
+    /// Reused per-frame scratch set of active carried pairs so <see cref="DrawCarriedBanners"/> avoids allocating a <see cref="HashSet{T}"/> every frame.
+    /// </summary>
+    readonly HashSet<(CharacterId Carried, CharacterId Carrier)> _activeCarried = [];
+
+    /// <summary>
     /// Coalition / N-to-N war alerts locally dismissed with the close button.
     /// </summary>
     readonly HashSet<(string Key, long Expires)> _dismissedBlocAlerts = [];
@@ -173,11 +178,19 @@ internal sealed class HudBanners
         if (player.ChristmasNotice is { } noticeCard && noticeCard.Visible(player))
             cursorY = DrawChristmas(canvas, noticeCard, centerX, cursorY, viewportW, s, pausedBounds);
 
+        // 1c. Server PvP zone indicator (persistent while inside, brief notice on leaving)
+        if (player.PvpZoneBanner.Shown)
+            cursorY = DrawPvpZoneBanner(canvas, player.PvpZoneBanner, centerX, cursorY, viewportW, s, pausedBounds);
+
         // 2. Restart, while everyone of the player's clan is down
         if (RestartOffered(player)) cursorY = DrawRestart(canvas, player, centerX, cursorY, s, pausedBounds);
 
         // 3. Active multiplayer trade deal banner with live status and Open/Hide button
         if (player.Exchange.ActiveDeal is { } deal) cursorY = DrawTradeOffer(canvas, player, deal, centerX, cursorY, viewportW, s, pausedBounds);
+
+        // 3b. Admin-dismantled buildings notice and claimable ingredients banner (click anywhere on the banner to open)
+        if (player.DismantleStash.View is { } stash)
+            cursorY = DrawDismantleStash(canvas, player, stash, centerX, cursorY, viewportW, s, pausedBounds);
 
         // 4. Incoming faction invitations (closeable without declining)
         cursorY = DrawFactionInvites(canvas, player, centerX, cursorY, viewportW, s, pausedBounds);
@@ -230,6 +243,113 @@ internal sealed class HudBanners
     {
         float a = Math.Clamp(rawAlpha, 0f, 1f);
         return a * a * (3f - 2f * a);
+    }
+
+    /// <summary>
+    /// Draws the compact click-through PvP zone pill: danger-rimmed with crossed swords and the region name while inside, or a brief muted green
+    /// notice on leaving.
+    /// </summary>
+    static float DrawPvpZoneBanner(KitCanvas canvas, PvpZoneBanner banner, float centerX, float cursorY, float viewportW, float s, UiRect avoid)
+    {
+        float a = SmoothAlpha(banner.Alpha);
+        bool inside = banner.Inside;
+        float padX = 12f * s;
+        float iconSz = 12f * s;
+        float iconGap = 8f * s;
+        float h = 28f * s;
+
+        float labelPx = 11.5f * s;
+        float zonePx = 12f * s;
+        string label = inside ? Loc.Tr("PvP zone") : Loc.Tr("Left PvP zone: {1}", banner.ZoneName);
+        float labelW = canvas.Renderer.MeasureText(label, labelPx, inside ? 0.9f * s : 0f, uppercase: inside);
+        string sep = "  |  ";
+        float sepW = inside ? canvas.Renderer.MeasureText(sep, labelPx) : 0f;
+        float zoneW = inside ? canvas.Renderer.MeasureText(banner.ZoneName, zonePx) : 0f;
+        float maxW = viewportW * 0.72f;
+        float w = MathF.Min(maxW, padX * 2f + iconSz + iconGap + labelW + sepW + zoneW);
+
+        cursorY = ClearOf(cursorY, w, h, centerX, avoid, 8f * s);
+        var r = new UiRect(centerX - w * 0.5f, cursorY, w, h);
+
+        canvas.Renderer.PushOpacity(a);
+        DrawPvpZonePlate(canvas, r, inside, s);
+
+        var accent = inside ? canvas.Tokens.BadBright : canvas.Tokens.Good;
+        float x = r.X + padX;
+        float iconCx = x + iconSz * 0.5f;
+        float cy = r.Y + r.Height * 0.5f;
+        if (inside) DrawCrossedSwords(canvas, iconCx, cy, iconSz * 0.5f, accent, s);
+        else DrawSafeDiamond(canvas, iconCx, cy, iconSz * 0.46f, accent, s);
+
+        x += iconSz + iconGap;
+        float maxTextW = MathF.Max(24f * s, r.X + r.Width - padX - x);
+        if (inside)
+        {
+            float labelY = r.Y + (r.Height - canvas.Renderer.LineHeight(labelPx)) * 0.5f;
+            float drawnLabel = canvas.Renderer.DrawText(label, x, labelY, labelPx, accent, 0.9f * s, uppercase: true);
+            x += drawnLabel;
+
+            float drawnSep = canvas.Renderer.DrawText(sep, x, labelY, labelPx, canvas.Tokens.GreyedBright);
+            x += drawnSep;
+
+            float zoneMaxW = MathF.Max(20f * s, r.X + r.Width - padX - x);
+            float zoneY = r.Y + (r.Height - canvas.Renderer.LineHeight(zonePx)) * 0.5f;
+            string fitted = canvas.Renderer.FitText(banner.ZoneName, zoneMaxW, zonePx);
+            canvas.Renderer.DrawText(fitted, x, zoneY, zonePx, canvas.Tokens.PaperLight);
+        }
+        else
+        {
+            float textY = r.Y + (r.Height - canvas.Renderer.LineHeight(labelPx)) * 0.5f;
+            string fitted = canvas.Renderer.FitText(label, maxTextW, labelPx);
+            canvas.Renderer.DrawText(fitted, x, textY, labelPx, canvas.Tokens.PaperLight);
+        }
+
+        canvas.Renderer.PopOpacity();
+        return cursorY + h + 8f * s;
+    }
+
+    /// <summary>
+    /// Draws the PvP zone pill's rust plate and coloured inner rim (subtle breathing glow while inside).
+    /// </summary>
+    static void DrawPvpZonePlate(KitCanvas canvas, UiRect r, bool inside, float s)
+    {
+        canvas.Plate(r, 4f, tileOffset: new Vector2(-18f, 10f));
+        float rimAlpha = inside ? 0.34f + 0.14f * canvas.Motion.Pulse(0.45f) : 0.30f;
+        var rimColour = (inside ? canvas.Tokens.BadBright : canvas.Tokens.Good) with { W = rimAlpha };
+        var innerRimR = new UiRect(r.X + 2.5f * s, r.Y + 2.5f * s, r.Width - 5f * s, r.Height - 5f * s);
+        canvas.Renderer.Rect(innerRimR, Vector4.Zero, 3f * s, rimColour, 1f);
+    }
+
+    /// <summary>
+    /// Draws a small crossed-swords glyph centred at (<paramref name="cx"/>, <paramref name="cy"/>).
+    /// </summary>
+    static void DrawCrossedSwords(KitCanvas canvas, float cx, float cy, float radius, Vector4 colour, float s)
+    {
+        float t = MathF.Max(1.2f, 1.4f * s);
+        float d = radius * 0.92f;
+        canvas.Renderer.Line(new Vector2(cx - d, cy + d), new Vector2(cx + d, cy - d), t, colour);
+        canvas.Renderer.Line(new Vector2(cx - d, cy - d), new Vector2(cx + d, cy + d), t, colour);
+
+        float g0 = radius * 0.25f;
+        float g1 = radius * 0.68f;
+        canvas.Renderer.Line(new Vector2(cx - g1, cy + g0), new Vector2(cx - g0, cy + g1), t, colour);
+        canvas.Renderer.Line(new Vector2(cx + g0, cy + g1), new Vector2(cx + g1, cy + g0), t, colour);
+    }
+
+    /// <summary>
+    /// Draws a small hollow diamond glyph centred at (<paramref name="cx"/>, <paramref name="cy"/>).
+    /// </summary>
+    static void DrawSafeDiamond(KitCanvas canvas, float cx, float cy, float radius, Vector4 colour, float s)
+    {
+        float t = MathF.Max(1.2f, 1.3f * s);
+        var top = new Vector2(cx, cy - radius);
+        var right = new Vector2(cx + radius, cy);
+        var bottom = new Vector2(cx, cy + radius);
+        var left = new Vector2(cx - radius, cy);
+        canvas.Renderer.Line(top, right, t, colour);
+        canvas.Renderer.Line(right, bottom, t, colour);
+        canvas.Renderer.Line(bottom, left, t, colour);
+        canvas.Renderer.Line(left, top, t, colour);
     }
 
     /// <summary>
@@ -586,6 +706,53 @@ internal sealed class HudBanners
     }
 
     /// <summary>
+    /// Draws the clickable Meitou rust-plate banner for admin-dismantled buildings and their claimable ingredients; returns the stack's next top.
+    /// </summary>
+    static float DrawDismantleStash(KitCanvas canvas, PlayerInterface player, Simulation.Construction.DismantleStashView stash, float centerX,
+        float cursorY, float viewportW, float s, UiRect avoid)
+    {
+        float w = MathF.Min(viewportW * 0.72f, 390f * s);
+        float h = 46f * s;
+        cursorY = ClearOf(cursorY, w, h, centerX, avoid, 8f * s);
+        var r = new UiRect(centerX - w * 0.5f, cursorY, w, h);
+        canvas.Input.RegisterHitArea(r);
+
+        bool hovered = r.Contains(canvas.Input.Pointer.X, canvas.Input.Pointer.Y);
+        canvas.Plate(r, 4f, tileOffset: new Vector2(-18f, 12f));
+        var rimR = new UiRect(r.X + 3f * s, r.Y + 3f * s, r.Width - 6f * s, r.Height - 6f * s);
+        canvas.Renderer.Rect(rimR, Vector4.Zero, 3f * s, canvas.Tokens.BrassLight with { W = hovered ? 0.52f : 0.28f }, 1f);
+
+        float padX = 12f * s;
+        float btnW = 82f * s;
+        float btnH = 28f * s;
+        var btnR = new UiRect(r.X + r.Width - padX - btnW, r.Y + (r.Height - btnH) * 0.5f, btnW, btnH);
+        bool empty = stash.Items.Count == 0;
+        string btnText = empty ? Loc.Tr("Dismiss") : player.DismantleStash.IsOpen ? Loc.Tr("Hide") : Loc.Tr("Open");
+        bool btnClicked = player.DismantleStash.IsOpen || empty
+            ? canvas.ForgedButton(KitMotion.Id(0xC5A0u), btnR, btnText, fontSize: 11.5f, uppercase: false)
+            : canvas.PaperButton(KitMotion.Id(0xC5A0u), btnR, btnText, fontSize: 11.5f, uppercase: false);
+        bool bodyClicked = !btnClicked && canvas.Input.Interact(KitMotion.Id(0xC5A1u), r).Clicked;
+        if (btnClicked || bodyClicked) player.DismantleStash.ToggleWindow();
+
+        float textX = r.X + padX;
+        float textMaxW = MathF.Max(40f, btnR.X - textX - 10f * s);
+        float titlePx = 12.5f * s;
+        float detailPx = 11f * s;
+        float titleH = canvas.Renderer.LineHeight(titlePx);
+        float detailH = canvas.Renderer.LineHeight(detailPx);
+        float lineGap = 2f * s;
+        float blockTop = r.Y + (r.Height - (titleH + lineGap + detailH)) * 0.5f;
+
+        string titleText = canvas.Renderer.FitText(Loc.Tr("Removed buildings"), textMaxW, titlePx);
+        canvas.Renderer.DrawText(titleText, textX, blockTop, titlePx, canvas.Tokens.PaperLight);
+
+        string detailText = canvas.Renderer.FitText(DismantleStashWindow.SummaryText(stash), textMaxW, detailPx);
+        canvas.Renderer.DrawText(detailText, textX, blockTop + titleH + lineGap, detailPx, canvas.Tokens.BrassLight);
+
+        return cursorY + h + 8f * s;
+    }
+
+    /// <summary>
     /// Draws a closeable Meitou rust-plate banner for each active incoming faction invitation not dismissed by the player; returns the stack's next
     /// top.
     /// </summary>
@@ -604,7 +771,7 @@ internal sealed class HudBanners
             var key = (invite.From, invite.Expires);
             if (_dismissedInvites.Contains(key)) continue;
 
-            if (_announcedInvites.Add(key)) player.InterfaceSounds.Sound("Thing_Complete");
+            if (_announcedInvites.Add(key)) player.InterfaceSounds.Chime();
             cursorY = DrawFactionInviteBanner(canvas, player, snap, invite, shown, centerX, cursorY, viewportW, s, avoid);
             shown++;
         }
@@ -655,7 +822,7 @@ internal sealed class HudBanners
             if (_dismissedOffers.Contains(key)) continue;
             if (shown == 3) break;
 
-            if (_announcedOffers.Add(key)) player.InterfaceSounds.Sound("Thing_Complete");
+            if (_announcedOffers.Add(key)) player.InterfaceSounds.Chime();
             cursorY = DrawDiplomacyOffer(canvas, player, alert, shown, centerX, cursorY, viewportW, s, avoid);
             shown++;
         }
@@ -698,7 +865,7 @@ internal sealed class HudBanners
             if (_dismissedBlocAlerts.Contains(key)) continue;
             if (shown == 3) break;
 
-            if (_announcedBlocAlerts.Add(key)) player.InterfaceSounds.Sound("Thing_Complete");
+            if (_announcedBlocAlerts.Add(key)) player.InterfaceSounds.Chime();
             var banner = new OfferBanner(alert.Title, alert.Detail, alert.Accept, alert.DeclineAction is not null,
                 OfferCountdown.Remaining(player, alert.Expires, alert.LifeSeconds));
             var (press, nextY) = DrawOfferBanner(canvas, banner, BlocAlertScope, shown, centerX, cursorY, viewportW, s, avoid);
@@ -730,7 +897,7 @@ internal sealed class HudBanners
             if (_dismissedCarryOffers.Contains(key)) continue;
             if (shown == 3) break;
 
-            if (_announcedCarryOffers.Add(key)) player.InterfaceSounds.Sound("Thing_Complete");
+            if (_announcedCarryOffers.Add(key)) player.InterfaceSounds.Chime();
             cursorY = DrawCarryOffer(canvas, player, snap, offer, shown, centerX, cursorY, viewportW, s, avoid);
             shown++;
         }
@@ -763,16 +930,20 @@ internal sealed class HudBanners
     float DrawCarriedBanners(KitCanvas canvas, PlayerInterface player, float centerX, float cursorY, float viewportW, float s, UiRect avoid)
     {
         var snap = player.Session.CurrentSnapshot;
-        var active = new HashSet<(CharacterId Carried, CharacterId Carrier)>();
+        _activeCarried.Clear();
+        int own = snap.Viewer.Faction;
         int shown = 0;
 
-        foreach (var (carried, carrier, carrierFaction) in CarryOfferBanner.CarriedTargets(snap))
+        foreach (var carried in snap.Characters)
         {
+            if (carried.Faction != own || carried.CarriedBy.IsNone) continue;
+            if (!DiplomacySection.CanGetDropped(snap, carried, out var carrier, out int carrierFaction)) continue;
+
             var key = (carried.Id, carried.CarriedBy);
-            active.Add(key);
+            _activeCarried.Add(key);
             if (shown == 3) continue;
 
-            if (_announcedCarried.Add(key)) player.InterfaceSounds.Sound("Thing_Complete");
+            if (_announcedCarried.Add(key)) player.InterfaceSounds.Chime();
 
             var (title, detail) = player.CarryOffers.DescribeCarried(carried, carrier, carrierFaction);
             var banner = new OfferBanner(title, detail, Loc.Tr("Get dropped"), Decline: false, Remaining: 0f, Closeable: false);
@@ -783,7 +954,7 @@ internal sealed class HudBanners
             shown++;
         }
 
-        if (_announcedCarried.Count > 0) _announcedCarried.RemoveWhere(k => !active.Contains(k));
+        if (_announcedCarried.Count > 0) _announcedCarried.RemoveWhere(k => !_activeCarried.Contains(k));
         return cursorY;
     }
 

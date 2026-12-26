@@ -179,12 +179,13 @@ ad-hoc signed, runtime debug symbols (`*.dbg`, ~250 MB) are dropped.
 Native dependencies off Windows:
 - Bundled from NuGet runtimes (**Verified** in the linux-x64 publish output): `libopenal.so`/`.dylib` (OpenAL Soft 1.23.1),
   `libglfw.so.3`/`.3.dylib` (GLFW 3.4), `libshaderc_shared`.
-- Only in the win-x64 zip: DLSS/Streamline 2.14.16 (`sl.*.dll`, `nvngx_dlss.dll`, `nvngx_dlssg.dll`, `NvLowLatencyVk.dll`) and FSR (`amd_fidelityfx_vk.dll`),
-  copied from the vendor SDK zips by `package-release.ps1`; both load via `NativeLibrary.TryLoad` and report a reason when missing. `FfxApi` also loads the Vulkan loader by name (`vulkan-1.dll`, `libvulkan.1.dylib` on macOS).
+- Only in the win-x64 zip: DLSS/Streamline 2.14.16 (`sl.*.dll`, `nvngx_dlss.dll`, `nvngx_dlssg.dll`, `NvLowLatencyVk.dll`) and FSR 3/4 (SDK 1.1.4 `amd_fidelityfx_vk.dll` and SDK 2.4.0 loader, upscaler and frame-generation DLLs),
+  copied from vendor SDKs by `package-release.ps1`; both load via `NativeLibrary.TryLoad` and report a reason when missing. `FfxApi` also loads the Vulkan loader by name (`vulkan-1.dll`, `libvulkan.1.dylib` on macOS).
 - Only in the linux-x64 zip: the DLSS model `libnvidia-ngx-dlss.so.310.9.16` (NVIDIA DLSS SDK 310.9.16, `lib/Linux_x86_64/rel`) and NGX's
   client library `libmeitou_ngx.so` (the SDK's static `libnvsdk_ngx.a`, linked by `tools/scripts/build-ngx-shim.sh`), with NVIDIA's licence,
   added by `package-release.ps1`; NGX's core comes with the NVIDIA driver.
-- In neither zip: FSR 4's library, which the player supplies ([FSR 4](render-post.md#fsr-4)).
+- Linux also bundles the patched SDK 1.1.4 FSR 3 library (`tools/scripts/build-ffx-linux.sh`). It has no FSR 4 library: AMD ships none for
+  Linux, so the player supplies it ([FSR 4](render-post.md#fsr-4)).
 - Linux: the Vulkan loader (`libvulkan.so.1`) and driver come from the system, as do X11/Wayland and the OpenAL backend
   (PipeWire/PulseAudio/ALSA). **Verified** (KDE on Wayland and X11, RTX 3070 Laptop with the NVIDIA driver, GLFW 3.4): the game starts, loads a large save, renders and plays with sound; other distributions, AMD and Intel GPUs were not run. Case-sensitive file systems need `GameFiles.Resolve` for paths from game data.
 - macOS: no Vulkan loader or MoltenVK is bundled (no `Silk.NET.MoltenVK.Native` reference); the user installs them
@@ -323,9 +324,13 @@ Rows a computer lacks (tessellation, the Meitou shadows' filter) are listed anyw
 - A section's `groups` (null in older schemas: flat rows) are the menu's features (`FeatureGrouping.FeatureGroups`): one row headed by
   a setting (`header`) or a `title` and `description`, with an arrow folding its `members` under it (closed until opened; open ones stay
   open while the launcher runs), named without the feature's name they repeat, as in the game. The Display section has two: the upscaler (render scale and its custom value, sharpness, DLSS preset, FSR version) and HDR output (white and peak brightness).
-- The page is laid out as the game's Graphics page: the bar (Look and Presets left, Quality and Detect right; the look's status and buttons under
-  them while Presets is on or the look has changes), underlined tabs, a card per setting (warmer for a feature, its members inside), Collapse all
-  and Expand all in the header.
+- The page pins a single-row **Faithful | Meitou** mode toggle, per-mode **Preset** picker (with a live `{1} modified` pill, direct **Revert**
+  button when tweaked, and a **Manage** menu for saving, sharing, importing and deleting custom presets), **Quality** / **Detect**, and
+  **Search settings** above underlined section tabs (with brass dots on tabs holding modified settings) and a recessed scrollable well of
+  compact rounded setting cards (warmer for foldable features, with colour-coded performance impact pills). On **Faithful**, only base-game
+  settings, allowed technique choices (capped by `looks.faithfulCaps`), and Faithful presets are shown, hiding Meitou-only effects and empty
+  tabs; on **Meitou**, all settings, tabs and Meitou presets are shown. Searching filters across every visible tab and auto-expands matching
+  feature groups. Collapse all, Expand all and two-click Reset graphics sit in the header.
 - The look's list and buttons: the look (Faithful, `looks.presets`, then the player's files, then the enabled
   mods' `presets/*.json`, marked with the mod's name and not saved over or deleted; a Faithful preset marked so, choosing it turns
   Faithful on), the changes from it
@@ -365,7 +370,9 @@ Rows a computer lacks (tessellation, the Meitou shadows' filter) are listed anyw
   headless Vulkan device (the GPU it would pick), reads the memory and the cores, and writes `{ preset, summary, gpu, integrated,
   videoMemoryMb, memoryMb, cores, problem, software, dlssFrameGeneration }`; the launcher saves `preset` as above and shows `summary`.
   `dlssFrameGeneration` (by name: a GeForce RTX 40 or later, on Windows and not Wine) turns DLSS frame generation on when no `frameGeneration` is
-  saved yet; a saved on or off is kept. Without Vulkan (a Metal-only
+  saved yet; a saved on or off is kept. The Vulkan frame-generation provider slider offers FSR 3 (0), DLSS (1) and FSR 4 (2),
+  with its independent on/off switch, as in the game's Display settings ([optional ML runtime](render-post.md#fsr-4-frame-generation)).
+  Without Vulkan (a Metal-only
   Mac, a driver that fails `vkCreateInstance`) Apple silicon takes the GPU's name from Metal (`Apple M6`) and other machines go by memory
   and cores alone; off macOS the summary names the failure (`no Vulkan device: <problem>`).
   Apple silicon goes by its GPU (`AppleGpuTiers`, an engine choice): the chip's Geekbench 7 Metal score (Geekbench Browser, M1 to M6: the
@@ -439,10 +446,23 @@ interpolated string, which no translation could match.
   disabled instead and names them in the status line, so a new subscription is not loaded until the player enables it; ports subscribed
   through the port question below still start enabled. Until the list is next saved, toggling it ticks or unticks that load's new mods in
   place, and they stay shown under **Hide disabled mods**; once saved they are in `__mods.list` and no longer new.
-- Ctrl+click and Shift+click select several mods; dragging a selected row's handle, Alt+Up / Alt+Down or the **Move selected** buttons
-  (up 10, up 1, down 1, down 10) move them all together, keeping their gaps, and stop at the list's ends. Alt+arrows and the buttons
-  count shown rows: under a search or filter the leading mod lands just past the shown row it reaches. The list scrolls to keep the
-  moved mods in view. The buttons work in **Load order** with a mod selected (`ModListDrag`).
+- Ctrl+click and Shift+click select several mods; dragging a selected row's handle or body shows a drop insertion line and auto-scrolls
+  near the top and bottom edges, committing the move once on release. Alt+Up / Alt+Down, Alt+Home / Alt+End, the row context menu and the
+  **Move selected** buttons (top, up 10, up 1, down 1, down 10, bottom) move selected rows together. Unticking a mod moves it past the
+  last enabled mod so disabled rows leave no gap inside the enabled load order; ticking a disabled mod moves it into the enabled section.
+  Enabled rows show their contiguous load-order index (`#1`, `#2`, …). Alt+arrows and the buttons count shown rows and work in **Load order**
+  (`ModListDrag`).
+- **List / Kanban** (`ModsViewMode` in `launcher.json`, `ModKanbanBoard`): switches between the vertical list and color-coded category columns
+  ordered left-to-right in load order (`ModCategories` and `ModCategoryMap` in `launcher.json`). Each new category picks a distinct random
+  color from the dark-theme palette (`ModCategoryPalette`); colors, names and column order are editable, and a first-run button offers starter
+  Kenshi categories. Dragging cards within or between columns, or moving categories left/right, reorders `mods.cfg` accordingly (enabled mods
+  in category order, then enabled uncategorized mods, then disabled mods). Categorized mods also carry color-coded badges in List view and
+  can be assigned from the right-click menu.
+- **Check conflicts** (`ModConflicts` / `ModConflictScan`, Meitou.Core; `ModConflictCheck`, `ModConflictsView`): scans enabled `.mod` files
+  and asset folders off the UI thread for field-level FCS record conflicts (comparing value hashes so identical writes do not trigger false
+  positives), overridden asset files and missing/out-of-order header dependencies. Expected patch overrides (where the later mod declares the
+  earlier mod in its `.mod` dependencies or references) can be hidden (`HideExpectedPatchConflicts` in `launcher.json`). Results mark rows
+  and Kanban cards with winning/overridden/mixed badges and open an inspectable, filterable report with plain-text clipboard export.
 - Search matches names and authors, ignoring case. **Hide incompatible RE_Kenshi plugins** hides DLL plugins without Meitou code,
   a built-in equivalent or their author's word that the mod is compatible with Meitou. An endorsed port is a separate mod. Hidden rows
   retain their enabled state and load order. Select all / Select none act on visible rows.
@@ -467,7 +487,8 @@ interpolated string, which no translation could match.
   links, lists, quotes, code, rules, tables, spoilers, noparse); unknown or unmatched tags stay literal, only http(s) links open and
   `[img]` is a link, never fetched.
 - **Hide disabled mods** persists in `launcher.json`. Hidden rows stay in the load order and are skipped by selection and move controls.
-- **Copy** shares the current list as text (`Meitou mods v1`, then one `+ name` or `- name` per line). **Paste** previews the local order and missing
+- **Copy** opens a menu to copy a clean numbered list of enabled mods (for feedback/bug reports), the selected preset's enabled mods, or the
+  shareable list (`Meitou mods v1`, one `+ name` or `- name` per line) for **Paste**. **Paste** previews the local order and missing
   names before applying. **Undo** restores the pre-import list until the next import, mod refresh or launcher restart.
 - **Save current preset** updates the selected preset. **Save as preset** saves under a typed name. Both capture the full load order
   and enabled flags, including hidden rows.
@@ -537,7 +558,9 @@ launcher reloads the mod list on completion. Unsubscribing stays in Steam (clien
   `SteamAPI_Init`. Every 0.5 s `WorkshopSyncWatch` runs the callbacks, reads `GetSubscribedItems` and each item's
   `GetItemState` (current = Installed without NeedsUpdate, Downloading or DownloadPending), calls `DownloadItem` for an item that is not current,
   and prints `installed of total` when either changes. It ends once every item is current and neither the subscriptions nor a state has
-  changed for 5 s (an engine choice); then `SteamAPI_Shutdown` and it exits. The mod list is read again at the end. A process that has just
+  changed for 5 s (an engine choice), or stops early when incomplete items remain with no change for 30 s (none pending or downloading), 180 s
+  (queued) or 300 s (downloading); then `SteamAPI_Shutdown` and it exits. The runner redirects standard input (`MEITOU_SYNC_WATCH_PARENT=1`) so
+  the child also stops on EOF if the launcher crashes or is killed. The mod list is read again at the end. A process that has just
   started as Kenshi gets the client's cached answers: **Observed** (Steam restarted, 3 items subscribed on the Workshop since): the first
   `GetSubscribedItems` listed the 10 old items, the next poll 0.5 s later 13, the new ones `Subscribed|NeedsUpdate`, and the client began
   downloading them without a `DownloadItem` (installed after 3.5, 14.6 and 16.2 s). **Observed** (the owner, with updates pending): a sync
@@ -632,8 +655,9 @@ by `MarkdownView` (headings, paragraphs, emphasis, code, links, lists, quotes, c
 and links open only for http(s).
 
 News videos are hosted on the site, not in git: `tools/scripts/upload-media.sh` copies them into the `meitou-site` container's
-`/usr/share/nginx/html/media` volume on Cloudovna (5 GB disk), served at `https://meitou.kenshi.wiki/media/<name>` with Range
-support; the site is not behind Cloudflare. **Observed** 2026-10-25: GitHub plays no repository `.webm` in the browser (its file page
+`/usr/share/nginx/html/media` mount on Cloudovna. **Verified** against the 0.15.0 and 0.17.0 videos: Cloudflare serves
+`https://meitou.martinvlcek.sk/media/<name>` with HTTP 206 for byte ranges.
+**Observed** 2026-10-25: GitHub plays no repository `.webm` in the browser (its file page
 offers only the raw file, which raw.githubusercontent.com sends as an attachment), so it cannot host the full video either.
 
 A `.webm` in place of an image is a video (`VideoView`, the post's full width): its first MB is fetched with a Range request (`NewsMediaCache.HeadAsync`, cached as `.head`) for the poster, the whole file (cached like an image) only on the first Play, the button dimmed meanwhile; `WebmFile` reads the
@@ -654,12 +678,13 @@ within rounding, sound length matches), and the win-x64 publish contains libvpx 
 
 The Servers page (`ServersPage.cs`) shows the public server list ([replication](replication.md#server-list)) gathered by the game's own
 worker (`Meitou.Online.ServerScan`): a favorite star, each server's name (its address as the tooltip), players, mode,
-mod count, version, relative last-joined time and ping. Favorites stay at the top; clicking any column header sorts by that column
-(and flips direction on repeat click). Search filters by name or address; *Hide full*, *Hide other versions* and *Favorites* leave rows
+mod count, version, relative last-joined time and ping. Favorites stay at the top; the list opens sorted by players descending,
+and clicking any column header sorts by that column (flipping direction on repeat click). Search filters by name or address; *Hide full*, *Hide other versions* and *Favorites* leave rows
 out; Refresh reads the list again. Favorites and last-joined times are shared with the game in `meitou.user.json`. A version other
 than the one Play starts (a tag's leading `v` ignored) is in the warning colour with what to do; with no version installed nothing is
 marked. Join remembers the join time and starts the played version with `+connect ip:<host>:<port>`, as a join link does. Clicking the mod
-count opens the load order. For nonzero counts the launcher sends a hashless hello (generated at build time for Native AOT) and checks
+count opens the load order. For nonzero counts the launcher asks the server for it (`ClientMessage.ModList`, which every build from protocol 105
+on answers whatever the launcher's own protocol; an older server's list is *Unavailable*) and checks
 the returned manifest against the scan. Join uses the server order via `--mods-cfg` and the [multiplayer session list](replication.md#mod-parity),
 empty for vanilla. If the manifest is unavailable the game handles parity. Join and Continue preserve the regular selection and ask
 before enabling disabled C# mods.

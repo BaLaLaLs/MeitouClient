@@ -1,4 +1,5 @@
 using System.Numerics;
+using Meitou.Data.Fcs;
 using Meitou.Data.Gameplay;
 using Meitou.Data.Gameplay.Ai;
 using Meitou.Data.World;
@@ -583,7 +584,7 @@ public sealed partial class ProductionSystem
 
         HoldForTraining(cold, m.Data.Stat);
         cold.UseSkill((Meitou.Data.Gameplay.Bodies.StatsEnumerated)m.Data.Stat, world.Tick);
-        m.Operators++;
+        CountOperators(m, m.Operators + 1);
         cold.Operating = true;
         TrainingXp(world, cold, m.Data, dt);
     }
@@ -709,7 +710,7 @@ public sealed partial class ProductionSystem
         DecisionSystem.Decides(cold) && cold.InSomething == Locks.HeldState.Bed && world.Characters.Next[slot].Task == (byte)CharacterTask.Sleep
         && (SquadAiRules.For(world, cold) & SquadAi.Sleep) != 0 && (cold.Orders & CharacterOrders.Jobs) != 0
         && (cold.Orders & CharacterOrders.Sneak) == 0 && !Orders.Holding(cold) && !PlayerOrders.Holds(world, slot) && !Unrested(cold)
-        && TaskStart.Eligible(world, cold, TaskType.GetOutOfBedOnceHealed);
+        && Locks.BedSystem.CanLeave(world, cold);
 
     /// <summary>
     /// Whether the character is on the implicit 153 job (walking to its bed or lying in it) and committed to it (<see cref="ImplicitCommitted"/>) and
@@ -827,7 +828,7 @@ public sealed partial class ProductionSystem
     /// <paramref name="rank"/> forbids one out of the item finder's range (<see cref="InSourceRange"/>).
     /// </summary>
     string? BestStore(World world, CharacterCold by, Vector3 at, Func<BuildSite, Machine, StoragePriority> rank, HaulReach? overrideReach = null) =>
-        BestTarget(world, by, at, _storesInReach.Near(world, SiteStamp(world), world.Machines.Stores, at), rank, overrideReach);
+        BestTarget(world, by, at, _storesInReach.Within(world, SiteStamp(world), world.Machines.Stores, at), rank, overrideReach);
 
     /// <summary>
     /// <see cref="NearestSite"/> for a storage or put-target search over <paramref name="targets"/>: the player's complete building that
@@ -835,7 +836,8 @@ public sealed partial class ProductionSystem
     /// <see cref="Player.PlayerRoster.StoreReachOf"/>) and whose <paramref name="rank"/> (a test of the site and machine that answers
     /// <see cref="StoragePriority.Forbidden"/> for one that fails, else its storage priority,
     /// <see cref="World.StorageRank(CharacterCold, string, StorageUse, string?)"/>) is highest; among equals the nearest (ties: the lower site id).
-    /// With no priority system every rank is Normal or Forbidden, so it is the nearest that passes.
+    /// With no priority system every rank is Normal or Forbidden, so it is the nearest that passes. Every <paramref name="rank"/> forbids a building out
+    /// of the item finder's range, so <paramref name="targets"/> may leave those out (<see cref="MachineNeighborhood.Within"/>).
     /// </summary>
     string? BestTarget(World world, CharacterCold by, Vector3 at, IReadOnlyList<Machine> targets, Func<BuildSite, Machine, StoragePriority> rank,
         HaulReach? overrideReach = null)
@@ -847,11 +849,14 @@ public sealed partial class ProductionSystem
         for (int k = 0; k < targets.Count; k++)
         {
             var m = targets[k];
-            if (Site(world, m) is not { Complete: true } site || !world.Players.MayPick(by, site, reach)) continue;
+            if (Site(world, m) is not { Complete: true } site) continue;
 
             float gap = Gap(site.Position, at);
             bool nearer = gap < bestGap || gap == bestGap && string.CompareOrdinal(m.Site, best) < 0;
             if (!nearer && !world.StorageMayOutrank(bestRank)) continue;
+
+            // Whose it is comes after the distance: the tenant of a site is a lookup by its id.
+            if (!world.Players.MayPick(by, site, reach)) continue;
 
             var r = rank(site, m);
             if (r == StoragePriority.Forbidden || r < bestRank || r == bestRank && !nearer) continue;
@@ -871,7 +876,7 @@ public sealed partial class ProductionSystem
     {
         if (PlayerOrders.Holds(world, slot) || cold.Inventory is not { } carried || !Ditchable(world, cold, carried).Any()) return null;
 
-        return BestTarget(world, cold, at, _putTargetsInReach.Near(world, SiteStamp(world), world.Machines.PutTargets, at), Ditches);
+        return BestTarget(world, cold, at, _putTargetsInReach.Within(world, SiteStamp(world), world.Machines.PutTargets, at), Ditches);
 
         StoragePriority Ditches(BuildSite s, Machine m) =>
             InFinderRange(s.Position, at) && Gap(s.Position, at) <= range && TakesDitched(world, cold, carried, m)
@@ -955,7 +960,7 @@ public sealed partial class ProductionSystem
         }
 
         n.Velocity = default;
-        m.Operators++;
+        CountOperators(m, m.Operators + 1);
         cold.Operating = true;
     }
 
@@ -1486,11 +1491,24 @@ public sealed partial class ProductionSystem
             && (store.Data.IsFurnace ? item.ItemFunction == SeveredLimbFunction : store.Data.Accepts(item.Record, item.Type));
 
     /// <summary>
-    /// A loose stack 184 Ditching loot puts in the storage (<see cref="Data.Gameplay.Construction.MachineData.TakesLoot"/>) with room for it.
+    /// A stack 184 Ditching loot puts in the storage (<see cref="Data.Gameplay.Construction.MachineData.TakesLoot"/>) with room for it, out of
+    /// where <see cref="MovesLoot"/> takes it from.
     /// </summary>
     internal static bool StoresLoot(Machine store, Items.ItemInstance item) =>
-        item.Section is "main" or "backpack_content" && !item.LockedOn && item.Contents is null && store.Data.TakesLoot(item.Record, item.Type)
+        MovesLoot(item, !store.Data.IsStorageBuilding, store.Data.ItemTypeLimit) && store.Data.TakesLoot(item.Record, item.Type)
             && store.Storage is { } grid && Fits(grid, item);
+
+    /// <summary>
+    /// Whether 184 Ditching loot moves the item out of where its carrier has it (#3578). Into a <paramref name="general"/> storage (function 13) also
+    /// what the carrier wears: its mover <c>FUN_140340da0</c> goes over the finder's own list (<c>FUN_140748bc0</c>), worn weapons and armour
+    /// included. Into a function 2 one (<c>FUN_140343780</c>) no item whose worn flag (<c>+0x129</c>) is set, but where it holds weapons
+    /// (<paramref name="type"/>) also the one on the back (<c>FUN_140747e00</c>). <b>Verified</b>. The original does not ask whether that one is
+    /// stolen; here only stolen ones are asked about (engine choice), and a fitted limb stays on.
+    /// </summary>
+    internal static bool MovesLoot(Items.ItemInstance item, bool general, FcsRecordType type) =>
+        !item.LockedOn && item.Contents is null
+            && (IsLoose(item) || (general ? !InventoryCommands.IsLimbSection(item.Section)
+                : type == FcsRecordType.Weapon && item.Section == "back"));
 
     /// <summary>
     /// The record the storage filters are asked about for a ditch trip: the one every ditchable item shares, else null; none without a filter.
@@ -1696,7 +1714,7 @@ public sealed partial class ProductionSystem
             return;
         }
 
-        bool clears = Player.HeldItemTheft.ClearsMarks(world, store.Site);
+        bool clears = Player.HeldItemTheft.ClearsMarks(world, world.Players.OfCharacter(cold), store.Site);
         foreach (var item in items)
         {
             var mark = item.Mark;
@@ -1845,7 +1863,7 @@ public sealed partial class ProductionSystem
     void PickUpLoose(World world, int slot, CharacterCold cold, Items.Inventory inv, Machine store, int item)
     {
         ref var n = ref world.Characters.Next[slot];
-        if (world.GroundItems.Find(item) is not { } loose)
+        if (world.GroundItems.Find(item) is not { } loose || loose.OwnedBy >= 0 && loose.OwnedBy != cold.Faction)
         {
             End(world, slot);
             return;

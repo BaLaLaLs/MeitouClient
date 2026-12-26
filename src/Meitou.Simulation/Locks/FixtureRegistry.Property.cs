@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.Numerics;
 using Meitou.Data;
@@ -87,13 +86,30 @@ public sealed partial class FixtureRegistry
     /// </summary>
     readonly Dictionary<string, string> _customNames = new(StringComparer.Ordinal);
     /// <summary>
-    /// The cache of <see cref="OwnedProperties"/>, by faction (cleared: made again).
+    /// The properties each faction owns, by faction (null: made again, for every faction in one pass over the properties). Never changed once made, so
+    /// workers may ask for it.
     /// </summary>
-    readonly Dictionary<int, IReadOnlySet<string>> _ownedProperties = [];
+    volatile Dictionary<int, OwnedKeys>? _ownedProperties;
     /// <summary>
-    /// The cache of <see cref="OwnedPropertyKeys"/>, by faction (cleared: made again). Concurrent, so workers may ask for it.
+    /// The last <see cref="_ownedProperties"/> made: a faction whose properties are the same keeps its lists, so what was built from them stays.
     /// </summary>
-    readonly ConcurrentDictionary<int, string[]> _ownedPropertyKeys = [];
+    Dictionary<int, OwnedKeys> _ownedBefore = [];
+    /// <summary>
+    /// Held while <see cref="_ownedProperties"/> is made, so workers asking at once make it once.
+    /// </summary>
+    readonly Lock _ownedPropertiesLock = new();
+
+    /// <summary>
+    /// The building keys of one faction's properties: in registration order, and as a set.
+    /// </summary>
+    sealed record OwnedKeys(string[] Keys, IReadOnlySet<string> Set)
+    {
+        /// <summary>
+        /// A faction's without a property.
+        /// </summary>
+        public static readonly OwnedKeys None = new([], new HashSet<string>(StringComparer.Ordinal));
+    }
+
     /// <summary>
     /// The cache of <see cref="PlayedProperties"/> and the <see cref="PlayerRoster.Version"/> it was made for (null: made again).
     /// </summary>
@@ -214,6 +230,25 @@ public sealed partial class FixtureRegistry
     internal TownBuilding? PropertyBuilding(string building) => _properties.TryGetValue(building, out var p) ? p.Building : null;
 
     /// <summary>
+    /// Looks up a registered town property's building metadata, town site index, and destroyed state.
+    /// </summary>
+    internal bool TryGetPropertyInfo(string building, out TownBuilding townBuilding, out int siteIndex, out bool destroyed)
+    {
+        if (_properties.TryGetValue(building, out var p))
+        {
+            townBuilding = p.Building;
+            siteIndex = p.Site;
+            destroyed = IsDestroyed(p.Building);
+            return true;
+        }
+
+        townBuilding = default!;
+        siteIndex = -1;
+        destroyed = false;
+        return false;
+    }
+
+    /// <summary>
     /// The rebuild site of property <paramref name="building"/>; null for none.
     /// </summary>
     internal BuildSite? PropertySite(string building) => _properties.TryGetValue(building, out var p) ? p.Construction : null;
@@ -231,6 +266,29 @@ public sealed partial class FixtureRegistry
 
         return list;
     }
+
+    /// <summary>
+    /// Collects player-owned (bought or taken-over) static town properties currently registered, for dedicated-server upkeep billing.
+    /// </summary>
+    internal void CollectOwnedNpcTownProperties(World world,
+        List<(string Key, int Site, int Owner, string Record)> into)
+    {
+        foreach (var (key, p) in _properties)
+        {
+            if (Billable(world, p)) into.Add((key, p.Site, p.Owner, p.Building.BuildingId));
+        }
+    }
+
+    /// <summary>
+    /// The same static property assessment inputs for a single house in Plots.
+    /// </summary>
+    internal (int Site, int Owner, string Record)? UpkeepHouse(World world, string key) =>
+        _properties.TryGetValue(key, out var p) && Billable(world, p) ? (p.Site, p.Owner, p.Building.BuildingId) : null;
+
+    /// <summary>
+    /// A registered house with a player owner.
+    /// </summary>
+    static bool Billable(World world, Property p) => p.Taken && p.Owner >= 0 && world.Players.Of(p.Owner) is not null;
 
     /// <summary>
     /// Gives house <paramref name="building"/> to <paramref name="faction"/> as it stands (docs/simulation.md "Property transfer"): its owner, its
@@ -272,8 +330,7 @@ public sealed partial class FixtureRegistry
     }
 
     /// <summary>
-    /// Puts town house <paramref name="building"/> up for sale again, as before its purchase (an admin's reclaim by eminent domain,
-    /// docs/simulation.md "Eminent domain").
+    /// Puts town house <paramref name="building"/> up for sale again, after a city buyback or an admin reclaim.
     /// </summary>
     internal void ForSaleAgain(string building)
     {
@@ -403,28 +460,50 @@ public sealed partial class FixtureRegistry
     /// </summary>
     internal string[] OwnedPropertyKeys(int faction)
     {
-        if (faction < 0) return [];
-        if (_ownedPropertyKeys.TryGetValue(faction, out var cached)) return cached;
-
-        var keys = new List<string>();
-        foreach (var (key, p) in _properties)
-            if (p.Owner == faction) keys.Add(key);
-
-        return _ownedPropertyKeys[faction] = [.. keys];
+        return OwnedBy(faction).Keys;
     }
 
     /// <summary>
     /// The building keys of the properties <paramref name="faction"/> owns (cached).
     /// </summary>
-    public IReadOnlySet<string> OwnedProperties(int faction) =>
-        _ownedProperties.TryGetValue(faction, out var cached) ? cached : _ownedProperties[faction] = PropertiesOf(faction);
+    public IReadOnlySet<string> OwnedProperties(int faction) => OwnedBy(faction).Set;
 
     /// <summary>
-    /// The building keys of the properties <paramref name="faction"/> owns, looked up anew. Apart from <see cref="OwnedProperties"/>, whose cached
-    /// answer would otherwise allocate this lambda's capture on every call.
+    /// The properties <paramref name="faction"/> owns, from <see cref="_ownedProperties"/>.
     /// </summary>
-    HashSet<string> PropertiesOf(int faction) =>
-        _properties.Where(p => faction >= 0 && p.Value.Owner == faction).Select(p => p.Key).ToHashSet(StringComparer.Ordinal);
+    OwnedKeys OwnedBy(int faction)
+    {
+        if (faction < 0) return OwnedKeys.None;
+
+        return (_ownedProperties ?? IndexOwnedProperties()).GetValueOrDefault(faction, OwnedKeys.None);
+    }
+
+    /// <summary>
+    /// Makes <see cref="_ownedProperties"/> unless another thread just did.
+    /// </summary>
+    Dictionary<int, OwnedKeys> IndexOwnedProperties()
+    {
+        lock (_ownedPropertiesLock)
+        {
+            if (_ownedProperties is { } made) return made;
+
+            _ownedBefore = _properties
+                .GroupBy(p => p.Value.Owner, p => p.Key)
+                .ToDictionary(g => g.Key, g => KeptOrNew(g.Key, [.. g]));
+
+            return _ownedProperties = _ownedBefore;
+        }
+    }
+
+    /// <summary>
+    /// The lists of <paramref name="faction"/>, which owns <paramref name="keys"/>: the ones it had while the keys are the same.
+    /// </summary>
+    OwnedKeys KeptOrNew(int faction, string[] keys)
+    {
+        if (_ownedBefore.TryGetValue(faction, out var before) && before.Keys.AsSpan().SequenceEqual(keys)) return before;
+
+        return new OwnedKeys(keys, keys.ToHashSet(StringComparer.Ordinal));
+    }
 
     /// <summary>
     /// The building keys of the properties a played faction owns, any player's (cached): what another player's faction may not build in.
@@ -448,8 +527,7 @@ public sealed partial class FixtureRegistry
     /// </summary>
     void DropOwnedLists()
     {
-        _ownedProperties.Clear();
-        _ownedPropertyKeys.Clear();
+        _ownedProperties = null;
         _playedProperties = null;
     }
 
@@ -460,9 +538,9 @@ public sealed partial class FixtureRegistry
     public string? FirstHome(int faction)
     {
         string? first = null;
-        foreach (var (key, p) in _properties)
+        foreach (string key in OwnedPropertyKeys(faction))
         {
-            if (faction < 0 || p.Owner != faction || !p.Building.HasInterior) continue;
+            if (!_properties[key].Building.HasInterior) continue;
             if (first is null || string.CompareOrdinal(key, first) < 0) first = key;
         }
 
@@ -623,10 +701,7 @@ public sealed partial class FixtureRegistry
         bool sale = data.Db.Find(ResidentsTemplate(p.Building))?.GetBool("sell home") ?? true;
         bool inside = saved is not null ? saved.Bools.GetValueOrDefault("is inside building") : state?.GetBool("is inside building") ?? false;
         if (!sale || inside || data.Db.Find(p.Building.BuildingId) is not { } record) return null;
-        bool destroyed = IsDestroyed(p.Building);
-        float multiplier = data.Db.Find(data.FactionRecord(p.Owner).Id)?.GetFloat("building cost mult", 1) ?? 1;
-        float price = (destroyed ? 0.375f : 1) * BuildingBuildData.From(record).Target * multiplier * 400;
-        return float.IsFinite(price) && price >= 0 && price <= int.MaxValue ? (long)price : null;
+        return HousePrice(data, record, data.FactionRecord(p.Owner).Id, IsDestroyed(p.Building));
     }
 
     /// <summary>
@@ -643,10 +718,45 @@ public sealed partial class FixtureRegistry
             || !IsHouse(data.Db, record, _functions))
             return null;
 
-        float multiplier = data.FactionId(site.Owner) is { } factionId
-            ? data.Db.Find(factionId)?.GetFloat("building cost mult", 1) ?? 1
-            : 1;
-        float price = (site.Destroyed ? 0.375f : 1f) * BuildingBuildData.From(record).Target * multiplier * 400;
+        return HousePrice(data, record, data.FactionId(site.Owner), site.Destroyed);
+    }
+
+    /// <summary>
+    /// Quote the NPC owner and the price the city would charge for the same building in its current condition.
+    /// </summary>
+    internal (int City, long Price)? CityPrice(World world, PopulationData data, string building, int seller)
+    {
+        if (_properties.TryGetValue(building, out var p))
+        {
+            if (!p.Purchased || p.TakenOver || p.Owner != seller || data.Db.Find(p.Building.BuildingId) is not { } record) return null;
+
+            int town = data.FactionOfSite(p.Site);
+            if (world.Players.IsPlayed(town)) return null;
+
+            int owner = data.LevelOwnerOf(p.Building, town);
+            if (owner < 0 || world.Players.IsPlayed(owner)) return null;
+
+            long? price = HousePrice(data, record, data.FactionRecord(owner).Id, IsDestroyed(p.Building));
+            return price is > 0 ? (owner, price.Value) : null;
+        }
+
+        if (world.Buildings.Find(building) is not { TownBuilt: true, LevelPlacement: null, Container: null } site) return null;
+        if (site.Owner != seller || site.TownSiteIndex < 0 || !PropertyScope.IsHouseRecord(world, site.Record)) return null;
+
+        int city = data.FactionOfSite(site.TownSiteIndex);
+        if (city < 0 || world.Players.IsPlayed(city) || data.Db.Find(site.Record) is not { } house) return null;
+
+        long? value = HousePrice(data, house, data.FactionId(city), site.Destroyed);
+        return value is > 0 ? (city, value.Value) : null;
+    }
+
+    /// <summary>
+    /// Shared price for purchases and city buybacks. Apply the same faction multiplier and ruin discount in both directions.
+    /// </summary>
+    static long? HousePrice(PopulationData data, GameRecord record, string? factionId, bool destroyed)
+    {
+        float multiplier = factionId is null ? 1 : data.Db.Find(factionId)?.GetFloat("building cost mult", 1) ?? 1;
+        float price = (destroyed ? 0.375f : 1f) * BuildingBuildData.From(record).Target * multiplier * 400;
         return float.IsFinite(price) && price >= 0 && price <= int.MaxValue ? (long)price : null;
     }
 
@@ -675,6 +785,9 @@ public sealed partial class FixtureRegistry
         }
 
         buyer.Money -= price;
+        if (price > 0)
+            world.Economy?.Record(world, Trading.EconomyEvent.Cash(world.Tick, Trading.EconomyFlowKind.Outflow,
+                Trading.EconomySource.BuildingPurchase, price, buyer.Index, -1));
         Purchase(world, _properties[order.Building], buyer.Index);
     }
 
@@ -695,6 +808,9 @@ public sealed partial class FixtureRegistry
         }
 
         buyer.Money -= price;
+        if (price > 0)
+            world.Economy?.Record(world, Trading.EconomyEvent.Cash(world.Tick, Trading.EconomyFlowKind.Outflow,
+                Trading.EconomySource.BuildingPurchase, price, buyer.Index, -1));
         site.Owner = buyer.Index;
         site.Public = false;
         GiveFixtures(site.Id, buyer.Index);
@@ -983,7 +1099,7 @@ public sealed partial class FixtureRegistry
     /// </summary>
     void DropObjectState(string building, FcsRecord state)
     {
-        if (!_rebuilt.Contains(building) && !IsEmptied(building)) return;
+        if (!_rebuilt.Contains(building) && !IsEmptied(building) && !(_ruins.TryGetValue(building, out var ruin) && ruin.Destroyed)) return;
 
         var contents = state.Strings.Keys
             .Where(k => k.StartsWith(ContainerSave.KeyPrefix, StringComparison.Ordinal))
@@ -1031,9 +1147,11 @@ public sealed partial class FixtureRegistry
         foreach (var building in _resetBuildings.Keys)
             if (states.TryGetValue(building, out var state)) WriteReset(building, state);
 
-        // A rebuilt home of a town not registered has no live objects to write theirs (WriteBuilding drops the old keys of the others).
+        // A rebuilt or ruined home with no live objects has no WriteBuilding pass to strip its old keys.
         foreach (var building in _rebuilt)
             if (!_byBuilding.ContainsKey(building) && states.TryGetValue(building, out var state)) DropObjectState(building, state);
+        foreach (var (building, ruin) in _ruins)
+            if (ruin.Destroyed && !_byBuilding.ContainsKey(building) && states.TryGetValue(building, out var state)) DropObjectState(building, state);
         WriteRuins(states);
         _conditions.Write(states);
     }
@@ -1245,6 +1363,8 @@ public sealed partial class FixtureRegistry
             Paused = Bool("pause", false),
             CustomName = CustomNameOf(b.Key),
             Public = _publicFlags.GetValueOrDefault(b.Key, Bool("is public day", true)),
+            EntryAccess = AccessOf(b.Key)
+                ?? (Bool("is public day", true) ? Data.Gameplay.AccessTier.Public : Data.Gameplay.AccessTier.Private),
             Materials = data.Materials.Select((m, i) => new MaterialSlot(m.Item, m.Required)
             { Delivered = Math.Clamp(Float($"{i}construction mats", complete ? m.Required : 0), 0, m.Required) }).ToArray(),
         };

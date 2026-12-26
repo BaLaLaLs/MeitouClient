@@ -16,6 +16,11 @@ namespace Meitou.Game.Multiplayer;
 /// </summary>
 sealed class ServerSessions(GameHost host) : IServerJoin
 {
+    /// <summary>
+    /// The world settings of the server played on.
+    /// </summary>
+    internal ServerWorldSettings WorldSettings { get; } = new(host);
+
     #region Joining
 
     /// <summary>
@@ -75,12 +80,14 @@ sealed class ServerSessions(GameHost host) : IServerJoin
     }
 
     /// <summary>
-    /// Once a frame between ticks: a reconnect's next attempt starts when due; an attempt that ended is taken once no load runs: its server entered, its
-    /// mods offered to fix (<see cref="ModParityPrompt"/>) or its failure kept for the window (a reconnect's tries again or gives up). An attempt is
-    /// given up when another world replaced the one it started over meanwhile (a new game or a save started), since entering would drop that game.
+    /// Once a frame between ticks: the server's world settings; a reconnect's next attempt starts when due; an attempt that ended is taken once no
+    /// load runs: its server entered, its mods offered to fix (<see cref="ModParityPrompt"/>) or its failure kept for the window (a reconnect's tries
+    /// again or gives up). An attempt is given up when another world replaced the one it started over meanwhile (a new game or a save started), since
+    /// entering would drop that game.
     /// </summary>
     internal void Step()
     {
+        WorldSettings.Step();
         if (host.Transitions.ActiveSceneLoad is not null) return;
 
         StepReconnect();
@@ -218,6 +225,7 @@ sealed class ServerSessions(GameHost host) : IServerJoin
                 ShareJoin(join);
                 return null;
             }));
+        host.Loader.Screen?.SetMultiplayerSlides(connection.Latest?.Current);
         host.Transitions.SkyArrival?.ClimbAtOnce();   // from the Meitou title the flight waits to be told, as a new game's does
     }
 
@@ -342,13 +350,13 @@ sealed class ServerSessions(GameHost host) : IServerJoin
 
     /// <summary>
     /// A link that ended while the game plays (<see cref="GameHost.RunStopping"/>): true when this process goes back to the title (a server joined from
-    /// the title, or a game the Multiplayer window started, <see cref="GameRelaunch.ReturnToTitleVariable"/>), so the run goes on; false when the run
-    /// ends as a <c>--connect</c> run does (exit code 3).
+    /// the title, or a player's start on a server, <see cref="GameRelaunch.ReturnsToTitle"/>), so the run goes on; false when the run ends as a
+    /// <c>--connect</c> run does (exit code 3).
     /// </summary>
     internal bool TakeEndedLink(ReplicaConnection connection)
     {
         if (_leaving || _reconnect is not null) return true;
-        if (!_joined && Environment.GetEnvironmentVariable(GameRelaunch.ReturnToTitleVariable) is not "1") return false;
+        if (!_joined && !GameRelaunch.ReturnsToTitle(host.GameOptions, host.WorldOptions)) return false;
         if (host.Transitions.ActiveSceneLoad is not null) return true;
         if (TryReconnect(connection)) return true;
 
@@ -393,7 +401,8 @@ sealed class ServerSessions(GameHost host) : IServerJoin
     static readonly TimeSpan[] RetryWaits = [.. new[] { 1, 2, 4, 8, 15 }.Select(s => TimeSpan.FromSeconds(s))];
 
     /// <summary>
-    /// The server played on, as it was joined: what joining again repeats; null off a server joined in this game.
+    /// The server played on, as it was joined: what joining again repeats; null off a server, and on the one a run started on until its link is lost
+    /// (<see cref="StartedJoin"/>).
     /// </summary>
     PlayedJoin? _played;
 
@@ -418,12 +427,28 @@ sealed class ServerSessions(GameHost host) : IServerJoin
     /// </summary>
     bool TryReconnect(ReplicaConnection connection)
     {
-        if (!connection.Lost || _played is null || _hostedServer is { HasExited: true }) return false;
+        if (!connection.Lost || _hostedServer is { HasExited: true }) return false;
+
+        _played ??= StartedJoin();
+        if (_played is null) return false;
 
         _reconnect = (0, Due(RetryWaits[0]), host.Session.Camera.Current.Target, connection.EndReason);
         Console.WriteLine($"multiplayer  the link was lost ({connection.EndReason}): joining again");
         ShowReconnect();
         return true;
+    }
+
+    /// <summary>
+    /// The join of a run that started on its server (<see cref="ReplicaStart.Connect"/>), from its command line and the host token of its environment;
+    /// null for a run that started elsewhere.
+    /// </summary>
+    PlayedJoin? StartedJoin()
+    {
+        var game = host.GameOptions;
+        if (game.Connect is not { } address || game.PlayerId is not { } playerId) return null;
+
+        var request = game.Join is { } join ? JoinInput.FromInvite(join) : new(Relaunch.JoinOptions(game), address);
+        return new(request, playerId, Environment.GetEnvironmentVariable(ServerHubHost.HostTokenVariable));
     }
 
     /// <summary>
@@ -542,7 +567,7 @@ sealed class ServerSessions(GameHost host) : IServerJoin
 
         string text = host.Player.HostsServer
             ? Loc.Tr("Leave the game in play to join {1}? The server saves the game and stops, and the other players are disconnected.", request.Display)
-            : host.Player.Viewer.CharactersStayOnLeave
+            : CharactersStayOnLeave
             ? Loc.Tr("Leave the game in play to join {1}? Your characters are in combat, near enemies or held captive and will stay in the world "
                 + "if you leave now.", request.Display)
             : host.Player.Viewer.SeatId > 0
@@ -617,6 +642,10 @@ sealed class ServerSessions(GameHost host) : IServerJoin
 
     /// <inheritdoc/>
     public bool HostsServer => _hostedServer is not null;
+
+    /// <inheritdoc/>
+    public bool CharactersStayOnLeave =>
+        host.Session is ReplicaSession replica && LeaveCheck.CharactersStay(replica.CurrentSnapshot, replica.FoughtTick);
 
     /// <inheritdoc/>
     public bool StartHosted(JoinRequest request, string playerId, Process server, string hostToken)

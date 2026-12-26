@@ -24,6 +24,22 @@ sealed class GameOptions
     public bool NoOfflineRaids { get; set; }
 
     /// <summary>
+    /// Spawn hostile raids outside the target player outpost after the countdown. Null uses the mode of the running world.
+    /// </summary>
+    public bool? LocalRaidSpawns { get; set; }
+
+    /// <summary>
+    /// How Clans servers scale the number of raiders sent to a player outpost.
+    /// </summary>
+    public Simulation.RaidScaling RaidScaling { get; set; } = Simulation.ServerScaling.Default.RaidScaling;
+
+    /// <summary>
+    /// Prevent declaring war on offline human factions (<c>--no-offline-war</c>, with <c>--server</c>;
+    /// <see cref="Simulation.ServerScaling.NoOfflineWar"/>).
+    /// </summary>
+    public bool NoOfflineWar { get; set; }
+
+    /// <summary>
     /// An offline clan's locked cages, poles and peelers do not hold other clans' player characters (<c>--offline-cages-open</c>, with
     /// <c>--server</c>; <see cref="Simulation.ServerScaling.OfflineCagesOpen"/>).
     /// </summary>
@@ -115,6 +131,60 @@ sealed class GameOptions
     public bool DailyRestock { get; set; }
 
     /// <summary>
+    /// Top up an NPC customer squad to its last waged member's pay on the first shopping attempt of each game day.
+    /// </summary>
+    public bool DailyNpcWages { get; set; }
+
+    /// <summary>
+    /// Daily shopping budget in cats for NPC customer squads without wages. Zero disables it.
+    /// </summary>
+    public int NpcShoppingAllowance { get; set; } = Simulation.ServerScaling.Default.NpcShoppingAllowance;
+
+    /// <summary>
+    /// NPC shoppers consume purchases at the counter without occupying inventory space.
+    /// </summary>
+    public bool NpcConsumePurchases { get; set; }
+
+    /// <summary>
+    /// Maximum percentage of normal item price that NPC shoppers may pay at player counters (<c>--npc-price-ceiling</c>, with <c>--server</c>;
+    /// 0 disables, proposed 150).
+    /// </summary>
+    public int NpcPriceCeiling { get; set; }
+
+    /// <summary>
+    /// Expire inactive player shop buy orders after this many real days (<c>--market-order-expiry</c>, with <c>--server</c>; 0 disables, proposed 7).
+    /// </summary>
+    public float MarketOrderExpiry { get; set; }
+
+    /// <summary>
+    /// Hide unfunded player shop buy orders and limit advertised quantities to affordable amounts (<c>--hide-unfunded-buy-orders</c>, with
+    /// <c>--server</c>).
+    /// </summary>
+    public bool HideUnfundedBuyOrders { get; set; }
+
+    /// <summary>
+    /// Suspend player shops owned by inactive or dissolved factions using <see cref="AbandonedHouseReclaim"/> (<c>--suspend-abandoned-shops</c>,
+    /// with <c>--server</c>).
+    /// </summary>
+    public bool SuspendAbandonedShops { get; set; }
+
+    /// <summary>
+    /// Daily percentage upkeep charged per in-game day on player-owned NPC-town real estate (<c>--town-property-upkeep</c>, with <c>--server</c>;
+    /// default 1, 0 disables).
+    /// </summary>
+    public float TownPropertyUpkeep { get; set; } = Simulation.ServerScaling.Default.TownPropertyUpkeepPercent;
+
+    /// <summary>
+    /// Daily cats per tier, or null to follow the server mode.
+    /// </summary>
+    public Simulation.OutpostPrices? OutpostUpkeep { get; set; }
+
+    /// <summary>
+    /// Share of the NPC town's house price paid to sellers, in percent.
+    /// </summary>
+    public float TownHouseBuyback { get; set; } = Simulation.ServerScaling.Default.TownHouseBuybackPercent;
+
+    /// <summary>
     /// Each player faction trades with its own share of an NPC trader's purse (<c>--per-player-vendor-cats</c>, with <c>--server</c>;
     /// <see cref="Simulation.ServerScaling.PerPlayerVendorCats"/>).
     /// </summary>
@@ -155,6 +225,11 @@ sealed class GameOptions
     public float NestRespawn { get; set; }
 
     /// <summary>
+    /// Try a new location in the same zone when a nest respawns on the server.
+    /// </summary>
+    public bool RelocateNests { get; set; }
+
+    /// <summary>
     /// Camp loot and home container stock come back after this many game hours (<c>--loot-respawn</c>, with <c>--server</c>;
     /// <see cref="Simulation.ServerScaling.LootRespawnHours"/>); 0: never.
     /// </summary>
@@ -177,6 +252,83 @@ sealed class GameOptions
     /// (<c>--npc-redress</c>, with <c>--server</c>; <see cref="Simulation.ServerScaling.NpcRedressHours"/>); 0: never.
     /// </summary>
     public float NpcRedress { get; set; } = Simulation.ServerScaling.Default.NpcRedressHours;
+
+    /// <summary>
+    /// A unique boss whose worn gear a player took (all or part of it) gets new gear in the emptied slots after this many game hours unless
+    /// kidnapped (<c>--boss-regear</c>, with <c>--server</c>; <see cref="Simulation.ServerScaling.BossRegearHours"/>); 0: never.
+    /// </summary>
+    public float BossRegear { get; set; } = Simulation.ServerScaling.Default.BossRegearHours;
+
+    /// <summary>
+    /// Replace missing town guards after this many game hours (0 disables).
+    /// </summary>
+    public float TownGuardRespawn { get; set; } = Simulation.ServerScaling.Default.TownGuardRespawnHours;
+
+    /// <summary>
+    /// Replace police chiefs and bounty collectors after this many game hours (0 disables).
+    /// </summary>
+    public float PoliceRespawn { get; set; } = Simulation.ServerScaling.Default.PoliceRespawnHours;
+
+    /// <summary>
+    /// Replenish missing civilian residents after this many game hours (0 disables).
+    /// </summary>
+    public float CivilianRespawn { get; set; } = Simulation.ServerScaling.Default.CivilianRespawnHours;
+
+    /// <summary>
+    /// Fit prosthetics to NPCs with missing limbs after this many game hours (0 disables).
+    /// </summary>
+    public float NpcProsthetics { get; set; } = Simulation.ServerScaling.Default.NpcProstheticsHours;
+
+    /// <summary>
+    /// Return stranded town residents after inactivity after this many game hours (0 disables).
+    /// </summary>
+    public float NpcReturnHome { get; set; } = Simulation.ServerScaling.Default.NpcReturnHomeHours;
+
+    /// <summary>
+    /// Remove dead NPC prisoners from cages after this many game hours (0 disables).
+    /// </summary>
+    public float PrisonerDecay { get; set; } = Simulation.ServerScaling.Default.PrisonerDecayHours;
+
+    /// <summary>
+    /// Free NPC slaves when their entire captor squad dies.
+    /// </summary>
+    public bool FreeOrphanedSlaves { get; set; } = Simulation.ServerScaling.Default.FreeOrphanedSlaves;
+
+    /// <summary>
+    /// Repair broken NPC town gates after this many game hours (<c>--npc-gate-repair</c>; 0 disables).
+    /// </summary>
+    public float NpcGateRepair { get; set; } = Simulation.ServerScaling.Default.NpcGateRepairHours;
+
+    /// <summary>
+    /// Repair destroyed or damaged NPC doors overnight (<c>--npc-door-repair</c>).
+    /// </summary>
+    public bool NpcDoorRepair { get; set; } = Simulation.ServerScaling.Default.NpcDoorRepair;
+
+    /// <summary>
+    /// Gradually repair damaged NPC buildings while out of combat (<c>--npc-building-repair</c>; 0 disables).
+    /// </summary>
+    public float NpcBuildingRepair { get; set; } = Simulation.ServerScaling.Default.NpcBuildingRepairHours;
+
+    /// <summary>
+    /// Repair broken NPC turret sites after this many game hours (<c>--npc-turret-repair</c>; 0 disables).
+    /// </summary>
+    public float NpcTurretRepair { get; set; } = Simulation.ServerScaling.Default.NpcTurretRepairHours;
+
+    /// <summary>
+    /// Reclaim abandoned player-owned city houses after this many real days of clan inactivity (<c>--abandoned-house-reclaim</c>; 0 disables).
+    /// </summary>
+    public float AbandonedHouseReclaim { get; set; } = Simulation.ServerScaling.Default.AbandonedHouseReclaimDays;
+
+    /// <summary>
+    /// Automatically dismantle player-built buildings of solo, unallied factions after this many real days of inactivity
+    /// (<c>--abandoned-building-dismantle</c>; default 7, 0 disables). Ingredients go into the faction's claimable stash.
+    /// </summary>
+    public float AbandonedBuildingDismantle { get; set; } = Simulation.ServerScaling.Default.AbandonedBuildingDismantleDays;
+
+    /// <summary>
+    /// Remove player outposts once no meaningful structures remain (<c>--remove-empty-outposts</c>).
+    /// </summary>
+    public bool RemoveEmptyOutposts { get; set; } = Simulation.ServerScaling.Default.RemoveEmptyOutposts;
 
     /// <summary>
     /// The notice a reclaim by eminent domain gives a house's holder, in game hours (<c>--reclaim-notice</c>, with <c>--server</c>;
@@ -207,6 +359,11 @@ sealed class GameOptions
     /// <see cref="Simulation.ServerScaling.NoBossAssassination"/>).
     /// </summary>
     public bool NoBossAssassination { get; set; }
+
+    /// <summary>
+    /// Additional starting towns offered at character creation, by comma-separated name or record id.
+    /// </summary>
+    public string? SpawnTowns { get; set; }
 
     /// <summary>
     /// No landlords: houses of outposts are not sold or given on their own, nobody reclaims a house by eminent domain and nothing is rented out
@@ -286,18 +443,6 @@ sealed class GameOptions
     public float InteractionTime { get; set; } = 1;
 
     /// <summary>
-    /// What a raised bed's healing bonus is multiplied by (<c>--bed-heal-rate</c>, with <c>--server</c>;
-    /// <see cref="Simulation.ServerScaling.BedHealRate"/>); null: the server's default.
-    /// </summary>
-    public float? BedHealRate { get; set; }
-
-    /// <summary>
-    /// What a bedroll's healing bonus is multiplied by (<c>--bedroll-heal-rate</c>, with <c>--server</c>;
-    /// <see cref="Simulation.ServerScaling.BedrollHealRate"/>); null: the server's default.
-    /// </summary>
-    public float? BedrollHealRate { get; set; }
-
-    /// <summary>
     /// The server greeting shown to each joining player in a message box.
     /// </summary>
     public string? Motd { get; set; }
@@ -352,6 +497,11 @@ sealed class GameOptions
     /// <c>--mods-cfg</c>: read the enabled mods from this file instead of <c>data/mods.cfg</c> (also <c>MEITOU_MODS_CFG</c>; the option wins).
     /// </summary>
     public string? ModsCfg;
+    /// <summary>
+    /// <c>--plugins-dir</c>: with <c>--server</c>, the folder holding server-only code plugins (default <c>&lt;data&gt;/plugins</c>; <c>off</c>
+    /// disables the plugins folder).
+    /// </summary>
+    public string? PluginsDir;
     /// <summary>
     /// <c>--utf8-names</c>: file and mod names as UTF-8 on Windows too (<see cref="Content.GameNameEncoding.UseUtf8"/>), so the names, and the record
     /// and instance ids made from them, are the same bytes on every system of a multiplayer session.
@@ -492,6 +642,11 @@ sealed class GameOptions
     /// Disable consensual sparring between clans.
     /// </summary>
     public bool NoSparring;
+
+    /// <summary>
+    /// Multiplier on combat XP gained while sparring (<c>--sparring-xp</c>; default 0.5).
+    /// </summary>
+    public float SparringXp = Simulation.ServerScaling.DefaultSparringXp;
 
     /// <summary>
     /// Allows new faction and building names in any script.
@@ -789,6 +944,7 @@ sealed class GameOptions
           --vsync / --no-vsync       vsync (default off)
           --seed <n>                 the world seed (default 0)
           --mods-cfg <file>          read the enabled mods from this file instead of data/mods.cfg (also MEITOU_MODS_CFG); the launcher still writes the real one
+          --plugins-dir <dir|off>    with --server: folder of server-only code plugins (default <data>/plugins; off disables it)
           --utf8-names               file and mod names as UTF-8 on Windows too, as on Linux and macOS (multiplayer sessions across systems)
           --server                   the world scales as a dedicated server's for many players (with --no-gpu; docs/simulation.md "Server scaling")
           --listen <port>            with --server --no-gpu: accept replica clients on this port, over UDP unless --transport says otherwise (docs/replication.md "Transport and fan-out")
@@ -796,7 +952,10 @@ sealed class GameOptions
           --send-rate <n>            with --listen: target sends to clients per second (default 15)
           --adaptive-send-rate <on|off>  dedicated server: send twice per three ticks below 15 ticks per second (default on)
           --freeze-offline           Suspend offline factions and protect their characters and buildings.
+          --local-raid-spawns [on|off]  Spawn raids outside player outposts after the countdown (default on in clans only).
+          --raid-scaling <outposts|tier|off>  Clans: scale raid size by outpost count (default), by target tier or leave it unchanged.
           --no-offline-raids         Prevent hostile campaigns against offline factions.
+          --no-offline-war           with --server: prevent declaring war on offline human factions
           --offline-cages-open       with --server: an offline clan's locked cages, poles and peelers do not hold other clans' player characters
           --no-camera-leash          Let clients' cameras leave their squads (by default only admins' may).
           --force-camera-leash       Keep each client camera but an admin's near its own squads (the default).
@@ -814,12 +973,24 @@ sealed class GameOptions
           --learn-in-place           Blueprints and maps are read where they lie, for the reader's faction, and never move (docs/game/loot-recovery.md).
           --vendor-respawn           with --server: a town shop whose vendor is dead, held or gone for a game day gets a new one (docs/simulation.md)
           --daily-restock            with --server: traders restock at midnight each game day (docs/simulation.md)
+          --daily-npc-wages          with --server: top up NPC shopping squads to their wage once per game day
+          --npc-shopping-allowance <cats>  with --server: daily budget for unwaged NPC shopping squads (default 2000, 0 disables)
+          --npc-consume-purchases    with --server: NPC shoppers consume purchases immediately
+          --npc-price-ceiling <pct>  with --server: max % of normal price NPCs pay at player counters, 0-10000 (default 0: off, proposed 150)
+          --market-order-expiry <d>  with --server: expire inactive player shop buy orders after d real days, 0-3650 (default 0: off, proposed 7)
+          --hide-unfunded-buy-orders with --server: hide unfunded buy orders and cap advertised counts to affordable units
+          --suspend-abandoned-shops  with --server: suspend shops of inactive or dissolved factions using --abandoned-house-reclaim days
+          --outpost-upkeep <a,b,c,d> with --server: daily cats per outpost tier 0-3 (Clans default 100,200,400,800, otherwise 0)
+          --town-property-upkeep <pct> with --server: daily % upkeep on player-owned NPC-town real estate, 0-100 (default 1, 0 disables)
+          --town-house-buyback <pct> with --server: NPC town buyback percentage of house price, 0-100 (default 75, 0 disables)
           --per-player-vendor-cats   with --server: each player faction trades with its own share of a trader's purse (docs/simulation.md)
           --boss-attack-slots <n>   with --server: simultaneous melee attackers per NPC boss, 1-5 (default 1)
           --boss-respawn <hours>     with --server: a unique character dead, held or unconscious for that many game hours is made again (default 0: never)
+          --boss-regear <hours>      with --server: a looted or partially looted unique boss re-gears emptied slots after that many game hours unless kidnapped (default 72, 0: never)
           --boss-leash <metres>     with --server: pursuit radius for bosses and guards at home, 0-500 (default 500, 0 disables)
           --boss-guards <factor>     with --server: a living unique character's guard squads at home are made this many times as large, 1-10 (default 1)
           --boss-guard-respawn <hours> with --server: boss guards under that size for that many game hours are made again (default 0: never)
+          --relocate-nests           with --server: try a new location in the same zone on nest respawn (default off)
           --nest-respawn <hours>     with --server: a nest wiped out for that many game hours stands again as a new one (default 0: never)
           --loot-respawn <hours>     with --server: nest loot and town container stock come back that many game hours after being taken or opened (default 0: never)
           --unique-respawn <hours>   with --server: a town's artifacts and special items gone from its containers are put back after that many game hours (default 0: never)
@@ -828,6 +999,7 @@ sealed class GameOptions
           --no-takeovers             with --server: no town changes to its override version, whatever the world states say (docs/simulation.md)
           --npc-relations-change     with --server: fights and dialogue change the relations between NPC factions, as in the original (default: they stay fixed)
           --no-boss-assassination    with --server: a unique character is never knocked out from behind or kidnapped in its sleep (docs/simulation.md)
+          --spawn-towns <list>       with --server: extra starting towns by comma-separated name or record id (default none)
           --no-landlords             with --server: no selling houses of outposts on their own, no eminent domain, no renting (docs/simulation.md)
           --no-road-building         with --server: blocks placing or moving exterior buildings within 25 m of a road (docs/replication.md)
           --no-meitou-chat-highlight with --listen: do not highlight chat names of players carrying a Meitou weapon in yellow (default: on)
@@ -840,9 +1012,8 @@ sealed class GameOptions
           --no-voice                 with --listen: disable proximity voice chat on this server (default: on)
           --voice-radius <units>     with --listen: how far proximity voice chat carries from the speaker, 1-100000 world units (default: same as --chat-local-radius, 2250)
           --pvp-zone <names>         with --listen: biome groups (comma-separated names or ids) where factions fight without a war (default Bast; off: none)
+          --sparring-xp <x>          with --server: multiplier on combat XP gained while sparring, 0-10 (default 0.5; 0: none, 1: normal)
           --interaction-time <x>     with --server: picking a lock and cutting one or shackles with a tool take x times as long (default 1; 0.5: half)
-          --bed-heal-rate <x>        with --server: a bed's healing bonus is multiplied by x (0.25-10, default 2; 1: the game's)
-          --bedroll-heal-rate <x>    with --server: a bedroll's (camp bed's) healing bonus is multiplied by x (0.25-10, default 2; 1: the game's)
           --motd <text>              The greeting each joining player gets in a message box.
           --player-mode <coop|clans> with --listen: the seats' mode before the first client joins (default: as the world is)
           --stop-with-host           with --listen: end the server when its host (MEITOU_HOST_TOKEN) has gone (the Host game dialog starts servers so)
@@ -917,8 +1088,8 @@ sealed class GameOptions
           --metal-gpu-budget <MB>    Metal: the memory guard's GPU allocation ceiling for this run (over MEITOU_METAL_GPU_BUDGET_MB, the launcher's setting;
                                      default a third of the Mac's memory, 5120 to 10240)
           --benchmark <tier> --benchmark-out <dir> [--benchmark-scenario <id>] [--load <save>]
-                                     the launcher benchmark (tier potato, low, medium, high, ultra, extreme; scenario bases, the default, on its save with --load, or
-                                     shark-flyby, a new game): its script at that tier from the
+                                     the launcher benchmark (tier potato, low, medium, high, ultra, extreme; bases (default) and stress-base need --load,
+                                     shark-flyby, hub-spin, and hub-to-bad-teeth start a new game): its script at that tier from the
                                      default settings (meitou.user.json neither read nor written, no autosave), a 1920x1080 window, the Meitou look, frame limit
                                      and vsync off, on Vulkan or with --renderer metal (a window of 1920x1080 pixels, Retina or not, no upscaler); writes
                                      frames.csv, summary.md and result.json there. Exit 7: unknown scenario; 6: the save is not the scenario's; 5: the tier
@@ -1038,11 +1209,28 @@ sealed class GameOptions
     }
 
     /// <summary>
+    /// The server plugins folder to scan for this run, or null when not running <c>--server</c>, when running a benchmark, or when
+    /// <see cref="PluginsDir"/> is <c>off</c>.
+    /// </summary>
+    internal string? EffectivePluginsDir()
+    {
+        if (!Server || Benchmark is not null) return null;
+        if (string.Equals(PluginsDir, "off", StringComparison.OrdinalIgnoreCase)) return null;
+
+        return string.IsNullOrWhiteSpace(PluginsDir)
+            ? Content.ModList.DefaultPluginsDirectory
+            : Path.GetFullPath(PluginsDir);
+    }
+
+    /// <summary>
     /// The network options: <c>--listen</c> needs <c>--server</c>, <c>--bots</c> needs <c>--connect</c>, and the options that tune either need it.
     /// </summary>
     static void CheckNetwork(GameOptions g)
     {
         if (g.Listen is not null && !g.Server) throw new ArgumentException("--listen needs --server");
+        if (g.PluginsDir is not null && !g.Server) throw new ArgumentException("--plugins-dir needs --server");
+        if (g.PluginsDir is not null && string.IsNullOrWhiteSpace(g.PluginsDir))
+            throw new ArgumentException("--plugins-dir needs a directory path or 'off'");
         if (g.Listen is null && (g.SendRate is not null || g.PlayerMode is not null))
             throw new ArgumentException("--send-rate and --player-mode need --listen <port>");
         if (g.Slowshift is not null && (g.Listen is null || g.StopWithHost))
@@ -1173,8 +1361,18 @@ sealed class GameOptions
             case "--freeze-offline":
                 g.FreezeOffline = true;
                 break;
+            case "--local-raid-spawns":
+                // The original bare flag also overrides an explicit off in the server file.
+                g.LocalRaidSpawns = !HasOptionalValue(args, i) || ParseOnOff(Next(), a);
+                break;
+            case "--raid-scaling":
+                g.RaidScaling = ParseRaidScaling(Next());
+                break;
             case "--no-offline-raids":
                 g.NoOfflineRaids = true;
+                break;
+            case "--no-offline-war":
+                g.NoOfflineWar = true;
                 break;
             case "--offline-cages-open":
                 g.OfflineCagesOpen = true;
@@ -1226,6 +1424,40 @@ sealed class GameOptions
             case "--daily-restock":
                 g.DailyRestock = true;
                 break;
+            case "--daily-npc-wages":
+                g.DailyNpcWages = true;
+                break;
+            case "--npc-shopping-allowance":
+                g.NpcShoppingAllowance = int.Parse(Next(), CultureInfo.InvariantCulture);
+                if (g.NpcShoppingAllowance >= 0) break;
+
+                throw new ArgumentException("--npc-shopping-allowance must be nonnegative");
+            case "--npc-consume-purchases":
+                g.NpcConsumePurchases = true;
+                break;
+            case "--npc-price-ceiling":
+                g.NpcPriceCeiling = int.Parse(Next(), CultureInfo.InvariantCulture);
+                if (g.NpcPriceCeiling is >= 0 and <= Simulation.ServerScaling.MaxNpcPriceCeilingPercent) break;
+
+                throw new ArgumentException("--npc-price-ceiling must be from 0 to 10000");
+            case "--market-order-expiry":
+                g.MarketOrderExpiry = ParseReclaimDays(Next(), a);
+                break;
+            case "--hide-unfunded-buy-orders":
+                g.HideUnfundedBuyOrders = true;
+                break;
+            case "--suspend-abandoned-shops":
+                g.SuspendAbandonedShops = true;
+                break;
+            case "--outpost-upkeep":
+                g.OutpostUpkeep = ParseOutpostUpkeep(Next());
+                break;
+            case "--town-property-upkeep":
+                g.TownPropertyUpkeep = ParseTaxPercent(Next(), a);
+                break;
+            case "--town-house-buyback":
+                g.TownHouseBuyback = ParseTaxPercent(Next(), a);
+                break;
             case "--per-player-vendor-cats":
                 g.PerPlayerVendorCats = true;
                 break;
@@ -1248,6 +1480,9 @@ sealed class GameOptions
             case "--boss-guard-respawn":
                 g.BossGuardRespawn = ParseRespawnHours(Next(), a);
                 break;
+            case "--relocate-nests":
+                g.RelocateNests = true;
+                break;
             case "--nest-respawn":
                 g.NestRespawn = ParseRespawnHours(Next(), a);
                 break;
@@ -1263,11 +1498,59 @@ sealed class GameOptions
             case "--npc-redress":
                 g.NpcRedress = ParseRespawnHours(Next(), a);
                 break;
+            case "--boss-regear":
+                g.BossRegear = ParseRespawnHours(Next(), a);
+                break;
+            case "--town-guard-respawn":
+                g.TownGuardRespawn = ParseRespawnHours(Next(), a);
+                break;
+            case "--police-respawn":
+                g.PoliceRespawn = ParseRespawnHours(Next(), a);
+                break;
+            case "--civilian-respawn":
+                g.CivilianRespawn = ParseRespawnHours(Next(), a);
+                break;
+            case "--npc-prosthetics":
+                g.NpcProsthetics = ParseRespawnHours(Next(), a);
+                break;
+            case "--npc-return-home":
+                g.NpcReturnHome = ParseRespawnHours(Next(), a);
+                break;
+            case "--prisoner-decay":
+                g.PrisonerDecay = ParseRespawnHours(Next(), a);
+                break;
+            case "--free-orphaned-slaves":
+                g.FreeOrphanedSlaves = ParseOnOff(Next(), a);
+                break;
+            case "--npc-gate-repair":
+                g.NpcGateRepair = ParseRespawnHours(Next(), a);
+                break;
+            case "--npc-door-repair":
+                g.NpcDoorRepair = ParseOnOff(Next(), a);
+                break;
+            case "--npc-building-repair":
+                g.NpcBuildingRepair = ParseRespawnHours(Next(), a);
+                break;
+            case "--npc-turret-repair":
+                g.NpcTurretRepair = ParseRespawnHours(Next(), a);
+                break;
+            case "--abandoned-house-reclaim":
+                g.AbandonedHouseReclaim = ParseReclaimDays(Next(), a);
+                break;
+            case "--abandoned-building-dismantle":
+                g.AbandonedBuildingDismantle = ParseReclaimDays(Next(), a);
+                break;
+            case "--remove-empty-outposts":
+                g.RemoveEmptyOutposts = ParseOnOff(Next(), a);
+                break;
             case "--reclaim-notice":
                 g.ReclaimNotice = ParseRespawnHours(Next(), a);
                 break;
             case "--blueprint-recovery":
                 g.BlueprintRecovery = ParseBlueprintRecovery(Next());
+                break;
+            case "--spawn-towns":
+                g.SpawnTowns = Next();
                 break;
             case "--no-landlords":
                 g.NoLandlords = true;
@@ -1305,6 +1588,9 @@ sealed class GameOptions
             case "--no-sparring":
                 g.NoSparring = true;
                 break;
+            case "--sparring-xp":
+                g.SparringXp = ParseSparringXp(Next());
+                break;
             case "--war-open-reinforcements":
                 g.WarOpenReinforcements = true;
                 break;
@@ -1331,12 +1617,6 @@ sealed class GameOptions
                 break;
             case "--interaction-time":
                 g.InteractionTime = ParseInteractionTime(Next());
-                break;
-            case "--bed-heal-rate":
-                g.BedHealRate = ParseBedHealRate(Next(), a);
-                break;
-            case "--bedroll-heal-rate":
-                g.BedrollHealRate = ParseBedHealRate(Next(), a);
                 break;
             case "--motd":
                 g.Motd = Next();
@@ -1443,6 +1723,18 @@ sealed class GameOptions
         TransportAddress.TryParseKind(transport, out var kind) && TransportAddress.NamesOther(address, kind);
 
     /// <summary>
+    /// The multiplier of <c>--sparring-xp</c> <paramref name="value"/>, within <see cref="Simulation.ServerScaling.MinSparringXp"/> to
+    /// <see cref="Simulation.ServerScaling.MaxSparringXp"/>.
+    /// </summary>
+    static float ParseSparringXp(string value)
+    {
+        float mult = float.Parse(value, CultureInfo.InvariantCulture);
+        if (mult is >= Simulation.ServerScaling.MinSparringXp and <= Simulation.ServerScaling.MaxSparringXp) return mult;
+
+        throw new ArgumentException("--sparring-xp must be from 0 to 10");
+    }
+
+    /// <summary>
     /// The multiple of <c>--interaction-time</c> <paramref name="value"/>, within <see cref="Simulation.ServerScaling.MinInteractionTime"/> to
     /// <see cref="Simulation.ServerScaling.MaxInteractionTime"/>.
     /// </summary>
@@ -1452,18 +1744,6 @@ sealed class GameOptions
         if (time is >= Simulation.ServerScaling.MinInteractionTime and <= Simulation.ServerScaling.MaxInteractionTime) return time;
 
         throw new ArgumentException("--interaction-time must be from 0.01 to 100");
-    }
-
-    /// <summary>
-    /// The multiple of <c>--bed-heal-rate</c> or <c>--bedroll-heal-rate</c> (<paramref name="option"/>) <paramref name="value"/>, within
-    /// <see cref="Simulation.ServerScaling.MinBedHealRate"/> to <see cref="Simulation.ServerScaling.MaxBedHealRate"/>.
-    /// </summary>
-    static float ParseBedHealRate(string value, string option)
-    {
-        float rate = float.Parse(value, CultureInfo.InvariantCulture);
-        if (rate is >= Simulation.ServerScaling.MinBedHealRate and <= Simulation.ServerScaling.MaxBedHealRate) return rate;
-
-        throw new ArgumentException(option + " must be from 0.25 to 10");
     }
 
     /// <summary>
@@ -1500,6 +1780,51 @@ sealed class GameOptions
         if (hours is >= 0 and <= Simulation.ServerScaling.MaxRespawnHours) return hours;
 
         throw new ArgumentException(option + " must be from 0 to 2400");
+    }
+
+    /// <summary>
+    /// The real days of <paramref name="option"/>'s <paramref name="value"/>, from 0 (never) to
+    /// <see cref="Simulation.ServerScaling.MaxAbandonedHouseReclaimDays"/>.
+    /// </summary>
+    static float ParseReclaimDays(string value, string option)
+    {
+        float days = float.Parse(value, CultureInfo.InvariantCulture);
+        if (days is >= 0 and <= Simulation.ServerScaling.MaxAbandonedHouseReclaimDays) return days;
+
+        throw new ArgumentException(option + " must be from 0 to 3650");
+    }
+
+    /// <summary>
+    /// Four whole-cat prices in ascending tier order, or a single zero to disable all tiers.
+    /// </summary>
+    static Simulation.OutpostPrices ParseOutpostUpkeep(string value)
+    {
+        if (value == "0") return new(0, 0, 0, 0);
+
+        string[] fields = value.Split(',', StringSplitOptions.TrimEntries);
+        Span<int> prices = stackalloc int[4];
+        const string error = "--outpost-upkeep expects four non-negative whole numbers separated by commas, or 0";
+        if (fields.Length != prices.Length) throw new ArgumentException(error);
+
+        for (int i = 0; i < fields.Length; i++)
+        {
+            if (!int.TryParse(fields[i], NumberStyles.None, CultureInfo.InvariantCulture, out prices[i]))
+                throw new ArgumentException(error);
+        }
+
+        return new(prices[0], prices[1], prices[2], prices[3]);
+    }
+
+    /// <summary>
+    /// A percentage rate for <paramref name="option"/>'s <paramref name="value"/>, from 0 (disabled) to
+    /// <see cref="Simulation.ServerScaling.MaxTaxPercent"/>.
+    /// </summary>
+    static float ParseTaxPercent(string value, string option)
+    {
+        float percent = float.Parse(value, CultureInfo.InvariantCulture);
+        if (float.IsFinite(percent) && percent is >= 0 and <= Simulation.ServerScaling.MaxTaxPercent) return percent;
+
+        throw new ArgumentException(option + " must be from 0 to 100");
     }
 
     /// <summary>
@@ -1582,6 +1907,9 @@ sealed class GameOptions
         {
             FreezeOffline = FreezeOffline,
             NoOfflineRaids = NoOfflineRaids,
+            LocalRaidSpawnsOverride = LocalRaidSpawns,
+            RaidScaling = RaidScaling,
+            NoOfflineWar = NoOfflineWar,
             OfflineCagesOpen = OfflineCagesOpen,
             ForceCameraLeash = ForceCameraLeash,
             AdminPauseKey = AdminPauseKey ?? StopWithHost,
@@ -1592,14 +1920,40 @@ sealed class GameOptions
             LearnInPlace = LearnInPlace,
             VendorRespawn = VendorRespawn,
             DailyRestock = DailyRestock,
+            DailyNpcWages = DailyNpcWages,
+            NpcShoppingAllowance = NpcShoppingAllowance,
+            NpcConsumePurchases = NpcConsumePurchases,
+            NpcPriceCeilingPercent = NpcPriceCeiling,
+            MarketOrderExpiryDays = MarketOrderExpiry,
+            HideUnfundedBuyOrders = HideUnfundedBuyOrders,
+            SuspendAbandonedShops = SuspendAbandonedShops,
+            TownPropertyUpkeepPercent = TownPropertyUpkeep,
+            OutpostUpkeep = OutpostUpkeep,
+            TownHouseBuybackPercent = TownHouseBuyback,
             PerPlayerVendorCats = PerPlayerVendorCats,
             BossAttackSlots = BossAttackSlots,
             BossRespawnHours = BossRespawn,
             NestRespawnHours = NestRespawn,
+            RelocateNests = RelocateNests,
             LootRespawnHours = LootRespawn,
             UniqueRespawnHours = UniqueRespawn,
             BarRecruitRespawnHours = BarRecruitRespawn,
             NpcRedressHours = NpcRedress,
+            BossRegearHours = BossRegear,
+            TownGuardRespawnHours = TownGuardRespawn,
+            PoliceRespawnHours = PoliceRespawn,
+            CivilianRespawnHours = CivilianRespawn,
+            NpcProstheticsHours = NpcProsthetics,
+            NpcReturnHomeHours = NpcReturnHome,
+            PrisonerDecayHours = PrisonerDecay,
+            FreeOrphanedSlaves = FreeOrphanedSlaves,
+            NpcGateRepairHours = NpcGateRepair,
+            NpcDoorRepair = NpcDoorRepair,
+            NpcBuildingRepairHours = NpcBuildingRepair,
+            NpcTurretRepairHours = NpcTurretRepair,
+            AbandonedHouseReclaimDays = AbandonedHouseReclaim,
+            AbandonedBuildingDismantleDays = AbandonedBuildingDismantle,
+            RemoveEmptyOutposts = RemoveEmptyOutposts,
             ReclaimNoticeHours = ReclaimNotice ?? defaults.ReclaimNoticeHours,
             BlueprintRecoveryDays = BlueprintRecovery,
             NoTakeovers = NoTakeovers,
@@ -1612,6 +1966,7 @@ sealed class GameOptions
             PlayerQuicksaves = PlayerQuicksaves,
             VoiceChat = !NoVoice,
             VoiceRadius = EffectiveVoiceRadius,
+            SpawnTowns = SpawnTowns,
             NoLandlords = NoLandlords,
             NoRoadBuilding = NoRoadBuilding,
             MaxHousesPerTown = MaxHousesPerTown,
@@ -1623,11 +1978,10 @@ sealed class GameOptions
             BossLootClaimSeconds = BossLootClaimSeconds ?? defaults.BossLootClaimSeconds,
             AllowNonLatinNames = AllowNonLatinNames,
             NoSparring = NoSparring,
+            SparringXp = SparringXp,
             WarOpenReinforcements = WarOpenReinforcements,
             PvpZone = PvpZone,
             InteractionTime = InteractionTime,
-            BedHealRate = BedHealRate ?? defaults.BedHealRate,
-            BedrollHealRate = BedrollHealRate ?? defaults.BedrollHealRate,
             NavPrebake = NavPrebake ?? defaults.NavPrebake,
             NavPrebakeTownRadius = NavPrebakeRadius ?? defaults.NavPrebakeTownRadius,
             NavZoneBudget = StopWithHost ? Simulation.ServerScaling.NoNavZoneBudget : defaults.NavZoneBudget,
@@ -1640,6 +1994,17 @@ sealed class GameOptions
             HugePages = !StopWithHost && (HugePages ?? defaults.HugePages),
         };
     }
+
+    /// <summary>
+    /// The raid size rule for a Clans server.
+    /// </summary>
+    static Simulation.RaidScaling ParseRaidScaling(string value) => value switch
+    {
+        "outposts" => Simulation.RaidScaling.Outposts,
+        "tier" => Simulation.RaidScaling.Tier,
+        "off" => Simulation.RaidScaling.Off,
+        _ => throw new ArgumentException("--raid-scaling must be outposts, tier or off"),
+    };
 
     /// <summary>
     /// The switch of <paramref name="option"/> <paramref name="value"/>: <c>on</c> or <c>off</c>.
@@ -1677,6 +2042,11 @@ sealed class GameOptions
     /// The value after option <paramref name="a"/> (at <paramref name="i"/>), which steps past it; an error when the command line ends.
     /// </summary>
     static string NextValue(string[] args, ref int i, string a) => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{a} needs a value");
+
+    /// <summary>
+    /// An optional argument follows this flag when the next word is not another flag.
+    /// </summary>
+    internal static bool HasOptionalValue(string[] args, int i) => i + 1 < args.Length && !args[i + 1].StartsWith('-');
 
     /// <summary>
     /// The UI and picture options (<c>--ui</c>, the showcases, <c>--title-preview</c>); false when <paramref name="a"/> is none of them.
@@ -1735,7 +2105,7 @@ sealed class GameOptions
                 break;
             case "--new-game":
                 g.NewGame = true;
-                if (i + 1 < args.Length && !args[i + 1].StartsWith('-')) g.NewGameName = args[++i];
+                if (HasOptionalValue(args, i)) g.NewGameName = args[++i];
                 break;
             case "--world-setting":
                 g.WorldSettings.Add(Next());
@@ -1760,6 +2130,9 @@ sealed class GameOptions
                 break;
             case "--mods-cfg":
                 g.ModsCfg = Next();
+                break;
+            case "--plugins-dir":
+                g.PluginsDir = Next();
                 break;
             case "--utf8-names":
                 g.Utf8Names = true;

@@ -189,7 +189,7 @@ sealed class HeadlessGameLoop(GameHost host)
         _clockPolicy = new ServerClockPolicy(host.GameOptions.PauseWhenEmpty, host.GameOptions.ReleaseNormalSpeed ?? false);
         if (!host.GameOptions.StopWithHost) _workload = new ServerWorkload(host.GameOptions.Slowshift ?? true);
         _rcon = Multiplayer.RconServer.Start(host.GameOptions);
-        _site = Administration.AdminSite.Start(host, _hub.Hub);
+        _site = Administration.AdminSite.Start(host, _hub.Hub, _workload);
         if (_rcon is not null || _site is not null) _rconCommands = new Multiplayer.RconCommands(host, hostActions, _clockPolicy);
         if (_rconCommands is not null && _site is not null) _rconCommands.Audit = _site.Audit;
     }
@@ -433,7 +433,6 @@ sealed class HeadlessGameLoop(GameHost host)
         if (!host.Transitions.Covered) host.Session.Advance(dt);   // a load preserves the loaded world's exact time
 
         if (!host.Transitions.Covered && host.LocalWorld is { } hubWorld) _hub?.Frame(hubWorld, host.Session.TickMs);
-        _site?.Measure(host.Session.TickMs);
         if (_hub?.StopRequested == true && !_quit) _quit = (_hostedStop ??= new Multiplayer.HostedServerStop(host)).Step();   // saved first
 
         host.Duel.DuelHoldClock();
@@ -498,7 +497,12 @@ sealed class HeadlessGameLoop(GameHost host)
     /// </summary>
     void UpdateWorldFeeds()
     {
-        if (host.TitleScreen.TitleVisible || host.Player.CharacterEditor.EditorOpen) return;
+        if (host.TitleScreen.TitleVisible) return;
+        if (host.Player.CharacterEditor.EditorOpen)
+        {
+            host.Modding.UpdateModsEditorFrame();
+            return;
+        }
 
         bool unwatched = IsUnwatchedServer;
         if (!unwatched)
@@ -567,7 +571,11 @@ sealed class HeadlessGameLoop(GameHost host)
 
         bool covered = host.Transitions.Covered;
         host.Player.UiVisible = !host.AgentChannel.InterfaceHidden && !covered && !host.GameOptions.NoPopulation;
-        if (!host.GameOptions.NoPopulation && !covered) host.Player.Steer();
+        if (!host.GameOptions.NoPopulation && !covered)
+        {
+            host.Input.UpdateSharedPress();
+            host.Player.Steer();
+        }
         host.Player.MoveMarker.FadeMarker();
 
         host.Player.PollFrame(host.WorldOptions.Width, host.WorldOptions.Height);
@@ -647,7 +655,11 @@ sealed class HeadlessGameLoop(GameHost host)
         host.DevConsoleHost.HeadlessMouse = _appliedMouse = at;
         host.DevConsoleHost.ConsolePointer = at;
         host.Session.Input.SetMousePosition(at.X, at.Y);
-        if (!host.Transitions.Covered) host.Player.MouseMove(at);
+        if (!host.Transitions.Covered)
+        {
+            host.Input.SharedPointerMove(at);
+            host.Player.MouseMove(at);
+        }
     }
 
     /// <summary>
@@ -657,7 +669,9 @@ sealed class HeadlessGameLoop(GameHost host)
     {
         host.Session.Input.SetPointer(button, true);
         host.Player.UiVisible = !host.AgentChannel.InterfaceHidden && !host.GameOptions.NoPopulation;
-        if (host.Player.MouseDown(host.Input.PlayerButton(button), at, false, false, host.Input.HighlightHeld())) return;
+        bool alt = host.Input.HighlightHeld();
+        if (host.Input.SharedPointerDown(button, at, false, false, alt)) return;
+        if (host.Player.MouseDown(host.Input.PlayerButton(button), at, false, false, alt)) return;
 
         host.Session.Input.SetMouseButton(button, true);
     }
@@ -668,7 +682,7 @@ sealed class HeadlessGameLoop(GameHost host)
     void PointerUp(MouseButton button, Vector2 at)
     {
         host.Session.Input.SetPointer(button, false);
-        host.Player.MouseUp(host.Input.PlayerButton(button), at, false);
+        if (!host.Input.SharedPointerUp(button)) host.Player.MouseUp(host.Input.PlayerButton(button), at, false);
         host.Session.Input.SetMouseButton(button, false);
     }
 

@@ -297,6 +297,7 @@ sealed partial class PlayerInterface
         FaithfulScreens.Register(Multiplayer.MultiplayerLayouts.WarningScreen, Multiplayer.MultiplayerLayouts.Warning(), modal: true);
         FaithfulScreens.Register(Multiplayer.MultiplayerLayouts.RulesScreen, Multiplayer.MultiplayerLayouts.ServerRules(), modal: true);
         FaithfulScreens.Register(ExchangeWindow.ScreenId, ExchangeWindow.Layout(), modal: false);
+        FaithfulScreens.Register(DismantleStashWindow.ScreenId, DismantleStashWindow.Layout(), modal: false);
         FaithfulScreens.Register(Building.ShopSignPicker.ScreenId, Multiplayer.MultiplayerLayouts.ShopSignPicker(), modal: false);
         FeedbackPanel.ButtonLayout = MyGuiTemplates.Expand(FeedbackPanel.FeedbackButtonLayout(), UiResources);
         FaithfulScreens.Follow("bag", "inventory");   // the bag window is married to the inventory, opened and closed by OPEN BAG only
@@ -325,8 +326,15 @@ sealed partial class PlayerInterface
     /// <summary>
     /// The expanded layout and the current bindings of the HUD (<c>"hud"</c>) or of a faithful screen, for the layout audit test.
     /// </summary>
-    internal (MyGuiLayout Layout, UiBindings Bindings) FaithfulBindings(string id) =>
-        id == "hud" ? (FaithfulHud, BindUi()) : (FaithfulScreens.Layout(id), ScreenRouter.BindFaithfulScreen(id));
+    internal (MyGuiLayout Layout, UiBindings Bindings) FaithfulBindings(string id)
+    {
+        if (id == "hud") return (FaithfulHud, BindUi());
+
+        // Binding can add widgets such as the faction tag box to the registered layout.
+        var bindings = ScreenRouter.BindFaithfulScreen(id);
+
+        return (FaithfulScreens.Layout(id), bindings);
+    }
 
     /// <summary>
     /// Whether text measurement is available (via <see cref="HudComposer"/> in Meitou mode or <see cref="UiPainter"/> in Faithful mode).
@@ -548,6 +556,24 @@ sealed partial class PlayerInterface
         return PopulationOf?.Invoke() is { } d && d.Relations.Knows(faction)
             ? d.ShownFactionName(faction, name)
             : ShownName("faction", "", name);
+    }
+
+    /// <summary>
+    /// Faction <paramref name="faction"/>'s 3-letter multiplayer tag: its custom tag (<see cref="HumanFactionView.Tag"/> or
+    /// <see cref="SeatView.FactionTag"/>), else the first three letters of its shown name (<see cref="PlayerSystem.DefaultFactionTag"/>).
+    /// </summary>
+    internal string ShownFactionTag(int faction)
+    {
+        var snap = Session.CurrentSnapshot;
+        if (faction == snap.Viewer.Faction && snap.Viewer.FactionTag is { Length: > 0 } ownTag) return ownTag;
+
+        for (int i = 0; i < snap.HumanFactions.Count; i++)
+        {
+            var human = snap.HumanFactions[i];
+            if (human.Index == faction && human.Tag is { Length: > 0 } tag) return tag;
+        }
+
+        return PlayerSystem.DefaultFactionTag(ShownFactionName(faction) ?? FactionName?.Invoke(faction));
     }
 
     /// <summary>
@@ -1315,6 +1341,7 @@ sealed partial class PlayerInterface
         DialogueWindow.SyncDialogueScreen();
         TradeWindows.SyncCharacterTradeScreen();
         Exchange.Sync();
+        DismantleStash.Sync();
         InventoryWindows.ValidateInventoryDrag();
         CharactersWindow.Sync();
         ItemsWindow.Sync();
@@ -1385,7 +1412,8 @@ sealed partial class PlayerInterface
     {
         FaithfulScreens.WindowScale = InterfaceScale;
         FaithfulScreens.SkipScreen = NativeMeitouHud
-            ? static id => id is "stats" or "build" or "overview" or "prospect" or ExchangeWindow.ScreenId or "menu" or "new-game" or "load" or "import" or "save"
+            ? static id => id is "stats" or "build" or "overview" or "prospect" or ExchangeWindow.ScreenId or DismantleStashWindow.ScreenId
+                or "menu" or "new-game" or "load" or "import" or "save"
                 or "dialogue" or "message" or "editor" or "file" or Multiplayer.MultiplayerLayouts.DialogScreen
                 or Multiplayer.MultiplayerLayouts.HostScreen or Multiplayer.MultiplayerLayouts.PlayersScreen
                 or Multiplayer.MultiplayerLayouts.MotdScreen or Multiplayer.MultiplayerLayouts.WarningScreen
@@ -1454,7 +1482,9 @@ sealed partial class PlayerInterface
             if (hud)
             {
                 ChristmasNotice?.AddBanner(this, controls, ref nextY);
+                PvpZoneBanner.AddBanner(controls, ref nextY);
                 Exchange.AddBanner(controls, ref nextY);
+                DismantleStash.AddBanner(controls, ref nextY);
                 TownShops.AddBanner(controls, ref nextY);
                 CarryOffers.AddBanner(controls, ref nextY);
             }
@@ -1571,7 +1601,8 @@ sealed partial class PlayerInterface
     /// <summary>
     /// The base shows something that moves on real time or with the camera: it is arranged every frame.
     /// </summary>
-    bool UiAnimating => TitleOpen || CharacterEditor.EditorOpen || Frontend.ShowCredits || BiomeBanner.BiomeShown || WorldMap.MapShown
+    bool UiAnimating => TitleOpen || CharacterEditor.EditorOpen || Frontend.ShowCredits || BiomeBanner.BiomeShown || PvpZoneBanner.Animating
+        || WorldMap.MapShown
         || CharactersWindow.Shown || ItemsWindow.Shown || SpawnWindow.Shown || ResearchWindow.Shown || (!NativeMeitouHud && RelationsEditor.Shown)
         || (!NativeMeitouHud && RulesPrompt.IsOpen && !RulesPrompt.TimerComplete)
         || PortraitBar.PortraitFlashes.Count > 0
@@ -1643,6 +1674,7 @@ sealed partial class PlayerInterface
     void PressHudControl(UiControl c, Vector2 p)
     {
         if (FaithfulScreens.PressOverlayEdit(c, p)) return;
+        if (!NativeMeitouHud && ChatPanel.TryPointerDown(c, p)) return;
 
         FaithfulScreens.Blur();
         if (c.Action == "member" || _uiHost.ActsOnPress(c))
@@ -1665,7 +1697,7 @@ sealed partial class PlayerInterface
         if (SquadWindows.SquadTabClick(c)) return;
         if (!NativeMeitouHud && ChatPanel.TryClick(c)) return;
         if (!NativeMeitouHud && ChristmasNotice?.TryClick(this, c) == true) return;
-        if (!NativeMeitouHud && (Exchange.TryClickBanner(c) || TownShops.TryClickBanner(c))) return;
+        if (!NativeMeitouHud && (Exchange.TryClickBanner(c) || DismantleStash.TryClickBanner(c) || TownShops.TryClickBanner(c))) return;
         if (!NativeMeitouHud && CarryOffers.TryClickBanner(c)) return;
         if (c.Action.StartsWith("faithful:", StringComparison.Ordinal))
         {
@@ -2231,7 +2263,8 @@ sealed partial class PlayerInterface
         if (key == Key.Escape && Build.CancelPlaceDrag()) return true;
         if (key == Key.Escape && Chat.ClosePopup()) return true;
         if (key == Key.Escape && Build.Search.Escape()) return true;
-        if (key == Key.Escape && LevelEditorPanel.LevelEscape()) return true;
+        if (key == Key.Escape && (LevelEditorPanel.Records.Drop() || LevelEditorPanel.LevelEscape())) return true;
+        if (key == Key.Delete && !FaithfulScreens.HasKeyboardFocus && LevelEditorPanel.DeleteSelected()) return true;
         // A mod's map mode takes Esc before it closes the map, but not from a text box or a window that holds the keys.
         if (key == Key.Escape && !FaithfulScreens.HasKeyboardFocus && EscapeClosesAll() && WorldMap.ModMapKey(key, ctrl, shift)) return true;
         if (key == Key.Escape) return EscapeKey();
@@ -2338,7 +2371,7 @@ sealed partial class PlayerInterface
     bool EscapeClosesAll()
     {
         bool shown = InventoryWindows.AnyInventoryWindowOpen()
-            || new[] { "prospect", "overview", "stats", ExchangeWindow.ScreenId }.Any(FaithfulScreens.IsOpen);
+            || new[] { "prospect", "overview", "stats", ExchangeWindow.ScreenId, DismantleStashWindow.ScreenId }.Any(FaithfulScreens.IsOpen);
         bool held = FaithfulScreens.OpenScreens.Any(id => FaithfulScreens.IsModal(id) && id is not ("menu" or "new-game"));
         return shown && !held;
     }
@@ -2568,8 +2601,9 @@ sealed partial class PlayerInterface
         if (key == EngineKey.Enter)
         {
             FaithfulScreens.EditEnter(ctrl);
-            // Enter accepts the faction name
-            if (FaithfulScreens.Focus is { Screen: "overview", Widget: FactionWindow.FactionNameBox }) FaithfulScreens.Blur();
+            // Enter accepts the faction name or tag
+            if (FaithfulScreens.Focus is { Screen: "overview", Widget: FactionWindow.FactionNameBox or FactionWindow.FactionTagBox })
+                FaithfulScreens.Blur();
             // and the outpost name (FUN_140722d60)
             if (FaithfulScreens.Focus is { Screen: TownPanel.TownScreen, Widget: TownPanel.TownNameBox }) FaithfulScreens.Blur();
         }

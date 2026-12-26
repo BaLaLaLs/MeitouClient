@@ -63,7 +63,8 @@ sealed class ChatBox(PlayerInterface player)
     public ChatLog Log { get; } = new(text => player.MessageRoller.QueueNotice(text, false, null, announcement: true));
 
     /// <summary>
-    /// The pings: the sound, the panel's flash and the unread mark on a hidden channel's tab when a line names this player.
+    /// The pings: the sound, the panel's flash and the unread mark on a hidden channel's tab when a line names this player, plus tab flashing when
+    /// an unopened tab receives a message.
     /// </summary>
     public ChatPings Pings { get; } = new();
 
@@ -137,6 +138,27 @@ sealed class ChatBox(PlayerInterface player)
     /// Whether the public channels popup list is currently open.
     /// </summary>
     public bool ChannelsPopupOpen { get; set; }
+
+    /// <summary>
+    /// Whether the chat panel is collapsed to its compact toggle button (persisted in <c>meitou.user.json</c>; typing temporarily shows it).
+    /// </summary>
+    public bool Collapsed { get; set; }
+
+    /// <summary>
+    /// Saves the player's collapsed state to <c>meitou.user.json</c>.
+    /// </summary>
+    public Action<bool>? SetCollapsed { get; set; }
+
+    /// <summary>
+    /// Toggles <see cref="Collapsed"/>, closes the channels popup when collapsing, and persists the change.
+    /// </summary>
+    public bool ToggleCollapsed()
+    {
+        Collapsed = !Collapsed;
+        if (Collapsed) ChannelsPopupOpen = false;
+        SetCollapsed?.Invoke(Collapsed);
+        return Collapsed;
+    }
 
     /// <summary>
     /// Server-side custom channel settings and visible channel list.
@@ -259,6 +281,8 @@ sealed class ChatBox(PlayerInterface player)
             if (notice is not null) ApplyChannelNotice(connection, notice);
         }
 
+        if (!IsTopicAvailable(ChatTopic.Faction)) Pings.Forget(ChatTopic.Faction);
+        if (!IsTopicAvailable(ChatTopic.Coalition)) Pings.Forget(ChatTopic.Coalition);
         if (!IsTopicAvailable(Topic)) Topic = DefaultSendTopic();
         if (ViewTopic is { } view && !IsTopicAvailable(view)) SetViewTopic(null);
 

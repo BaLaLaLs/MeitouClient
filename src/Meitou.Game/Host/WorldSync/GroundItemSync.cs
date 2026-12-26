@@ -59,11 +59,15 @@ sealed class GroundItemSync(GameHost host)
         Rendering.Objects.WorldObjectRenderer.GroundKeyPrefix + id.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
+    /// Hides ground item <paramref name="id"/> using its already-cached pose key when present to avoid per-frame string allocations.
+    /// </summary>
+    internal void HideGroundKey(int id) => HiddenGroundKeys.Add(_groundPoses.TryGetValue(id, out var pose) ? pose.Key : GroundId(id));
+
+    /// <summary>
     /// Once a frame with <see cref="BuildingSync.UpdateBuildings"/>, after a new world's runtime placements were cleared.
     /// </summary>
     internal void UpdateGroundItems(WorldSnapshot snapshot)
     {
-        host.Session.GroundItemLimit = host.Config.GroundItemLimit;   // the setting, applied at the next drop
         if (snapshot.GroundItemsRevision == _groundRevision) return;
         _groundRevision = snapshot.GroundItemsRevision;
         var headless = host.ObjectSpace as Rendering.Objects.HeadlessObjects;

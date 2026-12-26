@@ -61,6 +61,31 @@ public sealed partial class FixtureRegistry
     public float Condition(string building) => _conditions.Of(building);
 
     /// <summary>
+    /// Gradually repairs damaged (non-ruined) NPC-owned town buildings whose <see cref="BuildingConditions"/> value lies between 0 and 1.
+    /// </summary>
+    internal void RepairDamagedConditions(World world, float delta, Func<System.Numerics.Vector3, bool> outOfCombat)
+    {
+        if (delta <= 0) return;
+
+        var current = _conditions.Published();
+        if (current.Count == 0) return;
+
+        List<(string Building, float Next)>? updates = null;
+        foreach (var (building, condition) in current)
+        {
+            if (condition <= 0 || condition >= 1) continue;
+            if (RegisteredBuilding(world, building) is not var (data, site, b)) continue;
+            if (HumanOwned(data, site, b, world) || IsDestroyed(b) || !outOfCombat(b.Position)) continue;
+
+            (updates ??= []).Add((building, condition + delta));
+        }
+
+        if (updates is null) return;
+
+        foreach (var (building, next) in updates) _conditions.Set(building, next);
+    }
+
+    /// <summary>
     /// The kept conditions (<see cref="Condition"/>, each below 1) by building key, as a copy made again only when they changed (the snapshot's).
     /// </summary>
     public IReadOnlyDictionary<string, float> PublishedConditions() => _conditions.Published();
@@ -352,6 +377,17 @@ public sealed partial class FixtureRegistry
     }
 
     /// <summary>
+    /// A building of <see cref="Ruins"/> the level editor laid out afresh or moved: the list has the new one, standing or ruined as before.
+    /// </summary>
+    internal void RelistRuin(TownBuilding b)
+    {
+        if (!_ruins.TryGetValue(b.Key, out var listed)) return;
+
+        _ruins[b.Key] = new RuinedBuilding(b, listed.Destroyed);
+        RuinsRevision++;
+    }
+
+    /// <summary>
     /// A building leaves the ruins list when the player takes it over: its construction site shows and keeps its state from then on (a condition
     /// code mods' damage left goes too).
     /// </summary>
@@ -420,6 +456,20 @@ public sealed partial class FixtureRegistry
         return data.Sites[site].Buildings.FirstOrDefault(b => b.Key == key) is { } building
             ? Granted(data, site, building, player)
             : OwnsBuilding(key, player);
+    }
+
+    /// <summary>
+    /// <see cref="KeepsResidentsOut"/> for any faction a human plays: but in a town a code mod lets guests into, one look at the building's owner,
+    /// whatever the number of factions.
+    /// </summary>
+    internal bool HumansKeepResidentsOut(World world, PopulationData data, int site, string key)
+    {
+        if (data.Guests.ExcludedAt(site) is null) return OwnedByHuman(world, key);
+
+        foreach (var played in world.Players.Factions)
+            if (KeepsResidentsOut(data, site, key, played.Index)) return true;
+
+        return false;
     }
 
     /// <summary>

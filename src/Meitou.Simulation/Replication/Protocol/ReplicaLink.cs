@@ -246,6 +246,17 @@ public sealed class ReplicaLink : IDisposable
     ServerRulesPayload? _serverRules;
 
     /// <summary>
+    /// The settings the server's world plays by, as last sent (<see cref="ServerMessage.WorldSettings"/>); null before the first. Each message is a new
+    /// string, so a reader tells a new one by reference.
+    /// </summary>
+    public string? WorldSettings => Volatile.Read(ref _worldSettings);
+
+    /// <summary>
+    /// <see cref="WorldSettings"/>'s value.
+    /// </summary>
+    string? _worldSettings;
+
+    /// <summary>
     /// Frames applied.
     /// </summary>
     public long FramesApplied { get; private set; }
@@ -286,6 +297,21 @@ public sealed class ReplicaLink : IDisposable
     /// Whether the server closed the link on purpose (<see cref="IConnection.ClosedByPeer"/>).
     /// </summary>
     public bool ClosedByPeer => _connection.ClosedByPeer;
+
+    /// <summary>
+    /// Connection supplying local diagnostics, including peer loss counters where available.
+    /// </summary>
+    internal IConnection Transport => _connection;
+
+    /// <summary>
+    /// Stopwatch time the current frame entered the inbound queue.
+    /// </summary>
+    internal long FrameQueuedAt { get; private set; }
+
+    /// <summary>
+    /// Stopwatch time decoding began, including frames that fail to apply.
+    /// </summary>
+    internal long FrameStartedAt { get; private set; }
 
     /// <summary>
     /// Message bytes received.
@@ -345,6 +371,8 @@ public sealed class ReplicaLink : IDisposable
                     State = LinkState.Rejected;
                     return false;
                 case ServerMessage.Frame:
+                    FrameQueuedAt = message.QueuedAt;
+                    FrameStartedAt = System.Diagnostics.Stopwatch.GetTimestamp();
                     return ApplyFrame(message.Memory[1..]);
                 case ServerMessage.Reply:
                     Reply();
@@ -387,6 +415,9 @@ public sealed class ReplicaLink : IDisposable
                     return false;
                 case ServerMessage.Warning:
                     WarningReceived?.Invoke(HubProtocol.ReadWarning(_reader));
+                    return false;
+                case ServerMessage.WorldSettings:
+                    Volatile.Write(ref _worldSettings, _reader.ReadString());
                     return false;
                 case ServerMessage.ServerRules:
                     Volatile.Write(ref _serverRules, HubProtocol.ReadServerRules(_reader));
@@ -432,7 +463,6 @@ public sealed class ReplicaLink : IDisposable
         bool restart = frame.Length > 2 && (frame.Span[2] & (byte)FrameFlags.Reset) != 0;
         if (_awaitingReset && !restart) return false;
 
-        long start = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             Assembler.Apply(frame.Span);
@@ -443,7 +473,7 @@ public sealed class ReplicaLink : IDisposable
             return false;
         }
 
-        ApplyMs += System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        ApplyMs += System.Diagnostics.Stopwatch.GetElapsedTime(FrameStartedAt).TotalMilliseconds;
         (_failedFrames, _awaitingReset) = (0, false);
         FramesApplied++;
         TellApplied(Assembler);

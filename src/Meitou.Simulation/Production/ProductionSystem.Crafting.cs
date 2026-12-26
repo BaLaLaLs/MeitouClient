@@ -441,6 +441,8 @@ public sealed partial class ProductionSystem
                 && d.Quantity < d.StackLimit) is { } stack)
                 stack.Quantity++;
             else state.Done.Add(made);
+
+            world.Economy?.Produced(world, Site(world, m)?.Owner ?? -1, m, 1, made);
         }
 
         if (state.Repeat) state.Queue.Add(new CraftJob(RecipeOf(m, option)));
@@ -675,11 +677,13 @@ public sealed partial class ProductionSystem
 
     /// <summary>
     /// The finished item <paramref name="take"/> names (at most its count, 0: all) taken from a bench's output into a character's inventory, its bag
-    /// first with <paramref name="bagFirst"/> (what does not fit stays). The units taken get <paramref name="mark"/> when it is a theft
-    /// (<see cref="CaughtTaking"/>).
+    /// first with <paramref name="bagFirst"/> (what does not fit stays, <see cref="PostNoRoom"/> when nothing fits). The units taken get
+    /// <paramref name="mark"/> when it is a theft (<see cref="CaughtTaking"/>).
     /// </summary>
-    static void TakeCrafted(World world, CraftState state, Inventory root, TakeFromMachine take, StolenMark mark, bool bagFirst)
+    static void TakeCrafted(World world, CraftState state, CharacterCold cold, TakeFromMachine take, StolenMark mark, bool bagFirst)
     {
+        var root = cold.Inventory!;
+        bool mainShut = InventoryCommands.MainClosed(cold);
         int index = take.Index;
         if (index < 0 || index >= state.Done.Count) return;
 
@@ -690,7 +694,9 @@ public sealed partial class ProductionSystem
         {
             var unit = item.WithQuantity(take.Count);
             unit.Mark = taken;
-            item.Quantity -= Placed(root, unit, bagFirst);
+            int placed = Placed(root, unit, bagFirst, mainShut);
+            item.Quantity -= placed;
+            if (placed == 0) PostNoRoom(world, cold, item);
             world.Machines.Touch();
             return;
         }
@@ -698,7 +704,9 @@ public sealed partial class ProductionSystem
         int units = item.Quantity;
         state.Done.RemoveAt(index);
         item.Mark = taken;
-        if (Placed(root, item, bagFirst) < units && item.Quantity > 0)
+        int moved = Placed(root, item, bagFirst, mainShut);
+        if (moved == 0) PostNoRoom(world, cold, item);
+        if (moved < units && item.Quantity > 0)
         {
             item.Mark = kept;   // what stayed keeps its mark
             state.Done.Insert(index, item);

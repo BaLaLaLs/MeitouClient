@@ -559,17 +559,34 @@ public sealed partial class PopulationSystem : IStateHashed
     }
 
     /// <summary>
-    /// Build mode closed (<c>FUN_1404d1870</c>, <b>Verified</b>): the town nearest the camera's focus (X/Z, at any distance: <c>FUN_140927e40</c>
-    /// with 1e8) of the player's faction, or flagged by a purchase (Town +0x3d0; Meitou: holding a building the player owns), has its level
-    /// recalculated (<c>FUN_14048c200</c>). An outpost's level is worked out live, so only a placed town's is kept (<see cref="TownLevels"/>).
+    /// Build mode closed (<c>FUN_1404d1870</c>, <b>Verified</b>): the town nearest the closing seat's camera focus (X/Z, at any distance:
+    /// <c>FUN_140927e40</c> with 1e8) of that seat's faction, or flagged by a purchase (Town +0x3d0; Meitou: holding a building the faction owns), has
+    /// its level recalculated (<c>FUN_14048c200</c>). An outpost's level is worked out live, so only a placed town's is kept (<see cref="TownLevels"/>).
     /// </summary>
-    void RecalculateLevelAtFocus(World world)
+    void RecalculateLevelAtFocus(World world, int seatId)
     {
-        if (_focus is not { } focus || _data.PlayerFactionOf(world) is not (>= 0 and var player)) return;   // the camera's: the first player's
+        Vector3? focus;
+        int player;
+        if (world.Settings.Server is null || seatId == 0)
+        {
+            focus = _focus;
+            player = _data.PlayerFactionOf(world);
+        }
+        else if (world.Players.Seat(seatId) is { Faction.Exists: true } seat)
+        {
+            focus = FocusOf(seatId) ?? seat.ViewPosition;
+            player = seat.Faction.Index;
+        }
+        else
+        {
+            return;
+        }
+
+        if (focus is not { } at || player < 0) return;
 
         var owned = world.Fixtures.OwnedProperties(player);
         bool Bought(TownSite site) => owned.Count > 0 && site.Buildings.Any(b => owned.Contains(b.Key));
-        var town = NearestPlayerFactionTown(world, player, new Vector2(focus.X, focus.Z), Bought);
+        var town = NearestPlayerFactionTown(world, player, new Vector2(at.X, at.Z), Bought);
         if (town.Site >= 0) _levels.Recalculate(world, town.Site, player);
     }
 
@@ -689,7 +706,23 @@ public sealed partial class PopulationSystem : IStateHashed
             }
         }
 
-        Start(world, m, chosen.C, chosen.Target, chosen.Home, now);
+        StartTerritorial(world, m, chosen.C, chosen.Target, chosen.Home, player, now);
+    }
+
+    /// <summary>
+    /// Territorial rolls already chose the attacker. Keep it even for a campaign with a request override.
+    /// </summary>
+    void StartTerritorial(World world, WarManager m, CampaignData campaign, CampaignTown target, CampaignTown home, int player, double now)
+    {
+        if (!LocalRaid(world, campaign, target))
+        {
+            Start(world, m, campaign, target, home, now);
+            return;
+        }
+
+        if (world.Offline.RaidBlocked(player)) return;
+
+        EnqueueCampaign(world, m, campaign, target, home, player, now, now);
     }
 
     /// <summary>
@@ -954,7 +987,7 @@ public sealed partial class PopulationSystem : IStateHashed
             Home = home,
             Enemy = target.Owner(world, _data),
             PhaseStart = now,
-            Required = (int)(c.NumForces * _settings.RaidSizeMult),
+            Required = c.ForceThreshold(_settings.RaidSizeMult),
         };
         Gather(world, m, c, inst);
         if (inst.Men <= inst.Required)
@@ -968,7 +1001,19 @@ public sealed partial class PopulationSystem : IStateHashed
         }
 
         EnlistDrafted(world);
+        if (LocalRaid(world, c, target)) DeployRaid(world, inst);
+
         m.Actives.Add(inst);
+        AnnounceStart(world, m, c, inst, now);
+        return StartResult.Started;
+    }
+
+    /// <summary>
+    /// Warn the target, record the start and request allied help.
+    /// </summary>
+    void AnnounceStart(World world, WarManager m, CampaignData c, CampaignInstance inst, double now)
+    {
+        var target = inst.Target;
         if (inst.Enemy >= 0 && _data.IsPlayerFaction(world, inst.Enemy))
         {
             string targetName = ShownNameOf(world, target);
@@ -979,7 +1024,7 @@ public sealed partial class PopulationSystem : IStateHashed
 
         m.Know(c.Id).LastStart = now;
         string factionName = _data.FactionRecord(m.Faction).Name;
-        string homeName = NameOf(world, home);
+        string homeName = NameOf(world, inst.Home);
         Log($"{factionName}: {c.Name} against {NameOf(world, target)} from {homeName}, {inst.Platoons.Count} squad(s), {inst.Men} men");
         int player = _data.IsPlayerFaction(world, inst.Enemy) ? inst.Enemy : _data.PlayerFactionOf(world);   // the faction the campaign went for
         foreach (var allyId in c.TriggerPlayerAlly)
@@ -987,8 +1032,6 @@ public sealed partial class PopulationSystem : IStateHashed
             if (CampaignOf(allyId) is not { FactionOverride: { } fo } ally || _data.FactionIndex(fo) is not (>= 0 and var af) || player < 0) continue;
             if (_data.Relations.IsAlly(af, player)) Queue(world, m, ally, target, CampaignTown.None, inst.Enemy, 0, 0, now, callerFlag: false);
         }
-
-        return StartResult.Started;
     }
 
     /// <summary>
@@ -1001,6 +1044,37 @@ public sealed partial class PopulationSystem : IStateHashed
     }
 
     /// <summary>
+    /// Clans can request extra whole squads without raising the minimum to launch. Count holdings when the countdown ends so dismantling an
+    /// outpost before the raid reduces the force. The target's own tier is an alternative to counting holdings.
+    /// </summary>
+    int GatheringGoal(World world, CampaignData campaign, CampaignInstance raid)
+    {
+        if (RaidStrength.Rule(world) is not { } rule || rule == RaidScaling.Off) return raid.Required;
+        if (!OutpostRaid(world, campaign, raid.Target)) return raid.Required;
+
+        int outposts = rule == RaidScaling.Outposts ? CountOutposts(world, raid.Enemy) : 0;
+        int tier = rule == RaidScaling.Tier ? LevelOf(world, raid.Target) : 0;
+        float multiplier = RaidStrength.Multiplier(rule, outposts, tier);
+
+        return campaign.ForceThreshold(_settings.RaidSizeMult * multiplier);
+    }
+
+    /// <summary>
+    /// Count the outposts the faction sees in Plots, stopping when more would no longer change raid strength.
+    /// </summary>
+    static int CountOutposts(World world, int faction)
+    {
+        int count = 0;
+        foreach (var town in world.Buildings.Towns)
+        {
+            if (!Construction.TownLookup.IsOwnedOutpost(world, town, faction)) continue;
+            if (++count == RaidStrength.OutpostLimit) break;
+        }
+
+        return count;
+    }
+
+    /// <summary>
     /// The squads (<c>uses_leader</c>), until the men exceed the need: the <c>special leader</c>'s platoon (<see cref="GatherLeader"/>); the faction's
     /// free home-less squads (<see cref="DraftHomeless"/>); then for each of the 4 own towns nearest the target its free roaming platoons and the
     /// homeless squads homed there, then new squads from <c>squads to use</c> by weight within 700 of the town (of the leader once there is one), up
@@ -1009,9 +1083,10 @@ public sealed partial class PopulationSystem : IStateHashed
     void Gather(World world, WarManager m, CampaignData c, CampaignInstance inst)
     {
         _drafting.Clear();
+        int goal = GatheringGoal(world, c, inst);
         var targetAt = CentreOf(world, inst.Target);
         GatherLeader(world, m, c, inst, targetAt);
-        if (inst.Men > inst.Required) return;
+        if (inst.Men > goal) return;
 
         var towns = _data.Sites.Where(s => _data.FactionOfSite(s.Index) == m.Faction)
             .OrderBy(s => Vector2.DistanceSquared(targetAt, SiteCentre(s.Index)))
@@ -1019,9 +1094,17 @@ public sealed partial class PopulationSystem : IStateHashed
             .Take(4)
             .ToList();
         FindHomeless(world, m.Faction, c);
-        DraftHomeless(world, inst, -1, CampaignHome(inst, towns));
-        if (inst.Men > inst.Required) return;
+        DraftHomeless(world, inst, goal, -1, CampaignHome(inst, towns));
+        if (inst.Men > goal) return;
 
+        GatherFromTowns(world, m, c, inst, goal, towns);
+    }
+
+    /// <summary>
+    /// Draft the nearest towns' patrols and homeless squads, then fill any shortfall from the campaign's weighted templates.
+    /// </summary>
+    void GatherFromTowns(World world, WarManager m, CampaignData c, CampaignInstance inst, int goal, List<TownSite> towns)
+    {
         var weights = new List<(string Id, float Weight)>();
         foreach (var e in c.SquadsToUse)
             if (e.V0 > 0 && SquadFactory.IsTemplate(_data.Db.Find(e.Id))) weights.Add((e.Id, e.V0));
@@ -1034,18 +1117,18 @@ public sealed partial class PopulationSystem : IStateHashed
                 if (p.Origin != town.Index || !Free(world, p, m.Faction, c)) continue;
 
                 Join(world, inst, p, leads: false);
-                if (inst.Men > inst.Required) return;
+                if (inst.Men > goal) return;
             }
 
-            DraftHomeless(world, inst, town.Index, town.Index);
-            if (inst.Men > inst.Required) return;
+            DraftHomeless(world, inst, goal, town.Index, town.Index);
+            if (inst.Men > goal) return;
 
             if (total <= 0) continue;
 
-            for (int n = 0; n < 100 && inst.Men <= inst.Required; n++)
+            for (int n = 0; n < 100 && inst.Men <= goal; n++)
                 DraftNewSquad(world, m, c, inst, town.Index, weights, total);
 
-            if (inst.Men > inst.Required) return;
+            if (inst.Men > goal) return;
         }
     }
 
@@ -1117,13 +1200,14 @@ public sealed partial class PopulationSystem : IStateHashed
     /// leaves them as they were. A homeless squad out of the world is not drafted: the original despawns its unloaded homeless platoons on the
     /// orphan timer.
     /// </summary>
-    void DraftHomeless(World world, CampaignInstance inst, int home, int origin)
+    void DraftHomeless(World world, CampaignInstance inst, int goal, int home, int origin)
     {
         if (origin < 0) return;
 
         foreach (var (id, squadHome) in _draftBuffer)
         {
-            if (squadHome != home || inst.Men > inst.Required) continue;
+            if (inst.Men > goal) break;
+            if (squadHome != home) continue;
 
             var p = DraftedPlatoon(world, world.Squads.Find(id)!, origin);
             _drafting.Add(p);
@@ -1442,9 +1526,19 @@ public sealed partial class PopulationSystem : IStateHashed
         ulong idKey = Rng.StableHash(c.Id) ^ SeedSalts.CampaignDelay;
         ulong roll = Rng.Hash(world.Seed, (ulong)to.Faction << 32 | (uint)to.Queued++, RngPurpose.Campaign, idKey);
         double due = now + minHours + Rng.Float(roll) * Math.Max(0, maxHours - minHours);
+        EnqueueCampaign(world, to, c, target, home, enemy, now, due);
+        return true;
+    }
+
+    /// <summary>
+    /// Keep a scripted countdown. Give an immediate local raid the time it would otherwise spend marching.
+    /// </summary>
+    void EnqueueCampaign(World world, WarManager to, CampaignData c, CampaignTown target, CampaignTown home, int enemy, double now, double due)
+    {
+        if (due <= now && LocalRaid(world, c, target)) due = now + RaidTravelHours(world, c, home, target);
+
         to.Requests.Add(new CampaignRequest { CampaignId = c.Id, Enemy = enemy, Due = due, Target = target, Home = home });
         to.Know(c.Id);
-        return true;
     }
 
     /// <summary>
@@ -1621,6 +1715,92 @@ public sealed partial class PopulationSystem : IStateHashed
                 m.Requests.RemoveAt(i);
                 break;
             }
+        }
+    }
+
+    #endregion
+
+    #region Local raid spawns
+
+    /// <summary>
+    /// Only hostile campaigns against player-built outposts use the server's raid rules.
+    /// </summary>
+    bool OutpostRaid(World world, CampaignData campaign, CampaignTown target) =>
+        campaign.IsHostile && target.PlayerTown > 0 && OfPlayerFaction(world, target)
+        && world.Buildings.FindTown(target.PlayerTown) is { Twin: false };
+
+    /// <summary>
+    /// Whether this raid skips the march.
+    /// </summary>
+    bool LocalRaid(World world, CampaignData campaign, CampaignTown target) =>
+        world.Settings.Server?.LocalRaidSpawnsFor(world.Players.Mode) == true && OutpostRaid(world, campaign, target);
+
+    /// <summary>
+    /// The countdown for a raid without a scripted delay, in game hours.
+    /// </summary>
+    double RaidTravelHours(World world, CampaignData campaign, CampaignTown home, CampaignTown target)
+    {
+        float distance = Vector2.Distance(CentreOf(world, home), CentreOf(world, target));
+        float speed = CampaignSpeed(campaign.TravelSpeedUnloaded, true, distance);
+
+        return distance / (speed * World.SecondsPerGameHour);
+    }
+
+    /// <summary>
+    /// Bring the gathered force to the edge of the outpost only once the start has succeeded. Keep its home for the retreat.
+    /// </summary>
+    void DeployRaid(World world, CampaignInstance raid)
+    {
+        var centre = CentreOf(world, raid.Target);
+        var approach = CentreOf(world, raid.Home) - centre;
+        float radius = RadiusOf(world, raid.Target) + CampaignSpawnRadius;
+        var rally = RaidRally(world.Walkability, centre, approach, radius);
+
+        foreach (int id in raid.Platoons)
+        {
+            if (world.Platoons.Find(id) is not { Captive: false } p) continue;
+
+            var point = Rng.PointInDisc(Rng.Mix(p.Key), rally, CampaignSpawnRadius / 2);
+            p.Position = WalkableSpots.GroundLevel(world.Walkability, point) is null ? rally : point;
+            p.RouteGoal = null;
+            p.Route = null;
+            p.RouteStep = 0;
+            if (p.State == PlatoonState.Loaded && world.Squads.Find(p.SquadId) is { } squad)
+                PlaceRaiders(world, squad, p.Position);
+        }
+    }
+
+    /// <summary>
+    /// Prefer the side facing home, then search around the perimeter for walkable ground.
+    /// </summary>
+    static Vector2 RaidRally(IWalkability walk, Vector2 centre, Vector2 approach, float radius)
+    {
+        var direction = approach == Vector2.Zero ? Vector2.UnitX : Vector2.Normalize(approach);
+        for (int i = 0; i < 16; i++)
+        {
+            float angle = i * MathF.PI / 8;
+            var offset = direction * StrictMathF.Cos(angle) + new Vector2(-direction.Y, direction.X) * StrictMathF.Sin(angle);
+            var point = centre + offset * radius;
+            if (WalkableSpots.Nearest(walk, point, out var spot) && WalkableSpots.GroundLevel(walk, spot) is not null) return spot;
+        }
+
+        return ActivationSpot(walk, centre + direction * radius);
+    }
+
+    /// <summary>
+    /// Loaded patrols already have characters. Leave captives and carriers in place and clear the arriving members' old paths.
+    /// </summary>
+    static void PlaceRaiders(World world, Squad squad, Vector2 at)
+    {
+        var table = world.Characters;
+        foreach (var member in squad.Members)
+        {
+            if (!Up(world, member) || table.Cold(member.Slot) is not { } cold) continue;
+            if (cold.IsImprisoned || !cold.CarriedBy.IsNone || !cold.Carrying.IsNone) continue;
+
+            var point = Rng.PointInDisc(Rng.Mix((ulong)member.Slot), at, 100);
+            var position = WalkableSpots.Moved(world.Walkability, Vector3.Zero, point, at);
+            table.Place(member.Slot, position, table.Next[member.Slot].Yaw);
         }
     }
 
@@ -2279,7 +2459,7 @@ public sealed partial class PopulationSystem : IStateHashed
                     float d = to.Length() - (leads ? 0 : CampaignFollowDistance);
                     if (d <= 0) continue;
 
-                    float speed = MathF.Min(CampaignSpeed(c.TravelSpeedUnloaded, leads, d), StandInSpeedCap);
+                    float speed = CampaignSpeed(c.TravelSpeedUnloaded, leads, d);
 
                     // The leader takes the roads by the original's rule; followers go straight for it (engine choice: their goal moves every look).
                     if (leads) Travel(p, goal, speed * dt);
@@ -2322,7 +2502,10 @@ public sealed partial class PopulationSystem : IStateHashed
     /// <summary>
     /// The announcement needs the leader within this of the camera and a target-faction member within this of the leader (<b>Verified</b>, task 129).
     /// </summary>
-    const float AnnounceRange = 2500;
+    /// <summary>
+    /// Horizontal camera distance within which a campaign announcement is heard and cuts the camera.
+    /// </summary>
+    internal const float AnnounceRange = 2500;
 
     /// <summary>
     /// 129 Approaching fast's update (<c>Task_MakeAnnouncement</c>, <c>FUN_140355770</c>, <b>Verified</b>), acted out by the speaker's own goal
@@ -2496,13 +2679,13 @@ public sealed partial class PopulationSystem : IStateHashed
     /// The off-screen speed of a campaign platoon, in units per second: by its <c>move speed</c>, else the leader 25 and the others 60, or 90 more
     /// than 25000 away.
     /// </summary>
-    static float CampaignSpeed(MoveSpeed speed, bool leader, float distance) => speed switch
+    static float CampaignSpeed(MoveSpeed speed, bool leader, float distance) => MathF.Min(StandInSpeedCap, speed switch
     {
         MoveSpeed.Walk => 25,
         MoveSpeed.Jog => 55,
         MoveSpeed.Run => 90,
         _ => leader ? 25 : distance > 25000 ? 90 : 60,
-    };
+    });
 
     /// <summary>
     /// A loaded campaign platoon (serial, from the roaming look): whom it fights besides its faction's enemies (<see cref="AssaultTargets"/>) and
@@ -2548,6 +2731,7 @@ public sealed partial class PopulationSystem : IStateHashed
             {
                 h.Add(Rng.StableHash(k.TemplateId));
                 h.Add(k.Stored.Members.Count);
+                if (k.Purse.ShoppingDay.HasValue) k.Purse.Hash(ref h);
                 k.Stay?.Hash(ref h);
                 foreach (var m in k.Stored.Members)
                 {

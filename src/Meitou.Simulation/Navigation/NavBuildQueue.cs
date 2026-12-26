@@ -5,9 +5,8 @@ using Meitou.Simulation.Movement;
 namespace Meitou.Simulation.Navigation;
 
 /// <summary>
-/// The zones waiting for the navmesh worker (<see cref="NavMeshService"/>), served in the order the player's characters reach them (engine choice):
-/// first the zones their paths enter, the nearest along the path first, then the others by their distance from those characters, the oldest of equal
-/// ones first. In request order a zone a fast walker was about to enter waited behind zones asked for earlier (the camera's block, other walkers'
+/// The navmesh worker serves missing meshes under player characters first, then zones along their paths, then the rest by proximity.
+/// In request order a zone a fast walker was about to enter waited behind zones asked for earlier (the camera's block, other walkers'
 /// routes), and the walker stood frozen at the border meanwhile (#824, docs/game/pathfinding.md "Long routes").
 /// </summary>
 internal sealed class NavBuildQueue
@@ -36,9 +35,15 @@ internal sealed class NavBuildQueue
 
     /// <summary>
     /// How often (s) the ranking is made again while no zone waits, so the first zone of the next batch is taken by a recent one (with a zone
-    /// waiting, at every <see cref="Favour"/>).
+    /// waiting, at every <see cref="Favour"/>, on a dedicated server <see cref="ServerRankSeconds"/>).
     /// </summary>
     const double IdleRankSeconds = 1;
+
+    /// <summary>
+    /// How often (s) a dedicated server ranks again while zones wait: it follows the paths of every player's characters, which walk no zone in that
+    /// time.
+    /// </summary>
+    const double ServerRankSeconds = 0.1;
 
     /// <summary>
     /// The queued zones in request order (a zone may be in it twice; the worker skips one no longer pending). Guarded by itself.
@@ -53,7 +58,7 @@ internal sealed class NavBuildQueue
     /// <summary>
     /// What the zones are ranked by, replaced whole by <see cref="Favour"/>.
     /// </summary>
-    volatile Ranking _ranking = new([], [], []);
+    volatile Ranking _ranking = new([], [], [], []);
 
     /// <summary>
     /// When the ranking was last made (a <see cref="System.Diagnostics.Stopwatch"/> timestamp; the caller's thread only).
@@ -67,9 +72,9 @@ internal sealed class NavBuildQueue
 
     /// <summary>
     /// The zones the player's characters' paths enter with the distance along the path to the first point in each (<see cref="Reach"/>), where
-    /// those characters stand (X, Z; <see cref="Places"/>), and the zones they reach soon (<see cref="Soon"/>).
+    /// those characters stand (X, Z and zone), and the zones they reach soon (<see cref="Soon"/>).
     /// </summary>
-    sealed record Ranking(Dictionary<ZoneCoordinate, float> Reach, List<Vector2> Places, HashSet<ZoneCoordinate> Soon);
+    sealed record Ranking(Dictionary<ZoneCoordinate, float> Reach, List<Vector2> Places, HashSet<ZoneCoordinate> Occupied, HashSet<ZoneCoordinate> Soon);
 
     /// <summary>
     /// The zones the player's characters reach soon along the paths they follow: within <see cref="NavmeshWalkability.Lookahead"/> times the game
@@ -90,7 +95,8 @@ internal sealed class NavBuildQueue
 
     /// <summary>
     /// Ranks the queued zones by the player's characters of <paramref name="world"/> as they stand now and the paths they follow; read between ticks,
-    /// before the zones of the frame are asked for. While no zone waits, at most every <see cref="IdleRankSeconds"/>.
+    /// before the zones of the frame are asked for. While no zone waits, at most every <see cref="IdleRankSeconds"/>; on a dedicated server at most
+    /// every <see cref="ServerRankSeconds"/>.
     /// </summary>
     /// <param name="world">The world whose player characters are looked at.</param>
     /// <param name="gameSpeed">The game speed (<see cref="NavmeshWalkability.GameSpeed"/>), for <see cref="Soon"/>.</param>
@@ -98,11 +104,12 @@ internal sealed class NavBuildQueue
     {
         bool empty;
         lock (_zones) empty = _zones.Count == 0;
-        if (empty && System.Diagnostics.Stopwatch.GetElapsedTime(_rankedAt).TotalSeconds < IdleRankSeconds) return;
+        double every = empty ? IdleRankSeconds : world.Settings.Server is not null ? ServerRankSeconds : 0;
+        if (every > 0 && System.Diagnostics.Stopwatch.GetElapsedTime(_rankedAt).TotalSeconds < every) return;
 
         _rankedAt = System.Diagnostics.Stopwatch.GetTimestamp();
 
-        var ranking = new Ranking([], [], []);
+        var ranking = new Ranking([], [], [], []);
         var table = world.Characters;
         foreach (int i in table.Slots(ColdColumn.Player))
         {
@@ -110,6 +117,8 @@ internal sealed class NavBuildQueue
             if (!n.Alive || table.Cold(i) is not { IsPlayer: true } cold) continue;
 
             ranking.Places.Add(new Vector2(n.Position.X, n.Position.Z));
+            ranking.Occupied.Add(WorldLayout.ZoneOf(n.Position.X, n.Position.Z));
+
             if (((MoveFlags)n.Flags & MoveFlags.HasPath) == 0) continue;
 
             float soon = NavmeshWalkability.Lookahead * Math.Max(gameSpeed, 1) * Math.Max(n.MaxSpeed / LookaheadPace, 1);
@@ -123,7 +132,7 @@ internal sealed class NavBuildQueue
     /// Waits for a queued zone and takes the first in the ranking; null once closed. When the queue is empty before blocking, invokes
     /// <paramref name="onIdle"/> so transient tile-build scratch can be released.
     /// </summary>
-    public ZoneCoordinate? Take(Action? onIdle = null)
+    public ZoneCoordinate? Take(NavmeshWalkability walkability, Action? onIdle = null)
     {
         if (onIdle is not null && !_count.Wait(0))
         {
@@ -138,7 +147,7 @@ internal sealed class NavBuildQueue
 
         lock (_zones)
         {
-            int index = First(_zones, _ranking);
+            int index = First(_zones, _ranking, walkability.World);
             var zone = _zones[index];
             _zones.RemoveAt(index);
             return zone;
@@ -188,11 +197,16 @@ internal sealed class NavBuildQueue
     }
 
     /// <summary>
-    /// The index of the zone ranked first: the least distance along a path, else the least distance from a player character plus
-    /// <see cref="OffRoute"/>; the first of equal ones (with no player character, the first at all).
+    /// The oldest missing mesh under a player character, then the shortest distance along a path, then the nearest zone. Ties keep request order.
     /// </summary>
-    static int First(List<ZoneCoordinate> zones, Ranking ranking)
+    static int First(List<ZoneCoordinate> zones, Ranking ranking, NavWorld live)
     {
+        // A fighter drops its path to steer and cannot take another turn until its zone loads. A rebuild still has a usable mesh.
+        for (int i = 0; i < zones.Count; i++)
+        {
+            if (ranking.Occupied.Contains(zones[i]) && !live.Contains(zones[i])) return i;
+        }
+
         int best = 0;
         float bestScore = float.MaxValue;
         for (int i = 0; i < zones.Count && ranking.Places.Count > 0; i++)

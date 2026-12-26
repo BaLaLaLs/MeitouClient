@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Numerics;
 
 namespace Meitou.Simulation.Production;
@@ -13,12 +14,47 @@ sealed class MachineNeighborhood(float radius, bool registeredOnly = false)
     volatile Layout? _layout;
 
     /// <summary>
+    /// What <see cref="Within"/> adds to the radius, for the rounding of the caller's own exact test.
+    /// </summary>
+    const float ReachMargin = 1;
+
+    /// <summary>
+    /// This thread's list of <see cref="Within"/>.
+    /// </summary>
+    [ThreadStatic] static List<Machine>? s_within;
+
+    /// <summary>
     /// A cell with no entries stays empty until a site or machine changes. A machine whose place is not known yet is a candidate everywhere.
     /// </summary>
-    public IReadOnlyList<Machine> Near(World world, long sites, IReadOnlyList<Machine> machines, Vector3 at)
+    public IReadOnlyList<Machine> Near(World world, long sites, IReadOnlyList<Machine> machines, Vector3 at) =>
+        machines.Count < 32 ? machines : LayoutOf(world, sites, machines).Around(Cell(at)).Machines;
+
+    /// <summary>
+    /// <see cref="Near"/> without the machines filed farther from <paramref name="at"/> than the radius: about a third of the cells' area. Tells by the
+    /// filed places alone, so a machine out of reach costs no look at it or its site. The list is the thread's own, valid until its next call.
+    /// </summary>
+    public IReadOnlyList<Machine> Within(World world, long sites, IReadOnlyList<Machine> machines, Vector3 at)
     {
         if (machines.Count < 32) return machines;
 
+        var (near, places) = LayoutOf(world, sites, machines).Around(Cell(at));
+        var within = s_within ??= [];
+        within.Clear();
+        float reach = (radius + ReachMargin) * (radius + ReachMargin);
+        for (int k = 0; k < near.Length; k++)
+        {
+            // One of unknown place is filed at NaN, which is beyond no distance.
+            if (!(Vector3.DistanceSquared(places[k], at) > reach)) within.Add(near[k]);
+        }
+
+        return within;
+    }
+
+    /// <summary>
+    /// The layout of <paramref name="machines"/> as the world stands: the last one while no site or machine has changed.
+    /// </summary>
+    Layout LayoutOf(World world, long sites, IReadOnlyList<Machine> machines)
+    {
         var version = (world, sites, world.Machines.Revision, world.Buildings.Moves);
         var layout = _layout;
         if (layout is null || layout.Version != version)
@@ -27,39 +63,33 @@ sealed class MachineNeighborhood(float radius, bool registeredOnly = false)
             _layout = layout;
         }
 
-        return layout.Cells.TryGetValue(Cell(at), out var local) ? local : layout.Unplaced;
+        return layout;
     }
 
     /// <summary>
-    /// Insert each machine into all nine cells whose searches might reach it, one of unknown place into every cell, in the list's order.
+    /// Files each machine under the cell it stands in, by its place in the list; those of unknown place apart. The searches' own lists are made when
+    /// first asked for (<see cref="Layout.Around"/>): the set changes several times a second on a busy server, and few cells are searched before the
+    /// next change.
     /// </summary>
     Layout Build((World World, long Sites, long, int) version, IReadOnlyList<Machine> machines)
     {
-        var places = new (int X, int Z)?[machines.Count];
-        var cells = new Dictionary<(int, int), List<Machine>>();
-        for (int k = 0; k < places.Length; k++)
+        var cells = new Dictionary<(int, int), List<int>>();
+        var unplaced = new List<int>();
+        var places = new Vector3[machines.Count];
+        for (int k = 0; k < machines.Count; k++)
         {
-            if (PlaceOf(version.World, version.Sites, machines[k]) is not { } position) continue;
-
-            places[k] = Cell(position);
-            foreach (var key in Around(places[k]!.Value)) cells.TryAdd(key, []);
+            places[k] = new Vector3(float.NaN);
+            if (PlaceOf(version.World, version.Sites, machines[k]) is { } position)
+            {
+                places[k] = position;
+                var cell = Cell(position);
+                if (!cells.TryGetValue(cell, out var standing)) cells[cell] = standing = [];
+                standing.Add(k);
+            }
+            else if (!registeredOnly) unplaced.Add(k);
         }
 
-        var unplaced = new List<Machine>();
-        for (int k = 0; k < places.Length; k++)
-        {
-            if (places[k] is { } cell)
-            {
-                foreach (var key in Around(cell)) cells[key].Add(machines[k]);
-            }
-            else if (!registeredOnly)
-            {
-                unplaced.Add(machines[k]);
-                foreach (var local in cells.Values) local.Add(machines[k]);
-            }
-        }
-
-        return new Layout(version, cells, unplaced);
+        return new Layout(version, machines, places, cells, unplaced);
     }
 
     /// <summary>
@@ -74,21 +104,79 @@ sealed class MachineNeighborhood(float radius, bool registeredOnly = false)
     }
 
     /// <summary>
-    /// The nine cells a machine in <paramref name="cell"/> is listed in.
-    /// </summary>
-    static IEnumerable<(int, int)> Around((int X, int Z) cell)
-    {
-        for (int i = cell.X - 1; i <= cell.X + 1; i++)
-            for (int j = cell.Z - 1; j <= cell.Z + 1; j++) yield return (i, j);
-    }
-
-    /// <summary>
     /// Round down on both sides of the world origin.
     /// </summary>
-    (int, int) Cell(Vector3 at) => ((int)Math.Floor(at.X / (double)radius), (int)Math.Floor(at.Z / (double)radius));
+    (int X, int Z) Cell(Vector3 at) => ((int)Math.Floor(at.X / (double)radius), (int)Math.Floor(at.Z / (double)radius));
 
     /// <summary>
-    /// Immutable after publication, including the lists. <c>Unplaced</c> is what a cell not listed holds: the machines of unknown place.
+    /// The machines by the cell they stand in, as numbers in the list given, and the lists handed out so far. Safe from several threads.
     /// </summary>
-    sealed record Layout((World World, long Sites, long, int) Version, Dictionary<(int, int), List<Machine>> Cells, List<Machine> Unplaced);
+    sealed class Layout
+    {
+        /// <summary>
+        /// The state of the world the layout was made for.
+        /// </summary>
+        public readonly (World World, long Sites, long, int) Version;
+
+        /// <summary>
+        /// The machines, in registry order. A copy: the registry reuses its list.
+        /// </summary>
+        readonly Machine[] _machines;
+
+        /// <summary>
+        /// Where each of <see cref="_machines"/> stands; NaN for one of unknown place.
+        /// </summary>
+        readonly Vector3[] _places;
+
+        /// <summary>
+        /// The numbers in <see cref="_machines"/> of those standing in each cell.
+        /// </summary>
+        readonly Dictionary<(int, int), List<int>> _standing;
+
+        /// <summary>
+        /// The numbers in <see cref="_machines"/> of those of unknown place.
+        /// </summary>
+        readonly List<int> _unplaced;
+
+        /// <summary>
+        /// The lists made so far, by the cell searched from.
+        /// </summary>
+        readonly ConcurrentDictionary<(int, int), (Machine[] Machines, Vector3[] Places)> _around = new();
+
+        /// <summary>
+        /// A layout of <paramref name="machines"/> made for <paramref name="version"/>.
+        /// </summary>
+        public Layout((World, long, long, int) version, IReadOnlyList<Machine> machines, Vector3[] places,
+            Dictionary<(int, int), List<int>> standing, List<int> unplaced)
+        {
+            Version = version;
+            _machines = [.. machines];
+            _places = places;
+            _standing = standing;
+            _unplaced = unplaced;
+        }
+
+        /// <summary>
+        /// The machines standing in <paramref name="cell"/> or one of the eight round it, and those of unknown place, in registry order, with their
+        /// places.
+        /// </summary>
+        public (Machine[] Machines, Vector3[] Places) Around((int X, int Z) cell) =>
+            _around.TryGetValue(cell, out var made) ? made : _around.GetOrAdd(cell, Gather);
+
+        /// <summary>
+        /// Makes the list of <see cref="Around"/>.
+        /// </summary>
+        (Machine[] Machines, Vector3[] Places) Gather((int X, int Z) cell)
+        {
+            var found = new List<int>(_unplaced);
+            for (int x = cell.X - 1; x <= cell.X + 1; x++)
+            {
+                for (int z = cell.Z - 1; z <= cell.Z + 1; z++)
+                    if (_standing.TryGetValue((x, z), out var here)) found.AddRange(here);
+            }
+
+            found.Sort();
+            return ([.. found.Select(k => _machines[k])], [.. found.Select(k => _places[k])]);
+        }
+    }
 }

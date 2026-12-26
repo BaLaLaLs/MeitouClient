@@ -49,9 +49,29 @@ sealed class HubClient(IConnection connection)
     int _factionIndex = -1;
 
     /// <summary>
+    /// Where the client's voice frames go, written atomically.
+    /// </summary>
+    VoiceRoute? _voiceRoute;
+
+    /// <summary>
+    /// Where the client's voice frames go while it speaks (<see cref="HubVoice"/>; null: not speaking, or not to be heard); set on the tick thread,
+    /// read by the transport's.
+    /// </summary>
+    public VoiceRoute? VoiceRoute
+    {
+        get => Volatile.Read(ref _voiceRoute);
+        set => Volatile.Write(ref _voiceRoute, value);
+    }
+
+    /// <summary>
     /// The link.
     /// </summary>
     public IConnection Connection { get; } = connection;
+
+    /// <summary>
+    /// The world settings the client was last sent (<see cref="HubHost.SendWorldSettings"/>, tick thread); null: none yet.
+    /// </summary>
+    public string? WorldSettingsSent { get; set; }
 
     /// <summary>
     /// Where the client is in joining (tick thread).
@@ -133,8 +153,8 @@ sealed class HubClient(IConnection connection)
     }
 
     /// <summary>
-    /// The clock (<see cref="Stopwatch.GetTimestamp"/>) when the connection was made, or when it last started joining (a new world sends every client
-    /// back to joining): joining times out from it.
+    /// The clock (<see cref="Stopwatch.GetTimestamp"/>) when the connection was made, or when it last started joining (its proof was taken, or a new
+    /// world sent every client back to joining): joining times out from it.
     /// </summary>
     public long JoiningSince { get; set; } = Stopwatch.GetTimestamp();
 
@@ -211,6 +231,11 @@ sealed class HubClient(IConnection connection)
     public HashSet<int> Zones { get; } = [];
 
     /// <summary>
+    /// Building streams in range at the last send, including those without a baseline because they were empty.
+    /// </summary>
+    public HashSet<int> BuildingView { get; } = [];
+
+    /// <summary>
     /// Whether the zones in <see cref="Zones"/> are to be sent whole again in the next frame (fan-out thread).
     /// </summary>
     public bool ZonesStale { get; set; }
@@ -242,25 +267,30 @@ sealed class HubClient(IConnection connection)
     public List<WorldEventSend> HeldEvents { get; } = [];
 
     /// <summary>
+    /// Per-seat send diagnostics, owned by the fan-out worker serving this connection.
+    /// </summary>
+    public SendLag Lag { get; } = new();
+
+    /// <summary>
     /// How often the client is sent a frame (fan-out thread).
     /// </summary>
     public SendPacer Pacer { get; } = new();
 
     /// <summary>
-    /// The size of the last frame that sent the whole view again (the first, a reset or a new world; fan-out thread).
+    /// The size of the last large frame (<see cref="FanOut"/>: most often one that sent the whole view; fan-out thread).
     /// </summary>
-    public int WholeFrameBytes { get; set; }
+    public int LargeFrameBytes { get; set; }
 
     /// <summary>
     /// The connection's <see cref="IConnection.BytesSent"/> once that frame has gone through (fan-out thread).
     /// </summary>
-    public long WholeFrameEnd { get; set; }
+    public long LargeFrameEnd { get; set; }
 
     /// <summary>
-    /// The bytes of the last whole frame still queued: the back-pressure does not count them, since that one frame can be larger than the limit and
+    /// The bytes of the last large frame still queued: the back-pressure does not count them, since that one frame can be larger than the limit and
     /// would otherwise have every frame after it dropped and the whole view sent again, over and over, on a slow link.
     /// </summary>
-    public int WholeFrameQueued => (int)Math.Clamp(WholeFrameEnd - Connection.BytesSent, 0, WholeFrameBytes);
+    public int LargeFrameQueued => (int)Math.Clamp(LargeFrameEnd - Connection.BytesSent, 0, LargeFrameBytes);
 
     /// <summary>
     /// Takes the resync request: true once per request.
@@ -287,6 +317,7 @@ sealed class HubClient(IConnection connection)
         Base = null;
         HeldEvents.Clear();
         Zones.Clear();
+        BuildingView.Clear();
         ForgetStreams();
         ZonesStale = false;
     }

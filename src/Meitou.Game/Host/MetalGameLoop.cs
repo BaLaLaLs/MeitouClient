@@ -1205,11 +1205,24 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// </summary>
     bool HostButton(EngineButton button)
     {
-        if (_hud is null || host.Input.ClickButton(button) || host.DevConsoleHost.ConsoleOpen || _settings?.Modal == true) return false;
-        if (host.Sandbox.SandboxPicker is { Open: true }) return false;
+        if (_hud is null || host.Input.ClickButton(button)) return false;
 
         var held = InputBindings.Modifiers(Ctrl(), _shiftDown, Alt());
-        if (host.Session.Bindings.Matches(InputAction.ToggleDebugMenu, button, held))
+        if (host.DevConsoleHost.ConsoleOpen)
+        {
+            if (!host.DevConsoleHost.IsConsoleToggle(button, held)) return false;
+
+            host.DevConsoleHost.ToggleConsole();
+            return true;
+        }
+        if (_settings?.Modal == true || host.Sandbox.SandboxPicker is { Open: true }) return false;
+
+        if (host.DevConsoleHost.IsConsoleToggle(button, held))
+        {
+            host.DevConsoleHost.ToggleConsole();
+            return true;
+        }
+        if (host.Config.DebugMenuEnabled && host.Session.Bindings.Matches(InputAction.ToggleDebugMenu, button, held))
         {
             host.DebugMenu.ToggleMenu();
             return true;
@@ -1306,10 +1319,13 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             FixFloaterRange = host.Config.FixFloaterRange,
             FixReplaceTargetWindow = host.Config.FixReplaceTargetWindow,
             FeedbackButtonInPlay = host.Config.FeedbackButton,
+            FeedbackCheckActivity = host.Config.FeedbackCheckActivity,
             PlayerTagRange = host.Config.PlayerTagRange,
+            PlayerTagDots = host.Config.PlayerTagDots,
             ItemComparison = host.Config.ItemComparison,
             ItemComparisonDeltas = host.Config.ItemComparisonDeltas,
             ShowWorldRoads = host.Config.ShowWorldRoads,
+            ShowTownLimits = host.Config.ShowTownLimits,
         };
         _hud.MemoryWarning.GuardActive = () => _memoryGuard?.Active == true;
         _hud.MemoryWarning.Enabled = host.Config.MemoryWarning;
@@ -1442,7 +1458,9 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         {
             host.Loader.Screen = LoadingScreen.Create(_overlay, host.Assets.Find, host.Install.DataDirectory,
                 (host.GameOptions.UiMode ?? host.Config.UiMode) == Meitou.Data.Ui.UiMode.Faithful, host.Loader.Pictures,
-                host.Config.ShowsLoadingPicture);
+                host.Config.ShowsLoadingPicture, Meitou.Data.LoadOrder.FromInstall(host.Install).Entries, host.Assets.Configured,
+                () => host.Config.ModLoadingScreens);
+            host.Loader.Screen.SetMultiplayerSlides(host.Replica?.Latest?.Current);
         }
         catch (Exception e)
         {
@@ -1525,6 +1543,12 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     HashSet<string>? _runOnly;
 
     /// <summary>
+    /// Whether this run uses a preset for this run alone (<c>--low-end</c>, <c>--benchmark-baseline</c>, <c>--benchmark</c>), so saved graphics
+    /// values and the saved preset are neither applied nor overwritten.
+    /// </summary>
+    bool SkipSavedGraphics => host.GameOptions.LowEnd || host.GameOptions.BenchmarkBaseline || host.GameOptions.Benchmark is not null;
+
+    /// <summary>
     /// The keys this run neither reads from nor writes to meitou.user.json (<see cref="RunOnlySettings.Keys"/>), made the first time they are asked.
     /// </summary>
     HashSet<string> RunOnly => _runOnly ??= RunOnlySettings.Keys(LiveSwitches);
@@ -1562,10 +1586,8 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             SettingsMenu.MetalUiResolutionSlider,
         };
         var args = Environment.GetCommandLineArgs();
-        bool KeepSlider(string label) =>
-            RunOnly.Contains(label) || metalDisplayKeys.Contains(label) || GameLoop.TextureQualityOverridden(label, args);
-        bool skipSaved = host.GameOptions.LowEnd || host.GameOptions.BenchmarkBaseline || host.GameOptions.Benchmark is not null;
-        if (!skipSaved)
+        bool KeepSlider(string label) => RunOnly.Contains(label) || metalDisplayKeys.Contains(label);
+        if (!SkipSavedGraphics)
         {
             foreach (var slider in settingsValues.Sliders)
                 if (!KeepSlider(slider.Label) && !WorldFrame.ChoiceSliders.Contains(slider.Label)
@@ -1906,7 +1928,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             host.Config.UiMode = _hud.UiMode;   // --low-end's Faithful UI is for the run
         host.Config.Bindings = host.Session.Bindings.ToDictionary();
         host.Config.ModBindings = host.Session.Bindings.ModChanges(host.Config.ModBindings);
-        if (_settingsValues is not null)
+        if (_settingsValues is not null && !SkipSavedGraphics)
         {
             foreach (var slider in _settingsValues.Sliders)
             {
@@ -1920,7 +1942,9 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             foreach (var toggle in _settingsValues.Toggles)
                 if (!RunOnly.Contains(SettingsMenu.SwitchKeyPrefix + toggle.Label))
                     host.Config.Graphics[SettingsMenu.SwitchKeyPrefix + toggle.Label] = toggle.Get() ? 1 : 0;
-            if (!RunOnlySettings.SetsSwitches(LiveSwitches)) _settings?.Tiers.SavePreset();   // switches set for the run would read as another preset
+
+            // Values or switches set for the run would read as another preset.
+            if (!RunOnlySettings.LeavesPresetAlone(LiveSwitches, RunOnly)) _settings?.Tiers.SavePreset();
         }
         host.Config.Save();
     }
@@ -2091,6 +2115,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (host.Transitions.Covered)
         {
             if (key is SilkKey.Escape or SilkKey.Space) host.Transitions.SkyArrival?.Skip();
+            if (key is SilkKey.Left or SilkKey.Right) host.Loader.Screen?.StepSlide(key == SilkKey.Right ? 1 : -1);
             return;
         }
         // Command is the Mac's editing modifier: in a text field it is Ctrl to everything below, and elsewhere its chords are the system's.
@@ -2131,20 +2156,17 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     }
 
     /// <summary>
-    /// Insert or Ctrl+` opens the dev console, which then takes every key (the settings dialog's, the animation list's and the debug menu's too)
-    /// until it closes (true: taken).
+    /// While the dev console is open it takes every key (except its own toggle binding, which closes it; true: taken).
     /// </summary>
     bool ConsoleKey(Silk.NET.Input.IKeyboard keyboard, SilkKey key, bool ctrl)
     {
-        if (_hud is null) return false;
-        if (DevConsoleHost.IsConsoleToggle(key, ctrl))
-        {
-            host.DevConsoleHost.ToggleConsole();
-            return true;
-        }
+        if (_hud is null || !host.DevConsoleHost.ConsoleOpen) return false;
 
-        if (!host.DevConsoleHost.ConsoleOpen) return false;
-        host.DevConsoleHost.ConsoleKey(keyboard, key, editModifier: ctrl);
+        var held = InputBindings.Modifiers(Ctrl(), _shiftDown, Alt());
+        if (KeyMap.Map(key) is { } mapped && host.DevConsoleHost.IsConsoleToggle(mapped, held))
+            host.DevConsoleHost.ToggleConsole();
+        else
+            host.DevConsoleHost.ConsoleKey(keyboard, key, editModifier: ctrl);
         return true;
     }
 
@@ -2175,6 +2197,12 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             if (ModalKeyOf(key) is { } pickerKey) host.Sandbox.SandboxPicker.KeyDown(pickerKey);
             return true;
         }
+        if (_hud is not null && KeyMap.Map(key) is { } consoleKey
+            && host.DevConsoleHost.IsConsoleToggle(consoleKey, InputBindings.Modifiers(Ctrl(), _shiftDown, Alt())))
+        {
+            host.DevConsoleHost.ToggleConsole();
+            return true;
+        }
         if (_hud is not null && DebugToggle(key))
         {
             host.DebugMenu.ToggleMenu();
@@ -2191,7 +2219,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (ToolMenuKey(key)) return true;
         // Photo mode takes the settings keys as it takes every other (they open the window again once it is left).
         if (_photo is { Active: true }) return false;
-        if (key == SilkKey.F10 && _settings is not null)
+        if (key == SilkKey.F10 && !ctrl && _settings is not null)
         {
             _settings.Toggle();
             return true;
@@ -2211,19 +2239,14 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     }
 
     /// <summary>
-    /// The pick and collision inspector's menu and the interior editor (both opened from the debug menu's Tools rows) take every key while open,
-    /// before the game interface, whose Esc would open the game menu instead (true: taken).
+    /// The pick and collision inspector's menu (opened from the debug menu's Tools rows) takes every key while open, before the game interface,
+    /// whose Esc would open the game menu instead (true: taken).
     /// </summary>
     bool ToolMenuKey(SilkKey key)
     {
-        if (host.DebugMenu.InspectorMenuOpen)
-        {
-            if (ModalKeyOf(key) is { } inspectorKey) host.DebugMenu.InspectorMenuKey(inspectorKey);
-            return true;
-        }
+        if (!host.DebugMenu.InspectorMenuOpen) return false;
 
-        if (!host.InteriorEditorHost.InteriorEditorOpen) return false;
-        if (ModalKeyOf(key) is { } editorKey) host.InteriorEditorHost.InteriorEditorKey(editorKey);
+        if (ModalKeyOf(key) is { } inspectorKey) host.DebugMenu.InspectorMenuKey(inspectorKey);
         return true;
     }
 
@@ -2342,7 +2365,11 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// </summary>
     void PointerDown(EngineButton? physical, Vector2 at)
     {
-        if (host.Transitions.Covered) return;
+        if (host.Transitions.Covered)
+        {
+            if (physical == EngineButton.Left) host.Loader.Screen?.Click(at);
+            return;
+        }
         if (physical is not { } mapped) return;
 
         host.Session.Input.SetPointer(mapped, true);
@@ -2386,7 +2413,10 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (_hud is { UiVisible: true } && select && host.Sandbox.SandboxToggleClick(at)) return;
 
         // PlayerInterface sees every click: it takes the HUD's controls, selects, starts a drag box or gives a move order.
-        if (_hud is not null && _hud.MouseDown(host.Input.PlayerButton(mapped), at, _shiftDown, Ctrl(), host.Input.HighlightHeld())) return;
+        bool ctrl = Ctrl();
+        bool alt = host.Input.HighlightHeld();
+        if (_hud is not null && host.Input.SharedPointerDown(mapped, at, _shiftDown, ctrl, alt)) return;
+        if (_hud is not null && _hud.MouseDown(host.Input.PlayerButton(mapped), at, _shiftDown, ctrl, alt)) return;
         host.Session.Input.SetMouseButton(mapped, true);
     }
 
@@ -2396,11 +2426,19 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     void PointerUp(EngineButton? physical, Vector2 at)
     {
         if (physical is { } up) host.Session.Input.SetPointer(up, false);
-        if (host.Transitions.Covered) return;
+        if (host.Transitions.Covered)
+        {
+            host.Input.CancelSharedPress();
+            return;
+        }
         bool menuClick = _debugMenuClick;
         _debugMenuClick = false;
         bool settingsDrag = _settings?.MouseUp(at, physical) == true;
-        if (_settings?.Modal == true || settingsDrag) return;
+        if (_settings?.Modal == true || settingsDrag)
+        {
+            host.Input.CancelSharedPress();
+            return;
+        }
         if (physical is not { } mapped) return;
         if (_photo is { Active: true } photo)
         {
@@ -2410,7 +2448,9 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         }
         bool selectUp = host.Input.PlayerButton(mapped) == EngineButton.Left;
         bool pickerRelease = selectUp && host.Sandbox.SandboxPicker?.MouseUp(at) == true;
-        if (!menuClick && !pickerRelease) _hud?.MouseUp(host.Input.PlayerButton(mapped), at, _shiftDown);
+        bool suppressPlayerUp = menuClick || pickerRelease;
+        if (!host.Input.SharedPointerUp(mapped, allowClick: !suppressPlayerUp) && !suppressPlayerUp)
+            _hud?.MouseUp(host.Input.PlayerButton(mapped), at, _shiftDown);
         host.Session.Input.SetMouseButton(mapped, false);
     }
 
@@ -2479,6 +2519,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (host.Transitions.Covered)
         {
             _lastMouse = p;
+            host.Loader.Screen?.PointerMove(Pixels(p));
             return;
         }
         if (PointerMoved(Pixels(p)))
@@ -2486,6 +2527,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             _lastMouse = p;
             return;
         }
+        host.Input.SharedPointerMove(Pixels(p));
         bool hold = _lastMouse is not null && host.Input.MouseLook();
         _hud?.MouseMove(Pixels(hold ? _lastMouse!.Value : p));
         // The panels and their drags own the pointer: the camera must not also turn under them.
@@ -2509,6 +2551,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     void OnFocusChanged(bool focused)
     {
         if (focused) return;
+        host.Input.CancelSharedPress();
         host.Session.Input.ReleaseAll();
         if (_hud is not null) _hud.SlowModifier = false;
         _shiftDown = false;
@@ -2522,7 +2565,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     void OnTicked(ActionState actions)
     {
         if (actions.Pressed(InputAction.Screenshot)) host.ScreenshotRequested = true;
-        if (actions.Pressed(InputAction.ToggleStats)) host.DebugMenu.StatsVisible = !host.DebugMenu.StatsVisible;
+        if (actions.Pressed(InputAction.ToggleStats)) host.DebugMenu.ToggleStats();
         if (actions.Pressed(InputAction.ToggleFps)) host.DebugMenu.FpsVisible = !host.DebugMenu.FpsVisible;
         if (actions.Pressed(InputAction.CycleProfiler) && host.DebugMenu.Profiler is { } profiler)
             profiler.Showing = (FrameProfiler.Mode)(((int)profiler.Showing + 1) % 3);
@@ -2596,12 +2639,12 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     bool Alt() => Held(SilkKey.AltLeft, SilkKey.AltRight);
 
     /// <summary>
-    /// Metal keeps F10 for its settings; the shared debug menu is on Ctrl+F10 (or another binding, except F10).
+    /// Metal keeps F10 for its settings; the shared debug menu is on Ctrl+F10 (or another binding, except F10) when enabled in Advanced settings.
     /// </summary>
-    bool DebugToggle(SilkKey key) => key == SilkKey.F10
+    bool DebugToggle(SilkKey key) => host.Config.DebugMenuEnabled && (key == SilkKey.F10
         ? Ctrl()
         : KeyMap.Map(key) is { } mapped && mapped != EngineKey.F10 &&
-          host.Session.Bindings.Matches(InputAction.ToggleDebugMenu, mapped, InputBindings.Modifiers(Ctrl(), _shiftDown, Alt()));
+          host.Session.Bindings.Matches(InputAction.ToggleDebugMenu, mapped, InputBindings.Modifiers(Ctrl(), _shiftDown, Alt())));
 
     #endregion
 
@@ -3620,6 +3663,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             _hud.Eye = eye;
             _hud.ViewProjection = view * host.Camera.Projection(aspect, host.Camera.Near, host.Camera.ViewDistance);
             // The move order under a held right button follows the cursor once a frame, as the Vulkan host's Steer does.
+            host.Input.UpdateSharedPress();
             _hud.Steer();
 
             // The world draws the marker, so it fades with the interface hidden (F7) too.
@@ -3670,6 +3714,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             panelsBottom = DrawFpsLabel(overlay, panelsBottom, textScale);
             wrote = true;
         }
+        menuTop = panelsBottom;   // the debug menu stands at the right beside the statistics, else below the panels
         if (host.DebugMenu.StatsVisible)
         {
             panelsBottom = DrawStatsPanel(overlay, size, dt, panelsBottom, textScale);
@@ -3680,7 +3725,8 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         // The debug menu is drawn last, over every other debug panel.
         if (host.DebugMenu.DebugMenuOpen && _hud is not null)
         {
-            host.DebugMenu.DrawDebugMenu(overlay, size.X, size.Y, menuTop, "Ctrl+F10", scale: textScale, pass: overlayPass);
+            host.DebugMenu.DrawDebugMenu(overlay, size.X, size.Y, menuTop, "Ctrl+F10", atRight: host.DebugMenu.StatsVisible, scale: textScale,
+                pass: overlayPass);
             wrote = true;
         }
         return wrote;
@@ -3725,18 +3771,16 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     }
 
     /// <summary>
-    /// The hints of the teleport-on-map and explode-click modes, the pick and collision inspector's menu, the interior editor and the dev console,
+    /// The hints of the teleport-on-map and explode-click modes, the pick and collision inspector's menu and the dev console,
     /// as on the Vulkan host's debug panels: not with the interface hidden (true: something was written).
     /// </summary>
     bool DrawToolPanels(DebugOverlay overlay, DebugOverlay.OverlayPass overlayPass, Vector2D<int> size, float top, float scale)
     {
         if (_hud is null || host.AgentChannel.InterfaceHidden) return false;
         var menu = host.DebugMenu;
-        var editor = host.InteriorEditorHost;
         if (_hud.WorldMap.MapPick is not null && _hud.WorldMap.MapTabShown) menu.DrawMapPickHint(overlay, size.X, size.Y, scale, overlayPass);
         if (menu.ExplodeClickOn) menu.DrawExplodeClickHint(overlay, size.X, size.Y, scale, overlayPass);
         if (menu.InspectorMenuOpen) menu.DrawInspectorMenu(overlay, size.X, size.Y, top, scale, overlayPass);
-        if (editor.InteriorEditorOpen) editor.DrawInteriorEditor(overlay, size.X, size.Y, top, scale, overlayPass);
         if (host.DevConsoleHost.ConsoleOpen) host.DevConsoleHost.DrawConsole(overlay, size.X, size.Y, scale, overlayPass);
         return true;
     }

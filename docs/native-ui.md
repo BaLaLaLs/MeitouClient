@@ -49,35 +49,34 @@ their own; the screen-space contact shadows, in the Shadows group, have no row w
 A row whose setting is read at start-up only (`SettingsMenu.RestartKeys`: HDR output, texture quality, the water grid and its wave resolution) carries a tag beside its name: "Needs restart", and a filled "Restart to apply" once its value is no longer the one the game started with. The Display page folds the upscaler's and the HDR output's settings under their rows, as the Graphics features, and the Advanced page folds a slider per skill under Squad XP. An optional effect's switch is Off | On.
 
 Overridden by host (`HostRuledRows`): while the game plays on a server (a joined one, or the server its own Host page started), the rows that set
-the world are greyed and tagged "Overridden by host", and a page's all switch leaves them alone: the world is the server's, made from the host's
-settings when the server started, and no client's settings reach it. They are the Gameplay page's rows, the simulation's fixes and changes on
-Fixes and Advanced, the offscreen world, the body rates, the faction limits, Loot into backpack, Item rotation, Dye all colourable player gear and luckyren Mode.
-Switches and choices in `WorldRules` ([server rules](replication.md#server-rules)) show the server's value. Other rows show the player's own value because the
-server does not send its own. The camera leash (forced unless the server frees it or the player is an admin, `ClientSession.LeashForced`) and a
-dedicated server's building move limit carry the same tag, shown on.
+the world show the server's settings ([world settings](replication.md#world-settings)). The host changes them as in a game of their own and the
+server applies each at once. For everyone else they are greyed and tagged "Overridden by host", and a page's all switch leaves them alone. They are
+the Gameplay page's rows, the simulation's fixes and changes on Fixes and Advanced, the offscreen world, the body rates, Loot into backpack, Item
+rotation, Dropped items kept and luckyren Mode. The faction limits and Dye all colourable player gear, which a server is given when it starts, show
+the server's value greyed for the host too, tagged "Set when hosting starts". A dedicated server's building move limit carries the same tags, shown
+on, and the camera leash (forced unless the server frees it or the player is an admin, as the host is; `ClientSession.LeashForced`) the first one.
 
 Options relating to a specific Meitou HUD widget (such as `CommandDock`'s `runSpeedLabels`, `InspectorDock`'s bar style/decorations, or `SquadDock`'s layout/edges) go next to that widget in HUD Edit Mode (`MeitouDockOption`, [meitou-ui](meitou-ui.md)), not in Settings -> Interface.
 
 Graphics (`LookPresets`, `QualityTiers`, `FeatureGrouping`; `--settings-showcase` with `--screenshot` captures it) has two
 rows above its tabs:
-- **Look**: Faithful | Meitou (`faithfulLook`), then the active **look** (`lookPreset`) in one drop-down of every look: Faithful and
-  Meitou (built in), the player's presets and those the enabled mods ship ([modding](modding.md), "Look presets"; marked with the mod's
-  name, not saved over or deleted), a Faithful preset marked Faithful. Choosing one turns its side on. Faithful is the game as it ships:
-  every Faithful / Meitou effect switch off, look sliders at the game's value (the one the label names, "(0 = game)"), a strength under
-  a switch kept; it leaves the pure-performance switches alone (Mesh welding, Far impostors, Foliage levels, Character levels:
-  `PerformanceSwitches`), which save memory or time without changing the picture. Plain Faithful is a starting point: changes from it
-  are counted ("N changes from the game", Revert) and it leaves the mods' look settings alone. A preset is its side plus the look values
-  it sets, keyed as `meitou.user.json` saves them, and the mods' look settings (`mods`); changes from it are unsaved (Revert, Save for
-  one's own; Delete goes back to its side's built-in look). Save as saves the look on either side as a preset of that side. The Faithful
-  button goes to plain Faithful (a saved Meitou preset is kept for the Meitou button), Meitou to the saved Meitou preset. Files
+- **Look**: a segmented **Faithful | Meitou** toggle (`faithfulLook`) beside a per-mode **Preset** drop-down (`lookPreset`: `Default` for that
+  side's built-in look, plus the player's and enabled mods' presets belonging to that side; [modding](modding.md), "Look presets", marked with the
+  mod's name, not saved over or deleted) and a **Manage** toggle for preset actions (`Revert`, `Save` / `Delete`, `Save as`, `Share`, `Paste`).
+  Faithful shows and allows only base-game Kenshi settings and Faithful presets (hiding Meitou-only effects, sliders, techniques and Colour / Post FX /
+  Interface tabs, keeping base-game sliders uncapped with Faithful range markers); Meitou shows all settings, effects and Meitou presets. Switching
+  between Faithful and Meitou restores each side's last chosen or saved preset. Faithful turns every Faithful / Meitou effect switch off and sets look
+  sliders to the game's value (the one the label names, "(0 = game)"), keeping strengths under switches and leaving pure-performance switches alone
+  (Mesh welding, Far impostors, Foliage levels, Character levels: `PerformanceSwitches`), which save memory or time without changing the picture.
+  Modified look settings show `{1} modified` and brass dots on their Graphics tabs (plain Faithful leaves mods' look settings alone). Save as saves
+  the look on the active side as a preset of that side. Files
   `presets/<name>.json` beside `meitou.user.json` (`format`, `name`, `meitou` = the build's tag, `look`: `faithful` for a Faithful
   preset, `values`): a preset holds what differs from Meitou's and, a Faithful one, from the game's, so an older game reads it as the
   nearest Meitou preset; a Faithful one also holds the technique choices above Faithful's caps, set with it (the others capped). Share copies the look as it is now
   (`MT1:` + base64 of the deflated JSON), Paste adds one with its side (at most 64 KiB inflated; names at most 40 characters,
   `LookPresetFile`, shared with the launcher). A preset whose file fails to write is not added. Unsaved `faithfulLook` is guessed from
   the effect switches (tier switches and bloom ignored) and not saved; `--faithful all` / `--meitou all` set it, a partial list leaves it
-  guessed. **Observed** (2026-11-28, Linux, Vulkan, `--settings-showcase`): Faithful with ambient occlusion turned on, saved as a preset,
-  showed it in the drop-down marked Faithful with Delete, Save as, Share and Paste, the Faithful side still lit.
+  guessed.
 - **Quality**: Potato / Low / Medium / High / Ultra / Extreme / Custom, always the tier the settings sit at (`CurrentPreset`; a moved slider
   makes it Custom). Each tier is meant for a class of GPU: Potato an Intel integrated one or a card under 3 GB, Low a GTX 1050 Ti to an RTX 3050, Medium an RTX 3060, High an RTX 3070 to
   4070, Ultra an RTX 4070 Ti to 4080, Extreme above. It sets the distance, foliage, grass, reflection, shadow, particle density,

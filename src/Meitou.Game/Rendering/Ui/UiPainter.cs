@@ -669,11 +669,10 @@ public sealed partial class UiPainter : IDisposable
     /// </summary>
     void PaintImage(UiControl c, UiRect b, UiRect clip, int width, int height, DebugOverlay.OverlayPass pass)
     {
-        if (c.Type == "ImageBox" && MyGuiImages.Resolve(_resources, c.Properties) is { } shown && IsVolatileIcon(shown.Texture))
-            _paintVolatile = true;
+        if (c.Type != "ImageBox" || Textures.ResolveImage(_resources, c.Properties) is not { } image) return;
 
-        if (c.Type == "ImageBox" && MyGuiImages.Resolve(_resources, c.Properties) is { } image && IsImageReady(image.Texture))
-            DrawImageBox(c, image, b, clip, width, height, pass);
+        if (IsVolatileIcon(image.Texture)) _paintVolatile = true;
+        if (IsImageReady(image.Texture)) DrawImageBox(c, image, b, clip, width, height, pass);
     }
 
     /// <summary>
@@ -1028,10 +1027,11 @@ public sealed partial class UiPainter : IDisposable
         || c.Properties.GetValueOrDefault("EditCaption") == "true";
 
     /// <summary>
-    /// Whether <paramref name="c"/> draws text a player can type in (<see cref="IsEditCaption"/>, not a <c>Static</c> box): it wraps with its spaces
-    /// kept (<see cref="DebugOverlay.WrapEditLines"/>).
+    /// Whether <paramref name="c"/> draws text a player can type in (<see cref="IsEditCaption"/>, not a <c>Static</c> or <c>ReadOnly</c> box): it
+    /// wraps with its spaces kept (<see cref="DebugOverlay.WrapEditLines"/>).
     /// </summary>
-    internal static bool IsTypedCaption(UiControl c) => IsEditCaption(c) && c.Properties.GetValueOrDefault("Static") != "true";
+    internal static bool IsTypedCaption(UiControl c) => IsEditCaption(c)
+        && c.Properties.GetValueOrDefault("Static") != "true" && c.Properties.GetValueOrDefault("ReadOnly") != "true";
 
     /// <summary>
     /// A focused edit box's selection and blinking caret, scrolling multi-line text to keep the caret line in view (with a bar, while the box follows

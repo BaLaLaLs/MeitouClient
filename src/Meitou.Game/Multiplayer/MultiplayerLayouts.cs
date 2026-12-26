@@ -150,14 +150,13 @@ static class MultiplayerLayouts
 
     /// <summary>
     /// The Multiplayer window: two pages (Join and Host) of one panel, their widgets hidden by the page. Join shows the public server browser
-    /// (<see cref="ServerBrowserPage"/>) with Pin, Favorite and Join IP; Host shows the saves and <see cref="ServerRulesPage"/> on the left
+    /// (<see cref="ServerBrowserPage"/>) with Favorite and Join IP; Host shows the saves and <see cref="ServerRulesPage"/> on the left
     /// beside the server settings on the right.
     /// </summary>
     public static MyGuiLayout Dialog() => MyGuiReader.ParseLayout(Window(0.66, 0.86, string.Concat(
         Button("JoinTabButton", 0.03, 0.082, 0.46, 0.055), Button("HostTabButton", 0.51, 0.082, 0.46, 0.055),
-        Label(ServerBrowserPage.SummaryLabel, 0.03, 0.15, 0.50, 0.045),
-        Button(ServerBrowserPage.PinButton, 0.54, 0.148, 0.13, 0.05), Button(ServerBrowserPage.FavoriteButton, 0.68, 0.148, 0.14, 0.05),
-        Button(ServerBrowserPage.RefreshButton, 0.83, 0.148, 0.14, 0.05),
+        Label(ServerBrowserPage.SummaryLabel, 0.03, 0.15, 0.64, 0.045),
+        Button(ServerBrowserPage.FavoriteButton, 0.68, 0.148, 0.14, 0.05), Button(ServerBrowserPage.RefreshButton, 0.83, 0.148, 0.14, 0.05),
         List(ServerBrowserPage.ListName, 0.03, 0.205, 0.94, 0.49),
         Label(ServerBrowserPage.SearchLabel, 0.03, 0.71, 0.08, 0.05), Edit(ServerBrowserPage.SearchBox, 0.115, 0.708, 0.24, 0.052, 64),
         Button(ServerBrowserPage.FullButton, 0.37, 0.707, 0.16, 0.055), Button(ServerBrowserPage.BuildButton, 0.54, 0.707, 0.22, 0.055),
@@ -234,7 +233,7 @@ static class MultiplayerLayouts
         List("BansList", 0.52, 0.195, 0.46, 0.19), Button("UnbanButton", 0.52, 0.395, 0.12, 0.05),
         Label("lbWarnings", 0.52, 0.465, 0.46, 0.035), List("WarningsList", 0.52, 0.5, 0.46, 0.235),
         Label("StatusText", 0.02, 0.75, 0.96, 0.1), Button("MuteVoiceButton", 0.02, 0.875, 0.15, 0.08),
-        Button("CancelButton", 0.86, 0.875, 0.12, 0.08))));
+        Button("IgnoreButton", 0.18, 0.875, 0.15, 0.08), Button("CancelButton", 0.86, 0.875, 0.12, 0.08))));
 
     /// <summary>
     /// The moderator's warning (<see cref="WarningPrompt"/>): the title large in the stamp face, the reason, who warned and when, the box the phrase is
@@ -281,36 +280,39 @@ static class MultiplayerLayouts
 
     /// <summary>
     /// The chat panel (<see cref="FaithfulChatPanel"/>): a floating panel in the top-left corner of the screen with channel filter buttons along the
-    /// top and the lines over the message being typed, and under it the <c>@</c> name drop-down. Only the channel buttons take the mouse.
+    /// top, a collapse toggle button, the lines over the message being typed, a bottom-right resize grip, and under it the <c>@</c> name drop-down.
     /// </summary>
     public static MyGuiLayout Chat()
     {
         const string text = "Kenshi_TextboxStandardText";
         string tabs = string.Concat(
-            Button(FaithfulChatPanel.TabAll, 0.02, 0.03, 0.09, 0.11),
-            Button(FaithfulChatPanel.TabGlobal, 0.12, 0.03, 0.12, 0.11),
-            Button(FaithfulChatPanel.TabLocal, 0.25, 0.03, 0.11, 0.11),
-            Button(FaithfulChatPanel.TabFaction, 0.37, 0.03, 0.12, 0.11),
-            Button(FaithfulChatPanel.TabCoalition, 0.50, 0.03, 0.14, 0.11),
-            Button(FaithfulChatPanel.CustomTabPrefix + "0", 0.02, 0.03, 0.12, 0.11),
-            Button(FaithfulChatPanel.CustomTabPrefix + "1", 0.02, 0.03, 0.12, 0.11),
-            Button(FaithfulChatPanel.CustomTabPrefix + "2", 0.02, 0.03, 0.12, 0.11),
-            Button(FaithfulChatPanel.CustomTabPrefix + "3", 0.02, 0.03, 0.12, 0.11),
-            Button(FaithfulChatPanel.CustomTabPrefix + "4", 0.02, 0.03, 0.12, 0.11),
-            Button(FaithfulChatPanel.CustomTabPrefix + "5", 0.02, 0.03, 0.12, 0.11),
-            Button(FaithfulChatPanel.ChannelsButton, 0.65, 0.03, 0.09, 0.11),
-            Button(FaithfulChatPanel.MuteVoiceToggle, 0.75, 0.03, 0.23, 0.11));
-        string lines = Widget("TextBox", text, FaithfulChatPanel.LinesBox, 0.03, 0.16, 0.94, 0.64, "TextAlign", "Left Bottom", "WordWrap", "true");
-        string input = Widget("TextBox", text, FaithfulChatPanel.InputBox, 0.03, 0.82, 0.94, 0.14, "TextAlign", "Left VCenter");
+            Button(FaithfulChatPanel.TabAll, 0.02, 0.03, 0.09, 0.14),
+            Button(FaithfulChatPanel.TabGlobal, 0.12, 0.03, 0.12, 0.14),
+            Button(FaithfulChatPanel.TabLocal, 0.25, 0.03, 0.11, 0.14),
+            Button(FaithfulChatPanel.TabFaction, 0.37, 0.03, 0.12, 0.14),
+            Button(FaithfulChatPanel.TabCoalition, 0.50, 0.03, 0.14, 0.14),
+            Button(FaithfulChatPanel.CustomTabPrefix + "0", 0.02, 0.03, 0.12, 0.14),
+            Button(FaithfulChatPanel.CustomTabPrefix + "1", 0.02, 0.03, 0.12, 0.14),
+            Button(FaithfulChatPanel.CustomTabPrefix + "2", 0.02, 0.03, 0.12, 0.14),
+            Button(FaithfulChatPanel.CustomTabPrefix + "3", 0.02, 0.03, 0.12, 0.14),
+            Button(FaithfulChatPanel.CustomTabPrefix + "4", 0.02, 0.03, 0.12, 0.14),
+            Button(FaithfulChatPanel.CustomTabPrefix + "5", 0.02, 0.03, 0.12, 0.14),
+            Button(FaithfulChatPanel.ChannelsButton, 0.65, 0.03, 0.08, 0.14),
+            Button(FaithfulChatPanel.MuteVoiceToggle, 0.74, 0.03, 0.17, 0.14),
+            Button(FaithfulChatPanel.ToggleButton, 0.92, 0.03, 0.06, 0.14));
+        string lines = Widget("TextBox", text, FaithfulChatPanel.LinesBox, 0.03, 0.19, 0.94, 0.61, "TextAlign", "Left Bottom", "WordWrap", "true");
+        string input = Widget("TextBox", text, FaithfulChatPanel.InputBox, 0.03, 0.82, 0.89, 0.14, "TextAlign", "Left VCenter");
+        string grip = Button(FaithfulChatPanel.ResizeGrip, 0.93, 0.86, 0.06, 0.12);
         string suggestions = Widget("TextBox", text, FaithfulChatPanel.SuggestionsBox, 0.06, 0.04, 0.88, 0.92, "TextAlign", "Left Top");
         return MyGuiReader.ParseLayout($"""
             <MyGUI type="Layout">
-              <Widget type="Widget" skin="Kenshi_FloatingPanelSkin" position_real="0.006 0.01 0.30 0.28" layer="Middle" name="{FaithfulChatPanel.RootName}">
+              <Widget type="Widget" skin="Kenshi_FloatingPanelSkin" position_real="0.006 0.01 0.22 0.18" layer="Middle" name="{FaithfulChatPanel.RootName}">
                 {tabs}
                 {lines}
                 {input}
+                {grip}
               </Widget>
-              <Widget type="Widget" skin="Kenshi_FloatingPanelSkin" position_real="0.015 0.292 0.14 0.15" layer="Middle" name="{FaithfulChatPanel.SuggestionsRoot}">
+              <Widget type="Widget" skin="Kenshi_FloatingPanelSkin" position_real="0.006 0.195 0.14 0.15" layer="Middle" name="{FaithfulChatPanel.SuggestionsRoot}">
                 {suggestions}
               </Widget>
             </MyGUI>
@@ -336,7 +338,7 @@ static class MultiplayerLayouts
         return MyGuiReader.ParseLayout($"""
             <MyGUI type="Layout">
               <Widget type="Widget" skin="Kenshi_FloatingPanelSkin"
-                      position_real="0.006 0.292 0.30 0.34" layer="Window" name="{FaithfulChatPanel.PopupRoot}">
+                      position_real="0.006 0.195 0.22 0.30" layer="Window" name="{FaithfulChatPanel.PopupRoot}">
                 <Property key="Depth" value="1"/>
                 {popupItems}
               </Widget>
@@ -382,6 +384,44 @@ static class MultiplayerLayouts
         """);
 
     /// <summary>
+    /// The Faithful HUD banner shown when admin-dismantled buildings or unclaimed ingredients are waiting (<see cref="Ui.DismantleStashWindow"/>).
+    /// </summary>
+    public static MyGuiLayout DismantleStashBanner() => MyGuiReader.ParseLayout($"""
+        <MyGUI type="Layout">
+          <Widget type="Widget" skin="Kenshi_FloatingPanelSkin" position_real="0.33 0.012 0.34 0.068" layer="Middle" name="DismantleStashBanner">
+            <Widget type="TextBox" skin="Kenshi_TextboxStandardText" position_real="0.03 0.08 0.68 0.42" name="DismantleStashTitle">
+              <Property key="TextAlign" value="Left VCenter"/>
+              <Property key="TextColour" value="{MyGuiColours.PanelInk}"/>
+            </Widget>
+            <Widget type="TextBox" skin="Kenshi_TextboxStandardText" position_real="0.03 0.50 0.68 0.42" name="DismantleStashDetail">
+              <Property key="TextAlign" value="Left VCenter"/>
+              <Property key="TextColour" value="{MyGuiColours.PanelInk}"/>
+            </Widget>
+            <Widget type="Button" skin="Kenshi_Button1" position_real="0.74 0.16 0.23 0.68" name="DismantleStashOpenButton"/>
+          </Widget>
+        </MyGUI>
+        """);
+
+    /// <summary>
+    /// The standalone Faithful window for claiming ingredients from admin-dismantled buildings (<see cref="Ui.DismantleStashWindow"/>).
+    /// </summary>
+    public static MyGuiLayout DismantleStash() => MyGuiReader.ParseLayout("""
+        <MyGUI type="Layout">
+          <Widget type="Widget" skin="Kenshi_FloatingPanelSkin" position_real="0.30 0.18 0.40 0.60" layer="Window" name="Root">
+            <Property key="Depth" value="1"/>
+            <Widget type="TextBox" skin="Kenshi_TextboxPaintedText" position_real="0.03 0.018 0.78 0.07" align="HStretch Top" name="lbTitle">
+              <Property key="TextAlign" value="Left VCenter"/>
+              <Property key="FontName" value="Kenshi_PaintedTextFont_Large"/>
+            </Widget>
+            <Widget type="Button" skin="Kenshi_Button1" position_real="0.83 0.022 0.14 0.06" align="Right Top" name="CloseButton"/>
+            <Widget type="Widget" skin="Kenshi_GenericTextBoxSkin" position_real="0.03 0.11 0.94 0.86" align="Stretch" name="DismantleStashFrame">
+              <Widget type="Widget" skin="PanelEmpty" position_real="0.02 0.02 0.96 0.96" align="Stretch" name="DismantleStashPanel"/>
+            </Widget>
+          </Widget>
+        </MyGUI>
+        """);
+
+    /// <summary>
     /// The Faithful HUD trade deal notification widget (<see cref="Ui.ExchangeWindow"/>) at top-center.
     /// </summary>
     public static MyGuiLayout TradeOfferBanner() => MyGuiReader.ParseLayout($"""
@@ -411,6 +451,21 @@ static class MultiplayerLayouts
               <Property key="TextColour" value="{MyGuiColours.PanelInk}"/>
             </Widget>
             <Widget type="Button" skin="Kenshi_Button1" position_real="0.88 0.12 0.10 0.76" name="TownShopsClose"/>
+          </Widget>
+        </MyGUI>
+        """);
+
+    /// <summary>
+    /// The Faithful HUD banner shown while the camera is inside the server's PvP zone and briefly after leaving it (<see cref="Ui.PvpZoneBanner"/>).
+    /// </summary>
+    public static MyGuiLayout PvpZoneBanner() => MyGuiReader.ParseLayout($"""
+        <MyGUI type="Layout">
+          <Widget type="Widget" skin="Kenshi_FloatingPanelSkin" position_real="0.38 0.012 0.24 0.036" layer="Middle" name="PvpZoneBanner">
+            <Widget type="TextBox" skin="Kenshi_TextboxStandardText" position_real="0.03 0.08 0.94 0.84" name="PvpZoneTitle">
+              <Property key="TextAlign" value="Center"/>
+              <Property key="TextColour" value="{MyGuiColours.PanelInk}"/>
+              <Property key="NeedMouse" value="false"/>
+            </Widget>
           </Widget>
         </MyGUI>
         """);

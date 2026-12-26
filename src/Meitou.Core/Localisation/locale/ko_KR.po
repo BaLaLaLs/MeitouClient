@@ -593,6 +593,36 @@ msgstr "보관함"
 msgid "COPY LINK"
 msgstr "링크 복사"
 
+msgid "OPEN LINK"
+msgstr "링크 열기"
+
+msgid "Check my feedback for activity"
+msgstr "내 피드백 활동 확인"
+
+msgid "On the main menu, check your submitted GitHub feedback issues for new comments or status changes."
+msgstr "메인 메뉴에서 제출한 GitHub 피드백 이슈에 새 댓글이나 상태 변경이 있는지 확인합니다."
+
+msgid "NEW ACTIVITY ON YOUR FEEDBACK"
+msgstr "내 피드백에 새 활동이 있습니다"
+
+msgid "There is new activity on your feedback on GitHub. Click a link to open it:"
+msgstr "GitHub의 내 피드백에 새 활동이 있습니다. 링크를 클릭하여 열어보세요:"
+
+msgid "new comments"
+msgstr "새 댓글"
+
+msgid "closed"
+msgstr "닫힘"
+
+msgid "reopened"
+msgstr "다시 열림"
+
+msgid "new comments, closed"
+msgstr "새 댓글, 닫힘"
+
+msgid "new comments, reopened"
+msgstr "새 댓글, 다시 열림"
+
 msgid "CREDITS"
 msgstr "제작진"
 
@@ -1173,8 +1203,11 @@ msgstr "장물 아이템"
 msgid "FSR 3"
 msgstr "FSR 3"
 
-msgid "FSR 3: any GPU, needs the FidelityFX library. DLSS: Windows with an RTX 40 or later, needs Streamline's frame generation DLLs."
-msgstr "FSR 3: 모든 GPU, FidelityFX 라이브러리 필요. DLSS: RTX 40 이상이 있는 Windows, Streamline의 프레임 생성 DLL 필요."
+msgid "FSR 4"
+msgstr "FSR 4"
+
+msgid "FSR 3: any GPU, needs the FidelityFX library. DLSS: Windows with an RTX 40 or later, needs Streamline's frame generation DLLs. FSR 4: RX 9000 or later, needs the optional ML frame generation library."
+msgstr "FSR 3: 모든 GPU, FidelityFX 라이브러리 필요. DLSS: RTX 40 이상이 있는 Windows, Streamline의 프레임 생성 DLL 필요. FSR 4: RX 9000 이상, 선택적 ML 프레임 생성 라이브러리 필요."
 
 msgid "Fade cloud shadows in fog, so foggy places stay lit."
 msgstr "안개 속에서는 구름 그림자를 약하게 하여 안개 낀 곳이 밝게 유지되게 합니다."
@@ -3528,8 +3561,8 @@ msgstr "이 저장 파일에서 모드와 로드 순서 가져오기:"
 msgid "Tech level:"
 msgstr "기술 수준:"
 
-msgid "Bugs and other reports become public GitHub issues (with version, settings and load order); feature requests are posted to #suggestions on Discord."
-msgstr "버그 및 기타 보고는 GitHub 공개 이슈(버전, 설정, 로드 순서 포함)로 등록되며, 기능 요청은 Discord의 #suggestions에 게시됩니다."
+msgid "Tell us what went wrong or what you think. It becomes a public issue on GitHub, with your Meitou version, settings and load order."
+msgstr "무엇이 잘못되었는지, 또는 의견을 알려 주세요. Meitou 버전, 설정, 로드 순서가 포함된 GitHub 공개 이슈로 올라갑니다."
 
 msgid "Temperature"
 msgstr "기온"
@@ -3561,11 +3594,8 @@ msgstr "텍스처 품질 0-4(게임)"
 msgid "Texture resolution; terrain changes need a restart."
 msgstr "텍스처 해상도. 지형 변경은 재시작이 필요합니다."
 
-msgid "Thanks for the feedback! It is now issue #{1} on GitHub."
-msgstr "피드백 감사합니다! 이제 GitHub 이슈 #{1}입니다."
-
-msgid "Thanks for the feedback! It is now a post in #suggestions on Discord."
-msgstr "피드백 감사합니다! 이제 Discord의 #suggestions에 게시되었습니다."
+msgid "Thanks for the feedback! It is now issue #{1} on GitHub:\n{2}\n\nPlease check in on it periodically in case we need more info to reproduce it."
+msgstr "피드백 감사합니다! 이제 GitHub 이슈 #{1}입니다:\n{2}\n\n재현을 위해 추가 정보가 필요할 수 있으니 주기적으로 확인해 주세요."
 
 msgid "That key is reserved. Choose another key, or Esc to cancel."
 msgstr "예약된 키입니다. 다른 키를 고르거나 Esc로 취소하세요."
@@ -7026,6 +7056,15 @@ msgstr "자동 크기"
 msgid "Reset the squad bar size to fit the current squad automatically."
 msgstr "분대 바 크기를 현재 분대에 맞게 자동 조절로 초기화합니다."
 
+msgid "Default height"
+msgstr "기본 높이"
+
+msgid "Reset the inspector to its default height."
+msgstr "정보창을 기본 높이로 되돌립니다."
+
+msgid "Drag the top or bottom edge to resize."
+msgstr "위쪽 또는 아래쪽 가장자리를 끌어 크기를 조절합니다."
+
 msgid "Drag edge or corner to resize."
 msgstr "가장자리나 모서리를 끌어 크기를 조절합니다."
 
@@ -8673,6 +8712,15 @@ msgstr "---재산 제안---"
 msgid "The host gave this faction to {1}."
 msgstr "호스트가 이 세력을 {1}에게 넘겨주었습니다."
 
+msgid "The server stops in {1}."
+msgstr "서버가 {1} 후에 종료됩니다."
+
+msgid "The server stops in {1}: {2}"
+msgstr "서버가 {1} 후에 종료됩니다: {2}"
+
+msgid "The server is not stopping after all."
+msgstr "서버 종료가 취소되었습니다."
+
 msgid "{1} joined the game."
 msgstr "{1}이(가) 게임에 참가했습니다."
 
@@ -8945,6 +8993,9 @@ msgstr "오늘의 메시지"
 
 msgid "PvP zone: {1}"
 msgstr "PvP 구역: {1}"
+
+msgid "Left PvP zone: {1}"
+msgstr "PvP 구역 이탈: {1}"
 
 msgid "Characters standing in the PvP zone may attack and rob each other without a war, and doing so starts none."
 msgstr "PvP 구역에 서 있는 캐릭터들은 전쟁 없이도 서로 공격하고 약탈할 수 있으며, 그렇게 해도 전쟁이 시작되지 않습니다."
@@ -9545,6 +9596,9 @@ msgstr "---데려갈 캐릭터---"
 msgid "Leave this faction and choose which characters to take into your new clan."
 msgstr "이 세력을 떠나 새 클랜으로 데려갈 캐릭터를 선택합니다."
 
+msgid "The character leaves for good with everything it carries and becomes an NPC. To take your characters out of this faction, use Leave faction on the Clan tab instead."
+msgstr "이 캐릭터는 가진 것을 모두 지닌 채 영영 떠나 NPC가 됩니다. 자신의 캐릭터를 데리고 이 세력을 나가려면 클랜 탭의 \"세력 떠나기\"를 사용하세요."
+
 msgid "Confirm leave"
 msgstr "탈퇴 확인"
 
@@ -9752,6 +9806,9 @@ msgstr "성문:"
 msgid "Reclaimed by eminent domain in {1,num} hours; your faction is paid c.{2,num}. Empty it before then."
 msgstr "{1,num}시간 후 수용되며 당신의 세력이 c.{2,num}을(를) 받습니다. 그 전에 비워 두십시오."
 
+msgid "Expires in:"
+msgstr "소멸까지:"
+
 msgid "Reclaimed in:"
 msgstr "수용까지:"
 
@@ -9921,6 +9978,9 @@ msgid "Equipped"
 msgstr "장착됨"
 
 msgid "Outpost"
+msgstr "전초기지"
+
+msgid "Outposts"
 msgstr "전초기지"
 
 msgid "Near {1}"
@@ -10317,6 +10377,12 @@ msgstr "플레이어: {1}"
 msgid "Hide slot"
 msgstr "슬롯 숨기기"
 
+msgid "Hide hair"
+msgstr "머리카락 숨기기"
+
+msgid "Show hair"
+msgstr "머리카락 표시"
+
 msgid "Show slot"
 msgstr "슬롯 표시"
 
@@ -10416,8 +10482,8 @@ msgstr "동료를 기다리는 중"
 msgid "Machine volume"
 msgstr "기계 음량"
 
-msgid "Volume of the working machines' hum and grinding: drills, wells, generators, wind generators, batteries, processors, stills, looms, benches and lamps (the game: 100%)."
-msgstr "가동 중인 기계의 웅웅거림과 갈리는 소리의 음량: 드릴, 우물, 발전기, 풍력 발전기, 배터리, 가공기, 증류기, 베틀, 작업대, 램프 (게임: 100%)."
+msgid "Volume of the working machines' hum and grinding: drills, wells, generators, wind generators, batteries, processors, stills, looms, benches, ovens, lamps and miners (the game: 100%)."
+msgstr "가동 중인 기계의 웅웅거림과 갈리는 소리의 음량: 드릴, 우물, 발전기, 풍력 발전기, 배터리, 가공기, 증류기, 베틀, 작업대, 오븐, 램프, 광부 (게임: 100%)."
 
 msgid "Meitou needs a graphics card with Vulkan 1.3 and found none it can use. Update your graphics card's driver; some older cards cannot run Meitou. log.txt lists each graphics device and why it was skipped."
 msgstr "Meitou는 Vulkan 1.3을 지원하는 그래픽 카드가 필요하지만 사용할 수 있는 카드를 찾지 못했습니다. 그래픽 카드 드라이버를 업데이트하세요. 일부 오래된 카드에서는 Meitou를 실행할 수 없습니다. log.txt에 각 그래픽 장치와 사용되지 않은 이유가 기록되어 있습니다."
@@ -10544,6 +10610,12 @@ msgstr "{1} · 음성 음소거됨"
 
 msgid "voice muted"
 msgstr "음성 음소거됨"
+
+msgid "{1} · mic muted"
+msgstr "{1} · 마이크 음소거됨"
+
+msgid "mic muted"
+msgstr "마이크 음소거됨"
 
 msgid "Voice volume"
 msgstr "음성 볼륨"
@@ -11268,6 +11340,12 @@ msgstr "둥지 재등장"
 msgid "A wiped-out nest stands again after this many game hours (0: never)."
 msgstr "전멸한 둥지가 이만큼의 게임 시간 뒤에 다시 생깁니다(0: 안 함)."
 
+msgid "Relocate nests"
+msgstr "둥지 위치 변경"
+
+msgid "When nests respawn, try a new spot in the same zone."
+msgstr "둥지가 다시 생성될 때 같은 구역 안에서 다른 위치를 찾습니다."
+
 msgid "Loot respawn"
 msgstr "전리품 재생성"
 
@@ -11367,6 +11445,33 @@ msgstr "오프라인 클랜 동결"
 msgid "A clan with no player online is suspended, its characters and buildings protected."
 msgstr "접속한 플레이어가 없는 클랜은 정지되고 캐릭터와 건물이 보호됩니다."
 
+msgid "Spawn raids near outposts"
+msgstr "전초기지 근처에 습격대 생성"
+
+msgid "After the countdown, raiders appear outside the targeted outpost and approach on foot."
+msgstr "초읽기가 끝나면 습격대가 목표 전초기지 외곽에 나타나 걸어서 접근합니다."
+
+msgid "Raid strength"
+msgstr "습격 강도"
+
+msgid "Each extra outpost adds {1}% to raid strength, up to {2}."
+msgstr "전초기지가 하나 늘 때마다 습격 강도가 {1}%씩 증가합니다. 최대 {2}까지 증가합니다."
+
+msgid "Each tier adds {1}% to raids on that outpost."
+msgstr "전초기지 등급이 한 단계 오를 때마다 해당 기지의 습격 강도가 {1}%씩 증가합니다."
+
+msgid "Raids use the server's base strength."
+msgstr "서버의 기본 습격 강도를 사용합니다."
+
+msgid "{1}-{2}"
+msgstr "{1}~{2}"
+
+msgid "Raid size"
+msgstr "습격 규모"
+
+msgid "Raids seek 50% more fighters per extra outpost the clan owns or per tier of the target, up to triple strength."
+msgstr "클랜이 보유한 전초기지가 하나 늘거나 목표 전초기지의 등급이 한 단계 오를 때마다 습격대가 모집하는 병력이 50%씩 늘어납니다. 최대 평소의 3배까지 모집합니다."
+
 msgid "No raids on offline clans"
 msgstr "오프라인 클랜 습격 없음"
 
@@ -11463,6 +11568,9 @@ msgstr "클랜 게임은 협동으로 되돌릴 수 없습니다."
 msgid "Overridden by host"
 msgstr "호스트 설정이 우선"
 
+msgid "Set when hosting starts"
+msgstr "호스팅 시작 시 결정"
+
 msgid "Rule"
 msgstr "규칙"
 
@@ -11537,12 +11645,6 @@ msgstr "즐겨찾기"
 
 msgid "Favorite"
 msgstr "즐겨찾기 추가"
-
-msgid "Pin server"
-msgstr "서버 고정"
-
-msgid "Unpin server"
-msgstr "서버 고정 해제"
 
 msgid "Remove favorite"
 msgstr "즐겨찾기 제거"
@@ -11646,6 +11748,12 @@ msgstr "NPC 장비 보충"
 msgid "An NPC whose worn gear a player took gets clothes, armour and weapons again after this many game hours (0: never)."
 msgstr "플레이어에게 착용 장비를 빼앗긴 NPC가 지정한 게임 시간 후에 옷, 방어구, 무기를 다시 갖춥니다(0: 안 함)."
 
+msgid "Boss gear respawn"
+msgstr "보스 장비 보충"
+
+msgid "A looted or partially looted unique boss re-gears emptied slots after this many game hours unless kidnapped (0: never)."
+msgstr "전부 또는 일부 약탈당한 고유 보스가 납치되지 않은 경우 지정한 게임 시간 후에 빈 슬롯을 다시 갖춥니다(0: 안 함)."
+
 msgid "Bar recruit respawn"
 msgstr "술집 신병 보충"
 
@@ -11669,6 +11777,12 @@ msgstr "대련 비활성화"
 
 msgid "Disable one-on-one sparring between clans."
 msgstr "다른 클랜과의 일대일 대련을 비활성화합니다."
+
+msgid "Sparring XP"
+msgstr "대련 경험치"
+
+msgid "Multiplier on combat XP gained while sparring (0: none, 1: normal)."
+msgstr "대련 중 얻는 전투 경험치 배율 (0: 없음, 1: 보통)."
 
 msgid "Kenshi game files differ"
 msgstr "Kenshi 게임 파일 불일치"
@@ -12322,3 +12436,1088 @@ msgstr "전체 채팅 나가기 허용"
 
 msgid "Allow players to opt out of Global chat; server announcements still reach everyone."
 msgstr "플레이어가 전체 채팅에서 나갈 수 있게 합니다. 서버 공지는 계속 모든 플레이어에게 표시됩니다."
+
+msgid "Hub spin"
+msgstr "허브에서 시점 회전"
+
+msgid "Rapid rotation at maximum zoom out"
+msgstr "최대로 축소한 상태에서 빠르게 회전"
+
+msgid "Hub spin: rapid rotation at maximum zoom out"
+msgstr "허브에서 카메라를 최대로 멀리 두고 빠르게 회전"
+
+msgid "Fast orbit"
+msgstr "빠른 회전"
+
+msgid "Reset population"
+msgstr "주민 초기화"
+
+msgid "This deletes everybody in the world, your own squads too. Towns stay empty. Save first if you want to play on.\n\nDelete everybody?"
+msgstr "내 부대를 포함해 세계의 모든 사람을 삭제합니다. 마을은 빈 채로 남습니다. 계속 플레이하려면 먼저 저장하세요.\n\n모두 삭제할까요?"
+
+msgid "Nothing needed fixing. Yay!"
+msgstr "고칠 것이 없습니다. 야호!"
+
+msgid "Snapped {1} buildings."
+msgstr "건물 {1}개를 제자리에 맞췄습니다."
+
+msgid "Deleted {1} duplicated buildings."
+msgstr "중복된 건물 {1}개를 삭제했습니다."
+
+msgid "Fixed {1} building states."
+msgstr "건물 상태 {1}개를 고쳤습니다."
+
+msgid "Extra starting towns"
+msgstr "추가 시작 도시"
+
+msgid "Separate town names or IDs with commas. Leave blank for the original start only."
+msgstr "도시 이름이나 ID를 쉼표로 구분하세요. 비워 두면 기존 시작 지점만 사용합니다."
+
+msgid "Start in {1}"
+msgstr "{1}에서 시작"
+
+msgid "Terrain Features"
+msgstr "지형 요소"
+
+msgid "Are you sure you want to save the mod?"
+msgstr "모드를 저장하시겠습니까?"
+
+msgid "{1} enabled mods scanned"
+msgstr "활성화된 모드 {1}개 검사됨"
+
+msgid "{1} files"
+msgstr "파일 {1}개"
+
+msgid "{1} record conflicts, {2} asset overrides, {3} dependency issues"
+msgstr "레코드 충돌 {1}건, 에셋 덮어쓰기 {2}건, 종속성 문제 {3}건"
+
+msgid "{1} records"
+msgstr "레코드 {1}개"
+
+msgid "Add category"
+msgstr "카테고리 추가"
+
+msgid "Add starter categories"
+msgstr "기본 카테고리 추가"
+
+msgid "Affected mods"
+msgstr "영향받는 모드"
+
+msgid "All header dependencies are met in load order."
+msgstr "모든 헤더 종속성이 로드 순서에 맞게 충족되었습니다."
+
+msgid "Animations"
+msgstr "애니메이션"
+
+msgid "Asset overrides"
+msgstr "에셋 덮어쓰기"
+
+msgid "Category"
+msgstr "카테고리"
+
+msgid "Category '{1}' added."
+msgstr "카테고리 '{1}'이(가) 추가되었습니다."
+
+msgid "Category '{1}' already exists."
+msgstr "카테고리 '{1}'이(가) 이미 존재합니다."
+
+msgid "Category name"
+msgstr "카테고리 이름"
+
+msgid "Category options"
+msgstr "카테고리 옵션"
+
+msgid "Click to pick another random color"
+msgstr "클릭하여 다른 무작위 색상 선택"
+
+msgid "Click to randomize category color"
+msgstr "클릭하여 카테고리 색상 무작위 변경"
+
+msgid "Code"
+msgstr "코드"
+
+msgid "Conflict report copied to the clipboard."
+msgstr "충돌 보고서를 클립보드에 복사했습니다."
+
+msgid "Conflicting records"
+msgstr "충돌하는 레코드"
+
+msgid "Conflicts"
+msgstr "충돌"
+
+msgid "Conflicts ({1})"
+msgstr "충돌 ({1})"
+
+msgid "Copied {1} enabled mods to the clipboard."
+msgstr "활성화된 모드 {1}개를 클립보드에 복사했습니다."
+
+msgid "Copied preset '{1}' ({2} enabled mods) to the clipboard."
+msgstr "프리셋 '{1}'(활성화된 모드 {2}개)을 클립보드에 복사했습니다."
+
+msgid "Copy enabled mod list (for feedback)"
+msgstr "활성화된 모드 목록 복사 (피드백용)"
+
+msgid "Copy preset '{1}' (enabled mods)"
+msgstr "프리셋 '{1}' 복사 (활성화된 모드)"
+
+msgid "Copy report"
+msgstr "보고서 복사"
+
+msgid "Copy shareable list (for Paste)"
+msgstr "공유용 목록 복사 (붙여넣기용)"
+
+msgid "Copy the active mod list or selected preset to the clipboard"
+msgstr "현재 모드 목록 또는 선택한 프리셋을 클립보드에 복사합니다"
+
+msgid "Delete category"
+msgstr "카테고리 삭제"
+
+msgid "Delete category '{1}'? Its {2} mods will move to Uncategorized."
+msgstr "카테고리 '{1}'을(를) 삭제하시겠습니까? 포함된 모드 {2}개는 미분류로 이동합니다."
+
+msgid "Dependencies ({1})"
+msgstr "종속성 ({1})"
+
+msgid "Dependency issues"
+msgstr "종속성 문제"
+
+msgid "Dependency issues: {1}"
+msgstr "종속성 문제: {1}"
+
+msgid "Disable all in category"
+msgstr "카테고리 내 모두 비활성화"
+
+msgid "Disabled ({1})"
+msgstr "비활성화 ({1})"
+
+msgid "Drop mods here"
+msgstr "여기에 모드 놓기"
+
+msgid "Enable all in category"
+msgstr "카테고리 내 모두 활성화"
+
+msgid "Enable at least two mods to check for conflicts."
+msgstr "충돌을 확인하려면 모드를 두 개 이상 활성화하세요."
+
+msgid "Enter a name for the new mod category:"
+msgstr "새 모드 카테고리의 이름을 입력하세요:"
+
+msgid "Filter by mod, record or file"
+msgstr "모드, 레코드 또는 파일로 필터링"
+
+msgid "Found {1} record conflicts, {2} asset overrides and {3} dependency issues."
+msgstr "레코드 충돌 {1}건, 에셋 덮어쓰기 {2}건, 종속성 문제 {3}건을 찾았습니다."
+
+msgid "Hide expected patch overrides"
+msgstr "예상된 패치 덮어쓰기 숨기기"
+
+msgid "Hide overrides where the later mod lists the earlier mod in its .mod header dependencies or references"
+msgstr "뒤에 로드되는 모드가 .mod 헤더의 종속성 또는 참조에 앞선 모드를 명시한 덮어쓰기를 숨깁니다"
+
+msgid "Check conflicts"
+msgstr "충돌 확인"
+
+msgid "Checking {1} enabled mods for conflicts..."
+msgstr "활성화된 모드 {1}개의 충돌 확인 중..."
+
+msgid "Kanban"
+msgstr "칸반"
+
+msgid "Loads after the mod that requires it"
+msgstr "이를 필요로 하는 모드보다 뒤에 로드됩니다"
+
+msgid "Loads before required mod: {1}"
+msgstr "필수 모드보다 먼저 로드됨: {1}"
+
+msgid "Missing or disabled"
+msgstr "누락되었거나 비활성화됨"
+
+msgid "Missing or disabled dependency: {1}"
+msgstr "누락되었거나 비활성화된 종속성: {1}"
+
+msgid "Mod conflicts"
+msgstr "모드 충돌"
+
+msgid "Mod conflicts ({1} enabled mods)"
+msgstr "모드 충돌 (활성화된 모드 {1}개)"
+
+msgid "Move category left"
+msgstr "카테고리 왼쪽으로 이동"
+
+msgid "Move category right"
+msgstr "카테고리 오른쪽으로 이동"
+
+msgid "Move to bottom"
+msgstr "맨 아래로 이동"
+
+msgid "Move to top"
+msgstr "맨 위로 이동"
+
+msgid "New category"
+msgstr "새 카테고리"
+
+msgid "New category..."
+msgstr "새 카테고리..."
+
+msgid "No conflicts found among {1} enabled mods."
+msgstr "활성화된 모드 {1}개 사이에서 충돌이 발견되지 않았습니다."
+
+msgid "No conflicts match the filter."
+msgstr "필터와 일치하는 충돌이 없습니다."
+
+msgid "No dependency issues match the filter."
+msgstr "필터와 일치하는 종속성 문제가 없습니다."
+
+msgid "Or start with common Kenshi load-order categories, each with its own color:"
+msgstr "또는 각기 다른 색상의 기본 Kenshi 로드 순서 카테고리로 시작할 수 있습니다:"
+
+msgid "Organize mods into color-coded category columns"
+msgstr "색상으로 구분된 카테고리 열로 모드를 정리합니다"
+
+msgid "Overridden asset files"
+msgstr "덮어쓰인 에셋 파일"
+
+msgid "overridden by"
+msgstr "덮어씀:"
+
+msgid "Overridden on {1} entries by: {2}"
+msgstr "{1}개 항목이 다음에 의해 덮어쓰임: {2}"
+
+msgid "Overrides {1} entries from: {2}"
+msgstr "다음의 {1}개 항목을 덮어씀: {2}"
+
+msgid "Patch"
+msgstr "패치"
+
+msgid "Patches"
+msgstr "패치"
+
+msgid "Pick color"
+msgstr "색상 선택"
+
+msgid "Races & Factions"
+msgstr "종족 및 세력"
+
+msgid "Randomize color"
+msgstr "무작위 색상"
+
+msgid "Record conflicts"
+msgstr "레코드 충돌"
+
+msgid "Rename category"
+msgstr "카테고리 이름 변경"
+
+msgid "Re-scan"
+msgstr "다시 검사"
+
+msgid "Scan enabled mods for conflicting records, overridden asset files and dependency issues"
+msgstr "활성화된 모드의 레코드 충돌, 에셋 파일 덮어쓰기 및 종속성 문제를 검사합니다"
+
+msgid "Show mods as a vertical load-order list"
+msgstr "모드를 세로 로드 순서 목록으로 표시합니다"
+
+msgid "Starter categories added."
+msgstr "기본 카테고리가 추가되었습니다."
+
+msgid "There are no enabled mods to copy."
+msgstr "복사할 활성화된 모드가 없습니다."
+
+msgid "UI & Graphics"
+msgstr "UI 및 그래픽"
+
+msgid "Uncategorized"
+msgstr "미분류"
+
+msgid "Warning"
+msgstr "경고"
+
+msgid "Weapons & Armor"
+msgstr "무기 및 방어구"
+
+msgid "World & Overhauls"
+msgstr "월드 및 오버홀"
+
+msgid "Enter a name for the preset:"
+msgstr "프리셋 이름을 입력하세요:"
+
+msgid "Filter which mods are shown and how new mods behave"
+msgstr "표시할 모드와 새 모드의 동작을 필터링합니다"
+
+msgid "Filters ({1})"
+msgstr "필터 ({1})"
+
+msgid "New preset"
+msgstr "새 프리셋"
+
+msgid "Save the current mod list and load order as a new preset"
+msgstr "현재 모드 목록과 로드 순서를 새 프리셋으로 저장합니다"
+
+msgid "Update the selected preset with the current mod list"
+msgstr "선택한 프리셋을 현재 모드 목록으로 업데이트합니다"
+
+msgid "Upcoming events"
+msgstr "예정된 이벤트"
+
+msgid "Active"
+msgstr "진행 중"
+
+msgid "Sell to townsfolk"
+msgstr "주민에게 판매"
+
+msgid "Townsfolk: On"
+msgstr "주민 판매: 켜짐"
+
+msgid "Townsfolk: Off"
+msgstr "주민 판매: 꺼짐"
+
+msgid "Allow NPC townsfolk to buy from this counter and its shop stock storages at your set prices (market price if unpriced)."
+msgstr "NPC 주민이 이 카운터와 연결된 상점 재고 보관함에서 설정한 가격으로 구매할 수 있게 합니다 (미설정 시 시장 가격)."
+
+msgid "Switch between matching this quality or higher, or only this exact quality."
+msgstr "이 품질 이상 또는 이 품질만 일치하도록 전환합니다."
+
+msgid "Minimum or exact quality for gear sale prices and buy orders (ignored for non-gear items)."
+msgstr "장비 판매 가격 및 구매 주문의 최소 또는 정확한 품질 (비장비 아이템은 무시됨)."
+
+msgid "Sell {1} ({2}) at c.{3} each from this counter's storage."
+msgstr "이 카운터 보관함에서 {1} ({2})을(를) 개당 c.{3}에 판매합니다."
+
+msgid "{1} prices"
+msgstr "가격 {1}개"
+
+msgid "{1,num} ending"
+msgstr "{1,num}건 종료 예정"
+
+msgid "{1,num} overdue"
+msgstr "{1,num}건 연체"
+
+msgid "+c.{1,num}/d"
+msgstr "+c.{1,num}/일"
+
+msgid "Access"
+msgstr "접근 권한"
+
+msgid "Auto-renews daily"
+msgstr "매일 자동 갱신"
+
+msgid "Bed + Chests"
+msgstr "침대 + 상자"
+
+msgid "Billing"
+msgstr "결제 방식"
+
+msgid "Building type"
+msgstr "건물 유형"
+
+msgid "Buy a town house, build an outpost, or rent a property from the Market tab or an inn to manage it here."
+msgstr "마을 집을 구매하거나 전초기지를 짓거나, 시장 탭 또는 여관에서 건물을 임대하면 이곳에서 관리할 수 있습니다."
+
+msgid "Buy a town house or build an outpost to manage it here."
+msgstr "마을 집을 구매하거나 전초기지를 지으면 이곳에서 관리할 수 있습니다."
+
+msgid "c.{1,num}/d"
+msgstr "c.{1,num}/일"
+
+msgid "Complete"
+msgstr "완공됨"
+
+msgid "Coordinates"
+msgstr "좌표"
+
+msgid "Daily rent"
+msgstr "일일 임대료"
+
+msgid "Due in"
+msgstr "다음 납부"
+
+msgid "End renting"
+msgstr "임대 종료"
+
+msgid "End renting {1}? It returns to its landlord immediately with everything inside. Rent already paid is not refunded."
+msgstr "{1} 임대를 종료하시겠습니까? 내부의 모든 물건과 함께 즉시 집주인에게 반환됩니다. 이미 낸 임대료는 환불되지 않습니다."
+
+msgid "Ending"
+msgstr "종료 중"
+
+msgid "Ending in"
+msgstr "종료까지"
+
+msgid "Ending in {1,num} h on your notice."
+msgstr "통보에 따라 {1,num}시간 후 종료됩니다."
+
+msgid "Enter a new name for this outpost."
+msgstr "이 전초기지의 새 이름을 입력하세요."
+
+msgid "Furniture"
+msgstr "가구"
+
+msgid "Income / day"
+msgstr "수입 / 일"
+
+msgid "Inn"
+msgstr "여관"
+
+msgid "Inn bed"
+msgstr "여관 침대"
+
+msgid "Inn unit"
+msgstr "여관 객실"
+
+msgid "Lease"
+msgstr "임대 계약"
+
+msgid "Linked chests"
+msgstr "연결된 상자"
+
+msgid "Listed"
+msgstr "등록됨"
+
+msgid "Manage your owned and rented properties from anywhere."
+msgstr "어디서든 소유하거나 임대 중인 부동산을 관리하세요."
+
+msgid "Manage your owned properties from anywhere."
+msgstr "어디서든 소유한 부동산을 관리하세요."
+
+msgid "Market listing"
+msgstr "시장 등록"
+
+msgid "Next rent due"
+msgstr "다음 임대료"
+
+msgid "No matching properties"
+msgstr "일치하는 부동산이 없습니다"
+
+msgid "No properties match your filter."
+msgstr "필터와 일치하는 부동산이 없습니다."
+
+msgid "No properties yet"
+msgstr "보유한 부동산이 없습니다"
+
+msgid "Outpost name"
+msgstr "전초기지 이름"
+
+msgid "Outpost plot"
+msgstr "전초기지 부지"
+
+msgid "Overdue"
+msgstr "연체됨"
+
+msgid "Overdue (grace period)"
+msgstr "연체됨 (유예 기간)"
+
+msgid "Plot"
+msgstr "부지"
+
+msgid "Plots"
+msgstr "부동산"
+
+msgid "Properties"
+msgstr "부동산 목록"
+
+msgid "Reclaimed in {1,num} h"
+msgstr "{1,num}시간 후 회수"
+
+msgid "Reclaiming"
+msgstr "회수 중"
+
+msgid "Rename outpost"
+msgstr "전초기지 이름 변경"
+
+msgid "Rent / day"
+msgstr "임대료 / 일"
+
+msgid "Rent per day"
+msgstr "일당 임대료"
+
+msgid "Rented from"
+msgstr "임대인"
+
+msgid "Rented out"
+msgstr "임대 중"
+
+msgid "Rented to"
+msgstr "임차인"
+
+msgid "Ruined"
+msgstr "폐허"
+
+msgid "Search property, town, or faction..."
+msgstr "부동산, 마을 또는 세력 검색..."
+
+msgid "Search property or town..."
+msgstr "부동산 또는 마을 검색..."
+
+msgid "Select a property to view details and manage it remotely."
+msgstr "부동산을 선택해 세부 정보를 확인하고 원격으로 관리하세요."
+
+msgid "Storage chest"
+msgstr "보관 상자"
+
+msgid "Sub-buildings"
+msgstr "건물 수"
+
+msgid "Town house"
+msgstr "마을 주택"
+
+msgid "PLOTS"
+msgstr "부동산"
+msgid "Search settings across every Graphics tab"
+msgstr "모든 그래픽 탭에서 설정 검색"
+
+msgid "Showing {1} matching settings across all tabs"
+msgstr "모든 탭에서 일치하는 설정 {1}개 표시 중"
+
+msgid "{1} modified"
+msgstr "{1}개 수정됨"
+
+msgid "Copy share code"
+msgstr "공유 코드 복사"
+
+msgid "Delete '{1}'"
+msgstr "'{1}' 삭제"
+
+msgid "Delete saved visual style '{1}'?"
+msgstr "저장된 비주얼 스타일 '{1}'을(를) 삭제하시겠습니까?"
+
+msgid "Delete visual style"
+msgstr "비주얼 스타일 삭제"
+
+msgid "Import share code from clipboard"
+msgstr "클립보드에서 공유 코드 가져오기"
+
+msgid "Manage"
+msgstr "관리"
+
+msgid "Restore all visual settings to the selected style"
+msgstr "모든 비주얼 설정을 선택한 스타일로 복원합니다"
+
+msgid "Revert"
+msgstr "되돌리기"
+
+msgid "Revert changes to '{1}'"
+msgstr "'{1}'(으)로 변경 사항 되돌리기"
+
+msgid "Save as new visual style..."
+msgstr "새 비주얼 스타일로 저장..."
+
+msgid "Save custom visual styles, copy or import share codes, or delete saved styles"
+msgstr "사용자 지정 비주얼 스타일을 저장하거나, 공유 코드를 복사/가져오거나, 저장된 스타일을 삭제합니다"
+
+msgid "Save changes to '{1}'"
+msgstr "'{1}'에 변경 사항 저장"
+
+msgid "Save visual style"
+msgstr "비주얼 스타일 저장"
+
+msgid "Save your current visual settings as a reusable style:"
+msgstr "현재 비주얼 설정을 재사용 가능한 스타일로 저장:"
+
+msgid "Visual aesthetic preset (Faithful, Meitou, or your own). Separate from performance Quality."
+msgstr "시각적 스타일 프리셋(원본, Meitou 또는 사용자 지정). 성능 품질 설정과 별도입니다."
+
+msgid "Visual settings tweaked from this style. Changes are already saved to meitou.user.json."
+msgstr "이 스타일에서 조정된 시각 설정입니다. 변경 사항은 이미 meitou.user.json에 저장되어 있습니다."
+
+msgid "Visual style"
+msgstr "비주얼 스타일"
+
+msgid "Town Placement"
+msgstr "마을 배치"
+
+msgid "Base-game Kenshi look: shows only original game settings and Faithful presets"
+msgstr "원본 Kenshi 그래픽: 기본 게임 설정과 원본 프리셋만 표시합니다"
+
+msgid "Enhanced Meitou look: shows all settings, effects and Meitou presets"
+msgstr "향상된 Meitou 그래픽: 모든 설정, 효과 및 Meitou 프리셋을 표시합니다"
+
+msgid "Preset"
+msgstr "프리셋"
+
+msgid "Item placement group '{1}' has no valid items."
+msgstr "아이템 배치 그룹 '{1}'에 유효한 아이템이 없습니다."
+
+msgid "Save Layout"
+msgstr "배치 저장"
+
+msgid "Interior editor"
+msgstr "실내 편집기"
+
+msgid "This will remove this interior for all buildings of this type that reference it.\nAre you sure you want to delete it?"
+msgstr "이 실내를 사용하는 같은 종류의 모든 건물에서 제거됩니다.\n정말 삭제하시겠습니까?"
+
+msgid "This will remove this exterior for all buildings of this type that reference it.\nAre you sure you want to delete it?"
+msgstr "이 외부를 사용하는 같은 종류의 모든 건물에서 제거됩니다.\n정말 삭제하시겠습니까?"
+
+msgid "Warning: Automatic building replacements are active. You may lose data editing existing interiors in this town"
+msgstr "경고: 건물 자동 교체가 켜져 있습니다. 이 마을의 기존 실내를 편집하면 데이터가 사라질 수 있습니다"
+
+msgid "Skipped {1} duplicated buildings and {2} duplicated nodes saving this layout"
+msgstr "이 배치를 저장하면서 중복된 건물 {1}개와 노드 {2}개를 건너뛰었습니다"
+
+msgid "No navmesh loaded."
+msgstr "불러온 내비메시가 없습니다."
+
+msgid "Sector rebuild already in progress."
+msgstr "섹터 재구성이 이미 진행 중입니다."
+
+msgid "Rebuilding navmesh sector {1}.{2}..."
+msgstr "내비메시 섹터 {1}.{2} 재구성 중..."
+
+msgid "Rebuilt sector {1}.{2} ({3} ms)."
+msgstr "섹터 {1}.{2} 재구성 완료 ({3} ms)."
+
+msgid "Sector rebuild failed: {1}"
+msgstr "섹터 재구성 실패: {1}"
+
+msgid "Projected {1} roads."
+msgstr "도로 {1}개를 지형에 투영했습니다."
+
+msgid "No roads needed projecting."
+msgstr "투영이 필요한 도로가 없습니다."
+
+msgid "Road overlay update already running."
+msgstr "도로 오버레이 업데이트가 이미 실행 중입니다."
+
+msgid "Nothing selected to render."
+msgstr "렌더링할 대상이 선택되지 않았습니다."
+
+msgid "Erasing road overlay..."
+msgstr "도로 오버레이 지우는 중..."
+
+msgid "Rendering road overlay..."
+msgstr "도로 오버레이 렌더링 중..."
+
+msgid "Erased overlay ({1} blocks)."
+msgstr "오버레이를 지웠습니다 ({1}블록)."
+
+msgid "Rendered overlay ({1} blocks)."
+msgstr "오버레이를 렌더링했습니다 ({1}블록)."
+
+msgid "No overlay pixels changed."
+msgstr "변경된 오버레이 픽셀이 없습니다."
+
+msgid "Overlay update failed: {1}"
+msgstr "오버레이 업데이트 실패: {1}"
+
+msgid "Validate Roads"
+msgstr "도로 검사"
+
+msgid "Release outside locked jails"
+msgstr "잠긴 감옥 밖에서 석방"
+
+msgid "When guards release you or someone pays your bail, you leave a locked jail outside its door to avoid a trespassing charge."
+msgstr "감옥이 잠겨 있을 때 간수가 풀어 주거나 누군가 보석금을 내면 무단 침입으로 고발당하지 않도록 감옥 문 밖으로 나옵니다."
+
+msgid "active: {1}"
+msgstr "활성: {1}"
+
+msgid "{1} unavailable (see the log), using {2}"
+msgstr "{1} 사용 불가 (로그 참조), {2} 사용 중"
+
+msgid "{1} ({2})"
+msgstr "{1} ({2})"
+msgid "Voice"
+msgstr "음성"
+
+msgid "Toggle Chat"
+msgstr "채팅 표시 전환"
+
+msgid "On a server: show or hide the chat panel."
+msgstr "서버에서: 채팅 패널을 표시하거나 숨깁니다."
+
+msgid "Hide chat"
+msgstr "채팅 숨기기"
+
+msgid "Show chat"
+msgstr "채팅 표시"
+
+msgid "Show town limits"
+msgstr "마을 경계 표시"
+
+msgid "Draws town limits as a white circle with a fading wall in build mode and when hovering the town panel."
+msgstr "건설 모드와 마을 패널에 마우스를 올렸을 때 마을 경계를 흰색 원과 투명하게 사라지는 벽으로 표시합니다."
+
+msgid "Limits"
+msgstr "경계"
+
+
+msgid "Weapons"
+msgstr "무기"
+
+msgid "Crossbows"
+msgstr "석궁"
+
+msgid "Bags"
+msgstr "가방"
+
+msgid "Limbs"
+msgstr "의수족"
+
+msgid "Food"
+msgstr "식량"
+
+msgid "Medical"
+msgstr "의료품"
+
+msgid "Maps"
+msgstr "지도"
+
+msgid "{1} listed"
+msgstr "{1}개 등록"
+
+msgid "No orders"
+msgstr "주문 없음"
+
+msgid "{1} sell"
+msgstr "판매 {1}"
+
+msgid "{1} buy"
+msgstr "구매 {1}"
+
+msgid "Show only listed"
+msgstr "등록된 항목만 표시"
+
+msgid "Select an item or Houses on the left to inspect market orders."
+msgstr "왼쪽에서 아이템이나 집을 선택해 시장 주문을 확인하세요."
+
+msgid "Filter shop, town, owner, or quality..."
+msgstr "상점, 마을, 소유자, 품질 필터..."
+
+msgid "Qty"
+msgstr "수량"
+
+msgid "Distance"
+msgstr "거리"
+
+msgid "No active orders for this item."
+msgstr "이 아이템에 대한 활성 주문이 없습니다."
+
+msgid "No orders match your filter."
+msgstr "필터와 일치하는 주문이 없습니다."
+
+msgid "No houses match your filter."
+msgstr "필터와 일치하는 집이 없습니다."
+
+msgid "Filter house, town, or owner..."
+msgstr "집, 마을, 소유자 필터..."
+
+
+msgid "Average price"
+msgstr "평균 가격"
+
+msgid "Finances today"
+msgstr "오늘의 수지"
+
+msgid "Assessed value"
+msgstr "평가액"
+
+msgid "Est. daily upkeep"
+msgstr "예상 일일 유지비"
+
+msgid "Outposts are exempt. Landlords pay for rented houses."
+msgstr "전초기지는 면제됩니다. 임대 주택은 집주인이 부담합니다."
+
+msgid "Value or tier"
+msgstr "가치 또는 등급"
+
+msgid "No properties subject to upkeep"
+msgstr "유지비가 부과되는 부동산 없음"
+
+msgid "Outposts per day (tiers 0-3)  {1,num} / {2,num} / {3,num} / {4,num} cats"
+msgstr "전초기지 일일 유지비(0-3등급)  {1,num} / {2,num} / {3,num} / {4,num} 캣"
+
+msgid "Transactions"
+msgstr "거래 내역"
+
+msgid "Total"
+msgstr "합계"
+
+msgid "Property upkeep"
+msgstr "부동산 유지비"
+
+msgid "Building upkeep"
+msgstr "건물 유지비"
+
+msgid "Gross sales"
+msgstr "총매출"
+
+msgid "Shop fees"
+msgstr "상점 수수료"
+
+msgid "Sales tax paid"
+msgstr "납부한 판매세"
+
+msgid "Shop proceeds"
+msgstr "상점 실수령액"
+
+msgid "Tax income"
+msgstr "세수"
+
+msgid "Paid c.{1,num} in upkeep."
+msgstr "유지비로 c.{1,num}을 지불했습니다."
+
+msgid "Paid c.{1,num} in rent."
+msgstr "임대료로 c.{1,num}을 지불했습니다."
+
+msgid "Received c.{1,num} in rent."
+msgstr "임대료로 c.{1,num}을 받았습니다."
+
+msgid "Fee ledger"
+msgstr "수입·지출 장부"
+
+msgid "No transactions yet"
+msgstr "아직 거래가 없습니다"
+
+msgid "Rent refund"
+msgstr "임대료 환불"
+
+msgid "House purchase"
+msgstr "주택 구입"
+
+msgid "House sale"
+msgstr "주택 판매"
+
+msgid "Income"
+msgstr "수입"
+
+msgid "Expenses"
+msgstr "지출"
+
+msgid "Net"
+msgstr "순수입"
+
+msgid "+c.{1,num}"
+msgstr "+c.{1,num}"
+
+msgid "-c.{1,num}"
+msgstr "-c.{1,num}"
+
+msgid "Sell back to city"
+msgstr "도시에 되팔기"
+
+msgid "Return to owner"
+msgstr "소유자에게 반환"
+
+msgid "Sell {1} back to the city for c.{2,num}? Furniture and stored items go with the house."
+msgstr "{1}을(를) 도시에 c.{2,num}에 되파시겠습니까? 가구와 보관 중인 물품도 함께 넘어갑니다."
+
+msgid "Are you sure you want to return {1} to the owner of {2} for free? Furniture and stored items go with it."
+msgstr "정말로 {1}을(를) {2} 소유자에게 무상으로 반환하시겠습니까? 가구와 보관 중인 물품도 함께 넘어갑니다."
+
+msgid "This property can no longer be returned on those terms."
+msgstr "이 조건으로는 더 이상 부동산을 반환할 수 없습니다."
+
+msgid "Returned {1} to the outpost owner."
+msgstr "{1}을(를) 전초기지 소유자에게 반환했습니다."
+
+msgid "Sold {1} back to the city for c.{2,num}."
+msgstr "{1}을(를) 도시에 c.{2,num}에 되팔았습니다."
+
+msgid "Houses in NPC towns cost {1,num}% of their assessed value per game day in upkeep."
+msgstr "NPC 마을의 주택은 게임 내 하루마다 감정가의 {1,num}%가 유지비로 듭니다."
+
+msgid "In Properties, sell a house back to the city for {1,num}% of its current city price."
+msgstr "부동산 목록에서 마을의 현재 판매가의 {1,num}%를 받고 주택을 마을에 되팔 수 있습니다."
+
+msgid "Hide robot replies from organics"
+msgstr "유기체에게 로봇 전용 대사 숨기기"
+
+msgid "Hides player replies to robot-only lines when the talker is neither a robot nor fitted with a robot limb. In the game, an organic talker whose squad includes a skeleton can say robot repair lines."
+msgstr "화자가 로봇이 아니고 로봇 사지도 장착하지 않은 경우 로봇 전용 대사에 대한 플레이어 선택지를 숨깁니다. 원작에서는 분대에 스켈레톤이 있으면 유기체 화자도 로봇 수리 대사를 말할 수 있습니다."
+
+
+msgid "{1} is offline."
+msgstr "{1}은(는) 오프라인 상태입니다."
+
+msgid "No war on offline clans"
+msgstr "오프라인 클랜 선전포고 금지"
+
+msgid "Wars cannot be declared on a clan with no player online."
+msgstr "온라인 플레이어가 없는 클랜에는 전쟁을 선포할 수 없습니다."
+
+msgid "Simulation downshift"
+msgstr "시뮬레이션 감속"
+
+msgid "Drops the simulation to 15 ticks per game second under heavy load: smoother frame rates at high speeds in crowds, but coarser physics, combat and AI steps while active."
+msgstr "부하가 높을 때 시뮬레이션을 게임 내 초당 15틱으로 낮춥니다. 인파 속 고속 배속에서 프레임이 더 부드러워지지만, 작동 중에는 물리, 전투, AI 단계가 거칠어집니다."
+
+msgid "Camera leash"
+msgstr "카메라 범위 제한"
+
+msgid "{1,num}% / day"
+msgstr "{1,num}% / 일"
+
+msgid "Clans & Squads"
+msgstr "클랜 및 분대"
+
+msgid "Each player leads their own faction ({1} characters per player on this server). Use the Clan tab to invite players, promote leaders, or split off with selected characters; delegate per-squad control in Squads."
+msgstr "각 플레이어는 자신의 세력을 이끕니다(이 서버에서는 플레이어당 {1}명). 클랜 탭에서 플레이어를 초대하고 리더를 임명하거나 선택한 캐릭터로 독립할 수 있으며, 분대 탭에서 분대별 조작 권한을 위임할 수 있습니다."
+
+msgid "Trade, Shops & Market"
+msgstr "거래, 상점 및 시장"
+
+msgid "Right-click another player to barter Cats and items directly. Build a Shop Counter with linked Shop Stock and a Shop Sign to sell or post Buy Orders, and browse worldwide shops, orders, and listings in the Market tab. Servers may expire idle orders, hide unfunded ones, or cap NPC prices."
+msgstr "다른 플레이어를 우클릭해 캣과 아이템을 직접 교환할 수 있습니다. 상점 카운터에 연결된 재고 보관함과 간판을 설치해 판매하거나 구매 주문을 등록하고, 시장 탭에서 전 세계 상점·주문·매물을 살펴보세요. 서버에 따라 장기 미사용 주문 만료, 자금 부족 주문 숨김, NPC 가격 상한이 적용될 수 있습니다."
+
+msgid "Renting & Property"
+msgstr "임대 및 부동산"
+
+msgid "List town houses, outpost plots, or inn beds and chests for daily rent, set four-tier building access, or click Give to transfer property. Inactive city houses and empty outposts can be reclaimed, and servers may cap houses per town or block road building."
+msgstr "도시 주택, 전초기지 부지, 여관 침대와 상자를 일일 임대로 등록하고 4단계 건물 접근 권한을 설정하거나 양도 버튼으로 소유권을 넘길 수 있습니다. 장기 미접속 도시 주택과 빈 전초기지는 회수될 수 있으며, 도시별 주택 상한이나 도로 건축 제한이 적용될 수 있습니다."
+
+msgid "Coalitions & PvP"
+msgstr "연합 및 PvP"
+
+msgid "Form Coalitions on the Faction tab to share allies, building repairs, Coalition chat, map pins, and boss loot claims; hold Alt and drag to drop world pings. Declare war or peace in Factions (Mutual War needs both sides; PvP zones allow open combat), or right-click a friendly player to spar or offer a consensual pick-up."
+msgstr "세력 탭에서 연합을 결성하면 동맹, 건물 수리, 연합 채팅, 지도 핀, 보스 전리품 권한을 공유하며, Alt를 누른 채 드래그해 월드 핑을 찍을 수 있습니다. 세력 탭에서 선전포고나 평화를 제안할 수 있고(상호 전쟁은 양측 동의 필요, PvP 구역은 자유 전투), 우호 플레이어를 우클릭해 대련하거나 합의된 들기를 요청할 수 있습니다."
+
+msgid "By default, one fighter at a time attacks a boss in melee and bosses leash at 500 m from home. Deal over half the damage as a faction or Coalition for temporary exclusive loot and carry rights. Servers can adjust slots, leash, guards, respawns, re-gearing, and stealth-KO protection."
+msgstr "기본적으로 보스는 근접전에서 한 번에 한 명만 공격할 수 있으며, 거점에서 500m 벗어나면 복귀합니다. 세력이나 연합이 전체 피해의 절반 이상을 입히면 쓰러진 보스의 전리품과 운반 권한을 일정 시간 독점합니다. 서버에서 공격 슬롯, 추적 거리, 호위, 재생성, 장비 재착용, 은신 기절 보호를 조정할 수 있습니다."
+
+msgid "Switch between Global, Faction, Coalition, Local, and custom channels, mention players with @name, or share map pins; servers can allow Global opt-out and highlight Meitou-weapon carriers. Proximity voice carries nearby speech with distance falloff; use /players to mute anyone."
+msgstr "전체, 세력, 연합, 지역 및 사용자 지정 채널을 전환하고 @이름으로 멘션하거나 지도 핀을 공유할 수 있습니다. 서버에서 전체 채팅 나가기나 메이토 무기 보유자 강조를 지원할 수 있습니다. 근접 음성 채팅은 거리 감쇠와 함께 전달되며 /players로 누구나 음소거할 수 있습니다."
+
+msgid "Offline & World Rules"
+msgstr "오프라인 및 월드 규칙"
+
+msgid "On logout, characters leave at once in towns or your base, or after a combat timer elsewhere; servers can freeze offline factions, block offline raids and wars, and open offline cages. Game speed is voted, cameras default to faction leash, and servers can enable town recovery, daily restock, per-player vendor Cats, learn-in-place blueprints, and loot or nest respawns."
+msgstr "로그아웃 시 도시나 본인 기지에서는 즉시, 그 외에서는 전투 타이머 후 캐릭터가 월드에서 퇴장합니다. 서버는 오프라인 세력 동결, 오프라인 습격·선전포고 차단, 오프라인 우리 해제를 켤 수 있습니다. 게임 속도는 투표로 정하고 카메라는 기본으로 세력 주변에 묶이며, 도시 복구, 일일 재입고, 플레이어별 상인 자금, 현장 설계도 습득, 전리품·둥지 재생성이 켜질 수 있습니다."
+
+msgid "Type /unstuck in chat to move selected characters out of terrain or another player's outpost to the nearest safe spot. If wiped out or starting over, use Restart Clan in the pause menu to found a fresh faction."
+msgstr "채팅에 /unstuck을 입력하면 선택한 캐릭터를 지형이나 타인의 전초기지에서 가장 가까운 안전 지점으로 이동합니다. 전멸했거나 새로 시작하려면 일시정지 메뉴의 클랜 재시작을 사용하세요."
+
+msgid "Faction tag"
+msgstr "세력 태그"
+
+msgid "Over 30 characters"
+msgstr "캐릭터 30명 초과 시"
+
+msgid "Player tag dots"
+msgstr "플레이어 태그 점 표시"
+
+msgid "Replace overlapping overhead player name tags with small faction dots in multiplayer. Over 30 characters uses dots only when more than 30 player characters are on screen."
+msgstr "멀티플레이어에서 겹치는 머리 위 플레이어 이름 태그를 작은 세력 점으로 대체합니다. 캐릭터 30명 초과 시는 화면에 플레이어 캐릭터가 30명을 넘을 때만 점을 사용합니다."
+
+msgid "Blood"
+msgstr "혈흔"
+
+msgid "Shows blood pools, smears, splashes and weapon/clothing blood (seeded from settings.cfg; the game: on)."
+msgstr "피 웅덩이, 자국, 튀김 및 무기·의복의 피를 표시합니다 (settings.cfg에서 가져옴, 게임 기본값: 켜짐)."
+
+msgid "Debug menu"
+msgstr "디버그 메뉴"
+
+msgid "Enable the F10 (Ctrl+F10 on macOS) debug menu shortcut for developer tools and world repair. On by default."
+msgstr "개발자 도구 및 월드 복구용 F10(macOS는 Ctrl+F10) 디버그 메뉴 단축키를 활성화합니다. 기본값은 켜짐입니다."
+
+msgid "Toggle Console"
+msgstr "콘솔 전환"
+
+msgid "Open or close the developer console (Delete or Backspace unbinds it)."
+msgstr "개발자 콘솔을 열거나 닫습니다 (Delete 또는 Backspace로 해제)."
+
+msgid "The FEEDBACK button during play (movable in HUD layout edit). Off, it still shows on the title screen and in the Esc menu."
+msgstr "플레이 중 표시되는 FEEDBACK 버튼입니다 (HUD 레이아웃 편집에서 이동 가능). 꺼도 타이틀 화면과 Esc 메뉴에는 표시됩니다."
+
+msgid "Faithful shows only the game's loading screen pictures and replaces tips with the last mod's tips.txt. Meitou also shows mod pictures and merges tips from every enabled mod's tips.txt."
+msgstr "원작 충실 모드는 게임 기본 로딩 이미지만 표시하고 마지막 모드의 tips.txt로 팁을 대체합니다. Meitou 모드는 모드 이미지도 표시하며 활성화된 모든 모드의 tips.txt 팁을 합칩니다."
+
+msgid "Storage size:"
+msgstr "보관 크기:"
+
+msgid "Max capacity:"
+msgstr "최대 용량:"
+
+msgid "{1,num} x {2,num}"
+msgstr "{1,num} x {2,num}"
+
+msgid "Ignore"
+msgstr "무시"
+
+msgid "Unignore"
+msgstr "무시 해제"
+
+msgid "ignored"
+msgstr "무시됨"
+
+msgid "{1} · ignored"
+msgstr "{1} · 무시됨"
+
+msgid "Removed buildings"
+msgstr "철거된 건물"
+
+msgid "Take all"
+msgstr "모두 받기"
+
+msgid "Take 1"
+msgstr "1개 받기"
+
+msgid "Dismiss"
+msgstr "닫기"
+
+msgid "No items left to claim."
+msgstr "받을 아이템이 없습니다."
+
+msgid "Select a character first."
+msgstr "먼저 캐릭터를 선택하세요."
+
+msgid "No room in inventory."
+msgstr "인벤토리에 공간이 없습니다."
+
+msgid "{1,num} building removed"
+msgid_plural "{1,num} buildings removed"
+msgstr[0] "건물 {1,num}채 철거됨"
+
+msgid "{1,num} item to claim"
+msgid_plural "{1,num} items to claim"
+msgstr[0] "받을 아이템 {1,num}개"
+
+msgid "{1,num} of your buildings was removed by an admin. Click the banner at the top to claim the ingredients."
+msgid_plural "{1,num} of your buildings were removed by an admin. Click the banner at the top to claim the ingredients."
+msgstr[0] "관리자가 건물 {1,num}채를 철거했습니다. 상단 배너를 클릭하여 재료를 받으세요."
+
+msgid "{1,num} of your buildings was removed by an admin."
+msgid_plural "{1,num} of your buildings were removed by an admin."
+msgstr[0] "관리자가 건물 {1,num}채를 철거했습니다."
+
+msgid "Decay:"
+msgstr "노후화:"
+
+msgid "{1,num} game hrs"
+msgstr "게임 시간 {1,num}시간"
+
+msgid "Decays after {1,num} in-game hours if placed outside a building or outpost."
+msgstr "건물이나 거점 밖에 배치하면 게임 시간 {1,num}시간 후 사라집니다."
+
+msgid "Will decay in {1,num} game hrs (outside building/outpost)"
+msgstr "게임 시간 {1,num}시간 후 사라짐 (건물/거점 외부)"
+
+msgid "Decays in {1} of in-game time unless inside a building or outpost."
+msgstr "건물이나 거점 내부가 아니면 게임 시간 기준 {1} 후 사라집니다."
+
+msgid "Empty build plan expires in {1} of in-game time unless materials are delivered or building starts."
+msgstr "자재를 옮기거나 건설을 시작하지 않으면 빈 설계도가 게임 시간 기준 {1} 후 만료됩니다."
+
+msgid "This container will decay in {1} of in-game time, along with anything inside."
+msgstr "이 보관함은 내부 물건과 함께 게임 시간 기준 {1} 후 사라집니다."
+
+msgid "Decay warning: {1} left (in-game)"
+msgstr "소멸 경고: {1} 남음 (게임 시간)"
+
+msgid "Decay warning: {1} left"
+msgstr "소멸 경고: {1} 남음"
+
+msgid "Removed when the timer reaches zero."
+msgstr "타이머가 0이 되면 제거됩니다."
+
+msgid "Outpost upkeep"
+msgstr "전초기지 유지비"
+
+msgid "{1,num}/{2,num}/{3,num}/{4,num}"
+msgstr "{1,num}/{2,num}/{3,num}/{4,num}"
+
+msgid "Outposts, Upkeep & Expiry"
+msgstr "전초기지, 유지비 및 만료"
+
+msgid "Active player outposts pay daily upkeep by tier at midnight (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved clan ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
+msgstr "활성 플레이어 전초기지는 자정마다 등급별 일일 유지비를 냅니다(부채 없음, 부지 -> 비용 장부에서 확인). 건물이나 전초기지 밖의 단독 야영 시설, 단독 가구, 빈 건축 계획은 비어 있는 상태로 게임 내 72시간이 지나면 보관함과 내용물까지 함께 만료됩니다. 해산된 클랜의 폐허는 미점유 상태로 실제 72시간이 지나면 사라지고, 빈 전초기지는 제거되며, 서버에 따라 장기 미접속 1인 세력의 건물이 자동 해체되어 수령 가능한 보관함에 재료가 반환될 수 있습니다."

@@ -48,7 +48,7 @@ public sealed class BuildSite
     /// <summary>
     /// The BUILDING record; an upgrade or downgrade swaps it in place (<see cref="ConstructionSystem"/> "Upgrades").
     /// </summary>
-    public required string Record { get; set; }
+    public required string Record { get; set => SetLayout(ref field, value); }
     /// <summary>
     /// The BUILDING's name (messages only; not hashed).
     /// </summary>
@@ -80,7 +80,7 @@ public sealed class BuildSite
     /// <summary>
     /// Meitou: the carrier that carries it and where it stands there (docs/modding.md "Carriers"); null: none. Set by the carrier's mod.
     /// </summary>
-    public Carriers.CarriedSite? Carried { get; set; }
+    public Carriers.CarriedSite? Carried { get; set => SetLayout(ref field, value); }
     /// <summary>
     /// Meitou: carried in a carrier's closed space (<see cref="Carried"/>): out of the static world (the renderer, the navmesh, the fixtures),
     /// drawn with its carrier; only a storage's inventory and a turret are used meanwhile. Set by the carrier's mod.
@@ -126,7 +126,7 @@ public sealed class BuildSite
     /// <summary>
     /// The instance id of the building this one stands in (null outdoors).
     /// </summary>
-    public string? Parent { get; set; }
+    public string? Parent { get; set => SetLayout(ref field, value); }
     /// <summary>
     /// Whether this parented building sits outside its parent (such as an exterior wall light snapped to a building's light node): stays visible
     /// while the parent's interior is closed and writes <c>flags</c> bit 0 (<c>is outside</c>).
@@ -148,11 +148,35 @@ public sealed class BuildSite
     /// that wall and its progress sets this one's (<see cref="ConstructionSystem.AttachWalls"/>). Rebuilt when placed, loaded or moved; not saved,
     /// not hashed.
     /// </summary>
-    public string? WallParent { get; set; }
+    public string? WallParent
+    {
+        get => _wallParent;
+        set
+        {
+            _wallParent = value;
+            Interlocked.Increment(ref s_wallLinks);
+        }
+    }
+
+    /// <summary>
+    /// <see cref="WallParent"/>'s value.
+    /// </summary>
+    string? _wallParent;
+
+    /// <summary>
+    /// <see cref="WallLinks"/>'s value.
+    /// </summary>
+    static long s_wallLinks;
+
+    /// <summary>
+    /// Bumped whenever any site's <see cref="WallParent"/> is set: what the registry's index of the pieces compares.
+    /// </summary>
+    internal static long WallLinks => Interlocked.Read(ref s_wallLinks);
+
     /// <summary>
     /// The <see cref="PlayerTown.Number"/> of the player town it belongs to (the save's <c>town</c> handle); 0 for none.
     /// </summary>
-    public int Town { get; set; }
+    public int Town { get; set => SetLayout(ref field, value); }
     /// <summary>
     /// The save's <c>town</c> handle when it named a live town that is not a player outpost (a level town, or <c>NO_TOWN</c>, the canonical town of
     /// a building outside every town; <b>Verified</b>, the original's save of a player generator outside every radius,
@@ -165,16 +189,16 @@ public sealed class BuildSite
     /// <see cref="ForeignTown"/> is <c>NO_TOWN</c> (the handle faction-less buildings carry): no power frame, so a machine there is never registered
     /// (<b>Verified</b>, <c>FUN_14092d850</c>: NO_TOWN is no frame).
     /// </summary>
-    public bool InNoTown { get; set; }
+    public bool InNoTown { get; set => SetLayout(ref field, value); }
     /// <summary>
     /// Whether this site was placed as an admin town expansion building (owned by a static town's faction or bought from it, never part of a player
     /// outpost).
     /// </summary>
-    public bool TownBuilt { get; set; }
+    public bool TownBuilt { get; set => SetLayout(ref field, value); }
     /// <summary>
     /// The index in <see cref="Population.PopulationData.Sites"/> of the static town this <see cref="TownBuilt"/> site expands (-1: none).
     /// </summary>
-    public int TownSiteIndex { get; set; } = -1;
+    public int TownSiteIndex { get; set => SetLayout(ref field, value); } = -1;
     /// <summary>
     /// The owning faction, a position in the world's faction list.
     /// </summary>
@@ -187,6 +211,7 @@ public sealed class BuildSite
 
             field = value;
             OwnerChanged?.Invoke();
+            LayoutChanged?.Invoke();
         }
     }
 
@@ -194,6 +219,34 @@ public sealed class BuildSite
     /// Invalidate the registry's owner groups even when a mod writes the public property directly.
     /// </summary>
     internal event Action? OwnerChanged;
+
+    /// <summary>
+    /// Direct edits to the fields that determine seat targets or grid membership, including public writes by mods.
+    /// </summary>
+    internal event Action? LayoutChanged;
+
+    /// <summary>
+    /// Invalidates derived layouts only when the field changes.
+    /// </summary>
+    void SetLayout<T>(ref T current, T value)
+    {
+        bool changed = !EqualityComparer<T>.Default.Equals(current, value);
+        current = value;
+
+        if (changed) LayoutChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// The doors last found of the building with the fixtures' <see cref="Locks.FixtureRegistry.IdsRevision"/> they were found at
+    /// (<see cref="Locks.FixtureRegistry.DoorsOf"/>'s memory: every engineer looks at every building of its faction).
+    /// </summary>
+    internal KnownDoors? Doors { get; set; }
+
+    /// <summary>
+    /// The doors of a building at one <see cref="Locks.FixtureRegistry.IdsRevision"/>.
+    /// </summary>
+    internal sealed record KnownDoors(long Revision, Locks.Fixture[] Fixtures);
+
     /// <summary>
     /// The material entries.
     /// </summary>
@@ -213,7 +266,7 @@ public sealed class BuildSite
     /// <summary>
     /// Whether it is complete.
     /// </summary>
-    public bool Complete { get; set; }
+    public bool Complete { get; set => SetLayout(ref field, value); }
     /// <summary>
     /// Whether building it is paused.
     /// </summary>
@@ -228,6 +281,22 @@ public sealed class BuildSite
     /// <c>meitou shop sign</c>); null for none. Engine setting, not in the original.
     /// </summary>
     public string? ShopSign { get; set; }
+
+    /// <summary>
+    /// On a shop counter: serialized last-activity Unix timestamps for buy orders (save key <c>meitou shop order times</c>); null when none.
+    /// </summary>
+    internal string? ShopOrderTimes { get; set; }
+
+    /// <summary>
+    /// Server real-time deadline for dissolved clan ruins, in Unix seconds. Zero when none.
+    /// </summary>
+    public long ExpiryUnixSeconds { get; internal set; }
+
+    /// <summary>
+    /// Server in-game deadline for standalone camp items, one-off furniture and unstarted build plans, in <see cref="World.GameHours"/>. Zero when
+    /// none.
+    /// </summary>
+    public double ExpiryGameHours { get; internal set; }
     /// <summary>
     /// Open to the public (the original's Building+0xc8, saved as <c>is public day</c>; the stats panel's toggle). Kept in sync with
     /// <see cref="EntryAccess"/>.
@@ -273,7 +342,7 @@ public sealed class BuildSite
     /// The save's <c>destroyed</c> flag; the first tick on a player-built site, or explicit Repair on a town house, turns it back into a half-built
     /// site (<see cref="ConstructionSystem"/>).
     /// </summary>
-    public bool Destroyed { get; set; }
+    public bool Destroyed { get; set => SetLayout(ref field, value); }
     /// <summary>
     /// The destroyed flag has been acted on (the building is a ruin being rebuilt).
     /// </summary>
@@ -404,6 +473,10 @@ public sealed class PlayerTown
     /// </summary>
     public float Override { get; set; }
     /// <summary>
+    /// Its last refit's snap onto the navmesh, kept to skip the same one; not saved, not hashed.
+    /// </summary>
+    internal TownSnapMemo LastSnap { get; } = new();
+    /// <summary>
     /// Its radius (<c>Town::getRadius</c> of a player town, <b>Verified</b>, <c>FUN_140926eb0</c>): a twin's is its placed town's
     /// (<see cref="PlacedRadius"/>, whatever an older save's refit left in <see cref="Override"/>); else <see cref="Override"/>, or 2500 while that
     /// is at most 1.
@@ -451,6 +524,7 @@ public sealed class PlayerTown
     /// to <see cref="OutpostBuildAccess.Off"/>.
     /// </summary>
     public OutpostBuildAccess AllyBuildAccess { get; set; } = OutpostBuildAccess.Off;
+
     /// <summary>
     /// The save's instance id of its town-list entry (null until a save has named it); bookkeeping for <c>Saving.BuildingSave</c>, not hashed.
     /// </summary>
@@ -572,9 +646,19 @@ public sealed partial class BuildingRegistry
     readonly List<BuildSite> _sites = [];
 
     /// <summary>
+    /// Changes to registered sites that need not trigger a host rebuild.
+    /// </summary>
+    long _layoutEdits;
+
+    /// <summary>
     /// Ordered engineer candidates, rebuilt after transfers and removals. Registration may append sites during a search.
     /// </summary>
     volatile Dictionary<int, List<BuildSite>>? _byOwner;
+    /// <summary>
+    /// The attached pieces of each wall that has some, with the <see cref="Revision"/> and <see cref="BuildSite.WallLinks"/> they were gathered at
+    /// (<see cref="PiecesOf"/>). The lists are never changed once made.
+    /// </summary>
+    ((long Revision, long Links) Stamp, Dictionary<string, List<BuildSite>> Pieces)? _wallPieces;
     /// <summary>
     /// The player towns in creation order.
     /// </summary>
@@ -630,9 +714,47 @@ public sealed partial class BuildingRegistry
     }
 
     /// <summary>
+    /// The pieces attached to wall <paramref name="wall"/> (<see cref="BuildSite.WallParent"/>), in registry order. Serial phases only.
+    /// </summary>
+    internal IReadOnlyList<BuildSite> PiecesOf(string wall)
+    {
+        var stamp = (Revision, BuildSite.WallLinks);
+        if (_wallPieces is not { } index || index.Stamp != stamp) _wallPieces = index = (stamp, GroupPieces());
+
+        return index.Pieces.TryGetValue(wall, out var pieces) ? pieces : [];
+    }
+
+    /// <summary>
+    /// Every attached piece by its wall.
+    /// </summary>
+    Dictionary<string, List<BuildSite>> GroupPieces()
+    {
+        var pieces = new Dictionary<string, List<BuildSite>>(StringComparer.Ordinal);
+        foreach (var site in _sites)
+        {
+            if (site.WallParent is not { } wall) continue;
+            if (!pieces.TryGetValue(wall, out var held)) pieces[wall] = held = [];
+
+            held.Add(site);
+        }
+
+        return pieces;
+    }
+
+    /// <summary>
     /// A transfer can place an old site anywhere in its new owner's list.
     /// </summary>
     void ForgetOwners() => _byOwner = null;
+
+    /// <summary>
+    /// Structural changes, carrier moves and edits affecting furniture placement or power grid membership.
+    /// </summary>
+    internal long LayoutRevision => Revision + Moves + _layoutEdits;
+
+    /// <summary>
+    /// A registered site's layout fields changed in place.
+    /// </summary>
+    void LayoutChanged() => _layoutEdits++;
 
     /// <summary>
     /// The site with id <paramref name="id"/>; null when there is none.
@@ -715,6 +837,7 @@ public sealed partial class BuildingRegistry
     /// it changes.
     /// </summary>
     public long Revision { get; private set; }
+
     /// <summary>
     /// Bumped by every change to a site (progress included); the published snapshots are rebuilt only then.
     /// </summary>
@@ -818,6 +941,7 @@ public sealed partial class BuildingRegistry
         _sites.Add(site);
         if (site.Hibernated) _hibernatedCount++;
         site.OwnerChanged += ForgetOwners;
+        site.LayoutChanged += LayoutChanged;
         if (_byOwner is { } groups) IndexOwner(groups, site);
 
         Reserve(site.Id);
@@ -834,6 +958,7 @@ public sealed partial class BuildingRegistry
         _sites.Remove(site);
         if (site.Hibernated) _hibernatedCount--;
         site.OwnerChanged -= ForgetOwners;
+        site.LayoutChanged -= LayoutChanged;
         ForgetOwners();
 
         Revision++;

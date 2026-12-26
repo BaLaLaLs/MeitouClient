@@ -466,7 +466,7 @@ public sealed class SaveBuilder
         var g = c.GameState;
         FillGameState(g, name, ownerFactionId, isLeader, squadMemberType, age, portraitSerial);
         c.Ai!.Bools["jobs"] = true;
-        JoinPlatoon(platoon, file, c, g, handleSerial);
+        JoinPlatoon(platoon, file, c, handleSerial);
         return c;
     }
 
@@ -539,13 +539,13 @@ public sealed class SaveBuilder
     /// Gives the character its handle (the platoon's container and serial, the next free slot from 1, and <paramref name="handleSerial"/>) and its
     /// instance a number, and adds it to the platoon file's collection and the platoon.
     /// </summary>
-    static void JoinPlatoon(SavePlatoon platoon, SaveFile file, SaveCharacter c, FcsRecord g, int handleSerial)
+    static void JoinPlatoon(SavePlatoon platoon, SaveFile file, SaveCharacter c, int handleSerial)
     {
         var instance = c.Instance;
         var collection = platoon.Collection ?? throw new InvalidOperationException("The platoon file has no collection.");
         int slot = NextSlot(platoon);
         var ph = platoon.Handle;
-        new Hand((int)FcsRecordType.Character, ph.C, ph.Cs, slot, handleSerial).Write(g, "handle");
+        c.Handle = new Hand((int)FcsRecordType.Character, ph.C, ph.Cs, slot, handleSerial);
 
         int n = NextNumber(file);
         instance.Id = $"{n}--INGAME";
@@ -580,6 +580,10 @@ public sealed class SaveBuilder
         {
             if (!doomed.Add(id) || !byId.TryGetValue(id, out var r)) return;
             foreach (var i in r.Instances) { Take(i.Target); foreach (var s in i.States) Take(s); }
+            if (r.RecordType == FcsRecordType.MedicalState && r.References.TryGetValue(SaveLimbs.Key, out var limbs))
+            {
+                foreach (var limb in limbs) Take(limb.TargetStringId);
+            }
         }
         foreach (var id in character.Instance.States) Take(id);
         file.Records.RemoveAll(r => doomed.Contains(r.StringId));

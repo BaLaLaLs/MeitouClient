@@ -106,12 +106,34 @@ public sealed class CommandQueue
     }
 
     /// <summary>
-    /// Queues a command for its tick (any thread).
+    /// Queues a command for its tick (any thread). A camera view takes the place of the one still waiting for that tick (<see cref="RemoveWaiting"/>).
     /// </summary>
     public void Enqueue(SimCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
-        lock (_gate) _pending.Add((command, _sequence++));
+        lock (_gate)
+        {
+            if (command is Bodies.CameraViewCommand view) RemoveWaiting(view);
+            _pending.Add((command, _sequence++));
+        }
+    }
+
+    /// <summary>
+    /// Removes the camera view that waits for the same tick and seat as <paramref name="view"/>: a tick keeps only the last one
+    /// (<see cref="Bodies.BodySystem.Inputs"/>). The host queues one every frame and the paused step takes none, so a pause would pile them up, and that
+    /// step looks through the whole queue every frame.
+    /// </summary>
+    void RemoveWaiting(Bodies.CameraViewCommand view)
+    {
+        for (int k = _pending.Count - 1; k >= 0; k--)
+        {
+            var queued = _pending[k].Command;
+            if (queued is Bodies.CameraViewCommand && queued.Tick == view.Tick && queued.Seat == view.Seat)
+            {
+                _pending.RemoveAt(k);
+                return;
+            }
+        }
     }
 
     /// <summary>

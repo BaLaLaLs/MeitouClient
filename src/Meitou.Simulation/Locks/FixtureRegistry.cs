@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Numerics;
 using Meitou.Data;
@@ -173,6 +174,18 @@ public sealed partial class FixtureRegistry
     /// The fixtures of a placed building (its doors, own lock, interior cages, containers and beds).
     /// </summary>
     public IReadOnlyList<Fixture> OfBuilding(string buildingInstance) => _byBuilding.TryGetValue(buildingInstance, out var l) ? l : [];
+
+    /// <summary>
+    /// The doors among <see cref="OfBuilding"/> of a placed building, in its order, remembered on the site until a fixture comes or goes.
+    /// </summary>
+    internal Fixture[] DoorsOf(Construction.BuildSite site)
+    {
+        if (site.Doors is { } known && known.Revision == IdsRevision) return known.Fixtures;
+
+        Fixture[] doors = [.. OfBuilding(site.Id).Where(f => f.Kind == FixtureKind.Door)];
+        site.Doors = new Construction.BuildSite.KnownDoors(IdsRevision, doors);
+        return doors;
+    }
 
     /// <summary>
     /// Whether the site's buildings are registered.
@@ -554,6 +567,11 @@ public sealed partial class FixtureRegistry
     List<Fixture>? _cageList;
 
     /// <summary>
+    /// The ticks over which a server looks at every bed once (<see cref="HoldSleepers"/>).
+    /// </summary>
+    const int ServerBedTurns = 4;
+
+    /// <summary>
     /// Every bed (null: build it again).
     /// </summary>
     List<Fixture>? _bedList;
@@ -882,16 +900,67 @@ public sealed partial class FixtureRegistry
     const float LevelUp = 0.9999f;
 
     /// <summary>
+    /// Enables simulation sub-span diagnostics when <c>MEITOU_SIM_DIAG=1</c>.
+    /// </summary>
+    static readonly bool SimDiag = Environment.GetEnvironmentVariable("MEITOU_SIM_DIAG") == "1";
+
+    /// <summary>
+    /// Next building index per site currently mid-registration during amortized town loading (<see cref="RegisterSiteStep"/>).
+    /// </summary>
+    readonly Dictionary<int, int> _partialSites = [];
+
+    /// <summary>
+    /// Whether <paramref name="site"/> has buildings partially registered without yet completing <see cref="RegisterSite"/>.
+    /// </summary>
+    internal bool IsPartial(int site) => _partialSites.ContainsKey(site);
+
+    /// <summary>
     /// Registers the fixtures of a town's buildings (<see cref="TownSite.Buildings"/>) once, then binds the held characters whose
     /// <see cref="CharacterCold.InWhat"/> names one. Their rooms and lamps go to <see cref="World.Sight"/> with them.
     /// </summary>
-    public void RegisterSite(World world, PopulationData data, int site)
+    public void RegisterSite(World world, PopulationData data, int site) => RegisterSiteStep(world, data, site, int.MaxValue);
+
+    /// <summary>
+    /// Registers up to <paramref name="maxBuildings"/> buildings of <paramref name="site"/> in deterministic building order, returning
+    /// <see langword="true"/> once every building is registered, <see cref="Bind"/> has run and <see cref="IsRegistered"/> is set.
+    /// </summary>
+    internal bool RegisterSiteStep(World world, PopulationData data, int site, int maxBuildings)
     {
-        if (site < 0 || site >= data.Sites.Count || !_sites.Add(site)) return;
+        if (site < 0 || site >= data.Sites.Count || _sites.Contains(site)) return true;
+
+        long t0 = SimDiag ? Stopwatch.GetTimestamp() : 0;
+        var town = data.Sites[site];
+        var buildings = town.Buildings;
+        int cursor = _partialSites.GetValueOrDefault(site);
+        int end = maxBuildings == int.MaxValue ? buildings.Count : Math.Min(buildings.Count, cursor + maxBuildings);
         int townFaction = data.FactionOfSite(site);
-        foreach (var b in data.Sites[site].Buildings) RegisterWithSight(world, data, site, b, townFaction);
+        for (int i = cursor; i < end; i++) RegisterWithSight(world, data, site, buildings[i], townFaction);
+
+        if (end < buildings.Count)
+        {
+            _partialSites[site] = end;
+            if (SimDiag)
+            {
+                double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"simdiag   fixtures.step tick={world.Tick} site={site}({town.Town.Name}) bldgs={cursor}..{end}/{buildings.Count} ms={ms:F2}"));
+            }
+
+            return false;
+        }
+
+        _partialSites.Remove(site);
+        _sites.Add(site);
         Bind(world);
         EmptyPurchased(world, site);
+        if (SimDiag)
+        {
+            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"simdiag   fixtures.step tick={world.Tick} site={site}({town.Town.Name}) bldgs={cursor}..{end}/{buildings.Count} done ms={ms:F2}"));
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -908,6 +977,21 @@ public sealed partial class FixtureRegistry
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// What works out the rooms and lights of the site's standing buildings ahead of <see cref="RegisterSite"/> (<see cref="ISightSource.Prepare"/>),
+    /// for the build thread; null when the site is registered already.
+    /// </summary>
+    internal Action? SightReader(Perception.ISightSource sight, PopulationData data, int site)
+    {
+        if (_sites.Contains(site)) return null;
+
+        var standing = data.Sites[site].Buildings
+            .Where(b => !IsDestroyed(b))
+            .Select(b => SightBuilding(b, destroyed: false))
+            .ToList();
+        return () => standing.ForEach(sight.Prepare);
     }
 
     /// <summary>
@@ -973,22 +1057,45 @@ public sealed partial class FixtureRegistry
     static string InBuilding(Fixture f, string building) => f.Id.StartsWith(building, StringComparison.Ordinal) ? f.Id[building.Length..] : f.Id;
 
     /// <summary>
-    /// A building taken out of a town's list (<see cref="TownEdits.Clear"/>): its fixtures, property, public flag, room and lamps go; whoever lies in
-    /// its beds or sits in its cages is let out first (a cage's lock opened for it).
+    /// Lets everyone out of a building that goes: its sleepers get up and its prisoners are put at the cage's exit, the hold cleared with no crime.
+    /// So does the end of a dismantle (<c>FUN_1402a2860</c>, <b>Verified</b>: the occupant leaves the building's list and both hold clears,
+    /// <c>FUN_140330600</c> and <c>FUN_14032e2f0</c>, run on it); a ruined building and one taken out of a town follow it (engine choice).
     /// </summary>
-    internal void RemoveBuilding(World world, string building)
+    internal void LetAllOut(World world, string building)
     {
         foreach (var f in OfBuilding(building).ToArray())
         {
-            if (f.Occupant.IsNone) continue;
+            LetGoSuspended(world, f);
             if (f.Kind == FixtureKind.Bed) LeaveAll(world, f);
-            else if (f.Kind == FixtureKind.Cage)
-            {
-                if (f.Lock is { } cageLock) cageLock.Locked = false;
-                GetOut(world, f.Occupant);
-            }
+            else if (f.Kind == FixtureKind.Cage && !f.Occupant.IsNone) LetOut(world, f.Occupant);
         }
+    }
 
+    /// <summary>
+    /// Lets go of whoever a cage or bed that goes holds while suspended with their offline player (<see cref="CharacterTable.Suspend"/>), whom no
+    /// release resolves: else they would come back held by one that is no more. Only the hold is cleared, so they come back where it stood.
+    /// </summary>
+    static void LetGoSuspended(World world, Fixture fixture)
+    {
+        var table = world.Characters;
+        foreach (var held in fixture.Occupants.ToArray())
+        {
+            if (table.TryResolveNext(held, out _) || !table.TryResolveKept(held, out int s)) continue;
+            if (table.Cold(s) is not { InSomething: not HeldState.None } c || c.InWhat != fixture.Id) continue;
+
+            fixture.RemoveOccupant(held);
+            if (c.InSomething == HeldState.Bed) world.Furniture.Release(fixture.Id, held);
+            Clear(c);
+        }
+    }
+
+    /// <summary>
+    /// A building taken out of a town's list (<see cref="TownEdits.Clear"/>): its fixtures, property, public flag, room and lamps go; whoever lies in
+    /// its beds or sits in its cages is let out first (<see cref="LetAllOut"/>).
+    /// </summary>
+    internal void RemoveBuilding(World world, string building)
+    {
+        LetAllOut(world, building);
         Unregister(world, building);
 
         // A bought house also has a runtime placement in the renderer and navmesh until PublishedEmptied drops it.
@@ -1002,6 +1109,7 @@ public sealed partial class FixtureRegistry
         _resetBuildings.Remove(building);
         _rebuilt.Remove(building);
         _publicFlags.Remove(building);
+        _accessTiers.Remove(building);
         _levelPublic.Remove(building);
         _nested.Remove(building);
         DropOwnedLists();
@@ -1025,8 +1133,7 @@ public sealed partial class FixtureRegistry
         bool takenOver = data.Relations.IsHuman(owner) && SavedTakenOver(b.Key);
         RegisterProperty(world, data, site, b, owner, purchased: players && !takenOver, takenOver);
         var list = FixturesOf(world, data, site, b, owner);
-        if (list.Count == 0 && !_properties.ContainsKey(b.Key) && !_seatSpots.Values.Any(s => s.Building == b.Key))
-            return;
+        if (list.Count == 0 && !_properties.ContainsKey(b.Key) && !_seatedBuildings.Contains(b.Key)) return;
 
         IndexBuilding(b.Key, list);
         _usableData ??= data;
@@ -1176,8 +1283,15 @@ public sealed partial class FixtureRegistry
         {
             Restore(StateKeys.Of(state), b.Key, list, level: false);
             ReadRecord(b.Key, state);
-            if (world.Players.IsHuman(owner) && state.Bools.TryGetValue("is public day", out bool open))
-                _publicFlags[b.Key] = open;
+            if (world.Players.IsHuman(owner))
+            {
+                if (state.Bools.TryGetValue("is public day", out bool open)) _publicFlags[b.Key] = open;
+                if (state.Ints.TryGetValue("meitou entry access", out int accessRaw)
+                    && Enum.IsDefined((Data.Gameplay.AccessTier)accessRaw))
+                {
+                    _accessTiers[b.Key] = (Data.Gameplay.AccessTier)accessRaw;
+                }
+            }
         }
         else if (b.LevelState is { } levelState)
         {
@@ -1296,11 +1410,7 @@ public sealed partial class FixtureRegistry
     /// </summary>
     void DropSpots(Fixture f)
     {
-        if (f.Contents is not null)
-        {
-            _containerSpots = null;
-            _containersByCell = null;
-        }
+        if (f.Contents is not null) DropContainerSpots();
         if (f.Kind == FixtureKind.Door)
         {
             _doorPicks = null;
@@ -1412,7 +1522,10 @@ public sealed partial class FixtureRegistry
         foreach (var piece in pieces)
         {
             foreach (var f in OfBuilding(piece.Id))
+            {
+                LetGoSuspended(world, f);
                 if (!f.Occupant.IsNone) Release(world, f.Occupant);
+            }
             Unregister(world, piece.Id);
         }
     }
@@ -1748,8 +1861,7 @@ public sealed partial class FixtureRegistry
         IdsRevision++;
         DropOwnedLists();
         _containerList = null;
-        _containersByCell = null;
-        _containerSpots = null;
+        DropContainerSpots();
         _doorPicks = null;
         _doorsByCell = null;
         _doorsByBuilding = null;
@@ -1771,7 +1883,17 @@ public sealed partial class FixtureRegistry
     void DropCageSpots()
     {
         _publishedCages = null;
-        if (!_cagesByArea.IsEmpty) _cagesByArea.Clear();
+        _cagesByArea.Clear();
+    }
+
+    /// <summary>
+    /// A moved, added or removed container changes the published spots, the cells and the search areas it belongs to.
+    /// </summary>
+    void DropContainerSpots()
+    {
+        _containerSpots = null;
+        _containersByCell = null;
+        _containersByArea.Clear();
     }
 
     /// <summary>
@@ -1850,7 +1972,11 @@ public sealed partial class FixtureRegistry
             UseRange = functionality is null ? 25 : FloatOf(functionality, "use range", 25),
             Function = functionality?.GetInt("function") ?? -1,
             Contents = kind == FixtureKind.Container && storageWidth > 0 && storageHeight > 0
-                    ? new Items.Inventory(storageWidth, storageHeight) { StackBonusMult = record.GetFloat("stackable bonus mult", 1) } : null,
+                    ? new Items.Inventory(storageWidth, storageHeight)
+                    {
+                        StackBonusMult = record.GetFloat("stackable bonus mult", 1),
+                        Limited = Data.Gameplay.Construction.MachineData.Limits(db, record).Count > 0,
+                    } : null,
             Lock = !locked ? null
                     : new LockState { Level = RollLevel(world.Seed, id, faction, IntOf(record, "lock level bonus"), door: false),
                             Hardness = FloatOf(record, "hardness") },
@@ -2561,15 +2687,15 @@ public sealed partial class FixtureRegistry
         int faction = carrier.Faction;
         bool police = false, policeKnown = false;
         var here = new Vector2(at.X, at.Z);
+        (string? Building, bool Closed) doors = default;
         foreach (var f in CagesInReach(world, towns, carrier, at))
         {
-            if (towns is not null && carrier.IsUnreachable(f.Id, world.Tick)) continue;
-
             bool own = faction >= 0 && f.Owner == faction;
             float w = CageWeight(here, f, own, home);
 
             // The weight only falls from here (the law enforcer's factor is below 1), so a cage that cannot beat the best is left out unasked.
-            if (w <= bestWeight || !Admits(world, carrier, f, occupied, skip)) continue;
+            if (w <= bestWeight || towns is not null && carrier.IsUnreachable(f.Id, world.Tick)) continue;
+            if (!Admits(world, carrier, f, occupied, skip, ref doors)) continue;
 
             if (IsInside(f) && !IsPublic(f.Building))
             {
@@ -2596,10 +2722,11 @@ public sealed partial class FixtureRegistry
     /// </summary>
     internal bool AnyCageAmong(World world, CharacterCold carrier, Vector3 at, PopulationData? towns, Func<Fixture, bool>? skip)
     {
+        (string? Building, bool Closed) doors = default;
         foreach (var f in CagesInReach(world, towns, carrier, at))
         {
             if (towns is not null && carrier.IsUnreachable(f.Id, world.Tick)) continue;
-            if (Admits(world, carrier, f, occupied: false, skip)) return true;
+            if (Admits(world, carrier, f, occupied: false, skip, ref doors)) return true;
         }
 
         return false;
@@ -2608,12 +2735,21 @@ public sealed partial class FixtureRegistry
     /// <summary>
     /// <see cref="FindCage"/>'s tests of a cage before its weight: free (or occupied, with <paramref name="occupied"/>), one the carrier can reach,
     /// not left out by <paramref name="skip"/>, and one of its own faction or one it may use (an AI ownership test: the player's characters may use
-    /// any cage).
+    /// any cage). <paramref name="doors"/> is the search's own note of the building it asked for last (<see cref="ClosedTo"/>): the cages of a
+    /// building follow each other in the registry.
     /// </summary>
-    bool Admits(World world, CharacterCold carrier, Fixture f, bool occupied, Func<Fixture, bool>? skip)
+    bool Admits(World world, CharacterCold carrier, Fixture f, bool occupied, Func<Fixture, bool>? skip, ref (string? Building, bool Closed) doors)
     {
         int faction = carrier.Faction;
-        if (IsFree(world.Characters, f) == occupied || !occupied && !Reachable(world, f, faction) || skip?.Invoke(f) == true) return false;
+        if (IsFree(world.Characters, f) == occupied) return false;
+
+        if (!occupied)
+        {
+            if (doors.Building != f.Building) doors = (f.Building, ClosedTo(world, f.Building, faction));
+            if (doors.Closed || WalksFail(world, f, faction)) return false;
+        }
+
+        if (skip?.Invoke(f) == true) return false;
 
         return faction >= 0 && f.Owner == faction || carrier.IsPlayer || CanUseGathered(world, carrier, f);
     }
@@ -2638,12 +2774,20 @@ public sealed partial class FixtureRegistry
     /// walk of that faction there is known to fail (<see cref="MarkUnreachable"/>: no path query may run inside a tick, so a failed walk stands in
     /// for one).
     /// </summary>
-    public bool Reachable(World world, Fixture f, int faction)
-    {
-        if (IsShut(f.Building) && DoorOwner(f.Building) != faction && !world.Players.InnRentals.HasTenantInBuilding(world, f.Building, faction))
-            return false;
-        return _unreachable.Count == 0 || !_unreachable.TryGetValue((f.Id, faction), out double until) || until <= world.GameHours;
-    }
+    public bool Reachable(World world, Fixture f, int faction) => !ClosedTo(world, f.Building, faction) && !WalksFail(world, f, faction);
+
+    /// <summary>
+    /// Whether <paramref name="building"/> is shut (<see cref="IsShut"/>) by doors that <paramref name="faction"/> neither owns nor may use as a
+    /// tenant in it.
+    /// </summary>
+    bool ClosedTo(World world, string building, int faction) =>
+        IsShut(building) && DoorOwner(building) != faction && !world.Players.InnRentals.HasTenantInBuilding(world, building, faction);
+
+    /// <summary>
+    /// Whether a walk of <paramref name="faction"/> to the fixture is known to fail now (<see cref="MarkUnreachable"/>).
+    /// </summary>
+    bool WalksFail(World world, Fixture f, int faction) =>
+        _unreachable.Count > 0 && _unreachable.TryGetValue((f.Id, faction), out double until) && until > world.GameHours;
 
     /// <summary>
     /// Walks of <paramref name="faction"/> to the fixture keep failing: <see cref="Reachable"/> is false for <paramref name="hours"/> game hours
@@ -2814,17 +2958,36 @@ public sealed partial class FixtureRegistry
 
     /// <summary>
     /// <see cref="FindBedInReach(World, int, FactionRelations, Func{Fixture, bool}?)"/> checking registered bed-node eligibility for
-    /// <paramref name="sleeperSlot"/> (the carried or rescued body).
+    /// <paramref name="sleeperSlot"/> (the carried or rescued body). For any NPC carrier, refuses human-owned beds when the sleeper does not belong
+    /// to that human faction (or whenever the carrier's squad has no town) and beds rented by another faction; a townless squad also keeps its
+    /// <see cref="OutOfTownlessReach"/> limit.
     /// </summary>
     internal Fixture? FindBedInReachFor(World world, int slot, int sleeperSlot, FactionRelations relations, Func<Fixture, bool>? skip = null)
     {
-        if (world.Characters.Cold(slot) is not { } c || c.IsPlayer || world.Squads.Find(c.SquadId) is not { Town: < 0 })
+        if (world.Characters.Cold(slot) is not { } c || c.IsPlayer)
             return FindBedFor(world, slot, sleeperSlot, relations, skip);
 
+        int sleeperFaction = world.Characters.Cold(sleeperSlot)?.Faction ?? c.Faction;
+        bool townless = world.Squads.Find(c.SquadId) is { Town: < 0 };
         var p = world.Characters.Next[slot].Position;
         var at = new Vector2(p.X, p.Z);
         return FindBedFor(world, slot, sleeperSlot, relations, skip,
-            f => world.Players.IsHuman(f.Owner) || OutOfTownlessReach(at, c.Faction, relations, f));
+            f => RefuseNpcBed(world, c, sleeperFaction, townless, at, relations, f));
+    }
+
+    /// <summary>
+    /// Whether an NPC carrier in <paramref name="c"/> refuses bed <paramref name="f"/> for a sleeper of <paramref name="sleeperFaction"/>: a
+    /// human-owned bed when the carrier's squad has no town or the sleeper does not belong to that human faction (preventing hired or allied NPCs
+    /// from laying third-party NPCs into the player's beds), a bed rented by another faction, or an out-of-reach bed for a townless squad.
+    /// </summary>
+    static bool RefuseNpcBed(World world, CharacterCold c, int sleeperFaction, bool townless, Vector2 at, FactionRelations relations, Fixture f)
+    {
+        if (world.Players.IsHuman(f.Owner) && (townless || sleeperFaction != f.Owner)) return true;
+
+        int tenant = world.Players.InnRentals.TenantOfSite(f.Building);
+        if (tenant >= 0 && tenant != sleeperFaction) return true;
+
+        return townless && OutOfTownlessReach(at, c.Faction, relations, f);
     }
 
     /// <summary>
@@ -3111,14 +3274,16 @@ public sealed partial class FixtureRegistry
     /// <summary>
     /// Re-places every sleeper at the bed's use node nearest where it is now, each update (<c>FUN_1405cf130</c> mode 1: the bed's position and
     /// direction markers are asked with the character's current position, <c>FUN_14054b850</c>, and written to it, <b>Verified</b>): a sleeper moved
-    /// off its node by anything else lies on the nearest one again.
+    /// off its node by anything else lies on the nearest one again. A server takes the beds in turns (<see cref="ServerBedTurns"/>).
     /// </summary>
     void HoldSleepers(World world)
     {
-        var table = world.Characters;
-        foreach (var f in _bedList ??= [.. _all.Where(x => x.Kind == FixtureKind.Bed)])
+        var beds = _bedList ??= [.. _all.Where(x => x.Kind == FixtureKind.Bed)];
+        int turns = world.Settings.Server is null ? 1 : ServerBedTurns;
+        for (int b = (int)(world.Tick % turns); b < beds.Count; b += turns)
         {
             // By index: a foreach over the read-only list would allocate an enumerator per bed each tick.
+            var f = beds[b];
             var sleepers = f.Occupants;
             for (int i = 0; i < sleepers.Count; i++)
                 HoldSleeper(world, f, sleepers[i]);
@@ -3157,17 +3322,37 @@ public sealed partial class FixtureRegistry
     }
 
     /// <summary>
-    /// Puts a character leaving <paramref name="cage"/> at its <see cref="ExitSpot"/> put on the navmesh (<see cref="StandOutSpot"/>), facing as it
-    /// did, standing through the start path as <see cref="Hold"/> does (a cage keeps whatever task its occupant came in or was loaded with,
-    /// <see cref="HoldCaged"/>); it stays where it is when the cage has no use node or no navmesh lies near that node.
+    /// Places a character leaving <paramref name="cage"/> at the jail exit on a lawful release from a locked jail, otherwise at the cage's
+    /// <see cref="ExitSpot"/>. Both snap to the navmesh and keep its facing. With neither landing it stays where it is. Stand it through the start
+    /// path as <see cref="Hold"/> does (a cage keeps whatever task its occupant came in or was loaded with, <see cref="HoldCaged"/>).
     /// </summary>
-    static void StepOut(World world, int slot, Fixture cage)
+    static void StepOut(World world, int slot, Fixture cage, bool lawfulRelease = false)
     {
         var table = world.Characters;
-        if (ExitSpot(cage) is not { } node || StandOutSpot(world.Walkability, node, table.Cold(slot)) is not { } at) return;
+        var leaving = table.Cold(slot);
+        var landing = lawfulRelease ? JailExit(world, cage, leaving) : null;
+
+        if (landing is null && ExitSpot(cage) is { } node) landing = StandOutSpot(world.Walkability, node, leaving);
+        if (landing is not { } at) return;
 
         table.Place(slot, at, table.Next[slot].Yaw);
         TaskStart.Step(table, slot, CharacterTask.Idle);   // the teleport stands it
+    }
+
+    /// <summary>
+    /// The Meitou release point for a player in a locked jail. Use the same exterior point as a move kept outside the building.
+    /// Leave the doors and the residents' lock flag alone. No door geometry or no walkable landing means the usual cage exit.
+    /// </summary>
+    static Vector3? JailExit(World world, Fixture cage, CharacterCold? leaving)
+    {
+        if (leaving is not { IsPlayer: true, SlaveState: 0 } || world.Players.IsPlayed(cage.Owner)) return null;
+        if (world.SystemOf<ArrestSystem>() is not { ReleaseOutsideFix: true }) return null;
+
+        // Residents can still report trespass after a stranger has picked the door. A locked door can also block exit without the house flag.
+        if (!world.Fixtures.IsShut(cage.Building) && world.SystemOf<LockSystem>()?.IsHouseLocked(world, cage.Building) != true) return null;
+        if (LockSystem.FirstDoor(world, cage.Building) is not { } door || DoorPoints.PastFirstDoor(world, door) is not { } point) return null;
+
+        return StandOutSpot(world.Walkability, point, leaving);
     }
 
     /// <summary>
@@ -3220,7 +3405,9 @@ public sealed partial class FixtureRegistry
             // A cage the server's offline rule opened for this prisoner keeps its lock (OfflineProtection.CageLetsOut).
             if (cage.Lock is { } l && !world.Offline.CageLetsOut(cage.Owner, c)) l.Locked = false;
             if (cage.Occupant == prisoner) cage.Occupant = CharacterId.None;
-            StepOut(world, s, cage);
+
+            bool lawful = jailer && releaserFaction == cage.Owner && crimes?.Factions.Books(releaserFaction) == true;
+            StepOut(world, s, cage, lawful);
         }
 
         if (releaserFaction >= 0 && crimes is not null && crimes.Factions.Books(releaserFaction) && c.Bounties is { } ledger)
@@ -3319,6 +3506,21 @@ public sealed partial class FixtureRegistry
     }
 
     /// <summary>
+    /// Clears a prisoner's hold unconditionally for an operator unstuck: frees its cage slot if the fixture still exists and clears the hold even
+    /// when the cage is gone (e.g. a nest pole shifted across a version update). Leaves locks, crimes, bounties and slave state unchanged.
+    /// </summary>
+    internal bool ClearHold(World world, CharacterId prisoner)
+    {
+        var table = world.Characters;
+        if (!table.TryResolveNext(prisoner, out int s) || table.Cold(s) is not { IsImprisoned: true } c) return false;
+
+        if (c.InWhat is { } id && Find(id) is { } cage) cage.RemoveOccupant(prisoner);
+
+        Clear(c);
+        return true;
+    }
+
+    /// <summary>
     /// The leave of Task_GetOutOfCage (<c>FUN_1403554b0</c>, locks.md "Cages and beds", <b>Verified</b>): out of the cage at its exit spot, the hold
     /// cleared. The task's flag (1 for 207 and 256, 0 for 133) is set again at the task's start (slot 1, <c>FUN_140335250</c>, <b>Verified</b>): 0
     /// when the sentence is served (<c>FUN_1405c9f00</c>, <see cref="SentenceServed"/>), then 1 when the cage owner's faction is <c>not real</c> or of
@@ -3333,7 +3535,7 @@ public sealed partial class FixtureRegistry
         var cage = c.InWhat is { } id ? Find(id) : null;
         bool escape = cage is not null && !c.Kidnapped && !VoluntaryRack(cage) && EscapeFlag(world, c, cage, escapeFlag, crimes);
         if (cage is not null && cage.Occupant == prisoner) cage.Occupant = CharacterId.None;
-        if (cage is not null) StepOut(world, s, cage);
+        if (cage is not null) StepOut(world, s, cage, lawfulRelease: !escapeFlag);
         Clear(c);
 
         if (!(cage is not null && crimes?.Factions.NotReal(cage.Owner) == true)) c.Escaped = escape;
@@ -3492,7 +3694,7 @@ public sealed partial class FixtureRegistry
     /// <paramref name="master"/>: the squad it obeys (<see cref="CharacterCold.SlaveMaster"/>), -1 to keep the one it has.
     public static void Enslave(World world, CharacterCold c, int owner, int master = -1)
     {
-        bool handed = master >= 0 && c.SlaveState == 1 && c.SlaveMaster != master;
+        bool handed = master >= 0 && c.SlaveState != 0 && c.SlaveMaster != master;
         if (master >= 0) c.SlaveMaster = master;
         SetSlave(world, c, 1, owner);
 
@@ -3500,8 +3702,8 @@ public sealed partial class FixtureRegistry
         // a split obeys again.
         if (master >= 0) c.ObedienceLost = false;
 
-        // Handed to another master (engine choice: the original resets and re-adds job 187 where it chains or processes, FUN_14032e590,
-        // FUN_14035aa20): its job names the new one.
+        // Handed to another master, or caught by another after an escape (engine choice: the original resets and re-adds job 187 where it chains or
+        // processes, FUN_14032e590, FUN_14035aa20): its job names the new one.
         if (handed)
         {
             c.SlaveOwnerCharacter = CharacterId.None;
@@ -3688,12 +3890,6 @@ public sealed partial class FixtureRegistry
     /// </summary>
     void Restore(StateKeys state, string building, List<Fixture> list, bool level)
     {
-        if (!level && state.Ints.TryGetValue("meitou entry access", out int accessRaw)
-            && Enum.IsDefined((Data.Gameplay.AccessTier)accessRaw))
-        {
-            _accessTiers[building] = (Data.Gameplay.AccessTier)accessRaw;
-        }
-
         foreach (var f in list)
         {
             // A rebuilt home's layout objects are new: its saved state is the old ones'.
@@ -3838,10 +4034,18 @@ public sealed partial class FixtureRegistry
         DropObjectState(buildingInstance, state);
         WriteProperty(buildingInstance, state);
         if (_publicFlags.TryGetValue(buildingInstance, out bool open)) state.Bools["is public day"] = open;
-        if (_accessTiers.TryGetValue(buildingInstance, out var tier) && tier is Data.Gameplay.AccessTier.Ally or Data.Gameplay.AccessTier.Coalition)
-            state.Ints["meitou entry access"] = (int)tier;
-        else
-            state.Ints.Remove("meitou entry access");
+        if (_publicFlags.ContainsKey(buildingInstance) || _accessTiers.ContainsKey(buildingInstance))
+        {
+            if (_accessTiers.TryGetValue(buildingInstance, out var tier)
+                && tier is Data.Gameplay.AccessTier.Ally or Data.Gameplay.AccessTier.Coalition)
+            {
+                state.Ints["meitou entry access"] = (int)tier;
+            }
+            else
+            {
+                state.Ints.Remove("meitou entry access");
+            }
+        }
         WriteRecord(buildingInstance, state);
         foreach (var f in list)
         {

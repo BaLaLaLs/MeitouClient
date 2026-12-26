@@ -432,7 +432,7 @@ shows the first failing message in this order (**Verified** unless marked):
   with two or more entrances (nearest to the old centre; Meitou uses the site position), the ray down onto a wall piece that moves the centre to that wall (**Observed**, rare), and
   the zone set the finder searches. Meitou: `TownRefit` (`ConstructionSystem.ReassessTown`, `TownLookup`, `WalkableSpots.Closest`; the walkability is 2D, ring search with 8-unit spacing). Loading does not reassess at all
   (the saved centre and radius stay as saved; **Verified**: `loadGame` only normalises overlaps, `FUN_14092ae80`). **Verified** (`FUN_14054d080`, `FUN_140931840`, `FUN_140927060`, `FUN_14092b3c0`): the touched town
-  is refitted, then every other player-faction town (an empty one is removed), then the first overlapping player-faction town in list order is merged, using `distance² < (radiusA + radiusB)²`; there is no early exit
+  is refitted, then every other player-faction town (an empty one is removed; Meitou: with several human factions, only the touched town's or building's owner's), then the first overlapping player-faction town in list order is merged, using `distance² < (radiusA + radiusB)²`; there is no early exit
   when the touched town has no centre building (Meitou: the merge scan is skipped only when the touched town was removed). A building whose town is not a player
   outpost (a level town) still triggers the other-town refit. The larger-radius town survives (ties keep the reassessed town), the other town's buildings move to it, and the other town is removed. The survivor is reassessed again, allowing chained merges. Not modelled:
   the other-town refit covers only towns with a loaded zone in the original, and a batch placement scans for merges once, for the last building's town (Meitou `ConstructionSystem.PlaceAll` does the same); a placed town of the player's faction is refitted too, which Meitou leaves out ([player-faction towns](factions-squads-towns.md#player-faction-towns)).
@@ -624,11 +624,24 @@ and pick-up `FUN_1404d4240`, `FUN_1404d5130`, `FUN_1404e1f70`, `FUN_1404e27e0`);
   queued ghosts' footprints, each within its height span (engine stand-in for the physics shapes; indoors the level building the ghost stands in is
   not told apart, so level buildings are not tested there). A node whose record has no part with a mesh has no marker.
 
+### Snap sockets
+
+Meitou only (the original joins only `links together` walls and `snaps to` pieces): a building whose record lists snap sockets joins the edges of
+others that take them, in build mode and under the gizmo's ground handle (`SocketSnap`, [modding](../modding.md#snap-sockets)). Distances and
+tolerances are engine choices. A ghost joined this way is judged for level ground by its own lean and its margins at the joint's height, with no
+settling step.
+
+It runs once a frame while the held building has sockets, and not at all for any other. Measured on a Core i3-1115G4 in an outpost of 17 sites:
+0.035 ms a frame with nothing in reach, 0.19 ms while joined; 0.38 ms with nothing in reach among 1,989 sites.
+
 ### Town range ring
 
-Meitou only (the original draws no town range): while build mode holds a building, each player outpost's radius
-([centre and radius](#placement), "Centre, radius and placement-time merge") is drawn as a red band 10 units wide inside the
-radius, on the terrain, fainter where the scene hides it (`TownRangeRing`, rebuilt when the outposts change).
+Meitou only (the original draws no town range): when `Show town limits` is on (default, Interface settings and Meitou UI build mode),
+each player outpost in build mode and the town shown by the hovered bottom-right town panel draw their radius
+([centre and radius](#placement), "Centre, radius and placement-time merge") as a white circle on the ground with a 6-unit inward-fading
+ground strip and a 20-unit tall vertical white gradient wall fading to transparent at the top. When `Show town limits` is off, build mode
+keeps the red band (10 units wide inside the radius) while holding a building. Both are drawn fainter where the scene hides them
+(`TownRangeRing`, rebuilt when the shown towns change).
 
 ### Upgrades
 
@@ -1586,8 +1599,9 @@ is lost once a part moves):
   25°/s, blades 180°/s wind 4 to 25 (its share), dynamo wind 5 to 25; refinery spinners 16, drills 100, generator spinner 100, looms 90.
 
 Meitou (`RotorSpec`, `RotatingParts.Advance`): the renderer turns the parts it draws by the game frame time and the scheduled
-wind; a level building's mult comes from its data as its sound emitter's efficiency does (generator output x 0.01, batteries and machines
-needing neither operators nor power their `output rate`, other machines 0; engine choice).
+wind; a town machine's mult is its machine's, as a player building's is (`BuildingSync.PlaceOf`); any other level building's comes from its
+data as its sound emitter's efficiency does (generator output x 0.01, batteries and machines needing neither operators nor power their
+`output rate`, other machines 0; engine choice).
 
 **Storage** (**Verified**, 603 buildings): 87 have `has inventory` (a grid section `backpack_content`, [section names](../formats/save.md#folder-and-state-mapping)); default 18 x 18, `itemtype limit` 4; `stackable bonus
 mult` 1 to 100000; `limit inventory` restricts the items. Loader note (`FUN_14057cc70`:192-202, 555-567, **Verified**): when the functionality record's int `flags` has bit 4 set the loader only prints the log line 'Warning: Nest building loaded <name>' and goes on, no state changes. Grid (**Observed**, the `StorageBuilding` constructor `FUN_1402a30d0`): a function 2 building whose `limit inventory`

@@ -595,6 +595,14 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
         /// </summary>
         public ulong Blood;
         /// <summary>
+        /// The body regions the code mods' live layers hide (<see cref="CharacterInstance.HiddenRegions"/>).
+        /// </summary>
+        public BodyRegions HiddenRegions;
+        /// <summary>
+        /// The body regions the code mods' live layers show whatever hides them (<see cref="CharacterInstance.ShownRegions"/>).
+        /// </summary>
+        public BodyRegions ShownRegions;
+        /// <summary>
         /// The blood its worn items show, a byte per part as <see cref="Blood"/>: the wound's, or the stain the items kept if more (<see cref="GearBlood"/>).
         /// </summary>
         public ulong WornBlood;
@@ -646,6 +654,10 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
         /// Its <see cref="CharacterInstance.Key"/>.
         /// </summary>
         public long Key;
+        /// <summary>
+        /// Its <see cref="CharacterInstance.Character"/>.
+        /// </summary>
+        public Simulation.CharacterId? Character;
         /// <summary>
         /// Beyond <see cref="DrawDistance"/> (or <see cref="CharacterInstance.Hidden"/>) but posed for its portrait (<see cref="PortraitRequests"/>):
         /// not drawn in the world.
@@ -1694,6 +1706,7 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
         f.Scale = inst.Scale > 0 ? inst.Scale : 1;
         f.Centre = inst.Position + new Vector3(0, asset.Height * 0.5f * f.Scale, 0);
         f.Radius = asset.Radius * f.Scale;
+        if (inst.Bones is { } bones) AroundRagdoll(in inst, asset, bones, ref f);
 
         // FUN_1405c9f60: the position's distance, skipped for a gigantic race.
         float distance = Vector3.Distance(eye, f.Centre);
@@ -1702,9 +1715,23 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
         f.Portrait = _portraitKeys.Contains(inst.Key);
         if (f.Far && !f.Portrait) return;
 
-        f.Pixels = 2 * f.Radius * _viewPixelsPerRadian / MathF.Max(1, distance);
+        f.Pixels = 2 * asset.Radius * f.Scale * _viewPixelsPerRadian / MathF.Max(1, distance);
         f.State = _states.GetValueOrDefault(inst.Key);
         f.OffScreen = f.State is not { Frozen: true } && !f.Portrait && !Shown(f.Centre, f.Radius);
+    }
+
+    /// <summary>
+    /// Moves the sphere of a whole ragdoll to where its body lies. On a client that can be far from the character's place, which is the server's
+    /// (docs/replication.md "Ragdolls on a replica"): the click test missed a corpse lying beside the sphere (#3657). The sphere is about the root
+    /// bone then, so it grows by how far that bone is from its middle. Limbs that hang by themselves leave the root to the animation, and it stays.
+    /// </summary>
+    static void AroundRagdoll(in CharacterInstance inst, CharacterAsset asset, BonePose bones, ref Found f)
+    {
+        if (asset.Rig.Handle("Bip01") is not int root || root >= bones.Set.Length || !bones.Set[root]) return;
+
+        var body = Vector3.Transform(bones.Position[root], WorldOf(in inst, asset, f.Scale));
+        f.Centre = Vector3.Lerp(f.Centre, body, Math.Clamp(bones.Weight, 0, 1));
+        f.Radius += MathF.Abs(asset.Rig.BindPosition[root].Y - asset.Height * 0.5f) * f.Scale;
     }
 
     /// <summary>
@@ -1716,7 +1743,7 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
         var asset = f.Asset!;
         if (f.State is null && !_states.TryGetValue(inst.Key, out f.State)) _states[inst.Key] = f.State = new CharState();
 
-        bool forced = PoseModifiers is { Any: true } mods && !f.State.Frozen && mods.NeedsRepose(inst.Key);
+        bool forced = PoseModifiers is { Any: true } mods && !f.State.Frozen && mods.NeedsRepose(inst.Key, inst.Character);
         _entries[_characterCount] = new Entry(item, bones, parts, _attachCount, forced);
         bones += asset.PaletteCount;
         parts += asset.Parts.Count;
@@ -1861,8 +1888,9 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
         (l.Mouth, l.BoneMeshes) = (inst.Mouth, inst.BoneMeshes);
         (l.Centre, l.Radius, l.Pixels) = (f.Centre, f.Radius, f.Pixels);
         (l.BoneBase, l.PartBase, l.AttachBase) = (entry.BoneBase, entry.PartBase, entry.AttachBase);
-        l.Bones = inst.Bones;
+        (l.Bones, l.Character) = (inst.Bones, inst.Character);
         l.Blood = l.WornBlood = inst.Blood;
+        (l.HiddenRegions, l.ShownRegions) = (inst.HiddenRegions, inst.ShownRegions);
         (l.GearColour, l.GearAmounts) = (0, 0);
         (l.Poses, l.Placed, l.Dressed) = (inst.Poses, false, false);
 
@@ -1910,8 +1938,9 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
         var (asset, state, far) = (f.Asset!, f.State!, f.Far);
         (state.Seen, state.Live) = (_updateStamp, n);
         l.State = state;
-        var room = !far ? InteriorObjects?.InteriorAt(l.Centre, ref state.Interior) : null;
-        bool interior = room is not null && CoveredIn(room, l.Centre, state);
+        var upright = inst.Position + new Vector3(0, asset.Height * 0.5f * f.Scale, 0);   // a room's volume may begin above a lying body
+        var room = !far ? InteriorObjects?.InteriorAt(upright, ref state.Interior) : null;
+        bool interior = room is not null && CoveredIn(room, upright, state);
         (l.Interior, l.InCutRoom) = (interior, room is not null && InteriorObjects!.CutsItsGround(room));
         l.ClosedInterior = interior && InteriorObjects is { AllFloors: false } io && !io.InteriorView.ContainsKey(room!.PlacementId);
 
@@ -2195,6 +2224,7 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
         var scratch = rig.Rent();
         scratch.PoseDerived(asset.Shape, LayersOf(in l), bones, (l.HeadPitch * 0.4f, l.HeadPitch * 0.6f),
             l.UnitMovement);
+        poseMods?.AdjustPose(in poseContext, new PosedSkeleton(rig, scratch));
         if (!l.PortraitOnly)
         {
             CharacterIk.Solve(scratch, rig, asset.Shape, asset, in l.World, l.Scale, l.Lowering, asset.Height, l.Pixels, l.Ik, bones, snap,
@@ -2234,6 +2264,10 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
     PoseModifierContext PoseContextOf(in Live l, SkeletonRig rig, bool snap) => new()
     {
         CharacterKey = l.Key,
+        Character = l.Character,
+        Animations = l.Poses,
+        WeaponDrawn = l.WeaponDrawn,
+        IsRagdoll = l.Bones is not null,
         Rig = rig,
         World = l.World,
         Scale = l.Scale,
@@ -2777,6 +2811,7 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
         if (m.Strands) flags |= CharacterShaders.Strands;
         if (m.Bloody && has[CharacterShaders.SlotBlood])
             flags |= CharacterShaders.Bloody;
+        if (m.Emissive && has[CharacterShaders.SlotNormal]) flags |= CharacterShaders.Emissive;
         if (m.GearBlood && has[CharacterShaders.SlotBlood]) flags |= CharacterShaders.GearBloody;
         if (m.Wound) flags |= CharacterShaders.Wound;
         if (m.Mechanical) flags |= CharacterShaders.Mechanical;
@@ -2788,20 +2823,21 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
         // Solid until the opacity map is resident.
         if (m.SeeThrough && has[CharacterShaders.SlotOpacity]) flags |= CharacterShaders.SeeThrough;
 
-        // Textures assigned but not resident yet: a hair's diffuse (its cut-out), a clipped item's normal map, the head's maps. A normal map whose
-        // file is missing never arrives: the game keeps the template's flat.dds, which cuts nothing (docs/characters.md, the clip).
-        var normal = m.Tex[CharacterShaders.SlotNormal];
-        bool normalPending = m.ClipOnNormalAlpha && normal is not null && normal.State != WorldTexture.Residency.Missing
-            && !has[CharacterShaders.SlotNormal];
-        if (m.Shading == CharacterShaders.ShadeHair && m.Tex[CharacterShaders.SlotDiffuse] is not null && !has[CharacterShaders.SlotDiffuse]
-            || normalPending)
-            flags |= CharacterShaders.AlphaPending;
+        if (AlphaPending(m)) flags |= CharacterShaders.AlphaPending;
         if (m.Tex[CharacterShaders.SlotHeadDiffuse] is not null && !has[CharacterShaders.SlotHeadDiffuse])
             flags |= CharacterShaders.HeadPending;
         if (m.Tex[CharacterShaders.SlotHeadNormal] is not null && !has[CharacterShaders.SlotHeadNormal])
             flags |= CharacterShaders.HeadNormalPending;
         return flags;
     }
+
+    /// <summary>
+    /// The shader discards the whole part until its cut-out is resident. A missing normal file leaves the template's flat.dds, which cuts
+    /// nothing (docs/characters.md, the clip). Hair still needs its assigned diffuse.
+    /// </summary>
+    static bool AlphaPending(PartMaterial m) =>
+        m.Shading == CharacterShaders.ShadeHair && m.Tex[CharacterShaders.SlotDiffuse] is { Native: null }
+        || m.ClipOnNormalAlpha && m.Tex[CharacterShaders.SlotNormal] is { Native: null, State: not WorldTexture.Residency.Missing };
 
     /// <summary>
     /// Waits for everything wanted to be built and loaded (stills): every appearance of the list, every texture.

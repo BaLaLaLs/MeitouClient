@@ -686,54 +686,14 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     public int LoadedAttackSlots { get; set; } = 1;
 
     /// <summary>
-    /// Applies a new attackers-per-target setting to the running combat system.
+    /// Hands changed world settings (their <see cref="UserConfig"/> properties; the config holds the new values) to the running world.
     /// </summary>
-    public Action<int?>? AttackSlotsChanged { get; set; }
-
-    /// <summary>
-    /// Applies the turret gunner facing fix to the running combat system.
-    /// </summary>
-    public Action<bool>? GunnerFacingChanged { get; set; }
-
-    /// <summary>
-    /// Applies the punch reach fix (<see cref="UserConfig.FixPunchReach"/>) to the running combat system.
-    /// </summary>
-    public Action<bool>? PunchReachChanged { get; set; }
-
-    /// <summary>
-    /// Applies the indoor shots fix (<see cref="UserConfig.FixIndoorShots"/>) to the running combat system.
-    /// </summary>
-    public Action<bool>? IndoorShotsChanged { get; set; }
-
-    /// <summary>
-    /// Applies the gate shots option (<see cref="UserConfig.FixGateShots"/>) to the running combat system.
-    /// </summary>
-    public Action<bool>? GateShotsChanged { get; set; }
-
-    /// <summary>
-    /// Applies the animal moves fix (<see cref="UserConfig.FixAnimalMoves"/>) to the running combat system.
-    /// </summary>
-    public Action<bool>? AnimalMovesChanged { get; set; }
-
-    /// <summary>
-    /// Applies the arm-out kick fix (<see cref="UserConfig.FixArmOutKick"/>) to the running combat system.
-    /// </summary>
-    public Action<bool>? ArmOutKickChanged { get; set; }
-
-    /// <summary>
-    /// Applies the turret assault fix (<see cref="UserConfig.FixTurretAssault"/>) to the running combat system.
-    /// </summary>
-    public Action<bool>? TurretAssaultChanged { get; set; }
+    public Action<IEnumerable<string>>? WorldSettingsChanged { get; set; }
 
     /// <summary>
     /// Sets a switch of the world on the running world (<see cref="WorldSwitch"/>) when its toggle or Restore defaults changes it.
     /// </summary>
     public Action<WorldSwitch, bool>? WorldSwitchChanged { get; set; }
-
-    /// <summary>
-    /// Called when an off-screen switch changes (the config holds the new values).
-    /// </summary>
-    public Action? OffscreenChanged { get; set; }
 
     /// <summary>
     /// The Tutorials option changed (the config holds it).
@@ -746,9 +706,9 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     public Action? ResetTutorials { get; set; }
 
     /// <summary>
-    /// The animals' pick-up switch changed (<see cref="UserConfig.AnimalsPickUp"/>).
+    /// The Debug menu option changed (Advanced settings; off closes the menu if open).
     /// </summary>
-    public Action<bool>? AnimalsPickUpChanged { get; set; }
+    internal Action<bool>? DebugMenuChanged { get; set; }
 
     /// <summary>
     /// The fast speeds changed (<see cref="UserConfig.FastSpeed"/>, <see cref="UserConfig.FastestSpeed"/>).
@@ -831,6 +791,15 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     internal const string TickAheadHint =
         "Runs the next world tick while the frame draws: higher frame rates in big fights and crowds, up to 33 ms more input delay.";
     /// <summary>
+    /// The Simulation downshift row's label.
+    /// </summary>
+    internal const string DownshiftName = "Simulation downshift";
+    /// <summary>
+    /// The Simulation downshift row's hint.
+    /// </summary>
+    internal const string DownshiftHint =
+        "Drops the simulation to 15 ticks per game second under heavy load: smoother frame rates at high speeds in crowds, but coarser physics, combat and AI steps while active.";
+    /// <summary>
     /// The Frame generation row's hint, its state in place of {1}.
     /// </summary>
     const string FrameGenerationTemplate =
@@ -838,7 +807,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// <summary>
     /// The Frame generation row's choices.
     /// </summary>
-    internal static readonly string[] FrameGenerationChoices = ["Off", "FSR 3", "DLSS"];
+    internal static readonly string[] FrameGenerationChoices = ["Off", "FSR 3", "DLSS", "FSR 4"];
     /// <summary>
     /// The Tick ahead row's choices.
     /// </summary>
@@ -1064,7 +1033,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// <summary>
     /// The Frame generation row's hint with its state now.
     /// </summary>
-    string FrameGenerationHint() => Loc.Tr(FrameGenerationTemplate, Loc.Tr(FrameGenerationStatus?.Invoke() ?? "off"));
+    string FrameGenerationHint() => Loc.Tr(FrameGenerationTemplate, FrameGenerationStatus?.Invoke() ?? Loc.Tr("off"));
 
     /// <summary>
     /// A Tab panel slider's key in the catalogue (<see cref="LauncherSchema.Find"/>): its label, or the top-level key of the display switches.
@@ -1249,6 +1218,26 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     static readonly int[] FaithfulGraphicsTabs = [0, 1, 2, 3, 4, 5, 6];
 
     /// <summary>
+    /// Indices into <see cref="GraphicsPages"/> shown when the Meitou look is active.
+    /// </summary>
+    static readonly int[] AllGraphicsTabs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+    /// <summary>
+    /// Graphics tab indices visible for the active visual style (<paramref name="faithful"/> omits Meitou-only tabs).
+    /// </summary>
+    internal static int[] VisibleGraphicsTabs(bool faithful) => faithful ? FaithfulGraphicsTabs : AllGraphicsTabs;
+
+    /// <summary>
+    /// Whether graphics switch <paramref name="label"/> is shown in Faithful mode (base-game settings only).
+    /// </summary>
+    internal static bool IsFaithfulToggle(string label) => QualityTiers.InBothLooks(label);
+
+    /// <summary>
+    /// Whether graphics slider <paramref name="label"/> is shown in Faithful mode (base-game settings only).
+    /// </summary>
+    internal static bool IsFaithfulSlider(string label) => FaithfulGraphicsSliders.Contains(label);
+
+    /// <summary>
     /// The sun shadows' master switch, the head of the Shadows feature: Off | On in Faithful look, or Off | Faithful | Meitou in Meitou look.
     /// </summary>
     Entry SunShadowsRow(Slider choice)
@@ -1376,11 +1365,11 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         bool faithfulLook = LookPresets.FaithfulLook;
         var switches = Values.Toggles
             .Where(toggle => ToggleSection(toggle.Label) == section && ShownSwitch(toggle.Label)
-                && (!faithfulLook || QualityTiers.InBothLooks(toggle.Label)))
+                && (!faithfulLook || IsFaithfulToggle(toggle.Label)))
             .OrderBy(toggle => LauncherSchema.Order(SwitchKey(toggle.Label)))
             .Select(toggle => LookSwitchRow(toggle, changes));
         var sliders = Values.Sliders
-            .Where(s => GraphicsSliderShown(s, section) && (!faithfulLook || FaithfulGraphicsSliders.Contains(s.Label)))
+            .Where(s => GraphicsSliderShown(s, section) && (!faithfulLook || IsFaithfulSlider(s.Label)))
             .OrderBy(s => LauncherSchema.Order(s.Label))
             .Select(s => LookSliderRow(s, changes));
         var result = switches
@@ -1459,6 +1448,9 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         result.Add(new("World tick alongside drawing", TickAheadHint, Choice: new(() => TickAheadChoices, () => (int)Config.TickAhead,
             i => Config.TickAhead = (TickAheadMode)i),
             Raw: "tickAhead"));
+        result.Add(new(DownshiftName, DownshiftHint,
+            Toggle: new(DownshiftName, () => Config.Downshift, v => Config.Downshift = v, OnOff: true),
+            Raw: "downshift"));
 
         if (!OperatingSystem.IsMacOS())
         {
@@ -2276,12 +2268,46 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     }
 
     /// <summary>
-    /// Stores <paramref name="on"/> as <paramref name="worldSwitch"/>'s setting and sets it on the running world (<see cref="WorldSwitchChanged"/>).
+    /// The settings the world plays by, which the world's rows show and change: the server's while the game plays on one (once it sent them), else
+    /// the player's own.
+    /// </summary>
+    internal UserConfig WorldConfig => Player.ServerSettings?.View ?? Config;
+
+    /// <summary>
+    /// Stores <paramref name="on"/> as <paramref name="worldSwitch"/>'s setting and sets it on the running world (<see cref="WorldSwitchChanged"/>);
+    /// on a server the host's change goes to it.
     /// </summary>
     internal void SetWorldSwitch(WorldSwitch worldSwitch, bool on)
     {
-        worldSwitch.Store(Config, on);
-        WorldSwitchChanged?.Invoke(worldSwitch, on);
+        worldSwitch.Store(WorldConfig, on);
+        if (Player.ServerSettings is { View: not null } server) server.Edited();
+        else WorldSwitchChanged?.Invoke(worldSwitch, on);
+    }
+
+    /// <summary>
+    /// Stores a world setting other than a <see cref="WorldSwitch"/> with <paramref name="store"/> and hands it to the running world by its name
+    /// <paramref name="setting"/>, its <see cref="UserConfig"/> property (<see cref="WorldSettingsChanged"/>); on a server the host's change goes to it.
+    /// </summary>
+    internal void SetWorldSetting(string setting, Action<UserConfig> store)
+    {
+        store(WorldConfig);
+        if (Player.ServerSettings is { View: not null } server) server.Edited();
+        else WorldSettingsChanged?.Invoke([setting]);
+    }
+
+    /// <summary>
+    /// Every world setting to its default, in the player's own config and, for a server's host, on the server.
+    /// </summary>
+    void ResetWorldSettings()
+    {
+        var defaults = new UserConfig { Gameplay = new() }.WorldSettings();
+        Config.TakeWorldSettings(defaults);
+        WorldSettingsChanged?.Invoke(defaults.Select(setting => setting.Key));
+        foreach (var worldSwitch in WorldSwitch.All) WorldSwitchChanged?.Invoke(worldSwitch, worldSwitch.Setting(Config));
+        if (Player.ServerSettings is not { MayChange: true, View: { } server }) return;
+
+        server.TakeWorldSettings(defaults);
+        Player.ServerSettings.Edited();
     }
 
     /// <summary>
@@ -2308,10 +2334,6 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         Config.KeepTexturesAtCharacters = true;
         Config.KeepTexturesAtAllSquads = false;
         Config.CharacterFlightSeconds = UserConfig.DefaultFlightSeconds;
-        GamePages.AttackSlotsSlider.Set(LoadedAttackSlots);
-        Config.KeepRoamers = Config.OffscreenFights = Config.OffscreenHealing = Config.CampaignAncestorsOnce = Config.KeepWild
-            = Config.ResidentSchedule = Config.OffscreenOverrides = Config.UnloadedProduction = Config.KeepDowned = true;
-        Config.Decapitation = true;
         Config.AdvancedRagdolls = true;
         Player.FormationDrag = Config.FormationDrag = false;
         Player.SquadFormations = Config.SquadFormations = false;
@@ -2320,27 +2342,8 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         Config.LoadingPause = false;
         Player.InventoryWindows.AutoOpenBags = Config.AutoOpenBags = true;
         Player.InventoryWindows.SplitStacks = Config.SplitStacks = true;
-        Config.AnimalsPickUp = false;
-        AnimalsPickUpChanged?.Invoke(false);
-        Config.CagesSpareOwn = false;
-        var defaults = new UserConfig();
-        foreach (var worldSwitch in WorldSwitch.All) SetWorldSwitch(worldSwitch, worldSwitch.Setting(defaults));
         Config.FixDoorBreak = Config.FixAmbienceSuffix = Config.FixWindStop = true;
         Player.Frontend.FixLoadButton = Config.FixLoadButton = true;
-        Config.FixGunnerFacing = true;
-        GunnerFacingChanged?.Invoke(true);
-        Config.FixPunchReach = true;
-        PunchReachChanged?.Invoke(true);
-        Config.FixIndoorShots = true;
-        IndoorShotsChanged?.Invoke(true);
-        Config.FixGateShots = false;
-        GateShotsChanged?.Invoke(false);
-        Config.FixAnimalMoves = true;
-        AnimalMovesChanged?.Invoke(true);
-        Config.FixArmOutKick = true;
-        ArmOutKickChanged?.Invoke(true);
-        Config.FixTurretAssault = true;
-        TurretAssaultChanged?.Invoke(true);
         Config.FixHeadTurnBack = true;
         Config.FixArmourClipping = Rendering.Characters.ArmourClipFix.Enabled = true;
         Config.KeepInfoPanel = true;
@@ -2349,18 +2352,15 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         Player.FixBuildingWindowClear = Config.FixBuildingWindowClear = true;
         Player.FixFloaterRange = Config.FixFloaterRange = true;
         Player.FixReplaceTargetWindow = Config.FixReplaceTargetWindow = true;
-        Config.FixRaidClocks = true;
-        Config.FixArrestLifts = true;
-        Config.FixArrestChases = true;
         Config.FixGround = true;
-        OffscreenChanged?.Invoke();
         Config.Audio = new();
         AudioChanged?.Invoke();
         Config.MuteCorpseFlies = false;
         Config.QuietCorpseFlies = false;
         Config.CorpseFlyRange = UserConfig.DefaultCorpseFlyRange;
         Config.MaxFactionSize = Config.MaxSquadSize = Config.MaxSquads = null;
-        GamePages.SetGameplay(new());
+        ResetWorldSettings();
+        GameplayChanged?.Invoke();
         Config.HardwareMouse = false;
         Config.EnhancedHardwareMouse = true;
         GamePages.CameraRotateSpeed.Set(Data.World.KenshiCamera.DefaultRotateSpeed);
@@ -2385,13 +2385,11 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         Player.AttackMove = Config.AttackMove = true;
         Config.DisableChristmas = false;
         Config.DisabledChristmasEffects = UserConfig.DefaultDisabledChristmasEffects;
-        Config.LuckyrenMode = false;
         Rendering.Characters.BigHeadMode.Enabled = Config.BigHeadMode = false;
         Rendering.Characters.BigHeadMode.Wobble = Config.BobbleheadWobble = false;
         Rendering.Characters.GearBlood.KeptStains = Config.KeptStains = true;
         Config.CameraLeash = true;
         GamePages.ResetOptional();
-        Config.GroundItemLimit = Simulation.Items.GroundItems.DefaultLimit;
         (Config.FastSpeed, Config.FastestSpeed) = (SimulationClock.DefaultSpeeds[1], SimulationClock.DefaultSpeeds[2]);
         TimeSpeedsChanged?.Invoke();
         Player.SetUiMode(UiMode.Meitou);
@@ -2412,13 +2410,22 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         Player.ItemComparison = Config.ItemComparison = false;
         Player.ItemComparisonDeltas = Config.ItemComparisonDeltas = true;
         Player.ShowWorldRoads = Config.ShowWorldRoads = false;
+        Player.ShowTownLimits = Config.ShowTownLimits = true;
         Player.WorldMap.SingleplayerMapPins = Config.SingleplayerMapPins = false;
         Player.PlayerTagRange = Config.PlayerTagRange = UserConfig.DefaultPlayerTagRange;
+        Player.PlayerTagDots = Config.PlayerTagDots = PlayerTagDotsMode.Crowds;
         Player.PortraitBar.HighlightIdlePortraits = Config.HighlightIdlePortraits = false;
         Player.FeedbackButtonInPlay = Config.FeedbackButton = true;
+        if (Config.HudLayout?.Docks.TryGetValue(Ui.Hud.HudLayoutConfig.FeedbackButtonId, out var fbDock) == true)
+            fbDock.Visible = true;
+        if (Player.HudComposer?.Layout.Docks.TryGetValue(Ui.Hud.HudLayoutConfig.FeedbackButtonId, out var liveFbDock) == true)
+            liveFbDock.Visible = true;
+        Config.Blood = true;
+        Player.FeedbackCheckActivity = Config.FeedbackCheckActivity = true;
         Player.MemoryWarning.Enabled = Config.MemoryWarning = true;
         Player.Chat.Pings.Enabled = Config.ChatPings = true;
         Config.TickAhead = TickAheadMode.Always;
+        Config.Downshift = false;
         Bindings.ResetToDefaults();
         Config.KeyboardLayout = KeyboardLayoutMode.Auto;
         Config.LookPreset = null;
@@ -2661,7 +2668,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
             ConfirmTitle = "Return to main menu?";
             Confirmation = Player.HostsServer
                 ? "The server saves the game and stops, and the other players are disconnected."
-                : Player.Viewer.CharactersStayOnLeave
+                : Player.CharactersStayOnLeave
                 ? "Your characters are in combat, near enemies or held captive and will stay in the world if you leave now. Leave anyway?"
                 : Player.Viewer.Exists && Player.Viewer.SeatId == 0 ? "Unsaved progress will be lost." : "";
             PendingAction = () =>
@@ -2678,7 +2685,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
             ConfirmTitle = "Exit game";
             Confirmation = Player.HostsServer
                 ? "Are you sure you want to exit? The server saves the game and stops, and the other players are disconnected."
-                : Player.Viewer.CharactersStayOnLeave
+                : Player.CharactersStayOnLeave
                 ? "Your characters are in combat, near enemies or held captive and will stay in the world if you exit now. Exit anyway?"
                 : Player.Viewer.Exists && Player.Viewer.SeatId == 0
                 ? "Are you sure you want to exit? Unsaved progress will be lost."
@@ -2692,6 +2699,23 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
             ActiveChoice = null;
             Focus = -1;
         }, danger: true, interactive: interactive);
+    }
+
+    /// <summary>
+    /// Graphics section names that currently have at least one modified look setting (for the brass tab indicator dot).
+    /// </summary>
+    HashSet<string> ChangedGraphicsSections()
+    {
+        var sections = new HashSet<string>();
+        foreach (string key in LookPresets.LookChanges())
+        {
+            string section = key.StartsWith(SwitchKeyPrefix, StringComparison.Ordinal)
+                ? ToggleSection(key[SwitchKeyPrefix.Length..])
+                : Section(key);
+            if (GraphicsPages.Contains(section)) sections.Add(section);
+        }
+
+        return sections;
     }
 
     /// <summary>
@@ -2717,12 +2741,13 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         if (Page == GraphicsPageIndex && !Search.Active)
         {
             bool faithfulLook = LookPresets.FaithfulLook;
-            if (faithfulLook && !FaithfulGraphicsTabs.Contains(GraphicsPage)) GraphicsPage = 0;
+            int[] visibleTabs = VisibleGraphicsTabs(faithfulLook);
+            if (!visibleTabs.Contains(GraphicsPage)) GraphicsPage = visibleTabs[0];
 
+            var changedSections = ChangedGraphicsSections();
             float afterLook = LookBar.DrawLookBar();
             float tabY = afterLook + 5;
             const float tabHeight = 22;
-            int[] visibleTabs = faithfulLook ? FaithfulGraphicsTabs : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
             bool twoRows = cw < 680 && visibleTabs.Length > 5;
             int rows = twoRows ? 2 : 1;
             int firstRowCount = twoRows ? (visibleTabs.Length + 1) / 2 : visibleTabs.Length;
@@ -2744,7 +2769,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
                         ScrollOffset = ScrollTarget = 0;
                         Motion.ContentProgress = 0;
                         Focus = -1;
-                    }, GraphicsPage == tabIndex);
+                    }, GraphicsPage == tabIndex, changedSections.Contains(GraphicsPages[tabIndex]));
                 }
             }
 

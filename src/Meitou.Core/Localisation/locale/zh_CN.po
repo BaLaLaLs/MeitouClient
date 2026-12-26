@@ -1492,11 +1492,8 @@ msgstr "每个目标的攻击人数"
 msgid "Default settings restored."
 msgstr "已恢复默认设置。"
 
-msgid "Thanks for the feedback! It is now issue #{1} on GitHub."
-msgstr "感谢反馈！它现在是 GitHub 上的 issue #{1}。"
-
-msgid "Thanks for the feedback! It is now a post in #suggestions on Discord."
-msgstr "感谢反馈！它现在已发布到 Discord 的 #suggestions。"
+msgid "Thanks for the feedback! It is now issue #{1} on GitHub:\n{2}\n\nPlease check in on it periodically in case we need more info to reproduce it."
+msgstr "感谢反馈！它现在是 GitHub 上的 issue #{1}：\n{2}\n\n请定期查看此页面，以防我们需要更多信息来复现问题。"
 
 msgid "That key is reserved. Choose another key, or Esc to cancel."
 msgstr "该按键已被占用。请另选一个键，或按 Esc 取消。"
@@ -4407,6 +4404,9 @@ msgstr "HDR 输出开启时关闭"
 msgid "FSR 3"
 msgstr "FSR 3"
 
+msgid "FSR 4"
+msgstr "FSR 4"
+
 msgid "Upscaling"
 msgstr "超分辨率"
 
@@ -4800,8 +4800,8 @@ msgstr "64 条光线"
 msgid "Adds a generated frame between rendered ones: nearly twice the frame rate, a little more input delay."
 msgstr "在渲染的帧之间加入生成的帧：帧率接近翻倍，输入延迟略有增加。"
 
-msgid "FSR 3: any GPU, needs the FidelityFX library. DLSS: Windows with an RTX 40 or later, needs Streamline's frame generation DLLs."
-msgstr "FSR 3：任何 GPU，需要 FidelityFX 库。DLSS：Windows 和 RTX 40 系或更新的显卡，需要 Streamline 的帧生成 DLL。"
+msgid "FSR 3: any GPU, needs the FidelityFX library. DLSS: Windows with an RTX 40 or later, needs Streamline's frame generation DLLs. FSR 4: RX 9000 or later, needs the optional ML frame generation library."
+msgstr "FSR 3：任何 GPU，需要 FidelityFX 库。DLSS：Windows 和 RTX 40 系或更新的显卡，需要 Streamline 的帧生成 DLL。 FSR 4：RX 9000 或更新型号，需要可选的机器学习帧生成库。"
 
 msgid "MetalFX temporal"
 msgstr "MetalFX 时间性"
@@ -5383,8 +5383,38 @@ msgstr "谢谢"
 msgid "COPY LINK"
 msgstr "复制链接"
 
-msgid "Bugs and other reports become public GitHub issues (with version, settings and load order); feature requests are posted to #suggestions on Discord."
-msgstr "错误和其他报告会成为 GitHub 上的公开 issue（附带版本、设置和加载顺序）；功能请求会发布到 Discord 的 #suggestions。"
+msgid "OPEN LINK"
+msgstr "打开链接"
+
+msgid "Check my feedback for activity"
+msgstr "检查我的反馈动态"
+
+msgid "On the main menu, check your submitted GitHub feedback issues for new comments or status changes."
+msgstr "在主菜单检查你提交的 GitHub 反馈 issue 是否有新评论或状态变更。"
+
+msgid "NEW ACTIVITY ON YOUR FEEDBACK"
+msgstr "你的反馈有新动态"
+
+msgid "There is new activity on your feedback on GitHub. Click a link to open it:"
+msgstr "你在 GitHub 上提交的反馈有新动态。点击链接即可打开："
+
+msgid "new comments"
+msgstr "新评论"
+
+msgid "closed"
+msgstr "已关闭"
+
+msgid "reopened"
+msgstr "已重新打开"
+
+msgid "new comments, closed"
+msgstr "新评论，已关闭"
+
+msgid "new comments, reopened"
+msgstr "新评论，已重新打开"
+
+msgid "Tell us what went wrong or what you think. It becomes a public issue on GitHub, with your Meitou version, settings and load order."
+msgstr "告诉我们出了什么问题或你的想法。它会成为 GitHub 上的公开 issue，附带你的 Meitou 版本、设置和加载顺序。"
 
 msgid "What happened"
 msgstr "发生了什么"
@@ -7853,6 +7883,15 @@ msgstr "自动大小"
 msgid "Reset the squad bar size to fit the current squad automatically."
 msgstr "将小队栏尺寸重置为根据当前小队自动适配。"
 
+msgid "Default height"
+msgstr "默认高度"
+
+msgid "Reset the inspector to its default height."
+msgstr "将信息面板重置为默认高度。"
+
+msgid "Drag the top or bottom edge to resize."
+msgstr "拖动上边缘或下边缘以调整大小。"
+
 msgid "Drag edge or corner to resize."
 msgstr "拖动边缘或角落以调整大小。"
 
@@ -9491,6 +9530,15 @@ msgstr "---财产提议---"
 msgid "The host gave this faction to {1}."
 msgstr "主机已将此势力移交给{1}。"
 
+msgid "The server stops in {1}."
+msgstr "服务器将在 {1} 后停止。"
+
+msgid "The server stops in {1}: {2}"
+msgstr "服务器将在 {1} 后停止：{2}"
+
+msgid "The server is not stopping after all."
+msgstr "服务器停止已取消。"
+
 msgid "{1} joined the game."
 msgstr "{1}加入了游戏。"
 
@@ -9760,6 +9808,9 @@ msgstr "每日消息"
 
 msgid "PvP zone: {1}"
 msgstr "PvP 区域：{1}"
+
+msgid "Left PvP zone: {1}"
+msgstr "已离开 PvP 区域：{1}"
 
 msgid "Characters standing in the PvP zone may attack and rob each other without a war, and doing so starts none."
 msgstr "站在 PvP 区域内的角色可以在没有战争的情况下互相攻击和抢劫，这样做也不会引发战争。"
@@ -10357,6 +10408,9 @@ msgstr "---要带走的角色---"
 msgid "Leave this faction and choose which characters to take into your new clan."
 msgstr "离开此派系，并选择要带入新氏族的角色。"
 
+msgid "The character leaves for good with everything it carries and becomes an NPC. To take your characters out of this faction, use Leave faction on the Clan tab instead."
+msgstr "该角色将带着身上的所有物品永久离开，并成为NPC。若要带着自己的角色离开此派系，请改用氏族标签页中的“离开帮派”。"
+
 msgid "Confirm leave"
 msgstr "确认离开"
 
@@ -10564,6 +10618,9 @@ msgstr "大门："
 msgid "Reclaimed by eminent domain in {1,num} hours; your faction is paid c.{2,num}. Empty it before then."
 msgstr "{1,num}小时后被征收；你的势力将获得c.{2,num}。请在此之前清空。"
 
+msgid "Expires in:"
+msgstr "消失倒计时："
+
 msgid "Reclaimed in:"
 msgstr "征收倒计时："
 
@@ -10733,6 +10790,9 @@ msgid "Equipped"
 msgstr "已装备"
 
 msgid "Outpost"
+msgstr "前哨站"
+
+msgid "Outposts"
 msgstr "前哨站"
 
 msgid "Near {1}"
@@ -11127,6 +11187,12 @@ msgstr "玩家：{1}"
 msgid "Hide slot"
 msgstr "隐藏槽位"
 
+msgid "Hide hair"
+msgstr "隐藏头发"
+
+msgid "Show hair"
+msgstr "显示头发"
+
 msgid "Show slot"
 msgstr "显示槽位"
 
@@ -11226,8 +11292,8 @@ msgstr "正在等待同伴"
 msgid "Machine volume"
 msgstr "机器音量"
 
-msgid "Volume of the working machines' hum and grinding: drills, wells, generators, wind generators, batteries, processors, stills, looms, benches and lamps (the game: 100%)."
-msgstr "运转中机器的嗡嗡声和研磨声的音量：钻机、水井、发电机、风力发电机、电池、加工机、蒸馏器、织布机、工作台和灯（游戏：100%）。"
+msgid "Volume of the working machines' hum and grinding: drills, wells, generators, wind generators, batteries, processors, stills, looms, benches, ovens, lamps and miners (the game: 100%)."
+msgstr "运转中机器的嗡嗡声和研磨声的音量：钻机、水井、发电机、风力发电机、电池、加工机、蒸馏器、织布机、工作台、烤炉、灯和矿工（游戏：100%）。"
 
 msgid "Meitou needs a graphics card with Vulkan 1.3 and found none it can use. Update your graphics card's driver; some older cards cannot run Meitou. log.txt lists each graphics device and why it was skipped."
 msgstr "Meitou 需要支持 Vulkan 1.3 的显卡，但没有找到可用的显卡。请更新显卡驱动；部分较旧的显卡无法运行 Meitou。log.txt 列出了每个图形设备及其未被使用的原因。"
@@ -11354,6 +11420,12 @@ msgstr "{1} · 语音已静音"
 
 msgid "voice muted"
 msgstr "语音已静音"
+
+msgid "{1} · mic muted"
+msgstr "{1} · 麦克风已静音"
+
+msgid "mic muted"
+msgstr "麦克风已静音"
 
 msgid "Voice volume"
 msgstr "语音音量"
@@ -12078,6 +12150,12 @@ msgstr "巢穴重生"
 msgid "A wiped-out nest stands again after this many game hours (0: never)."
 msgstr "被清空的巢穴在这么多游戏小时后重新出现（0：从不）。"
 
+msgid "Relocate nests"
+msgstr "迁移巢穴"
+
+msgid "When nests respawn, try a new spot in the same zone."
+msgstr "巢穴重生时，在同一区域内尝试寻找新位置。"
+
 msgid "Loot respawn"
 msgstr "战利品刷新"
 
@@ -12177,6 +12255,33 @@ msgstr "冻结离线氏族"
 msgid "A clan with no player online is suspended, its characters and buildings protected."
 msgstr "没有玩家在线的氏族会被暂停，其角色和建筑受到保护。"
 
+msgid "Spawn raids near outposts"
+msgstr "让袭击者在哨站附近出现"
+
+msgid "After the countdown, raiders appear outside the targeted outpost and approach on foot."
+msgstr "倒计时结束后，袭击者会出现在目标哨站外围，步行靠近哨站。"
+
+msgid "Raid strength"
+msgstr "袭击强度"
+
+msgid "Each extra outpost adds {1}% to raid strength, up to {2}."
+msgstr "每多一个哨站，袭击强度就增加 {1}%，最高为 {2}。"
+
+msgid "Each tier adds {1}% to raids on that outpost."
+msgstr "哨站每升一级，针对该哨站的袭击强度就增加 {1}%。"
+
+msgid "Raids use the server's base strength."
+msgstr "袭击采用服务器设定的基础强度。"
+
+msgid "{1}-{2}"
+msgstr "{1} 至 {2}"
+
+msgid "Raid size"
+msgstr "袭击规模"
+
+msgid "Raids seek 50% more fighters per extra outpost the clan owns or per tier of the target, up to triple strength."
+msgstr "氏族每多拥有一个哨站，或目标哨站每升一级，袭击方就会尝试多集结 50% 的人手，最多达到平时的三倍。"
+
 msgid "No raids on offline clans"
 msgstr "不袭击离线氏族"
 
@@ -12273,6 +12378,9 @@ msgstr "氏族模式的游戏无法改回合作。"
 msgid "Overridden by host"
 msgstr "由主机决定"
 
+msgid "Set when hosting starts"
+msgstr "开始主持时确定"
+
 msgid "Rule"
 msgstr "规则"
 
@@ -12347,12 +12455,6 @@ msgstr "收藏"
 
 msgid "Favorite"
 msgstr "收藏"
-
-msgid "Pin server"
-msgstr "置顶服务器"
-
-msgid "Unpin server"
-msgstr "取消置顶"
 
 msgid "Remove favorite"
 msgstr "取消收藏"
@@ -12456,6 +12558,12 @@ msgstr "NPC装备补充"
 msgid "An NPC whose worn gear a player took gets clothes, armour and weapons again after this many game hours (0: never)."
 msgstr "被玩家取走穿戴装备的NPC将在指定游戏小时后重新获得衣物、护甲和武器（0：从不）。"
 
+msgid "Boss gear respawn"
+msgstr "首领装备补充"
+
+msgid "A looted or partially looted unique boss re-gears emptied slots after this many game hours unless kidnapped (0: never)."
+msgstr "被全部或部分搜刮的独特首领只要未被绑架，将在指定游戏小时后重新装备空缺槽位（0：从不）。"
+
 msgid "Bar recruit respawn"
 msgstr "酒馆新兵补充"
 
@@ -12479,6 +12587,12 @@ msgstr "禁用切磋"
 
 msgid "Disable one-on-one sparring between clans."
 msgstr "禁用不同氏族成员之间的一对一切磋。"
+
+msgid "Sparring XP"
+msgstr "切磋经验"
+
+msgid "Multiplier on combat XP gained while sparring (0: none, 1: normal)."
+msgstr "切磋时获得的战斗经验倍率（0：无，1：正常）。"
 
 msgid "Kenshi game files differ"
 msgstr "Kenshi 游戏文件不一致"
@@ -13132,3 +13246,1085 @@ msgstr "允许退出全局聊天"
 
 msgid "Allow players to opt out of Global chat; server announcements still reach everyone."
 msgstr "允许玩家退出全局聊天；服务器公告仍会发送给所有人。"
+
+msgid "Hub spin"
+msgstr "枢纽城环绕视角"
+
+msgid "Rapid rotation at maximum zoom out"
+msgstr "将镜头拉到最远并快速旋转"
+
+msgid "Hub spin: rapid rotation at maximum zoom out"
+msgstr "在枢纽城将镜头拉到最远并快速旋转"
+
+msgid "Fast orbit"
+msgstr "快速环绕"
+
+msgid "Reset population"
+msgstr "重置人口"
+
+msgid "This deletes everybody in the world, your own squads too. Towns stay empty. Save first if you want to play on.\n\nDelete everybody?"
+msgstr "这会删除世界上的所有人，包括你自己的小队。城镇将一直空着。如果还想继续玩，请先存档。\n\n删除所有人？"
+
+msgid "Nothing needed fixing. Yay!"
+msgstr "没有需要修复的地方。太好了！"
+
+msgid "Snapped {1} buildings."
+msgstr "已对齐 {1} 个建筑。"
+
+msgid "Deleted {1} duplicated buildings."
+msgstr "已删除 {1} 个重复建筑。"
+
+msgid "Fixed {1} building states."
+msgstr "已修复 {1} 个建筑状态。"
+
+msgid "Extra starting towns"
+msgstr "额外的起始城镇"
+
+msgid "Separate town names or IDs with commas. Leave blank for the original start only."
+msgstr "用英文逗号分隔城镇名称或 ID。留空则只使用原来的起点。"
+
+msgid "Start in {1}"
+msgstr "从{1}开始"
+
+msgid "Terrain Features"
+msgstr "地形物件"
+
+msgid "Are you sure you want to save the mod?"
+msgstr "确定要保存该模组吗？"
+
+msgid "{1} enabled mods scanned"
+msgstr "已扫描 {1} 个已启用的模组"
+
+msgid "{1} files"
+msgstr "{1} 个文件"
+
+msgid "{1} record conflicts, {2} asset overrides, {3} dependency issues"
+msgstr "{1} 处记录冲突、{2} 处资源覆盖、{3} 处依赖问题"
+
+msgid "{1} records"
+msgstr "{1} 条记录"
+
+msgid "Add category"
+msgstr "添加分类"
+
+msgid "Add starter categories"
+msgstr "添加预设分类"
+
+msgid "Affected mods"
+msgstr "受影响的模组"
+
+msgid "All header dependencies are met in load order."
+msgstr "加载顺序已满足所有文件头依赖项。"
+
+msgid "Animations"
+msgstr "动画"
+
+msgid "Asset overrides"
+msgstr "资源覆盖"
+
+msgid "Category"
+msgstr "分类"
+
+msgid "Category '{1}' added."
+msgstr "已添加分类“{1}”。"
+
+msgid "Category '{1}' already exists."
+msgstr "分类“{1}”已存在。"
+
+msgid "Category name"
+msgstr "分类名称"
+
+msgid "Category options"
+msgstr "分类选项"
+
+msgid "Click to pick another random color"
+msgstr "点击换一个随机颜色"
+
+msgid "Click to randomize category color"
+msgstr "点击随机更改分类颜色"
+
+msgid "Code"
+msgstr "代码"
+
+msgid "Conflict report copied to the clipboard."
+msgstr "冲突报告已复制到剪贴板。"
+
+msgid "Conflicting records"
+msgstr "冲突的记录"
+
+msgid "Conflicts"
+msgstr "冲突"
+
+msgid "Conflicts ({1})"
+msgstr "冲突 ({1})"
+
+msgid "Copied {1} enabled mods to the clipboard."
+msgstr "已复制 {1} 个已启用的模组到剪贴板。"
+
+msgid "Copied preset '{1}' ({2} enabled mods) to the clipboard."
+msgstr "已复制预设“{1}”（{2} 个已启用模组）到剪贴板。"
+
+msgid "Copy enabled mod list (for feedback)"
+msgstr "复制已启用模组列表（用于反馈）"
+
+msgid "Copy preset '{1}' (enabled mods)"
+msgstr "复制预设“{1}”（已启用模组）"
+
+msgid "Copy report"
+msgstr "复制报告"
+
+msgid "Copy shareable list (for Paste)"
+msgstr "复制可分享列表（用于粘贴）"
+
+msgid "Copy the active mod list or selected preset to the clipboard"
+msgstr "将当前模组列表或所选预设复制到剪贴板"
+
+msgid "Delete category"
+msgstr "删除分类"
+
+msgid "Delete category '{1}'? Its {2} mods will move to Uncategorized."
+msgstr "删除分类“{1}”？其中的 {2} 个模组将移至未分类。"
+
+msgid "Dependencies ({1})"
+msgstr "依赖项 ({1})"
+
+msgid "Dependency issues"
+msgstr "依赖问题"
+
+msgid "Dependency issues: {1}"
+msgstr "依赖问题：{1}"
+
+msgid "Disable all in category"
+msgstr "禁用该分类下全部"
+
+msgid "Disabled ({1})"
+msgstr "已禁用 ({1})"
+
+msgid "Drop mods here"
+msgstr "将模组拖放到此处"
+
+msgid "Enable all in category"
+msgstr "启用该分类下全部"
+
+msgid "Enable at least two mods to check for conflicts."
+msgstr "请至少启用两个模组以检查冲突。"
+
+msgid "Enter a name for the new mod category:"
+msgstr "输入新模组分类的名称："
+
+msgid "Filter by mod, record or file"
+msgstr "按模组、记录或文件筛选"
+
+msgid "Found {1} record conflicts, {2} asset overrides and {3} dependency issues."
+msgstr "发现 {1} 处记录冲突、{2} 处资源覆盖和 {3} 处依赖问题。"
+
+msgid "Hide expected patch overrides"
+msgstr "隐藏预期的补丁覆盖"
+
+msgid "Hide overrides where the later mod lists the earlier mod in its .mod header dependencies or references"
+msgstr "隐藏后加载模组在 .mod 文件头依赖或引用中明确列出前序模组的覆盖"
+
+msgid "Check conflicts"
+msgstr "检查冲突"
+
+msgid "Checking {1} enabled mods for conflicts..."
+msgstr "正在检查 {1} 个已启用模组的冲突..."
+
+msgid "Kanban"
+msgstr "看板"
+
+msgid "Loads after the mod that requires it"
+msgstr "加载在需要它的模组之后"
+
+msgid "Loads before required mod: {1}"
+msgstr "加载在所需模组之前：{1}"
+
+msgid "Missing or disabled"
+msgstr "缺失或已禁用"
+
+msgid "Missing or disabled dependency: {1}"
+msgstr "缺失或已禁用的依赖项：{1}"
+
+msgid "Mod conflicts"
+msgstr "模组冲突"
+
+msgid "Mod conflicts ({1} enabled mods)"
+msgstr "模组冲突（{1} 个已启用模组）"
+
+msgid "Move category left"
+msgstr "将分类向左移动"
+
+msgid "Move category right"
+msgstr "将分类向右移动"
+
+msgid "Move to bottom"
+msgstr "移至底部"
+
+msgid "Move to top"
+msgstr "移至顶部"
+
+msgid "New category"
+msgstr "新建分类"
+
+msgid "New category..."
+msgstr "新建分类..."
+
+msgid "No conflicts found among {1} enabled mods."
+msgstr "在 {1} 个已启用模组中未发现冲突。"
+
+msgid "No conflicts match the filter."
+msgstr "没有符合筛选条件的冲突。"
+
+msgid "No dependency issues match the filter."
+msgstr "没有符合筛选条件的依赖问题。"
+
+msgid "Or start with common Kenshi load-order categories, each with its own color:"
+msgstr "或者从常见的 Kenshi 加载顺序分类开始，每个分类均有独立配色："
+
+msgid "Organize mods into color-coded category columns"
+msgstr "将模组整理到不同颜色的分类列中"
+
+msgid "Overridden asset files"
+msgstr "被覆盖的资源文件"
+
+msgid "overridden by"
+msgstr "被覆盖于"
+
+msgid "Overridden on {1} entries by: {2}"
+msgstr "{1} 项被以下模组覆盖：{2}"
+
+msgid "Overrides {1} entries from: {2}"
+msgstr "覆盖了以下模组的 {1} 项：{2}"
+
+msgid "Patch"
+msgstr "补丁"
+
+msgid "Patches"
+msgstr "补丁"
+
+msgid "Pick color"
+msgstr "选择颜色"
+
+msgid "Races & Factions"
+msgstr "种族与派系"
+
+msgid "Randomize color"
+msgstr "随机颜色"
+
+msgid "Record conflicts"
+msgstr "记录冲突"
+
+msgid "Rename category"
+msgstr "重命名分类"
+
+msgid "Re-scan"
+msgstr "重新扫描"
+
+msgid "Scan enabled mods for conflicting records, overridden asset files and dependency issues"
+msgstr "扫描已启用模组，查找记录冲突、资源文件覆盖和依赖问题"
+
+msgid "Show mods as a vertical load-order list"
+msgstr "以垂直加载顺序列表显示模组"
+
+msgid "Starter categories added."
+msgstr "已添加预设分类。"
+
+msgid "There are no enabled mods to copy."
+msgstr "没有可复制的已启用模组。"
+
+msgid "UI & Graphics"
+msgstr "界面与画面"
+
+msgid "Uncategorized"
+msgstr "未分类"
+
+msgid "Warning"
+msgstr "警告"
+
+msgid "Weapons & Armor"
+msgstr "武器与护甲"
+
+msgid "World & Overhauls"
+msgstr "世界与大型重制"
+
+msgid "Enter a name for the preset:"
+msgstr "输入预设名称："
+
+msgid "Filter which mods are shown and how new mods behave"
+msgstr "筛选显示的模组并设置新模组的默认行为"
+
+msgid "Filters ({1})"
+msgstr "筛选 ({1})"
+
+msgid "New preset"
+msgstr "新建预设"
+
+msgid "Save the current mod list and load order as a new preset"
+msgstr "将当前模组列表和加载顺序保存为新预设"
+
+msgid "Update the selected preset with the current mod list"
+msgstr "使用当前模组列表更新所选预设"
+
+msgid "Upcoming events"
+msgstr "即将发生的事件"
+
+msgid "Active"
+msgstr "进行中"
+
+msgid "Sell to townsfolk"
+msgstr "向居民出售"
+
+msgid "Townsfolk: On"
+msgstr "居民购买: 开"
+
+msgid "Townsfolk: Off"
+msgstr "居民购买: 关"
+
+msgid "Allow NPC townsfolk to buy from this counter and its shop stock storages at your set prices (market price if unpriced)."
+msgstr "允许NPC居民按你设定的价格从该柜台及其关联的商店库存中购买商品（未定价时按市场价）。"
+
+msgid "Switch between matching this quality or higher, or only this exact quality."
+msgstr "在该品质及以上与仅匹配该精确品质之间切换。"
+
+msgid "Minimum or exact quality for gear sale prices and buy orders (ignored for non-gear items)."
+msgstr "装备售价和求购单的最低或精确品质（非装备物品会忽略）。"
+
+msgid "Sell {1} ({2}) at c.{3} each from this counter's storage."
+msgstr "从该柜台库存中以每件 c.{3} 出售 {1} ({2})。"
+
+msgid "{1} prices"
+msgstr "{1} 个价格"
+
+msgid "{1,num} ending"
+msgstr "{1,num} 处即将到期"
+
+msgid "{1,num} overdue"
+msgstr "{1,num} 处逾期"
+
+msgid "+c.{1,num}/d"
+msgstr "+c.{1,num}/天"
+
+msgid "Access"
+msgstr "访问权限"
+
+msgid "Auto-renews daily"
+msgstr "每日自动续租"
+
+msgid "Bed + Chests"
+msgstr "床铺 + 箱子"
+
+msgid "Billing"
+msgstr "计费方式"
+
+msgid "Building type"
+msgstr "建筑类型"
+
+msgid "Buy a town house, build an outpost, or rent a property from the Market tab or an inn to manage it here."
+msgstr "购买城镇房屋、建造前哨站，或在市场标签页或旅店租赁房产后，即可在此管理。"
+
+msgid "Buy a town house or build an outpost to manage it here."
+msgstr "购买城镇房屋或建造前哨站后，即可在此管理。"
+
+msgid "c.{1,num}/d"
+msgstr "c.{1,num}/天"
+
+msgid "Complete"
+msgstr "已完工"
+
+msgid "Coordinates"
+msgstr "坐标"
+
+msgid "Daily rent"
+msgstr "日租金"
+
+msgid "Due in"
+msgstr "距下次扣租"
+
+msgid "End renting"
+msgstr "退租"
+
+msgid "End renting {1}? It returns to its landlord immediately with everything inside. Rent already paid is not refunded."
+msgstr "确定要退租 {1} 吗？房屋将连同内部所有物品立即归还房东。已支付的租金不予退还。"
+
+msgid "Ending"
+msgstr "即将到期"
+
+msgid "Ending in"
+msgstr "剩余时间"
+
+msgid "Ending in {1,num} h on your notice."
+msgstr "根据你的通知，将于 {1,num} 小时后结束。"
+
+msgid "Enter a new name for this outpost."
+msgstr "输入此前哨站的新名称。"
+
+msgid "Furniture"
+msgstr "家具"
+
+msgid "Income / day"
+msgstr "收入 / 天"
+
+msgid "Inn"
+msgstr "旅店"
+
+msgid "Inn bed"
+msgstr "旅店床铺"
+
+msgid "Inn unit"
+msgstr "旅店房间"
+
+msgid "Lease"
+msgstr "租约"
+
+msgid "Linked chests"
+msgstr "关联箱子"
+
+msgid "Listed"
+msgstr "已挂牌"
+
+msgid "Manage your owned and rented properties from anywhere."
+msgstr "随时随地管理你拥有和租赁的房产。"
+
+msgid "Manage your owned properties from anywhere."
+msgstr "随时随地管理你拥有的房产。"
+
+msgid "Market listing"
+msgstr "市场挂牌"
+
+msgid "Next rent due"
+msgstr "下次交租"
+
+msgid "No matching properties"
+msgstr "没有匹配的房产"
+
+msgid "No properties match your filter."
+msgstr "没有符合筛选条件的房产。"
+
+msgid "No properties yet"
+msgstr "暂无房产"
+
+msgid "Outpost name"
+msgstr "前哨站名称"
+
+msgid "Outpost plot"
+msgstr "前哨站地块"
+
+msgid "Overdue"
+msgstr "已逾期"
+
+msgid "Overdue (grace period)"
+msgstr "已逾期（宽限期）"
+
+msgid "Plot"
+msgstr "地块"
+
+msgid "Plots"
+msgstr "房产"
+
+msgid "Properties"
+msgstr "房产列表"
+
+msgid "Reclaimed in {1,num} h"
+msgstr "{1,num} 小时后收回"
+
+msgid "Reclaiming"
+msgstr "收回中"
+
+msgid "Rename outpost"
+msgstr "重命名前哨站"
+
+msgid "Rent / day"
+msgstr "租金 / 天"
+
+msgid "Rent per day"
+msgstr "每天租金"
+
+msgid "Rented from"
+msgstr "房东"
+
+msgid "Rented out"
+msgstr "已出租"
+
+msgid "Rented to"
+msgstr "租客"
+
+msgid "Ruined"
+msgstr "已毁坏"
+
+msgid "Search property, town, or faction..."
+msgstr "搜索房产、城镇或派系..."
+
+msgid "Search property or town..."
+msgstr "搜索房产或城镇..."
+
+msgid "Select a property to view details and manage it remotely."
+msgstr "选择一个房产以查看详情并进行远程管理。"
+
+msgid "Storage chest"
+msgstr "储物箱"
+
+msgid "Sub-buildings"
+msgstr "建筑数量"
+
+msgid "Town house"
+msgstr "城镇房屋"
+
+msgid "PLOTS"
+msgstr "房产"
+msgid "Search settings across every Graphics tab"
+msgstr "在所有图形标签页中搜索设置"
+
+msgid "Showing {1} matching settings across all tabs"
+msgstr "已显示所有标签页中匹配的 {1} 项设置"
+
+msgid "{1} modified"
+msgstr "已修改 {1} 项"
+
+msgid "Copy share code"
+msgstr "复制分享代码"
+
+msgid "Delete '{1}'"
+msgstr "删除“{1}”"
+
+msgid "Delete saved visual style '{1}'?"
+msgstr "确定删除已保存的视觉风格“{1}”吗？"
+
+msgid "Delete visual style"
+msgstr "删除视觉风格"
+
+msgid "Import share code from clipboard"
+msgstr "从剪贴板导入分享代码"
+
+msgid "Manage"
+msgstr "管理"
+
+msgid "Restore all visual settings to the selected style"
+msgstr "将所有视觉设置恢复为所选风格"
+
+msgid "Revert changes to '{1}'"
+msgstr "将更改恢复为“{1}”"
+
+msgid "Save as new visual style..."
+msgstr "另存为新视觉风格..."
+
+msgid "Save custom visual styles, copy or import share codes, or delete saved styles"
+msgstr "保存自定义视觉风格、复制或导入分享代码，或删除已保存的风格"
+
+msgid "Save changes to '{1}'"
+msgstr "将更改保存到“{1}”"
+
+msgid "Save visual style"
+msgstr "保存视觉风格"
+
+msgid "Save your current visual settings as a reusable style:"
+msgstr "将当前视觉设置保存为可复用的风格："
+
+msgid "Visual aesthetic preset (Faithful, Meitou, or your own). Separate from performance Quality."
+msgstr "画面风格预设（原版、Meitou 或自定义），独立于性能画质档位。"
+
+msgid "Visual settings tweaked from this style. Changes are already saved to meitou.user.json."
+msgstr "相对于当前风格调整过的视觉设置。更改已自动保存到 meitou.user.json。"
+
+msgid "Visual style"
+msgstr "视觉风格"
+
+msgid "Town Placement"
+msgstr "城镇放置"
+
+msgid "Base-game Kenshi look: shows only original game settings and Faithful presets"
+msgstr "原版 Kenshi 画面：仅显示原版游戏设置和原版预设"
+
+msgid "Enhanced Meitou look: shows all settings, effects and Meitou presets"
+msgstr "增强版 Meitou 画面：显示所有设置、特效和 Meitou 预设"
+
+msgid "Preset"
+msgstr "预设"
+
+msgid "Item placement group '{1}' has no valid items."
+msgstr "物品放置组“{1}”没有有效物品。"
+
+msgid "Save Layout"
+msgstr "保存布局"
+
+msgid "Interior editor"
+msgstr "室内编辑器"
+
+msgid "This will remove this interior for all buildings of this type that reference it.\nAre you sure you want to delete it?"
+msgstr "这会从使用此室内布局的所有同类建筑中移除它。\n确定要删除吗？"
+
+msgid "This will remove this exterior for all buildings of this type that reference it.\nAre you sure you want to delete it?"
+msgstr "这会从使用此外部布局的所有同类建筑中移除它。\n确定要删除吗？"
+
+msgid "Warning: Automatic building replacements are active. You may lose data editing existing interiors in this town"
+msgstr "警告：建筑自动替换已启用。编辑此城镇的现有室内可能会丢失数据"
+
+msgid "Skipped {1} duplicated buildings and {2} duplicated nodes saving this layout"
+msgstr "保存此布局时跳过了 {1} 个重复建筑和 {2} 个重复节点"
+
+msgid "No navmesh loaded."
+msgstr "未加载导航网格。"
+
+msgid "Sector rebuild already in progress."
+msgstr "区域重建正在进行中。"
+
+msgid "Rebuilding navmesh sector {1}.{2}..."
+msgstr "正在重建导航网格区域 {1}.{2}..."
+
+msgid "Rebuilt sector {1}.{2} ({3} ms)."
+msgstr "已重建区域 {1}.{2}（{3} 毫秒）。"
+
+msgid "Sector rebuild failed: {1}"
+msgstr "区域重建失败：{1}"
+
+msgid "Projected {1} roads."
+msgstr "已投影 {1} 条道路。"
+
+msgid "No roads needed projecting."
+msgstr "没有需要投影的道路。"
+
+msgid "Road overlay update already running."
+msgstr "道路图层更新已在运行。"
+
+msgid "Nothing selected to render."
+msgstr "未选择要渲染的对象。"
+
+msgid "Erasing road overlay..."
+msgstr "正在擦除道路图层..."
+
+msgid "Rendering road overlay..."
+msgstr "正在渲染道路图层..."
+
+msgid "Erased overlay ({1} blocks)."
+msgstr "已擦除图层（{1} 个区块）。"
+
+msgid "Rendered overlay ({1} blocks)."
+msgstr "已渲染图层（{1} 个区块）。"
+
+msgid "No overlay pixels changed."
+msgstr "图层像素未发生变化。"
+
+msgid "Overlay update failed: {1}"
+msgstr "图层更新失败：{1}"
+
+msgid "Validate Roads"
+msgstr "验证道路"
+
+msgid "Release outside locked jails"
+msgstr "在上锁的监狱外获释"
+
+msgid "When guards release you or someone pays your bail, you leave a locked jail outside its door to avoid a trespassing charge."
+msgstr "如果监狱已上锁，守卫释放你或有人替你缴纳保释金后，你会出现在监狱门外，避免被指控非法入侵。"
+
+msgid "active: {1}"
+msgstr "已启用：{1}"
+
+msgid "{1} unavailable (see the log), using {2}"
+msgstr "{1} 不可用（参见日志），正在使用 {2}"
+
+msgid "{1} ({2})"
+msgstr "{1} ({2})"
+msgid "Voice"
+msgstr "语音"
+
+msgid "Toggle Chat"
+msgstr "切换聊天"
+
+msgid "On a server: show or hide the chat panel."
+msgstr "在服务器上：显示或隐藏聊天面板。"
+
+msgid "Hide chat"
+msgstr "隐藏聊天"
+
+msgid "Show chat"
+msgstr "显示聊天"
+
+msgid "Show town limits"
+msgstr "显示城镇边界"
+
+msgid "Draws town limits as a white circle with a fading wall in build mode and when hovering the town panel."
+msgstr "在建造模式及悬停城镇面板时，以白色圆圈和渐变透明的墙显示城镇边界。"
+
+msgid "Limits"
+msgstr "边界"
+
+
+msgid "Weapons"
+msgstr "武器"
+
+msgid "Crossbows"
+msgstr "弩"
+
+msgid "Bags"
+msgstr "背包"
+
+msgid "Limbs"
+msgstr "义肢"
+
+msgid "Food"
+msgstr "食物"
+
+msgid "Medical"
+msgstr "医疗"
+
+msgid "Maps"
+msgstr "地图"
+
+msgid "{1} listed"
+msgstr "{1} 条挂牌"
+
+msgid "No orders"
+msgstr "暂无订单"
+
+msgid "{1} sell"
+msgstr "{1} 卖单"
+
+msgid "{1} buy"
+msgstr "{1} 买单"
+
+msgid "Show only listed"
+msgstr "仅显示已挂牌"
+
+msgid "Select an item or Houses on the left to inspect market orders."
+msgstr "请在左侧选择物品或房屋以查看市场订单。"
+
+msgid "Filter shop, town, owner, or quality..."
+msgstr "筛选商店、城镇、所有者或品质..."
+
+msgid "Qty"
+msgstr "数量"
+
+msgid "Distance"
+msgstr "距离"
+
+msgid "No active orders for this item."
+msgstr "该物品暂无活跃订单。"
+
+msgid "No orders match your filter."
+msgstr "没有符合筛选条件的订单。"
+
+msgid "No houses match your filter."
+msgstr "没有符合筛选条件的房屋。"
+
+msgid "Filter house, town, or owner..."
+msgstr "筛选房屋、城镇或所有者..."
+
+
+msgid "Average price"
+msgstr "平均价格"
+
+msgid "Finances today"
+msgstr "今日收支"
+
+msgid "Assessed value"
+msgstr "评估价值"
+
+msgid "Est. daily upkeep"
+msgstr "预计每日维护费"
+
+msgid "Outposts are exempt. Landlords pay for rented houses."
+msgstr "前哨站免收维护费。出租房屋的维护费由房东支付。"
+
+msgid "Value or tier"
+msgstr "估值或等级"
+
+msgid "No properties subject to upkeep"
+msgstr "没有需要支付维护费的房产"
+
+msgid "Outposts per day (tiers 0-3)  {1,num} / {2,num} / {3,num} / {4,num} cats"
+msgstr "前哨站每日维护费（0-3级） {1,num} / {2,num} / {3,num} / {4,num} 开币"
+
+msgid "Transactions"
+msgstr "交易记录"
+
+msgid "Total"
+msgstr "合计"
+
+msgid "Property upkeep"
+msgstr "房产维护费"
+
+msgid "Building upkeep"
+msgstr "建筑维护费"
+
+msgid "Gross sales"
+msgstr "销售总额"
+
+msgid "Shop fees"
+msgstr "商店手续费"
+
+msgid "Sales tax paid"
+msgstr "已缴销售税"
+
+msgid "Shop proceeds"
+msgstr "商店实收"
+
+msgid "Tax income"
+msgstr "税收收入"
+
+msgid "Paid c.{1,num} in upkeep."
+msgstr "已支付维护费 c.{1,num}。"
+
+msgid "Paid c.{1,num} in rent."
+msgstr "已支付租金 c.{1,num}。"
+
+msgid "Received c.{1,num} in rent."
+msgstr "已收到租金 c.{1,num}。"
+
+msgid "Fee ledger"
+msgstr "收支明细"
+
+msgid "No transactions yet"
+msgstr "暂无交易"
+
+msgid "Rent refund"
+msgstr "退还租金"
+
+msgid "House purchase"
+msgstr "购买房屋"
+
+msgid "House sale"
+msgstr "出售房屋"
+
+msgid "Income"
+msgstr "收入"
+
+msgid "Expenses"
+msgstr "支出"
+
+msgid "Net"
+msgstr "净额"
+
+msgid "+c.{1,num}"
+msgstr "+c.{1,num}"
+
+msgid "-c.{1,num}"
+msgstr "-c.{1,num}"
+
+msgid "Sell back to city"
+msgstr "卖回城镇"
+
+msgid "Return to owner"
+msgstr "归还所有者"
+
+msgid "Sell {1} back to the city for c.{2,num}? Furniture and stored items go with the house."
+msgstr "要以 c.{2,num} 的价格将{1}卖回城镇吗？家具和存放的物品也将一并移交。"
+
+msgid "Are you sure you want to return {1} to the owner of {2} for free? Furniture and stored items go with it."
+msgstr "确定要将{1}无偿归还给{2}的所有者吗？家具和存放的物品也将一并移交。"
+
+msgid "This property can no longer be returned on those terms."
+msgstr "无法再按这些条件归还此房产。"
+
+msgid "Returned {1} to the outpost owner."
+msgstr "已将{1}归还给前哨站所有者。"
+
+msgid "Sold {1} back to the city for c.{2,num}."
+msgstr "已将{1}以 c.{2,num} 的价格卖回城镇。"
+
+msgid "Houses in NPC towns cost {1,num}% of their assessed value per game day in upkeep."
+msgstr "在NPC城镇拥有房屋，每个游戏日需支付房屋估值的{1,num}%作为维护费。"
+
+msgid "In Properties, sell a house back to the city for {1,num}% of its current city price."
+msgstr "在“房产列表”中，你可以按城镇当前售价的{1,num}%将房屋卖回城镇。"
+
+msgid "Hide robot replies from organics"
+msgstr "对有机体隐藏机器人回复"
+
+msgid "Hides player replies to robot-only lines when the talker is neither a robot nor fitted with a robot limb. In the game, an organic talker whose squad includes a skeleton can say robot repair lines."
+msgstr "当说话者既不是机器人也没有安装机械肢体时，隐藏针对仅限机器人台词的玩家回复。在原版游戏中，只要小队里有骷髅人，有机体说话者也能说出机器人修理台词。"
+
+
+msgid "{1} is offline."
+msgstr "{1}当前离线。"
+
+msgid "No war on offline clans"
+msgstr "禁止向离线部族宣战"
+
+msgid "Wars cannot be declared on a clan with no player online."
+msgstr "无法向没有在线玩家的部族宣战。"
+
+msgid "Simulation downshift"
+msgstr "模拟降频"
+
+msgid "Drops the simulation to 15 ticks per game second under heavy load: smoother frame rates at high speeds in crowds, but coarser physics, combat and AI steps while active."
+msgstr "高负载时将模拟降至每游戏秒 15 刻：人群中倍速运行帧率更平稳，但生效期间物理、战斗和 AI 步进会变粗略。"
+
+msgid "Camera leash"
+msgstr "镜头范围限制"
+
+msgid "{1,num}% / day"
+msgstr "{1,num}% / 天"
+
+msgid "Clans & Squads"
+msgstr "氏族与小队"
+
+msgid "Each player leads their own faction ({1} characters per player on this server). Use the Clan tab to invite players, promote leaders, or split off with selected characters; delegate per-squad control in Squads."
+msgstr "每位玩家都领导自己的阵营（本服务器每位玩家上限 {1} 名角色）。可在氏族标签页邀请玩家、任命首领或带领选中角色另立门户，并在小队标签页委派各小队的控制权。"
+
+msgid "Trade, Shops & Market"
+msgstr "交易、商店与市场"
+
+msgid "Right-click another player to barter Cats and items directly. Build a Shop Counter with linked Shop Stock and a Shop Sign to sell or post Buy Orders, and browse worldwide shops, orders, and listings in the Market tab. Servers may expire idle orders, hide unfunded ones, or cap NPC prices."
+msgstr "右键点击其他玩家可直接交易开币和物品。建造商店柜台并关联货架和招牌即可售卖或发布收购单，在市场标签页可浏览全服商店、收购单与房产。服务器可能会让闲置订单过期、隐藏无资金订单或限制 NPC 收购价。"
+
+msgid "Renting & Property"
+msgstr "租赁与房产"
+
+msgid "List town houses, outpost plots, or inn beds and chests for daily rent, set four-tier building access, or click Give to transfer property. Inactive city houses and empty outposts can be reclaimed, and servers may cap houses per town or block road building."
+msgstr "可将城镇房屋、前哨地块或旅馆床铺与箱子按日出租，设置四级建筑权限，或点击转让移交房产。长期不活跃的城镇房屋和空置前哨可能被回收，服务器也可能限制每城购房数或禁止在道路旁建造。"
+
+msgid "Coalitions & PvP"
+msgstr "联盟与 PvP"
+
+msgid "Form Coalitions on the Faction tab to share allies, building repairs, Coalition chat, map pins, and boss loot claims; hold Alt and drag to drop world pings. Declare war or peace in Factions (Mutual War needs both sides; PvP zones allow open combat), or right-click a friendly player to spar or offer a consensual pick-up."
+msgstr "在阵营标签页组建联盟，共享盟友、建筑修理、联盟聊天、地图标记和首领战利品归属；按住 Alt 拖动可发送地图信号。可在阵营页宣战或议和（双向宣战需双方同意；PvP 区允许自由交战），右键友好玩家可切磋或发起自愿背负。"
+
+msgid "By default, one fighter at a time attacks a boss in melee and bosses leash at 500 m from home. Deal over half the damage as a faction or Coalition for temporary exclusive loot and carry rights. Servers can adjust slots, leash, guards, respawns, re-gearing, and stealth-KO protection."
+msgstr "默认情况下，近战同时仅限一名角色攻击首领，首领离开老巢超过 500 米会撤回。阵营或联盟造成过半总伤害即可获得倒地首领的限时专属搜刮与背负权。服务器可调整攻击槽位、脱战距离、护卫、刷新、补装与潜行击晕保护。"
+
+msgid "Switch between Global, Faction, Coalition, Local, and custom channels, mention players with @name, or share map pins; servers can allow Global opt-out and highlight Meitou-weapon carriers. Proximity voice carries nearby speech with distance falloff; use /players to mute anyone."
+msgstr "可在全服、阵营、联盟、本地及自定义频道间切换，用 @名称 提及玩家或分享地图坐标；服务器可允许退出全服频道并高亮持有铭刀武器的玩家。近距离语音随距离衰减，输入 /players 可随时静音。"
+
+msgid "Offline & World Rules"
+msgstr "离线与世界规则"
+
+msgid "On logout, characters leave at once in towns or your base, or after a combat timer elsewhere; servers can freeze offline factions, block offline raids and wars, and open offline cages. Game speed is voted, cameras default to faction leash, and servers can enable town recovery, daily restock, per-player vendor Cats, learn-in-place blueprints, and loot or nest respawns."
+msgstr "下线时，城镇或自家基地内的角色会立即离场，其他地方需等待战斗计时结束；服务器可冻结离线阵营、阻止离线袭击与宣战并开启离线牢笼。游戏速度由投票决定，镜头默认限制在阵营附近，服务器还可启用城镇恢复、每日补货、独立商人资金、就地学习蓝图以及战利品或巢穴刷新。"
+
+msgid "Type /unstuck in chat to move selected characters out of terrain or another player's outpost to the nearest safe spot. If wiped out or starting over, use Restart Clan in the pause menu to found a fresh faction."
+msgstr "在聊天栏输入 /unstuck 可将选中角色从地形或他人前哨移至最近的安全位置。若全灭或想重开，可在暂停菜单选择重启氏族以建立新阵营。"
+
+msgid "Faction tag"
+msgstr "派系标签"
+
+msgid "Over 30 characters"
+msgstr "超过30名角色时"
+
+msgid "Player tag dots"
+msgstr "玩家标签圆点"
+
+msgid "Replace overlapping overhead player name tags with small faction dots in multiplayer. Over 30 characters uses dots only when more than 30 player characters are on screen."
+msgstr "在多人游戏中将重叠的头顶玩家名称标签替换为小派系圆点。选择「超过30名角色时」仅在同屏超过30名玩家角色时启用圆点。"
+
+msgid "Blood"
+msgstr "血液效果"
+
+msgid "Shows blood pools, smears, splashes and weapon/clothing blood (seeded from settings.cfg; the game: on)."
+msgstr "显示血泊、血迹、血溅以及武器与衣物上的血污（初始取自 settings.cfg；原版默认：开）。"
+
+msgid "Debug menu"
+msgstr "调试菜单"
+
+msgid "Enable the F10 (Ctrl+F10 on macOS) debug menu shortcut for developer tools and world repair. On by default."
+msgstr "启用用于开发工具和世界修复的 F10（macOS 为 Ctrl+F10）调试菜单快捷键。默认开启。"
+
+msgid "Toggle Console"
+msgstr "切换控制台"
+
+msgid "Open or close the developer console (Delete or Backspace unbinds it)."
+msgstr "打开或关闭开发者控制台（按 Delete 或 Backspace 可取消绑定）。"
+
+msgid "The FEEDBACK button during play (movable in HUD layout edit). Off, it still shows on the title screen and in the Esc menu."
+msgstr "游玩时显示的 FEEDBACK 按钮（可在 HUD 布局编辑中移动）。关闭后仍会在标题界面和 Esc 菜单中显示。"
+
+msgid "Faithful shows only the game's loading screen pictures and replaces tips with the last mod's tips.txt. Meitou also shows mod pictures and merges tips from every enabled mod's tips.txt."
+msgstr "原版模式仅显示游戏自带的加载界面图片，并由最后一个模组的 tips.txt 替换提示。Meitou 模式还会显示模组图片，并合并所有已启用模组 tips.txt 中的提示。"
+
+msgid "Storage size:"
+msgstr "储物尺寸:"
+
+msgid "Max capacity:"
+msgstr "最大容量:"
+
+msgid "{1,num} x {2,num}"
+msgstr "{1,num} x {2,num}"
+
+msgid "Ignore"
+msgstr "屏蔽"
+
+msgid "Unignore"
+msgstr "取消屏蔽"
+
+msgid "ignored"
+msgstr "已屏蔽"
+
+msgid "{1} · ignored"
+msgstr "{1} · 已屏蔽"
+
+msgid "Removed buildings"
+msgstr "已移除的建筑"
+
+msgid "Take all"
+msgstr "全部领取"
+
+msgid "Take 1"
+msgstr "领取1个"
+
+msgid "Dismiss"
+msgstr "关闭"
+
+msgid "No items left to claim."
+msgstr "没有剩余可领取的物品。"
+
+msgid "Select a character first."
+msgstr "请先选择一个角色。"
+
+msgid "No room in inventory."
+msgstr "物品栏空间不足。"
+
+msgid "{1,num} building removed"
+msgid_plural "{1,num} buildings removed"
+msgstr[0] "已移除 {1,num} 座建筑"
+
+msgid "{1,num} item to claim"
+msgid_plural "{1,num} items to claim"
+msgstr[0] "{1,num} 件物品待领取"
+
+msgid "{1,num} of your buildings was removed by an admin. Click the banner at the top to claim the ingredients."
+msgid_plural "{1,num} of your buildings were removed by an admin. Click the banner at the top to claim the ingredients."
+msgstr[0] "管理员移除了你的 {1,num} 座建筑。点击顶部横幅以领取返还的材料。"
+
+msgid "{1,num} of your buildings was removed by an admin."
+msgid_plural "{1,num} of your buildings were removed by an admin."
+msgstr[0] "管理员移除了你的 {1,num} 座建筑。"
+
+msgid "Decay:"
+msgstr "衰变:"
+
+msgid "{1,num} game hrs"
+msgstr "游戏内 {1,num} 小时"
+
+msgid "Decays after {1,num} in-game hours if placed outside a building or outpost."
+msgstr "若放置在建筑或前哨站外，将在游戏内 {1,num} 小时后消失。"
+
+msgid "Will decay in {1,num} game hrs (outside building/outpost)"
+msgstr "将在游戏内 {1,num} 小时后消失 (建筑/前哨站外)"
+
+msgid "Decays in {1} of in-game time unless inside a building or outpost."
+msgstr "除非位于建筑或前哨站内，否则将在游戏内时间 {1} 后消失。"
+
+msgid "Empty build plan expires in {1} of in-game time unless materials are delivered or building starts."
+msgstr "除非运入材料或开始建造，否则空蓝图将在游戏内时间 {1} 后过期。"
+
+msgid "This container will decay in {1} of in-game time, along with anything inside."
+msgstr "该容器及其中所有物品将在游戏内时间 {1} 后消失。"
+
+msgid "Decay warning: {1} left (in-game)"
+msgstr "消失警告: 剩余 {1} (游戏内)"
+
+msgid "Decay warning: {1} left"
+msgstr "消失警告: 剩余 {1}"
+
+msgid "Removed when the timer reaches zero."
+msgstr "计时归零后将被移除。"
+
+msgid "Outpost upkeep"
+msgstr "前哨维护费"
+
+msgid "{1,num}/{2,num}/{3,num}/{4,num}"
+msgstr "{1,num}/{2,num}/{3,num}/{4,num}"
+
+msgid "Outposts, Upkeep & Expiry"
+msgstr "前哨、维护费与过期"
+
+msgid "Active player outposts pay daily upkeep by tier at midnight (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved clan ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
+msgstr "活跃的玩家前哨会在每日午夜按等级缴纳维护费（不会产生负债，可在地块 -> 费用账本查看）。位于建筑或前哨外的独立营地设施、独立家具和空置蓝图在无人使用 72 游戏小时后会过期消失，容器及其内物品也会一并移除。解散氏族的废墟无人认领 72 现实小时后会清除，空置前哨会被移除，服务器也可自动拆解长期不活跃单人阵营的建筑并将返还材料存入可领取的暂存库。"

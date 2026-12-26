@@ -38,18 +38,37 @@ static class ServerConfigFile
         ("--public", false), ("--server-name", true), ("--public-port", true),
         ("--pause-when-empty", false), ("--admin-pause-key", true),
         ("--release-normal-speed", true), ("--slowshift", true), ("--adaptive-send-rate", true),
-        ("--send-rate", true), ("--motd", true), ("--freeze-offline", false), ("--no-offline-raids", false), ("--offline-cages-open", false),
+        ("--send-rate", true), ("--motd", true), ("--freeze-offline", false), ("--no-offline-raids", false), ("--local-raid-spawns", true),
+        ("--raid-scaling", true), ("--no-offline-war", false), ("--offline-cages-open", false),
         ("--force-camera-leash", false), ("--no-camera-leash", false), ("--free-building-moves", false),
         ("--local-hidden-slots", false), ("--shared-hidden-slots", false), ("--dye-all-gear", true),
         ("--allow-non-latin-names", false),
-        ("--mutual-war", false), ("--pvp-zone", true), ("--learn-in-place", false), ("--interaction-time", true), ("--bed-heal-rate", true),
-        ("--bedroll-heal-rate", true), ("--nav-prebake", true),
+        ("--mutual-war", false), ("--pvp-zone", true), ("--learn-in-place", false), ("--interaction-time", true), ("--nav-prebake", true),
         ("--nav-prebake-radius", true), ("--ragdoll-proxy", true), ("--animation-proxy", true), ("--sim-threads", true),
         ("--pin-cores", true), ("--huge-pages", true), ("--vendor-respawn", false),
         ("--daily-restock", false), ("--per-player-vendor-cats", false),
+        ("--daily-npc-wages", false), ("--npc-shopping-allowance", true), ("--npc-consume-purchases", false),
+        ("--npc-price-ceiling", true), ("--market-order-expiry", true), ("--hide-unfunded-buy-orders", false),
+        ("--suspend-abandoned-shops", false),
+        ("--town-property-upkeep", true), ("--outpost-upkeep", true), ("--town-house-buyback", true),
         ("--boss-attack-slots", true), ("--boss-respawn", true), ("--boss-leash", true), ("--boss-guards", true),
-        ("--boss-guard-respawn", true), ("--nest-respawn", true), ("--loot-respawn", true),
-        ("--unique-respawn", true), ("--bar-recruit-respawn", true), ("--npc-redress", true),
+        ("--boss-guard-respawn", true), ("--nest-respawn", true), ("--relocate-nests", false), ("--loot-respawn", true),
+        ("--unique-respawn", true), ("--bar-recruit-respawn", true), ("--npc-redress", true), ("--boss-regear", true),
+        ("--town-guard-respawn", true),
+        ("--police-respawn", true),
+        ("--civilian-respawn", true),
+        ("--npc-prosthetics", true),
+        ("--npc-return-home", true),
+        ("--prisoner-decay", true),
+        ("--free-orphaned-slaves", true),
+        ("--npc-gate-repair", true),
+        ("--npc-door-repair", true),
+        ("--npc-building-repair", true),
+        ("--npc-turret-repair", true),
+        ("--abandoned-house-reclaim", true),
+        ("--abandoned-building-dismantle", true),
+        ("--remove-empty-outposts", true),
+        ("--spawn-towns", true),
         ("--reclaim-notice", true), ("--no-landlords", false), ("--no-road-building", false), ("--no-meitou-chat-highlight", false),
         ("--blueprint-recovery", true), ("--no-takeovers", false), ("--npc-relations-change", false), ("--no-boss-assassination", false),
         ("--no-player-shops", false), ("--no-feedback-saves", false), ("--player-quicksaves", false), ("--max-houses-per-town", true),
@@ -57,9 +76,10 @@ static class ServerConfigFile
         ("--chat-local-radius", true),
         ("--no-voice", false), ("--voice-radius", true),
         ("--characters-per-player", true), ("--coop-faction-size", true), ("--coop-squad-size", true), ("--coop-max-squads", true),
-        ("--max-coalition-factions", true), ("--boss-loot-claim-seconds", true), ("--war-open-reinforcements", false), ("--no-sparring", false),
+        ("--max-coalition-factions", true), ("--boss-loot-claim-seconds", true), ("--war-open-reinforcements", false), ("--no-sparring", false), ("--sparring-xp", true),
         ("--admin-port", true), ("--admin-bind", true),
         ("--rcon-port", true), ("--rcon-bind", true),
+        ("--plugins-dir", true),
     ];
 
     /// <summary>
@@ -134,6 +154,10 @@ static class ServerConfigFile
         {
             if (TryReadSecret(file, key, value, ref adminPassword, ref rconPassword, ref hostToken, ref overridden)) continue;
             string option = OptionOf(key);
+            // Retired charges in older configs must not block startup or collect money.
+            if (option is "--player-shop-tax" or "--player-town-shop-tax" or "--building-upkeep") continue;
+
+
             var entry = Array.Find(Options, o => o.Option == option);
             if (entry.Option is null) throw new ArgumentException($"{file}: unknown key {key}");
 
@@ -251,7 +275,8 @@ static class ServerConfigFile
     {
         string option = entry.Option;
 
-        bool onOff = option is "--slowshift" or "--adaptive-send-rate" or "--admin-pause-key";
+        bool onOff = option is "--free-orphaned-slaves" or "--slowshift" or "--adaptive-send-rate" or "--admin-pause-key"
+            or "--npc-door-repair" or "--remove-empty-outposts" or "--local-raid-spawns";
         if (onOff && value is JsonValue toggle && toggle.TryGetValue(out bool enabled))
             return [option, enabled ? "on" : "off"];
 

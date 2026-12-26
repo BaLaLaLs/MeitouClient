@@ -949,7 +949,26 @@ public sealed class CharacterCold
     /// The tick it died at (-1: alive); the corpse decays 12 game hours later (<see cref="BodySystem.SlowWorld"/>, which holds the clock back while
     /// it is carried or held). Its sign tells dead from alive; its age is <see cref="DeadTicks"/>, never the tick minus this.
     /// </summary>
-    public long DiedTick { get; set; } = -1;
+    public long DiedTick
+    {
+        get => _diedTick;
+        set
+        {
+            _diedTick = value;
+            Mark(ColdColumn.Died);
+        }
+    }
+
+    /// <summary>
+    /// The value of <see cref="DiedTick"/>.
+    /// </summary>
+    long _diedTick = -1;
+
+    /// <summary>
+    /// The HUD a server last made of it (<see cref="World.HudOf"/>); null before the first. Replaced whole, so the publish's workers may race.
+    /// Derived, not hashed or saved.
+    /// </summary>
+    internal Publishing.KeptHud? KeptHud { get; set; }
 
     /// <summary>
     /// The ticks it had already lain dead at <see cref="DiedTick"/>: a corpse read from a save's <c>decay</c> (<see cref="Saving.CorpseSave"/>), dead
@@ -1429,6 +1448,98 @@ public sealed class CharacterCold
     CharacterBulges? _bulges;
 
     /// <summary>
+    /// What each mod's layer of hidden body regions hides on this character, by layer (<see cref="ModBodyHide"/>); null while none does.
+    /// </summary>
+    BodyRegions[]? _hiddenRegions;
+
+    /// <summary>
+    /// What each mod's layer of hidden body regions shows on this character whatever hides it, by layer (<see cref="ModBodyHide.Show"/>); null
+    /// while none does.
+    /// </summary>
+    BodyRegions[]? _shownRegions;
+
+    /// <summary>
+    /// What layer <paramref name="layer"/> hides; none when unset.
+    /// </summary>
+    internal BodyRegions HiddenRegionsOf(int layer) => RegionsOf(_hiddenRegions, layer);
+
+    /// <summary>
+    /// What layer <paramref name="layer"/> shows; none when unset.
+    /// </summary>
+    internal BodyRegions ShownRegionsOf(int layer) => RegionsOf(_shownRegions, layer);
+
+    /// <summary>
+    /// Sets what layer <paramref name="layer"/> hides (<see cref="ModBodyHide.Set"/>), keeping the array only while some layer hides something.
+    /// </summary>
+    internal void SetHiddenRegions(int layer, BodyRegions regions) => SetRegions(ref _hiddenRegions, layer, regions);
+
+    /// <summary>
+    /// Sets what layer <paramref name="layer"/> shows (<see cref="ModBodyHide.Show"/>), keeping the array only while some layer shows something.
+    /// </summary>
+    internal void SetShownRegions(int layer, BodyRegions regions) => SetRegions(ref _shownRegions, layer, regions);
+
+    /// <summary>
+    /// What every mod's layer hides on this character together (docs/modding.md "Hidden body regions"), leaving out the layers of mods that have
+    /// faulted. None without a layer.
+    /// </summary>
+    public BodyRegions DrawnHiddenRegions() => DrawnHiddenRegions(null);
+
+    /// <summary>
+    /// <see cref="DrawnHiddenRegions()"/> leaving out the layers of mods that have faulted in <paramref name="faults"/> (the world's).
+    /// </summary>
+    internal BodyRegions DrawnHiddenRegions(ModSystemFaults? faults) => Together(_hiddenRegions, faults);
+
+    /// <summary>
+    /// What every mod's layer shows on this character together, whatever the look, the worn items or another layer hide (docs/modding.md "Hidden
+    /// body regions"), leaving out the layers of mods that have faulted. None without a layer.
+    /// </summary>
+    public BodyRegions DrawnShownRegions() => DrawnShownRegions(null);
+
+    /// <summary>
+    /// <see cref="DrawnShownRegions()"/> leaving out the layers of mods that have faulted in <paramref name="faults"/> (the world's).
+    /// </summary>
+    internal BodyRegions DrawnShownRegions(ModSystemFaults? faults) => Together(_shownRegions, faults);
+
+    /// <summary>
+    /// Layer <paramref name="layer"/> of <paramref name="layers"/>; none when unset.
+    /// </summary>
+    static BodyRegions RegionsOf(BodyRegions[]? layers, int layer) =>
+        layers is not null && (uint)layer < (uint)layers.Length ? layers[layer] : BodyRegions.None;
+
+    /// <summary>
+    /// Sets layer <paramref name="layer"/> of <paramref name="layers"/>, keeping the array only while some layer has a region.
+    /// </summary>
+    static void SetRegions(ref BodyRegions[]? layers, int layer, BodyRegions regions)
+    {
+        if (regions == BodyRegions.None && layers is null) return;
+        if (layers is null || layers.Length <= layer) Array.Resize(ref layers, layer + 1);
+
+        layers[layer] = regions;
+        if (Array.TrueForAll(layers, r => r == BodyRegions.None)) layers = null;
+    }
+
+    /// <summary>
+    /// The OR of <paramref name="layers"/>, leaving out the layers of mods that have faulted in <paramref name="faults"/> (no owner is looked up
+    /// while none has).
+    /// </summary>
+    static BodyRegions Together(BodyRegions[]? layers, ModSystemFaults? faults)
+    {
+        if (layers is null) return BodyRegions.None;
+        if (faults is { Count: 0 }) faults = null;
+
+        var regions = BodyRegions.None;
+        for (int layer = 0; layer < layers.Length; layer++)
+        {
+            if (layers[layer] == BodyRegions.None) continue;
+            if (faults is not null && faults.HasFaulted(ModBodyHide.ModAt(layer))) continue;
+
+            regions |= layers[layer];
+        }
+
+        return regions;
+    }
+
+    /// <summary>
     /// The bulges of layer <paramref name="layer"/>; empty for none.
     /// </summary>
     internal IReadOnlyList<LookBulge> BulgesOf(int layer) => _bulges?.Get(layer) ?? [];
@@ -1599,9 +1710,22 @@ public sealed class CharacterCold
 
     /// <summary>
     /// Whom the <see cref="CharacterTask.PickUp"/>, <see cref="CharacterTask.Loot"/> or <see cref="CharacterTask.StealthKo"/> task is for; meaningful
-    /// only while one of those tasks is set.
+    /// only while one of those tasks is set. Whether it is set is a table column (<see cref="ColdColumn.CarryTarget"/>).
     /// </summary>
-    public CharacterId CarryTarget { get; set; } = CharacterId.None;
+    public CharacterId CarryTarget
+    {
+        get => _carryTarget;
+        set
+        {
+            _carryTarget = value;
+            Mark(ColdColumn.CarryTarget);
+        }
+    }
+
+    /// <summary>
+    /// The backing store of <see cref="CarryTarget"/>.
+    /// </summary>
+    CharacterId _carryTarget = CharacterId.None;
 
     /// <summary>
     /// Seconds into the <c>shoulder lift left</c> clip of a pick-up or put-down, or the <c>knockout</c> swing of a stealth KO, in progress (-1: not
@@ -1614,6 +1738,18 @@ public sealed class CharacterCold
     /// <see cref="CharacterTask.StealthKo"/>).
     /// </summary>
     public bool KnockoutHeard { get; set; }
+
+    /// <summary>
+    /// Extra stealth knock-out attempts queued by repeated clicks during a swing (<see cref="CharacterTask.StealthKo"/>), rolled on consecutive
+    /// ticks after the swing lands. Runtime only; hashed while non-zero.
+    /// </summary>
+    public int KnockoutExtra { get; set; }
+
+    /// <summary>
+    /// Whether a strike in the current stealth knock-out burst missed while retaliation was deferred for remaining <see cref="KnockoutExtra"/>
+    /// attempts. Runtime only; hashed while set.
+    /// </summary>
+    public bool KnockoutMissed { get; set; }
 
     /// <summary>
     /// The <see cref="CharacterTask.PickUp"/> is a kidnap (<see cref="Carrying.PickUpOrder.Kidnap"/>): the lift rolls
@@ -1690,6 +1826,14 @@ public sealed class CharacterCold
             if (changed) Mark(ColdColumn.Sneaking);
         }
     } = CharacterOrders.Jobs;
+
+    /// <summary>
+    /// <b>Engine</b> (code mods): while this character sneaks, the player's characters spot it as an NPC spots the player's sneaker, with the
+    /// view cone, the light and its stealth less the looker's perception (docs/game/perception.md "Contested sneaking"), not by their all-round
+    /// sight. A rival human clan's sneaker is spotted that way without it. Not saved: a mod sets it again after a load. One flag for every mod:
+    /// a mod clears only a mark it set itself.
+    /// </summary>
+    public bool ContestedSneak { get; set; }
 
     /// <summary>
     /// The point the Hold order holds (CharStats +0x130): where Hold was turned on, then, while on Hold, the destination of the running ground move
@@ -1998,6 +2142,11 @@ public sealed class CharacterCold
     public Population.StrippedGear? Stripped { get; set; }
 
     /// <summary>
+    /// Pending server prosthetics and inactivity clocks, allocated only while needed.
+    /// </summary>
+    internal Population.NpcRecoveryState? Recovery { get; set; }
+
+    /// <summary>
     /// The backing store of <see cref="KidnapVictim"/>.
     /// </summary>
     bool _kidnapVictim;
@@ -2151,6 +2300,12 @@ public sealed class CharacterCold
     /// or inventory. Null when no slot is hidden; hashed while non-empty.
     /// </summary>
     public HashSet<string>? HiddenSlots { get; set; }
+
+    /// <summary>
+    /// Per-character override for hair visibility while wearing headgear (<see cref="Items.SetHeadgearHair"/>): saved under
+    /// <c>meitou headgear hair</c> (<see cref="Saving.SavedKit.WriteHeadgearHair"/>); hashed while non-default.
+    /// </summary>
+    public HeadgearHairMode HeadgearHair { get; set; }
 
     /// <summary>
     /// Cached sorted view of <see cref="HiddenSlots"/> kept in sync by <see cref="SetHiddenSlots"/> and <see cref="SetSlotHidden"/> so snapshot
@@ -2857,6 +3012,27 @@ public sealed class CharacterTable
     public long Spawns { get; private set; }
 
     /// <summary>
+    /// <see cref="SavedSlots"/> as last made, with the <see cref="Spawns"/> it was made at.
+    /// </summary>
+    (long Spawns, Dictionary<Data.Save.Hand, int> Slots)? _savedSlots;
+
+    /// <summary>
+    /// The first slot of each saved handle the living characters came with (<see cref="CharacterCold.Save"/>), made again after a spawn. A
+    /// character in it may be gone since, so the reader checks the slot. Serial phases.
+    /// </summary>
+    internal IReadOnlyDictionary<Data.Save.Hand, int> SavedSlots()
+    {
+        if (_savedSlots is { } made && made.Spawns == Spawns) return made.Slots;
+
+        var slots = new Dictionary<Data.Save.Hand, int>();
+        for (int s = 0; s < HighWater; s++)
+            if (_next[s].Alive && _cold[s]?.Save?.Source is { } source) slots.TryAdd(source.Handle, s);
+
+        _savedSlots = (Spawns, slots);
+        return slots;
+    }
+
+    /// <summary>
     /// The characters ever removed: a pass pruning stale character references runs again only when this has changed.
     /// </summary>
     public long Removals { get; private set; }
@@ -3223,6 +3399,7 @@ public sealed class CharacterTable
         _columns.NextTask[slot] = _next[slot].Task;
         _coldColumns.SetByte(ColdColumn.FollowMeDirty, slot, 1);
         _suspended.Remove(slot);
+        _savedSlots = null;   // it was not alive when they were listed
         LifecycleVersion++;
     }
 
@@ -3563,6 +3740,11 @@ public sealed class CharacterTable
             hasher.Add(chase.ChaseTarget);
             hasher.Add(chase.PathUntil);
         }   // a path chase, only while on one
+        if (k.Steer is { Active: false, Margin: not 0 } rested)
+        {
+            hasher.Add(0x4D617267);
+            hasher.Add(rested.Margin);
+        }   // its next fight's band, only once it has fought
         if (k.Ignored is { Count: > 0 } failures) HashIgnored(ref hasher, failures);
 
         if (k.SteerSpeed != 0)
@@ -3644,7 +3826,12 @@ public sealed class CharacterTable
             hasher.Add(k.CarryTarget);
             hasher.Add(k.LiftTime);
             hasher.Add((int)resume);
-            if (c.Task == (byte)CharacterTask.StealthKo) hasher.Add(k.KnockoutHeard);
+            if (c.Task == (byte)CharacterTask.StealthKo)
+            {
+                hasher.Add(k.KnockoutHeard);
+                if (k.KnockoutExtra != 0) hasher.Add(0x4B6F4578 ^ k.KnockoutExtra);
+                if (k.KnockoutMissed) hasher.Add(0x4B6F4D73);
+            }
             if (k.Kidnapping) hasher.Add(0x4B69646E);
             if (k.Snatching) hasher.Add(0x536E6174);
             if (k.AdminLift) hasher.Add(0x41646D4C);
@@ -3819,6 +4006,12 @@ public sealed class CharacterTable
             hasher.Add(0x48696453);
             foreach (string section in k.HiddenSlotsSorted)
                 hasher.Add(Rng.StableHash(section));
+        }
+
+        if (k.HeadgearHair != HeadgearHairMode.Default)
+        {
+            hasher.Add(0x48644872);
+            hasher.Add((int)k.HeadgearHair);
         }
         if (k.Crouched) hasher.Add(0x43726F63);
         if (k.PickingLock is { } pick)

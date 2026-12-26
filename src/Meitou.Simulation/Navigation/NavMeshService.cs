@@ -321,12 +321,11 @@ internal sealed class NavMeshService : IDisposable
             if (!_full.TryGetValue(zone, out var mesh) || !_live.TryGetValue(zone, out var kept) || Walkability.World.Find(zone) is null)
                 return false;
 
-            var test = (bool[])kept.Clone();
-            if (!SeedPruner.ExtendAcross(mesh, test, [at], Settings)) return false;
+            var grown = (bool[])kept.Clone();
+            if (!SeedPruner.ExtendAcross(mesh, grown, [at], Settings)) return false;
 
-            var standing = WithStanding(zone, at);
             var trial = _solver.Fork();
-            var changed = trial.Update(_full, standing, [zone]);
+            var changed = trial.Extend(_full, zone, grown);
             if (!ZoneKeptClosure.ReachesUnloadedBorder(_full, _live, trial.Keep, changed)) return false;
 
             (_standing.TryGetValue(zone, out var points) ? points : _standing[zone] = []).Add(at);
@@ -334,17 +333,6 @@ internal sealed class NavMeshService : IDisposable
             Walkability.SetWorld(Publish(Walkability.World, changed));
             return true;
         }
-    }
-
-    /// <summary>
-    /// A copy of <see cref="_standing"/> with <paramref name="at"/> added to <paramref name="zone"/>, for testing whether it reaches an unloaded
-    /// border before committing it.
-    /// </summary>
-    Dictionary<ZoneCoordinate, List<Vector3>> WithStanding(ZoneCoordinate zone, Vector3 at)
-    {
-        var copy = new Dictionary<ZoneCoordinate, List<Vector3>>(_standing);
-        copy[zone] = _standing.TryGetValue(zone, out var points) ? [.. points, at] : [at];
-        return copy;
     }
 
     /// <summary>
@@ -416,7 +404,7 @@ internal sealed class NavMeshService : IDisposable
         uint settingsHash = NavMeshCache.SettingsHash(Settings) * 16777619 ^ NavMeshCache.ContentHash(_install, _db, _levels);
         try
         {
-            while (_queue.Take(NavTilePool.Clear) is { } zone)
+            while (_queue.Take(Walkability, NavTilePool.Clear) is { } zone)
             {
                 if (_disposed) break;
 

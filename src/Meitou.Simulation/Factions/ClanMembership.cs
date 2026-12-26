@@ -248,7 +248,36 @@ static class ClanMembership
             return;
         }
 
-        var from = seat.Faction;
+        Split(world, data, other);
+    }
+
+    /// <summary>
+    /// The operator's kick of the member <paramref name="member"/>, the owner included, but not the last one: one with a seat (present or away) is
+    /// split off as the owner's kick does it; one not seated since the load only loses their binding, the characters staying with the faction.
+    /// </summary>
+    internal static void Expel(World world, PopulationData data, string member)
+    {
+        var players = world.Players;
+        var seat = players.Seats.FirstOrDefault(s => s.Id > 0 && s.MemberKey == member);
+        if ((seat?.Faction ?? players.FactionOfPlayer(member)) is not { Dissolved: false } from) return;
+        if (players.MembersOf(from, IsPlayed(world, players.Seats[0])).Count < 2) return;
+
+        if (seat is not null)
+        {
+            Split(world, data, seat);
+            return;
+        }
+
+        players.Unbind(member);
+        world.Post(from, Loc.Tr("{1} was kicked from {2}.", Loc.Tr("A player"), FactionLabel(data, from)));
+    }
+
+    /// <summary>
+    /// Moves <paramref name="other"/> into a new clan of their own with the characters that are theirs, telling both.
+    /// </summary>
+    static void Split(World world, PopulationData data, PlayerSeat other)
+    {
+        var from = other.Faction;
         string shown = FreeName(world, data, DefaultName(other.Name));
         if (Clans.Add(world, data, FreeId(data), shown) is not { } clan) return;
 
@@ -502,6 +531,8 @@ static class ClanMembership
         long money = from.Money;
         from.Money = 0;
         target.Money += money;
+        world.Economy?.Record(world, Trading.EconomyEvent.Cash(world.Tick, Trading.EconomyFlowKind.Transfer,
+            Trading.EconomySource.ClanMerge, money, from.Index, target.Index));
         world.Post(target, Loc.Tr("{1} brought {2,num} cats.", seat.Name, money));
     }
 
@@ -657,13 +688,13 @@ static class ClanMembership
     /// count for a squad delegated to current members: it goes with them (<see cref="OfflineDepartures"/>). True for a character of no human faction,
     /// which nobody leaves alone.
     /// </summary>
-    internal static bool Attended(World world, CharacterCold cold, bool readyOnly = false, PlayerSeat? excluding = null)
+    internal static bool Attended(World world, CharacterCold cold, bool readyOnly = false)
     {
         if (world.Players.OfCharacter(cold) is not { } faction) return true;
 
         foreach (var seat in world.Players.Seats)
         {
-            if (seat == excluding || seat.Faction != faction || !IsPlayed(world, seat)) continue;
+            if (seat.Faction != faction || !IsPlayed(world, seat)) continue;
             if (readyOnly && seat.LoadingView is not null) continue;
             if (Commands(world, seat, cold.SquadId)) return true;
         }
