@@ -4548,8 +4548,8 @@ msgstr "Brilho do branco"
 msgid "Peak brightness"
 msgstr "Brilho máximo"
 
-msgid "An HDR10 picture for an HDR display (turn HDR on in Windows first). Not with frame generation."
-msgstr "Uma imagem HDR10 para uma tela HDR (ative o HDR no Windows primeiro). Não com geração de quadros."
+msgid "An HDR10 picture for an HDR display (turn HDR on in Windows first)."
+msgstr "Uma imagem HDR10 para uma tela HDR (ative o HDR no Windows primeiro)."
 
 msgid "Brightness of white, in nits. Automatic matches the Windows desktop."
 msgstr "Brilho do branco, em nits. Automático acompanha a área de trabalho do Windows."
@@ -16515,3 +16515,38 @@ msgstr "Número máximo de atacantes corpo a corpo que podem atacar um chefe ao 
 
 msgid "Toggle map layers and pin categories (own, custom pins, pings, roads)."
 msgstr "Alternar camadas do mapa e categorias de marcadores (próprios, marcadores personalizados, pings, estradas)."
+
+
+msgid "Server queue"
+msgstr "Fila do servidor"
+
+msgid "Position {1} of {2}"
+msgstr "Posição {1} de {2}"
+
+msgid "Server is full"
+msgstr "O servidor está cheio"
+
+msgid "The server is full. Waiting for a slot to open..."
+msgstr "O servidor está cheio. Aguardando uma vaga abrir..."
+
+msgid "The server is busy. Waiting to join..."
+msgstr "O servidor está ocupado. Aguardando para entrar..."
+
+msgid "Waiting in the login queue..."
+msgstr "Aguardando na fila de login..."
+
+msgid "Waiting for a slot (retrying in {1}s)..."
+msgstr "Aguardando uma vaga (tentando novamente em {1}s)..."
+
+msgid "Checking for an open slot..."
+msgstr "Verificando se há vaga disponível..."
+
+msgid "Time in queue: {1}"
+msgstr "Tempo na fila: {1}"
+
+
+msgid "Are you really sure?"
+msgstr "Tem certeza mesmo?"
+
+msgid "Are you really sure you want to restart your clan? This cannot be undone."
+msgstr "Tem certeza mesmo de que deseja reiniciar seu clã? Isso não pode ser desfeito."

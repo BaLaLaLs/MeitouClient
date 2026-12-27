@@ -346,8 +346,8 @@ msgstr "Техніка затінення навколишнього серед�
 msgid "Ambient occlusion type"
 msgstr "Тип затінення навколишнього середовища"
 
-msgid "An HDR10 picture for an HDR display (turn HDR on in Windows first). Not with frame generation."
-msgstr "Зображення HDR10 для HDR-дисплея (спершу ввімкніть HDR у Windows). Не разом із генерацією кадрів."
+msgid "An HDR10 picture for an HDR display (turn HDR on in Windows first)."
+msgstr "Зображення HDR10 для HDR-дисплея (спершу ввімкніть HDR у Windows)."
 
 msgid "An animal in a cage or on a pole breathes, looks around and lies down when knocked out. In the game it stands frozen there, since the cage's poses are for people only."
 msgstr "Тварина в клітці чи на стовпі дихає, роззирається і лягає, коли знепритомніє. У грі вона там стоїть нерухомо, бо пози клітки лише для людей."
@@ -16104,3 +16104,38 @@ msgstr "Максимальна кількість бійців ближньог�
 
 msgid "Toggle map layers and pin categories (own, custom pins, pings, roads)."
 msgstr "Перемикати шари карти й категорії міток (власні, власні мітки, сигнали, дороги)."
+
+
+msgid "Server queue"
+msgstr "Черга на сервер"
+
+msgid "Position {1} of {2}"
+msgstr "Позиція {1} з {2}"
+
+msgid "Server is full"
+msgstr "Сервер переповнений"
+
+msgid "The server is full. Waiting for a slot to open..."
+msgstr "Сервер переповнений. Очікування вільного місця..."
+
+msgid "The server is busy. Waiting to join..."
+msgstr "Сервер зайнятий. Очікування підключення..."
+
+msgid "Waiting in the login queue..."
+msgstr "Очікування в черзі входу..."
+
+msgid "Waiting for a slot (retrying in {1}s)..."
+msgstr "Очікування вільного місця (повтор через {1} с)..."
+
+msgid "Checking for an open slot..."
+msgstr "Перевірка наявності вільного місця..."
+
+msgid "Time in queue: {1}"
+msgstr "Час у черзі: {1}"
+
+
+msgid "Are you really sure?"
+msgstr "Ви точно впевнені?"
+
+msgid "Are you really sure you want to restart your clan? This cannot be undone."
+msgstr "Ви точно впевнені, що хочете почати клан заново? Цю дію неможливо скасувати."

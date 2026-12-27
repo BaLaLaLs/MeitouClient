@@ -350,8 +350,8 @@ msgstr "Técnica de oclusión ambiental"
 msgid "Ambient occlusion type"
 msgstr "Tipo de oclusión ambiental"
 
-msgid "An HDR10 picture for an HDR display (turn HDR on in Windows first). Not with frame generation."
-msgstr "Una imagen HDR10 para una pantalla HDR (activa antes el HDR en Windows). No con generación de fotogramas."
+msgid "An HDR10 picture for an HDR display (turn HDR on in Windows first)."
+msgstr "Una imagen HDR10 para una pantalla HDR (activa antes el HDR en Windows)."
 
 msgid "An animal in a cage or on a pole breathes, looks around and lies down when knocked out. In the game it stands frozen there, since the cage's poses are for people only."
 msgstr "Un animal en una jaula o en un poste respira, mira alrededor y se tumba cuando queda inconsciente. En el juego se queda congelado, porque las poses de la jaula son solo para personas."
@@ -16102,3 +16102,38 @@ msgstr "Número máximo de atacantes cuerpo a cuerpo que pueden atacar a un jefe
 
 msgid "Toggle map layers and pin categories (own, custom pins, pings, roads)."
 msgstr "Alternar capas del mapa y categorías de marcadores (propios, marcadores personalizados, pings, caminos)."
+
+
+msgid "Server queue"
+msgstr "Cola del servidor"
+
+msgid "Position {1} of {2}"
+msgstr "Posición {1} de {2}"
+
+msgid "Server is full"
+msgstr "El servidor está lleno"
+
+msgid "The server is full. Waiting for a slot to open..."
+msgstr "El servidor está lleno. Esperando a que se libere un espacio..."
+
+msgid "The server is busy. Waiting to join..."
+msgstr "El servidor está ocupado. Esperando para unirse..."
+
+msgid "Waiting in the login queue..."
+msgstr "Esperando en la cola de inicio de sesión..."
+
+msgid "Waiting for a slot (retrying in {1}s)..."
+msgstr "Esperando un espacio (reintentando en {1}s)..."
+
+msgid "Checking for an open slot..."
+msgstr "Comprobando si hay un espacio libre..."
+
+msgid "Time in queue: {1}"
+msgstr "Tiempo en cola: {1}"
+
+
+msgid "Are you really sure?"
+msgstr "¿Estás realmente seguro?"
+
+msgid "Are you really sure you want to restart your clan? This cannot be undone."
+msgstr "¿Estás realmente seguro de que quieres reiniciar tu clan? Esto no se puede deshacer."

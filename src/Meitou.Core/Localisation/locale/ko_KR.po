@@ -350,8 +350,8 @@ msgstr "앰비언트 오클루전 기법"
 msgid "Ambient occlusion type"
 msgstr "앰비언트 오클루전 종류"
 
-msgid "An HDR10 picture for an HDR display (turn HDR on in Windows first). Not with frame generation."
-msgstr "HDR 디스플레이용 HDR10 화면(먼저 Windows에서 HDR을 켜세요). 프레임 생성과 함께 쓸 수 없습니다."
+msgid "An HDR10 picture for an HDR display (turn HDR on in Windows first)."
+msgstr "HDR 디스플레이용 HDR10 화면(먼저 Windows에서 HDR을 켜세요)."
 
 msgid "An animal in a cage or on a pole breathes, looks around and lies down when knocked out. In the game it stands frozen there, since the cage's poses are for people only."
 msgstr "우리 안이나 기둥의 동물은 숨 쉬고 주위를 둘러보며 기절하면 눕습니다. 게임에서는 우리 자세가 사람 전용이라 거기서 굳은 채 서 있습니다."
@@ -16094,3 +16094,38 @@ msgstr "보스 한 명을 동시에 근접 공격할 수 있는 최대 인원 (0
 
 msgid "Toggle map layers and pin categories (own, custom pins, pings, roads)."
 msgstr "지도 레이어 및 핀 분류를 전환합니다(내 캐릭터, 사용자 핀, 핑, 도로)."
+
+
+msgid "Server queue"
+msgstr "서버 대기열"
+
+msgid "Position {1} of {2}"
+msgstr "{2}명 중 {1}번째"
+
+msgid "Server is full"
+msgstr "서버가 가득 찼습니다"
+
+msgid "The server is full. Waiting for a slot to open..."
+msgstr "서버가 가득 찼습니다. 빈 자리를 기다리는 중..."
+
+msgid "The server is busy. Waiting to join..."
+msgstr "서버가 혼잡합니다. 접속을 기다리는 중..."
+
+msgid "Waiting in the login queue..."
+msgstr "로그인 대기열에서 대기 중..."
+
+msgid "Waiting for a slot (retrying in {1}s)..."
+msgstr "빈 자리를 기다리는 중 ({1}초 후 재시도)..."
+
+msgid "Checking for an open slot..."
+msgstr "빈 자리를 확인하는 중..."
+
+msgid "Time in queue: {1}"
+msgstr "대기 시간: {1}"
+
+
+msgid "Are you really sure?"
+msgstr "정말 확실합니까?"
+
+msgid "Are you really sure you want to restart your clan? This cannot be undone."
+msgstr "정말로 클랜을 다시 시작하시겠습니까? 이 작업은 되돌릴 수 없습니다."

@@ -350,8 +350,8 @@ msgstr "アンビエントオクルージョンの手法"
 msgid "Ambient occlusion type"
 msgstr "アンビエントオクルージョンの種類"
 
-msgid "An HDR10 picture for an HDR display (turn HDR on in Windows first). Not with frame generation."
-msgstr "HDR ディスプレイ用の HDR10 映像（先に Windows で HDR をオンに）。フレーム生成とは併用不可。"
+msgid "An HDR10 picture for an HDR display (turn HDR on in Windows first)."
+msgstr "HDR ディスプレイ用の HDR10 映像（先に Windows で HDR をオンに）。"
 
 msgid "An animal in a cage or on a pole breathes, looks around and lies down when knocked out. In the game it stands frozen there, since the cage's poses are for people only."
 msgstr "檻や柱の動物は呼吸し、周りを見回し、気絶すると横たわります。ゲームでは檻のポーズが人間専用のため、そこで固まって立っています。"
@@ -16094,3 +16094,38 @@ msgstr "1体のボスを同時に近接攻撃できる最大人数（0: 通常�
 
 msgid "Toggle map layers and pin categories (own, custom pins, pings, roads)."
 msgstr "マップのレイヤーとピン表示を切り替えます（自勢力、カスタムピン、ピン通知、道路）。"
+
+
+msgid "Server queue"
+msgstr "サーバー待機列"
+
+msgid "Position {1} of {2}"
+msgstr "{2}人中 {1}番目"
+
+msgid "Server is full"
+msgstr "サーバーが満員です"
+
+msgid "The server is full. Waiting for a slot to open..."
+msgstr "サーバーが満員です。空き枠を待っています..."
+
+msgid "The server is busy. Waiting to join..."
+msgstr "サーバーが混雑しています。参加を待っています..."
+
+msgid "Waiting in the login queue..."
+msgstr "ログイン待機列で待機しています..."
+
+msgid "Waiting for a slot (retrying in {1}s)..."
+msgstr "空き枠を待っています（{1}秒後に再試行）..."
+
+msgid "Checking for an open slot..."
+msgstr "空き枠を確認しています..."
+
+msgid "Time in queue: {1}"
+msgstr "待機時間: {1}"
+
+
+msgid "Are you really sure?"
+msgstr "本当によろしいですか？"
+
+msgid "Are you really sure you want to restart your clan? This cannot be undone."
+msgstr "本当にクランをやり直しますか？この操作は元に戻せません。"

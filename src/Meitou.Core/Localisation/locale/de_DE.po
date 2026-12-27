@@ -350,8 +350,8 @@ msgstr "Technik der Umgebungsverdeckung"
 msgid "Ambient occlusion type"
 msgstr "Art der Umgebungsverdeckung"
 
-msgid "An HDR10 picture for an HDR display (turn HDR on in Windows first). Not with frame generation."
-msgstr "Ein HDR10-Bild für einen HDR-Bildschirm (schalte HDR zuerst in Windows ein). Nicht mit Bildgenerierung."
+msgid "An HDR10 picture for an HDR display (turn HDR on in Windows first)."
+msgstr "Ein HDR10-Bild für einen HDR-Bildschirm (schalte HDR zuerst in Windows ein)."
 
 msgid "An animal in a cage or on a pole breathes, looks around and lies down when knocked out. In the game it stands frozen there, since the cage's poses are for people only."
 msgstr "Ein Tier in einem Käfig oder an einem Pfahl atmet, sieht sich um und legt sich hin, wenn es bewusstlos ist. Im Spiel steht es dort erstarrt, da die Käfighaltungen nur für Menschen gedacht sind."
@@ -16103,3 +16103,38 @@ msgstr "Maximale Anzahl Nahkampf-Angreifer, die gleichzeitig einen Boss angreife
 
 msgid "Toggle map layers and pin categories (own, custom pins, pings, roads)."
 msgstr "Kartenebenen und Markierungskategorien umschalten (eigene, eigene Markierungen, Pings, Straßen)."
+
+
+msgid "Server queue"
+msgstr "Server-Warteschlange"
+
+msgid "Position {1} of {2}"
+msgstr "Position {1} von {2}"
+
+msgid "Server is full"
+msgstr "Der Server ist voll"
+
+msgid "The server is full. Waiting for a slot to open..."
+msgstr "Der Server ist voll. Warte auf einen freien Platz..."
+
+msgid "The server is busy. Waiting to join..."
+msgstr "Der Server ist ausgelastet. Warte auf Beitritt..."
+
+msgid "Waiting in the login queue..."
+msgstr "Warte in der Anmelde-Warteschlange..."
+
+msgid "Waiting for a slot (retrying in {1}s)..."
+msgstr "Warte auf einen freien Platz (neuer Versuch in {1}s)..."
+
+msgid "Checking for an open slot..."
+msgstr "Prüfe auf einen freien Platz..."
+
+msgid "Time in queue: {1}"
+msgstr "Zeit in der Warteschlange: {1}"
+
+
+msgid "Are you really sure?"
+msgstr "Bist du dir wirklich sicher?"
+
+msgid "Are you really sure you want to restart your clan? This cannot be undone."
+msgstr "Bist du dir wirklich sicher, dass du deinen Clan neu starten möchtest? Dies kann nicht rückgängig gemacht werden."
