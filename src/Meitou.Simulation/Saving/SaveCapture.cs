@@ -199,7 +199,7 @@ public static partial class SaveCapture
             var races = new Dictionary<string, RaceData?>(StringComparer.Ordinal);
             var written = WritePlayerSquads(builder, world, data, loaded, options, clock, buildings, races);
             WriteSelection(game, world, written);
-            WriteUniques(game, world, written);
+            WriteUniques(game, world, data, written);
 
             // The NPC platoons: the save's as they are now, and the population's own squads in the world as new platoons
             // (docs/simulation.md "Saves").
@@ -216,6 +216,7 @@ public static partial class SaveCapture
             options.HandlesWritten?.Invoke(pass.Handles);
             game.LastingIds = world.LastingIds.Write(game, pass.ColdHandles);
             game.TerrainPatches = world.Terrain.Write();
+            game.DeadEnds = world.DeadEnds.Write();
             game.MapPatches = world.Maps.Write();
             game.LootRecovery = SaveLootRecovery.Write(world.LootRecovery.Write());
             HouseMarketSave.Capture(world, data, game);
@@ -371,6 +372,8 @@ public static partial class SaveCapture
 
             ModPlatoonSave.Write(platoon.Record, p);
             platoon.Record.Bools["campaign"] = p.Campaign is not null;
+            if (p.RaidReinforcement) platoon.Record.Floats[RaidRetirement.ReleaseKey] = (float)p.RaidReleaseHour;
+            else platoon.Record.Floats.Remove(RaidRetirement.ReleaseKey);
         }
     }
 
@@ -2509,7 +2512,7 @@ public static partial class SaveCapture
         {
             foreach (var p in _world.Platoons.All)
             {
-                bool standIn = p is { State: PlatoonState.Unloaded, Saved: null } && (p.Campaign is not null || p.ModSpawned);
+                bool standIn = p is { State: PlatoonState.Unloaded, Saved: null } && (p.Campaign is not null || p.ModSpawned || p.RaidReinforcement);
                 if (!standIn || p.Stored is { Members.Count: > 0 } || !Writable(p.Origin, p.Faction)) continue;
 
                 // The original's saver drops an unloaded declared-dead platoon (FUN_140372ef0).
@@ -2906,35 +2909,22 @@ public static partial class SaveCapture
     /// again. The handle is the written character's when it is one of the player's squads, else the one the loaded save gave it, else null (engine:
     /// NPC handles are not tracked back from the writer).
     /// </summary>
-    static void WriteUniques(SaveGame game, World world, Dictionary<CharacterId, SaveCharacter> written)
+    static void WriteUniques(SaveGame game, World world, PopulationData data, Dictionary<CharacterId, SaveCharacter> written)
     {
         var record = game.Camera.Record;
-        int old = record.Ints.GetValueOrDefault("num usedUniques");
-        for (int k = 0; k < old || record.Strings.ContainsKey($"usedUniques{k}"); k++)
-        {
-            record.Strings.Remove($"usedUniques{k}");
-            record.Ints.Remove($"usedUniquesState{k}");
-            record.Bools.Remove($"usedUniquesPlayer{k}");
-            foreach (var part in new[] { "TYPE", "C", "CS", "I", "S" }) record.Ints.Remove($"usedUniques{k}handle{part}");
-        }
-
+        SavedUnique.Clear(record);
         ClearUniqueClocks(record);
-        int n = 0;
         foreach (var (id, e) in world.Uniques.All)
         {
             if (!e.Claimed && e.State == UniqueState.Imprisoned) continue;
 
-            record.Strings[$"usedUniques{n}"] = id;
-            record.Ints[$"usedUniquesState{n}"] = (int)e.State;
-            record.Bools[$"usedUniquesPlayer{n}"] = e.Player;
             var hand = !e.Handle.IsNone && written.TryGetValue(e.Handle, out var sc) && !sc.Handle.IsNull ? sc.Handle : e.SavedHandle;
             if (InClan(world, e.Handle)) hand = Hand.Null;   // a clan's character is in the clans' files, not the original's
-            hand.Write(record, $"usedUniques{n}handle");
-            WriteUniqueClock(record, id, e);
-            n++;
-        }
 
-        record.Ints["num usedUniques"] = n;
+            string? faction = data.Relations.FactionOf(e.ResponsibleFaction)?.Id;
+            new SavedUnique(id, (int)e.State, e.Player, hand, faction).Append(record);
+            WriteUniqueClock(record, id, e);
+        }
 
         foreach (var (id, count) in world.Uniques.AllRespawnCounts)
             if (count > 0) record.Ints[UniqueCharacters.RespawnsKey + id] = count;

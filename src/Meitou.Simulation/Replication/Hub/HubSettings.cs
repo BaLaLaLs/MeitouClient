@@ -16,9 +16,34 @@ public sealed record HubSettings
     public string? Motd { get; init; }
 
     /// <summary>
+    /// Enables the dedicated server's support inbox.
+    /// </summary>
+    public string? TicketFile { get; init; }
+
+    /// <summary>
+    /// Shared persistent store supplied by the dedicated server. Standalone hubs can still use the individual files.
+    /// </summary>
+    internal IServerStore? Store { get; init; }
+
+    /// <summary>
+    /// Receives committed events for optional server notifications.
+    /// </summary>
+    public Action<ServerNotice>? Notify { get; init; }
+
+    /// <summary>
     /// The most clients connected at once; 0 or less: no limit. A connection beyond it is closed at once.
     /// </summary>
-    public int MaxClients { get; init; }
+    public int MaxClients { get; init; } = ConnectionLimit;
+
+    /// <summary>
+    /// Transport ceiling for the largest supported roster, login queue and clients still proving their identity.
+    /// </summary>
+    internal const int ConnectionLimit = MostPlayers + MostQueue + HandshakeSlots;
+
+    /// <summary>
+    /// Extra connections available for handshakes and reconnects even when the login queue is full.
+    /// </summary>
+    internal const int HandshakeSlots = 16;
 
     /// <summary>
     /// The most players seated at once, the host's own connection among them; 0 or less: no limit. A player beyond it is refused with "the server is
@@ -173,7 +198,7 @@ public sealed record HubSettings
     public string? ServerPassword { get; init; }
 
     /// <summary>
-    /// The server's moderation file, a JSON file of its bans and mutes (docs/replication.md "Moderation"); null keeps them in memory for the run.
+    /// The server's moderation file, with bans, mutes, warnings and join rule acceptances (docs/replication.md "Moderation"); null keeps them in memory for the run.
     /// </summary>
     public string? ModerationFile { get; init; }
 
@@ -184,7 +209,7 @@ public sealed record HubSettings
     public string? RulesFile { get; init; }
 
     /// <summary>
-    /// The server's persistent custom chat channels JSON file (docs/replication.md "Chat"); null keeps channels in memory for the run.
+    /// The server's persistent custom chat channels file (docs/replication.md "Chat"); null keeps channels in memory for the run.
     /// </summary>
     public string? ChannelsFile { get; init; }
 

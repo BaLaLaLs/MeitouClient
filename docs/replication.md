@@ -626,8 +626,8 @@ name. Without either, an interactive launch opens the title to ask for a name be
   epoch stays the same through a paused world's interface changes. `ReplicaStart` connects before the scene
   loads (waits up to 60 s, names a reject reason) and places the camera on the leader of the seat's active squad; `ReplicaSession` does so again, keeping the heading, pitch and distance, when a frame of another epoch comes (the server loaded a game or
   started one; `ReplicaRagdolls`, `ReplicaGround`, the derived effects and the other caches keyed on the epoch start over), and when the seat plays
-  another faction in the same world (a clan restart, a faction the host gave) once one of its characters is in a frame. A `Welcome` after the first replaces the seat and the assembler. Records the frames name come from
-  `WorldRecords` (the database, then the level data's zone databases).
+  another faction in the same world (a clan restart, a faction the host gave) once one of its characters is in a frame. A `Welcome` after the first replaces the seat and the assembler.
+  To resolve record ids in frames, `WorldRecords` checks the database, then an index of local records in zone order. The first zone wins and misses allocate no entries.
 - **`ReplicaSession`**: the shown pair is two consecutive frames of the last sixteen and `SimulationAlpha` the place of the shown tick between them (the picture is a send interval and a jitter
   margin behind the server, [Responsiveness](#responsiveness)). `CommandTick` is the server's newest tick. `Enqueue` encodes with `CommandWire` and sends; a command the
   server would not take from a seat (`CommandTable` access not `Seat`) is dropped and named once in the log. Menu and build-mode pauses never hold a
@@ -803,6 +803,8 @@ halves within 0.01), 9.3 KB/s, of which blood 8.4 KB/s (7,002 marks of 24 bytes:
   server as its interest (`ServerWanted`), always with `Notices`: the queues take the notices whether a consumer asked or not, and the server sends a client only the
   streams it names, so without it no faction message, dialogue line or knock-out notice reached a replica (**Verified** 2026-12-11: on a coop server a `--connect --no-gpu` client
   logged the admin's `Research unlocked` message, which it did not before). `Clear(Sounds)` forgets the handles.
+  Each stream keeps at most 4,096 events and 2 MiB of encoded payload, dropping the oldest first. Events over 1,800 ticks ahead
+  of playback or larger than the stream budget are discarded. The decoder rejects segments over 65,536 events.
 - `world-events [on|off|reset]` (control channel) takes the streams itself and prints the counts (`docs/agent-playtest.md`): **Verified** on the fixture save loaded with `--no-gpu`, four hostile
   bandits spawned beside the squad: 1,346 blood marks, 76 sounds, 13 floaters, 13 hits and 3 parries taken in about 20 s, and the game's messages still printed by `WorldNews.Pump`. Under `--no-gpu` there is no audio or decal
   consumer, so `CharacterAudio`, `BloodDecals` and `DamageFloaters` are checked by the build and by what the command and the probe take through the same sink.
@@ -1066,7 +1068,11 @@ as it stands, with no creation (a binding from an earlier session still wins);
 replying with the `Welcome`. A client not seated within `JoinTimeout` (15 s outside recovery) of its proof is rejected. With `HubSettings.MaxPlayers` above 0 (`--max-players`, the Host window's *Max players*, at most `MostPlayers` 200), a client other than the host's is rejected
 ("the server is full") when that many other players (members seated, waiting for recovery or with a seat requested) are already in, its own identity left out: a reconnect
 takes its seat back while its dropped connection still holds it, and two new players in one pump cannot both take the last place. The replica shows the refusal and does not
-retry. `MaxClients` (0: no limit) caps the connections before any hello when above 0. `HubSettings.Mode` (`--player-mode`) puts the roster in a mode before the first join while the host holds
+retry. The game caps connections before hello at the player limit (200 when unset) plus the queue limit and 16 handshake slots.
+TCP, UDP and Steam each hold at most 128 pending accepts. Each hub pump takes at most 128. Message queues hold at most
+8,192 messages even when empty messages cost no byte budget. TCP starts a reader only when accepted by the hub and gives
+a partially received message 60 seconds to finish. Steam allows 16 MiB of queued incoming messages and at most 716 links.
+`HubSettings.Mode` (`--player-mode`) puts the roster in a mode before the first join while the host holds
 the only seat. A new world (a load, a new game) keeps every connection and sends each client back to joining with its join timeout restarted (`HubClient.JoiningSince`; the
 timeout counts from the proof otherwise, which for a long-lived client has long passed): the identity finds the faction it is bound to in the loaded save's `meitou-factions` sidecar (the
 bound faction as it stands, its active squad's leader selected: `SquadManagement.SelectLeader`; in a faction with other members, a squad holding a living character of the
@@ -1186,7 +1192,8 @@ acknowledging for `DisconnectTimeout` (10 s) is disconnected before its queue re
 acknowledged message or datagram left the queue while bytes are held, `BytesSent` the acknowledged bytes. UDP has no flow control to slow the peer, so a connection whose received messages wait over `MaxInboundBytes` (16 MiB) or that gets one over 8 MiB
 closes. `ByteBudget` is also the count of `MessageQueue` (the TCP and loopback queues).
 
-**Lifecycle.** A request carries the key `Meitou.Replication` (another program is refused) and is refused over `MaxConnections` when above 0 (default 0: no limit). `UdpConnection.ConnectAsync` tries for `ConnectTimeout` (5 s) and throws
+**Lifecycle.** A request carries the key `Meitou.Replication` (another program is refused) and is refused over `MaxConnections` when above 0 (default 716, the largest player and queue limits plus handshake slots).
+`UdpConnection.ConnectAsync` tries for `ConnectTimeout` (5 s) and throws
 `TimeoutException` (no answer), `IOException` (refused) or `SocketException` (unknown name); `Transports.IsConnectFailure` names these. The library pings every `PingInterval` (1 s) and drops a peer silent for
 `DisconnectTimeout` (10 s): `CloseReason` "timed out" (the hub's own `IdleTimeout`, 60 s, counts messages, and the replica's keep-alive every 5 s feeds it). `Close(reason)` stops sends, waits up to `CloseGrace` (2 s)
 for what is queued to be acknowledged (a `Reject` reaches its client), then disconnects with the reason (64 characters at most), which the other end's `CloseReason` is. `IConnection.ClosedByPeer` says the other end
@@ -1583,6 +1590,17 @@ title `join` lost to a killed server joined it again with its key once it was ba
 the server's (protocol 11, the server's 12): update the game to the server's version"; this game joining a protocol 11 server is refused with that server's own
 "protocol 12 is not 11". Steam identities (`steam_<id>`) are untested.
 
+## Admin tickets
+
+**Verified** with three local loopback clients, role changes and a hub restart. Protocol 144 adds `ClientMessage.Ticket` (18,
+action, number, text) and `ServerMessage.Ticket` (19, one page). `HubTickets` takes only seated connections. A player sees their
+own login's history, newest first. An admin sees open requests, oldest first. Navigation numbers are filtered with the page.
+The join, login and logout refresh that view. No ticket goes through chat, translation or world snapshots.
+
+`TicketStore` allows one open ticket per proven login and 300 characters each for request and reply. Only an admin can resolve it,
+once. Only the owner can mark an answer read. Writes commit before notification. See
+[dedicated server](dedicated-server.md#admin-tickets-and-discord) for storage and optional Discord alerts.
+
 ## Moderation
 
 **Engine** (not in the original). Code: `Replication/Hub/HubModeration.cs`, `ModerationFile.cs`, `HubHost.cs` (the gate), `src/Meitou.Game/Multiplayer/PlayersWindow.cs`,
@@ -1614,7 +1632,10 @@ the server's (protocol 11, the server's 12): update the game to the server's ver
   identity and every non-protected connection from the banned IP is closed with the refusal a banned join gets: "banned by <name> until <yyyy-MM-dd HH:mm> UTC:
   <reason>" ("for good" in place of the date, "no reason given" for none). Joins matching either the banned identity or the banned IP are refused (the host is never
   refused). A ban of an identity replaces its earlier one; lifting it (`Unban`) removes both the identity and IP ban; one that ended is dropped at the next write.
-  `HostBan.Ip` is populated server-side (for RCON and the web dashboard) and not sent over the game protocol.
+  `HostBan.Ip` is populated server-side (for RCON and the web dashboard) and not sent over the game protocol. In Free Clans, when a permanent ban
+  leaves every member of the banned player's faction permanently banned, the hub immediately reclaims the faction's NPC-town houses by eminent domain
+  (`HouseReclaims.ReclaimBannedFactionNow`) and removes its player-built buildings (`ConstructionSystem.OperatorDismantleBulk`), leaving shared clans
+  with unbanned members untouched.
 - **Mute**: kept by identity in the moderation file, shown in the players list and asked with `ReplicationHub.IsMuted`; a muted player's chat messages are
   refused ([Chat](#chat)).
 - **Warn** (text: identity, reason; a line break between; an empty reason is `BadText`): written to the moderation file under the next number (one more than the
@@ -1625,12 +1646,10 @@ the server's (protocol 11, the server's 12): update the game to the server's ver
   where the player types "I understand" (the catalog's phrase or the English one, any case, a full stop allowed); Close (or Enter) is live only then, Esc does not
   close it. Close sends `ClientMessage.WarningSeen` with the number, and the hub marks the identity's warning seen (`seenAt`) when it is theirs and was not before; a
   warning left unconfirmed (the player left or the window was closed by leaving) is shown again on the next join. Warnings are never dropped.
-- **Moderation file** (`ModerationFile`, `HubSettings.ModerationFile`): `<data folder>/multiplayer/moderation.json` of the server's game, apart from the saves, so
-  a rename, a reconnect, a restart and a load keep it. JSON: `bans[]` (`playerId`, `name`, `reason`, `by` (the actor's identity, `server` for the operator),
-  `byName`, `at`, `until`, UTC, null for good, and optional `ip`), `mutes[]` (`playerId`, `name`, `by`, `byName`, `at`), `warnings[]` (`id`, `playerId`, `name`,
-  `reason`, `by`, `byName`, `at`, `seenAt`, null until confirmed) and `rulesAccepted[]` (`playerId`, `name`, `hash`, `at`). Written through a new file moved over it; read again when it
-  changed, so the operator can edit it while the server runs. A file that cannot be read is never written over: every change is refused and joins other than the
-  host's are refused ("the server's moderation file cannot be read: ask its host") until it can be read.
+- **Moderation storage** (`ModerationFile`). Dedicated servers use the [server database](dedicated-server.md#server-database).
+  A hosted game uses the same database if present, otherwise `multiplayer/moderation.json` and `multiplayer/channels.json`.
+  Moderation survives renames, reconnects and world loads. The hub refreshes its lists when SQLite's `data_version` or the JSON
+  modification time changes. Unreadable moderation blocks changes and non-host joins until it can be read again.
 - **Operator**. Dedicated servers use [web administration](dedicated-server.md#web-administration) or [RCON](dedicated-server.md#rcon).
   The host-game playtest channel (`AgentModeration`) supports `server-status`, `server-players`, `server-bans [search]`, `server-kick`, `server-ban <identity>
   <minutes|0> [reason]`, `server-unban`, `server-mute`, `server-unmute`, carried out as the server (`ModerationActor.Server`, "the server") through the same checks;
@@ -1661,7 +1680,10 @@ Whatever the rules, the characters of players who are not there leave the world 
   mineable when the last miner's faction goes offline. A player who orders work at a frozen machine or moves items in or out of one is told
   "{1} is offline." (`ProductionSystem.OwnerOffline`), and a job there is passed over with the same line in the job queue. What an inn tenant
   rents follows the tenant's presence instead of the landlord's.
-- `noOfflineRaids` independently prevents hostile campaigns from targeting offline factions. Active raids retreat on their next manager update.
+- `adaptivePatrolSpawns` (default on) lets new wild patrols use [closer positions](simulation.md#off-screen-tier) on crowded servers.
+- `raidBudget` limits simultaneous hostile campaigns against players across the server (default 20). Queued and returning raids cost no slots.
+  See [raid administration](dedicated-server.md#rcon).
+- `noOfflineRaids` (default on) independently prevents hostile campaigns from targeting offline factions. Active raids retreat on their next manager update.
 - `noOfflineBreakIns` (`--no-offline-break-ins [on|off]`, default on) stops NPCs from bashing doors, gates or walls, or picking or cutting locks, to enter an offline faction's buildings or outposts. It also stops goal `270` from targeting an offline outpost's fortifications. Players are not blocked by this rule; `freezeOffline` still blocks both.
 - `localRaidSpawns` (default Clans only, overridable in both modes) places hostile raids just outside the targeted player outpost when the countdown ends.
   Upcoming Events names the target outpost. Scheduled delays stand.
@@ -1689,7 +1711,8 @@ Whatever the rules, the characters of players who are not there leave the world 
   `noCameraLeash` (`--no-camera-leash`) frees every client's camera; `forceCameraLeash` (`--force-camera-leash`) forces the leash on.
 - A dedicated server limits building moves: every client's build gizmo moves a building at most half its size, as the *Limit building move
   distance* setting does, which the client shows on and greyed (`WorldRules.LimitBuildingMoves`, protocol 43; the client clamps its drags,
-  the server does not check `MoveBuilding`). `freeBuildingMoves` (`--free-building-moves`) leaves each client to its own setting; a server the
+  the server checks [town limits](game/buildings-production.md#placement) in Clans but leaves move distance to the client).
+  `freeBuildingMoves` (`--free-building-moves`) leaves each client to its own setting; a server the
   Host game window starts (`--stop-with-host`) never limits them.
 - `dyeAllGear` (`--dye-all-gear <off|per-item|on>`, default `per-item` in Clans, `off` in Co-op) sets how extra player gear marked `dont colorise` handles dyes for
   every client (`WorldRules.DyeAllGear`, protocol 80; *Dye all colourable player gear* is shown greyed and tagged "Overridden by host", for the
@@ -1808,9 +1831,10 @@ When `<data folder>/multiplayer/rules.txt` exists on the server and contains at 
 player's first join (or whenever the file changes its hash), the client opens the rules modal (`"server-rules"`, after any moderator warning and
 before the MOTD): rules appear sequentially with a 5-second reading pause before each next rule releases (and 5 seconds after the final rule),
 each rule must be individually checked, and once all reading intervals finish the player must type "I understand" (in their language or English)
-to enable Accept (or click Leave server to disconnect; Esc does not dismiss). Accepting sends `ClientMessage.RulesAccepted` with the hash, recorded per identity in `moderation.json` (`rulesAccepted[]`). While a joining
+to enable Accept (or click Leave server to disconnect; Esc does not dismiss). Accepting sends `ClientMessage.RulesAccepted` with the hash, recorded per identity alongside moderation. While a joining
 player has not yet accepted the current rules, their seat stays away (`PlayerSeat.AwaitingRules`), departed characters do not return to the world,
-unattended non-departed characters stay held (`JoinHold` without the 2-minute timeout), and gameplay commands are ignored until acceptance; returning
+unattended non-departed characters stay held (`JoinHold` without the 2-minute timeout), and gameplay commands, chat, quick commands and voice
+from the seat are ignored until acceptance. Returning
 players see a note that their characters are frozen and safe until they accept. `/rules` in chat reopens the server's rules read-only. Metal runtime
 is untested beyond compilation (`-p:MeitouMetal=true`).
 
@@ -1827,7 +1851,7 @@ default). The keys older builds kept directly under `multiplayer` (`freezeOfflin
 
 - **Both modes**: [`spawnTowns`](dedicated-server.md#server-config), `motd`, `noCameraLeash` ("Free camera"), `interactionTime`, `vendorRespawn`, `dailyRestock`,
   `bossRespawn`, `bossLeash`, `bossGuards`, `bossGuardRespawn`, `nestRespawn`, `lootRespawn`, `uniqueRespawn`, `barRecruitRespawn`, `barRecruitDespawn`, `npcRedress`, `blueprintRecovery`, `noTakeovers`, `npcRelationsChange`, `noBossAssassination`, `noRoadBuilding`, `releaseNormalSpeed`, `noVoice`, `voiceRadius`,
-  `noMeitouChatHighlight`, `noFeedbackSaves`, `localRaidSpawns`.
+  `noMeitouChatHighlight`, `noFeedbackSaves`, `localRaidSpawns`, [`logoutNearEnemies`](simulation.md#logging-off).
 - **Clans only** (they act between factions of different players, of which co-op has one): `freezeOffline`, `noOfflineRaids`, `noOfflineBreakIns`, `raidScaling`, `noOfflineWar`, `offlineCagesOpen`,
   `mutualWar`, `pvpZone`, `noSparring`, `sparringXp`, `warOpenReinforcements`, `maxCoalitionFactions`, `bossLootClaimSeconds`, `perPlayerVendorCats`, `noLandlords`,
   `reclaimNotice`, `maxHousesPerTown`, `noPlayerShops`, `localHiddenSlots`, `sharedHiddenSlots`, `chatLocalRadius`, `learnInPlace`. While the Host page's mode is
@@ -1958,7 +1982,7 @@ default). The keys older builds kept directly under `multiplayer` (`freezeOfflin
   the game disconnects; `All` never flashes. The player's own lines never ping (their mentions stay teal). Interface settings' Chat pings
   (`UserConfig.ChatPings`, default on) mutes them; an admin's line (`ChatLine.IsAdmin`, so also the server's) pings anyway. Client-side only.
 - **Custom chat channels and Global opt-out** (protocol 103): admins and (when `--player-chat-channels` / `playerChatChannels` is on) players
-  create persistent channels stored in `multiplayer/channels.json` (`ChatChannelsFile`, `HubChatChannels`). The file is loaded once at startup and
+  create persistent channels (`ChatChannelsFile`, `HubChatChannels`). The hub loads the roster at startup and
   on RCON `channels reload`; message delivery never touches disk, and mutations write atomically (refusing to overwrite an unreadable file).
   - **Access and flags**: `ChatChannel.Custom` (4) carries a server-assigned channel id (`VarUInt`) and display name (`String`). Channels support
     public access, optional salted SHA-256 passwords, and invite-only access; admin-created channels may set `defaultJoined` (enrolling players
@@ -2107,8 +2131,11 @@ Meitou's own, off by default; the server's admin picks a service and pays for it
   process"). Cancel while it starts ends it. With `--transport steam --stop-with-host`, the server listens on both Steam P2P (creating a FriendsOnly lobby and publishing Rich Presence `connect`) and loopback TCP (`127.0.0.1:<port>`, `CompositeListener`) for the host's own client. Server and host client load the same install, `mods.cfg` and settings, so their mod hashes are equal ("Mod parity").
 - **Host token**: a client that has one answers the hub's challenge with `HostAuth` before its `Proof` ("Identity"): HMAC-SHA256 keyed by the token over
   `Meitou host proof\0` and the challenge, never the token. A `--connect` run proves the token in its environment (`MEITOU_HOST_TOKEN`), a join in the same process only the token
-  of the server it started for that join (any other join proves none). The hub marks the connection as the host's when the answer is right (compared in constant time) and answers
-  `HostGrant`; the host's connection joins past a kick and the allowlist. A server without a token has no host. The flag is the connection's, not the seat's. A dedicated server
+  of the server it started for that join (any other join proves none). The hub answers `HostGrant` after the token check.
+  Host privileges and `HostRequest` handling require the subsequent player proof. Host, admin and join failures have separate
+  five-minute lockouts after five failures per address. Each table holds 1,024 addresses, replacing the lock nearest expiry
+  only when all entries are locked. The host's connection joins past a kick and the allowlist. A server without a token has no host.
+  The flag is the connection's, not the seat's. A dedicated server
   gets a host by setting the same token on the server and on one client. A Steam join's relaunch (`JoinRelaunch`) leaves `MEITOU_HOST_TOKEN` and `MEITOU_ADMIN_PASSWORD` out.
 - **Admin** (`HubAdmins`, `DebugAdminLogin`): a server started with `MEITOU_ADMIN_PASSWORD` set (the Host page's admin password) has an admin password. On a server's
   client F10 opens a login instead of the debug menu: the password, typed as stars, is proven in `AdminAuth` as the host token is (HMAC-SHA256 over `Meitou admin proof\0`
@@ -2291,7 +2318,9 @@ worker), `Replication/Transport/UdpHost.cs` and `QueryBudget.cs`, `Meitou.Game/H
 - **Service** (`Servers`, in memory): `POST /servers {port}` asks to list the server at the request's address (never a body's) and that UDP
   port; the service asks the server itself (twice, 1.5 s each) and lists what it answered, so nothing a request says of a server is believed
   but its port, and a server that cannot be reached from the internet is not listed. Answer `{listed, address, reason}`, reason
-  `unreachable`, `ipv6` (the request came over IPv6; a UDP listener is IPv4), `blocked` or `full` (8 servers per address). A server asks
+  `unreachable`, `ipv6` (the request came over IPv6; a UDP listener is IPv4), `blocked` or `full` (8 servers per address,
+  2,000 total, 64 simultaneous probes). Both service and browser exclude special-use, private, multicast and reserved IPv4
+  destinations from public listings. See [client IP trust](feedback.md#reports-service). A server asks
   again every 60 s and is dropped 3 minutes after its last answered request; `DELETE /servers/{port}` from the same address removes it.
   `GET /servers` is `{servers: [{host, port, name, version, protocol, mode, players, maxPlayers, modsHash, modCount}]}`, most players first,
   built at most every 2 s. 120 requests per address per 10 minutes. Admin: `POST` and `DELETE /admin/servers/block/{ip}` keep an address off

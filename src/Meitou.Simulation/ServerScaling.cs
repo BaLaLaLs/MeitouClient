@@ -38,7 +38,17 @@ public sealed record ServerScaling
     /// <summary>
     /// Prevent hostile campaigns against offline factions.
     /// </summary>
-    public bool NoOfflineRaids { get; init; }
+    public bool NoOfflineRaids { get; init; } = true;
+
+    /// <summary>
+    /// Allow wild patrols to spawn closer to characters when the usual clearance is unavailable. Camera clearance stays fixed.
+    /// </summary>
+    public bool AdaptivePatrolSpawns { get; init; } = true;
+
+    /// <summary>
+    /// Maximum concurrent hostile campaigns against players across all factions. Zero holds new raids in the queue.
+    /// </summary>
+    public int RaidBudget { get; init; } = 20;
 
     /// <summary>
     /// Prevent NPCs from bashing doors, gates or walls, or picking/cutting locks, to break into an offline faction's buildings or outposts
@@ -1237,6 +1247,17 @@ public sealed record ServerScaling
     /// connected (<see cref="Population.OfflineDepartures"/>); characters out of combat and not threatened leave at once.
     /// </summary>
     public float LogoutSeconds { get; init; } = 60;
+
+    /// <summary>
+    /// How long, in game seconds, an enemy that only stands near keeps such a character in the world (<c>--logout-near-enemies</c>), from when the
+    /// character was left free to leave or was last fought or aimed at; 0 (default) means as long as the enemy is near.
+    /// </summary>
+    public float LogoutNearEnemySeconds { get; init; }
+
+    /// <summary>
+    /// The most <see cref="LogoutNearEnemySeconds"/> may be (engine choice: an hour).
+    /// </summary>
+    public const float MaxLogoutNearEnemySeconds = 3600;
 
     /// <summary>
     /// Maximum number of factions permitted in a single temporary coalition (<c>--max-coalition-factions</c>); 0 (default) means unlimited.

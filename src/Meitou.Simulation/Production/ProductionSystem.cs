@@ -1531,14 +1531,15 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
         }
         else if (TryOwnSpot(world, slot, site, m, out var spot, out bool registered, claim: true))
         {
-            if (!AtWork(world, slot, in n, cold, site, m, in spot)) WalkToSite(ref n, cold, site, spot.At);
+            if (!FetchBeforeWalk(world, cold, n.Position, site, m, autoHaul) && !AtWork(world, slot, in n, cold, site, m, in spot))
+                WalkToSite(ref n, cold, site, spot.At);
         }
         else if (registered)
         {
             End(world, slot);
             return;
         }
-        else if (!AtSite(world, n, site, m))
+        else if (!FetchBeforeWalk(world, cold, n.Position, site, m, autoHaul) && !AtSite(world, n, site, m))
         {
             WalkToSite(ref n, cold, site, GoalOf(world, site, m, n.Position));
         }
@@ -2293,7 +2294,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     }
 
     /// <summary>
-    /// Works the machine at the operator's skill (<see cref="WorkStep"/>); then the operating XP (at a farm, only while harvesting or clearing).
+    /// Works the machine at the operator's skill (<see cref="WorkStep"/>), then awards operating XP while <see cref="WorkStep"/> operated.
     /// </summary>
     void WorkMachine(World world, int i, ref CharacterHot n, CharacterCold cold, BuildSite site, Machine m, float dt, int[] contributions,
         WorkSpot? spot)
@@ -2310,7 +2311,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
         CountOperators(m, m.Operators + 1);
         cold.Operating = WorkStep(world, i, cold, m, dt, contributions);
         cold.OperateClipStart = spot is not null && cold.Operating ? world.Furniture.ClipClock(world, site.Id, site.Record) : null;
-        if (m.Farm is null || cold.Operating) OperatingXp(world, cold, m.Data.Stat, dt);
+        if (cold.Operating) OperatingXp(world, cold, m.Data.Stat, dt);
     }
 
     /// <summary>

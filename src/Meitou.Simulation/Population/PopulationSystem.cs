@@ -398,7 +398,7 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
     void RefreshStates(World world)
     {
         int player = _data.PlayerFactionOf(world);
-        _live.Refresh(world.Uniques, player, world.ModStatesOrNull, world.Variables);
+        _live.Refresh(world.Uniques, player, world.ModStatesOrNull, world.Variables, world.Players.Mode == PlayerMode.FreeClans);
     }
 
     /// <summary>
@@ -1748,6 +1748,7 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
         if (world.Settings.Server is not { } server) return _focus ?? (_players.Count > 0 ? _players[0] : null);
 
         _cameras.Look(world, _anchors, server.CameraLeash);
+        _patrolClearance = null;
         return _focus is { } focus && _cameras.Counts(0) ? focus : null;
     }
 
@@ -3522,15 +3523,16 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
             {
                 if (e.State != UniqueState.Imprisoned)
                 {
-                    uniques.Captured(recordId,
-                        cold.InWhat is { } cage && world.Fixtures.Find(cage) is { } f && f.Owner >= 0 && world.Players.IsPlayed(f.Owner));
+                    int owner = cold.InWhat is { } cage && world.Fixtures.Find(cage) is { } f ? f.Owner : -1;
+                    uniques.Captured(recordId, owner >= 0 && world.Players.IsPlayed(owner), owner);
                 }
             }
             else if (!cold.CarriedBy.IsNone && table.TryResolveNext(cold.CarriedBy, out int carrierSlot) && table.Cold(carrierSlot) is { } carrier)
             {
                 bool friend = carrier.Faction == cold.Faction || relations.Knows(carrier.Faction) && relations.Knows(cold.Faction)
                     && relations.IsAlly(cold.Faction, carrier.Faction);
-                if (e.State == UniqueState.Alive && !friend) uniques.Captured(recordId, carrier.IsPlayer);
+                if (e.State == UniqueState.Alive && !friend)
+                    uniques.Captured(recordId, carrier.IsPlayer, carrier.Faction);
             }
             else if (e.State == UniqueState.Imprisoned && FreeAgain(world, cold, table.Next[slot].Position, playerFaction)
                 || e.State == UniqueState.Dead && cold.IsPlayer)

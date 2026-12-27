@@ -369,6 +369,9 @@ static class ServerRules
             EffectiveValue = static (value, mode) => value.Length > 0 ? value : mode == "clans" ? "on" : "off",
             Category = ServerRuleCategory.Combat,
         },
+        Number("--logout-near-enemies", ServerRuleScope.Both, 0, ServerScaling.MaxLogoutNearEnemySeconds, "0", Loc.Mark("Logout near enemies (seconds)"),
+            Loc.Mark("How many game seconds an enemy that only stands near keeps a character in the world after its player left (0: as long as it is near)."))
+            with { Category = ServerRuleCategory.Server },
         Switch("--allow-non-latin-names", ServerRuleScope.Clans, Loc.Mark("Allow non-Latin names"),
             Loc.Mark("Allow any script in faction and building names.")) with { Category = ServerRuleCategory.Clans, BaseGame = On },
         Switch("--npc-relations-change", ServerRuleScope.Clans, Loc.Mark("NPC faction relations change"),
@@ -377,7 +380,8 @@ static class ServerRules
         Switch("--freeze-offline", ServerRuleScope.Clans, Loc.Mark("Freeze offline clans"),
             Loc.Mark("A clan with no player online is suspended, its characters and buildings protected."))
             with { Category = ServerRuleCategory.Clans },
-        Switch("--no-offline-raids", ServerRuleScope.Clans, Loc.Mark("No raids on offline clans"),
+        Choice("--no-offline-raids", ServerRuleScope.Clans, "on",
+            [("on", Loc.Mark("On")), ("off", Loc.Mark("Off"))], Loc.Mark("No raids on offline clans"),
             Loc.Mark("Hostile raids do not target a clan with no player online.")) with { Category = ServerRuleCategory.Clans },
         Choice("--no-offline-break-ins", ServerRuleScope.Clans, "on",
             [("on", Loc.Mark("On")), ("off", Loc.Mark("Off"))], Loc.Mark("No NPC break-ins when offline"),
@@ -584,7 +588,8 @@ static class ServerRules
         if (settings.Rules.GetValueOrDefault("noCameraLeash") == On) settings.Rules["noCameraLeash"] = "on";
 
         Adopt(settings, "--freeze-offline", settings.FreezeOffline ? On : "");
-        Adopt(settings, "--no-offline-raids", settings.NoOfflineRaids ? On : "");
+        if (settings.Rules.GetValueOrDefault("noOfflineRaids") == On) settings.Rules["noOfflineRaids"] = "on";
+        Adopt(settings, "--no-offline-raids", settings.NoOfflineRaids ? "on" : "");
         Adopt(settings, "--no-camera-leash", settings.FreeCamera ? "on" : "");
         Adopt(settings, "--mutual-war", settings.MutualWar ? On : "");
         Adopt(settings, "--learn-in-place", settings.LearnInPlace ? On : "");

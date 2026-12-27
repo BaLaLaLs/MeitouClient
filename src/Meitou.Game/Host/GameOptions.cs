@@ -22,7 +22,17 @@ sealed class GameOptions
     /// <summary>
     /// Prevent hostile campaigns against offline factions.
     /// </summary>
-    public bool NoOfflineRaids { get; set; }
+    public bool NoOfflineRaids { get; set; } = Simulation.ServerScaling.Default.NoOfflineRaids;
+
+    /// <summary>
+    /// Allow closer wild patrol spawns on crowded servers.
+    /// </summary>
+    public bool AdaptivePatrolSpawns { get; set; } = Simulation.ServerScaling.Default.AdaptivePatrolSpawns;
+
+    /// <summary>
+    /// Server-wide hostile campaign limit.
+    /// </summary>
+    public int RaidBudget { get; set; } = Simulation.ServerScaling.Default.RaidBudget;
 
     /// <summary>
     /// Prevent NPCs from breaking into offline factions' buildings, gates or walls (<c>--no-offline-break-ins</c>, default on;
@@ -509,6 +519,16 @@ sealed class GameOptions
     public string? Motd { get; set; }
 
     /// <summary>
+    /// Optional staff-only webhook for a new ticket number.
+    /// </summary>
+    public string? TicketWebhook { get; set; }
+
+    /// <summary>
+    /// Optional staff-only webhook or local bot outbox for warnings and bans.
+    /// </summary>
+    public string? ModerationWebhook { get; set; }
+
+    /// <summary>
     /// <c>--title-preview</c>: with <c>--screenshot</c>, a picture of the staged Meitou title scene.
     /// </summary>
     public bool TitlePreview;
@@ -708,6 +728,11 @@ sealed class GameOptions
     /// <c>--boss-loot-claim-seconds</c>: anti-ninja boss loot claim window in seconds (default 120; 0 disables).
     /// </summary>
     public float? BossLootClaimSeconds;
+    /// <summary>
+    /// <c>--logout-near-enemies</c>: how many game seconds an enemy that only stands near keeps a character in the world after its player left
+    /// (default 0: as long as it is near).
+    /// </summary>
+    public float LogoutNearEnemySeconds;
     /// <summary>
     /// <c>--war-open-reinforcements</c>: allow factions to join ongoing wars without both war leaders approving under <c>--mutual-war</c>.
     /// </summary>
@@ -956,6 +981,10 @@ sealed class GameOptions
     /// </summary>
     public bool Continue;
     /// <summary>
+    /// <c>--replay &lt;file.mrep&gt;</c>: launch directly into standalone playback of a saved replay file.
+    /// </summary>
+    public string? Replay;
+    /// <summary>
     /// Optional local TCP port for agent commands.
     /// </summary>
     public int? ControlPort;
@@ -1061,7 +1090,9 @@ sealed class GameOptions
           --freeze-offline           Suspend offline factions and protect their characters and buildings.
           --local-raid-spawns [on|off]  Spawn raids outside player outposts after the countdown (default on in clans only).
           --raid-scaling <outposts|tier|off>  Clans: scale raid size by outpost count (default), by target tier or leave it unchanged.
-          --no-offline-raids         Prevent hostile campaigns against offline factions.
+          --adaptive-patrol-spawns <on|off>  Allow closer wild patrol spawns away from cameras when crowded (default on).
+          --raid-budget <n>          Maximum concurrent raids across the server (default 20, 0 queues all).
+          --no-offline-raids [on|off]  Prevent hostile campaigns against offline factions (default on).
           --no-offline-break-ins [on|off]  Clans: stop NPCs breaking into offline clans' bases (default on).
           --no-offline-war           with --server: prevent declaring war on offline human factions
           --offline-cages-open       with --server: an offline clan's locked cages, poles and peelers do not hold other clans' player characters
@@ -1131,9 +1162,12 @@ sealed class GameOptions
           --no-voice                 with --listen: disable proximity voice chat on this server (default: on)
           --voice-radius <units>     with --listen: how far proximity voice chat carries from the speaker, 1-100000 world units (default: same as --chat-local-radius, 2250)
           --pvp-zone <names>         with --listen: biome groups (comma-separated names or ids) where factions fight without a war (default Bast; off: none)
+          --logout-near-enemies <s>  with --server: how long an enemy that only stands near keeps a character in the world after its player left, 0-3600 game seconds (default 0: as long as it is near)
           --sparring-xp <x>          with --server: multiplier on combat XP gained while sparring, 0-10 (default 0.5; 0: none, 1: normal)
           --interaction-time <x>     with --server: picking a lock and cutting one or shackles with a tool take x times as long (default 1; 0.5: half)
           --motd <text>              The greeting each joining player gets in a message box.
+          --ticket-webhook <url>     Private Discord notifications for new tickets.
+          --moderation-webhook <url|outbox>  Send bans and warnings to Discord or a local bot.
           --player-mode <coop|clans> with --listen: the seats' mode before the first client joins (default: as the world is)
           --stop-with-host           with --listen: end the server when its host (MEITOU_HOST_TOKEN) has gone (the Host game dialog starts servers so)
           --max-players <n>          with --listen: the most players at once, the host among them (default 0: no limit)
@@ -1229,6 +1263,7 @@ sealed class GameOptions
           --screenshot-out <png>     where --screenshot-after saves (default ./meitou-shot.png)
           --load <save folder>       start in a save, Meitou's or the original game's (%LOCALAPPDATA%\kenshi\save\<name>), loaded as the game menu's Load does; works with --screenshot
           --continue                 start in the newest save of Meitou's and the original game's save folders, as --load would
+          --replay <file.mrep>       open a saved Meitou replay file directly in the standalone replay viewer
           --renderer <vulkan|metal>  the renderer for the whole frame: metal (macOS only, the default on Apple silicon) or vulkan (the default elsewhere)
           --yaw/--pitch/--distance   start view: heading, pitch above the horizon and boom (Kenshi: 30 degrees, boom 150; clamped to 10..2000)
           world options as meitou-viewer --world: --at, --zone, --town, --radius, --time, --screenshot, --size, --no-foliage, ...
@@ -1490,8 +1525,17 @@ sealed class GameOptions
             case "--raid-scaling":
                 g.RaidScaling = ParseRaidScaling(Next());
                 break;
+            case "--adaptive-patrol-spawns":
+                g.AdaptivePatrolSpawns = ParseOnOff(Next(), a);
+                break;
+            case "--raid-budget":
+                if (!int.TryParse(Next(), out int budget) || budget < 0)
+                    throw new ArgumentException("--raid-budget must be a nonnegative integer");
+
+                g.RaidBudget = budget;
+                break;
             case "--no-offline-raids":
-                g.NoOfflineRaids = true;
+                g.NoOfflineRaids = !HasOptionalValue(args, i) || ParseOnOff(Next(), a);
                 break;
             case "--no-offline-break-ins":
                 g.NoOfflineBreakIns = !HasOptionalValue(args, i) || ParseOnOff(Next(), a);
@@ -1722,6 +1766,9 @@ sealed class GameOptions
             case "--boss-loot-claim-seconds":
                 g.BossLootClaimSeconds = Math.Clamp(float.Parse(Next(), CultureInfo.InvariantCulture), 0f, 3600f);
                 break;
+            case "--logout-near-enemies":
+                g.LogoutNearEnemySeconds = ParseLogoutNearEnemies(Next());
+                break;
             case "--allow-non-latin-names":
                 g.AllowNonLatinNames = true;
                 break;
@@ -1772,6 +1819,12 @@ sealed class GameOptions
                 break;
             case "--interaction-time":
                 g.InteractionTime = ParseInteractionTime(Next());
+                break;
+            case "--ticket-webhook":
+                g.TicketWebhook = DiscordAlerts.Destination(Next(), false);
+                break;
+            case "--moderation-webhook":
+                g.ModerationWebhook = DiscordAlerts.Destination(Next(), true);
                 break;
             case "--motd":
                 g.Motd = Next();
@@ -1893,6 +1946,17 @@ sealed class GameOptions
         if (mult is >= Simulation.ServerScaling.MinSparringXp and <= Simulation.ServerScaling.MaxSparringXp) return mult;
 
         throw new ArgumentException("--sparring-xp must be from 0 to 10");
+    }
+
+    /// <summary>
+    /// The seconds of <c>--logout-near-enemies</c> <paramref name="value"/>, 0 to <see cref="Simulation.ServerScaling.MaxLogoutNearEnemySeconds"/>.
+    /// </summary>
+    static float ParseLogoutNearEnemies(string value)
+    {
+        float seconds = float.Parse(value, CultureInfo.InvariantCulture);
+        if (seconds is >= 0 and <= Simulation.ServerScaling.MaxLogoutNearEnemySeconds) return seconds;
+
+        throw new ArgumentException("--logout-near-enemies must be from 0 to 3600");
     }
 
     /// <summary>
@@ -2130,6 +2194,8 @@ sealed class GameOptions
         {
             FreezeOffline = FreezeOffline,
             NoOfflineRaids = NoOfflineRaids,
+            AdaptivePatrolSpawns = AdaptivePatrolSpawns,
+            RaidBudget = RaidBudget,
             NoOfflineBreakIns = NoOfflineBreakIns,
             LocalRaidSpawnsOverride = LocalRaidSpawns,
             RaidScaling = RaidScaling,
@@ -2205,6 +2271,7 @@ sealed class GameOptions
             CoopMaxSquads = CoopMaxSquads ?? defaults.CoopMaxSquads,
             MaxCoalitionFactions = MaxCoalitionFactions,
             BossLootClaimSeconds = BossLootClaimSeconds ?? defaults.BossLootClaimSeconds,
+            LogoutNearEnemySeconds = LogoutNearEnemySeconds,
             AllowNonLatinNames = AllowNonLatinNames,
             NoSparring = NoSparring,
             SparringXp = SparringXp,
@@ -2356,6 +2423,9 @@ sealed class GameOptions
                 break;
             case "--continue":
                 g.Continue = true;
+                break;
+            case "--replay":
+                g.Replay = Next();
                 break;
             case "--mods-cfg":
                 g.ModsCfg = Next();
