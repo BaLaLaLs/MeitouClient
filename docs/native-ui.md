@@ -19,9 +19,11 @@ only reads and writes the value.
 Controls opens on the keyboard and mouse Overview, followed by Key bindings. ANSI, ISO and JIS previews use `keyboardLayout` in `meitou.user.json`;
 Auto estimates the shape from the system region and active key labels, not hardware detection. GLFW supplies printable labels without changing binding IDs.
 Unsupported keys are disabled. Selecting a key or modifier combination shows registered game/mod actions, contexts and conflicts (not arbitrary mod callbacks).
-The overview search matches action, key and owner names; the category filter narrows the registered controls without hiding the keyboard.
-Edit and Assign a control reuse the binding editor's reserved-key and conflict checks, preserving other bindings. Delete/Backspace removes a binding; Esc cancels.
-Long drop-downs share the settings scrollbar. **Observed** at 1600 × 900: Space lists both contexts, and direct rebinding preserves other bindings and persists.
+The overview search matches action, key and owner names across all registered controls, including unbound actions, with matches on the selected key first.
+The category filter narrows the same results without hiding the keyboard. Edit and Assign a control reuse the binding editor's reserved-key and conflict checks,
+preserving other bindings; Share on an occupied key keeps its existing assignments and shows conflicts as warnings. Delete/Backspace removes a binding; Esc cancels.
+The assignment and sharing drop-downs have their own search field; long drop-downs share the settings scrollbar.
+**Observed** at 1600 × 900: Space lists both contexts, and direct rebinding preserves other bindings and persists.
 Metal runtime untested.
 
 Search (`SettingsSearch`, the header box; a click or Ctrl+F focuses it): every row of every page but Mods whose name or hint holds each
@@ -49,8 +51,9 @@ their own; the screen-space contact shadows, in the Shadows group, have no row w
 A row whose setting is read at start-up only (`SettingsMenu.RestartKeys`: HDR output, texture quality, the water grid and its wave resolution) carries a tag beside its name: "Needs restart", and a filled "Restart to apply" once its value is no longer the one the game started with. The Display page folds the upscaler's and the HDR output's settings under their rows, as the Graphics features, and the Advanced page folds a slider per skill under Squad XP. An optional effect's switch is Off | On.
 
 Overridden by host (`HostRuledRows`): while the game plays on a server (a joined one, or the server its own Host page started), the rows that set
-the world show the server's settings ([world settings](replication.md#world-settings)). The host changes them as in a game of their own and the
-server applies each at once. For everyone else they are greyed and tagged "Overridden by host", and a page's all switch leaves them alone. They are
+the world show the server's settings ([world settings](replication.md#world-settings)). The host and the admins change them as in a game of their own
+and the server applies each at once. For everyone else they are greyed and tagged "Overridden by host", and a page's all switch leaves them alone.
+Restore defaults resets the server's for its host only. A mod's [server-wide settings](modding.md#registration-surface) are shown alike. They are
 the Gameplay page's rows, the simulation's fixes and changes on Fixes and Advanced, the offscreen world, the body rates, Loot into backpack, Item
 rotation, Dropped items kept and luckyren Mode. The faction limits and Dye all colourable player gear, which a server is given when it starts, show
 the server's value greyed for the host too, tagged "Set when hosting starts". A dedicated server's building move limit carries the same tags, shown
@@ -207,14 +210,14 @@ valid input is clamped to the slider range and uses its existing rounding rules.
 Provisional ApiVersion1: IUiExtension registered explicitly with UiHost.Register, returning
 IDisposable. No automatic mod-DLL scanning/loading; incompatible versions/duplicate module IDs
 or keys rejected. Keys namespace extension-id:local-name. Failed registration rolls back;
-disposal removes factories/styles/overrides/actions/contributions/map marker sources/menu row sources/squad AI
+disposal removes factories/styles/overrides/actions/contributions/map marker and line sources/menu row sources/squad AI
 options; re-register supported.
 
 RegisterControl builds UiNodes; RegisterStyle supplies state colours/alignment/skin/font/scale/
 TextPadding UiInsets; OverrideStyle scoped replacement. RegisterAction receives read-only frame
 context/string argument; disabled controls never call it. Contribute supplies ordered slot tree
 with optional UI-mode restriction. OverrideControl can extend context.CreateBaseControl(id).
-AddMapMarkers adds world map markers from a per-frame source (modding.md "Map markers").
+AddMapMarkers adds world map markers from a per-frame source (modding.md "Map markers"), AddMapLines lines ("Map lines").
 AddSquadAiOptions adds tick buttons to the overview's AI tab, AddBuildingActions button lines to the
 selected building's panel after the game's own, AddBuildingRows bars under its Condition, AddTownPanelLines lines (text or buttons) to the
 town panel under the game's own, AddCharacterPanelLines lines under the HUD's stats lines,

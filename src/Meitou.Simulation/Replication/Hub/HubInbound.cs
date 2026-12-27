@@ -12,9 +12,14 @@ namespace Meitou.Simulation.Replication.Hub;
 /// <see cref="HubChat"/>), and the drop of connections that closed, stalled or went quiet.
 /// </summary>
 sealed class HubInbound(HubSettings settings, HubStats stats, CommandWire wire, HubReplies replies, HubHost host, HubAdmins admins,
-    HubAllowlist allowlist, HubModeration moderation, HubRules rules, HubChat chat, HubChatChannels chatChannels, HubVoice voice)
+    HubModeration moderation, HubRules rules, HubChat chat, HubChatChannels chatChannels, HubVoice voice)
 {
     #region Connections
+
+    /// <summary>
+    /// Wrong join passwords so far, by client address.
+    /// </summary>
+    readonly LoginLockout _passwordLockout = new();
 
     /// <summary>
     /// Decides what a client's commands may do.
@@ -43,7 +48,7 @@ sealed class HubInbound(HubSettings settings, HubStats stats, CommandWire wire, 
     {
         while (listener.TryAccept(out var connection))
         {
-            if (clients.Count >= settings.MaxClients) connection.Close("the server is full");
+            if (settings.MaxClients > 0 && clients.Count >= settings.MaxClients) connection.Close("the server is full");
             else clients.Add(new HubClient(connection));
         }
     }
@@ -236,6 +241,9 @@ sealed class HubInbound(HubSettings settings, HubStats stats, CommandWire wire, 
             case ClientMessage.HostAuth:
                 HostAuth(client);
                 break;
+            case ClientMessage.PasswordAuth:
+                PasswordAuth(client);
+                break;
             case ClientMessage.HostRequest:
                 HostRequest(world, client);
                 break;
@@ -257,6 +265,9 @@ sealed class HubInbound(HubSettings settings, HubStats stats, CommandWire wire, 
                 break;
             case ClientMessage.ChatChannelAction:
                 ChatChannelAction(client);
+                break;
+            case ClientMessage.ChatTranslation:
+                (client.ChatLanguage, client.ChatTranslation) = HubProtocol.ReadChatTranslation(_reader);
                 break;
             case ClientMessage.Voice:
                 Voice(world, client);
@@ -332,8 +343,8 @@ sealed class HubInbound(HubSettings settings, HubStats stats, CommandWire wire, 
 
     /// <summary>
     /// The proof: the challenge must be signed by the hello's key. The player is then who the transport vouches for (a Steam user) or else who holds
-    /// the key; a kicked identity, or one the allowlist leaves out, is refused unless the connection proved the host token (sent before the proof);
-    /// else the client is joining.
+    /// the key; a kicked or banned identity, or one that did not prove the server's join password, is refused unless the connection proved the host
+    /// token (sent before the proof); else the client is joining.
     /// </summary>
     void Proof(HubClient client)
     {
@@ -356,23 +367,101 @@ sealed class HubInbound(HubSettings settings, HubStats stats, CommandWire wire, 
             : client.KeyId);
 
         if (moderation.Refusal(client, identity) is { } refusal) replies.Reject(client, refusal);
-        else if (!client.IsHost && !allowlist.Admits(identity)) replies.Reject(client, AllowlistRefusal(identity));
-        else
-        {
-            moderation.NoteConnection(client, identity);
-            client.PlayerId = identity;
-            client.Phase = ClientPhase.Joining;
-
-            // A slow handshake must not use up the time its seat needs: the seat would be made for a client already refused.
-            client.JoiningSince = Stopwatch.GetTimestamp();
-        }
+        else if (PasswordRefusal(client) is { } passwordRefusal) replies.Reject(client, passwordRefusal);
+        else EnterJoinOrQueue(client, identity);
     }
 
     /// <summary>
-    /// The refusal of an identity the allowlist leaves out, which names it for the player to give the host.
+    /// Refusal reason when the server has a join password and <paramref name="client"/> (not the host) has not proven it; null when admitted.
     /// </summary>
-    static string AllowlistRefusal(string identity) =>
-        $"this server lets in only the players on its allowlist: ask the host to add your identity {identity}";
+    string? PasswordRefusal(HubClient client)
+    {
+        if (client.IsHost || settings.ServerPassword is not { Length: > 0 }) return null;
+
+        return client.PasswordState switch
+        {
+            PasswordCheck.Ok => null,
+            PasswordCheck.LockedOut => HubProtocol.PasswordLockedOutRefusal,
+            PasswordCheck.Wrong => HubProtocol.WrongPasswordRefusal,
+            _ => HubProtocol.PasswordRequiredRefusal,
+        };
+    }
+
+    /// <summary>
+    /// Moves a verified client into <see cref="ClientPhase.Queued"/> when the login queue or join rate limiter is enabled (host and admins bypass),
+    /// or directly into <see cref="ClientPhase.Joining"/> otherwise. Rejects when the queue itself is full.
+    /// </summary>
+    void EnterJoinOrQueue(HubClient client, string identity)
+    {
+        bool useQueue = !client.IsHost && !client.IsAdmin && (settings.JoinRate > 0 || settings.MaxQueue > 0);
+        if (useQueue && settings.MaxQueue > 0 && QueuedCount(client) >= settings.MaxQueue)
+        {
+            replies.Reject(client, "the server is full");
+            return;
+        }
+
+        moderation.NoteConnection(client, identity);
+        client.PlayerId = identity;
+        client.LastQueueSent = null;
+        client.LastQueueSentAt = 0;
+        client.Phase = useQueue ? ClientPhase.Queued : ClientPhase.Joining;
+
+        // A slow handshake must not use up the time its seat needs: the seat would be made for a client already refused.
+        client.JoiningSince = Stopwatch.GetTimestamp();
+    }
+
+    /// <summary>
+    /// Counts other open connections currently waiting in <see cref="ClientPhase.Queued"/>.
+    /// </summary>
+    int QueuedCount(HubClient excluding)
+    {
+        int count = 0;
+        for (int i = 0; i < _clients.Count; i++)
+        {
+            var other = _clients[i];
+            if (other != excluding && other.Phase == ClientPhase.Queued && other.Connection.IsOpen) count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// The join password proof (once challenged, before <see cref="Proof"/>): verified against <see cref="HubSettings.ServerPassword"/> with per-IP
+    /// lockout on failures.
+    /// </summary>
+    void PasswordAuth(HubClient client)
+    {
+        byte[] answer = HubProtocol.ReadAnswer(_reader);
+        if (client.Phase != ClientPhase.AwaitProof || client.Nonce is not { } nonce)
+        {
+            client.BadMessages++;
+            return;
+        }
+
+        if (settings.ServerPassword is not { Length: > 0 } expected)
+        {
+            client.PasswordState = PasswordCheck.Ok;
+            return;
+        }
+
+        string address = HubAdmins.AddressOf(client.Connection.Remote);
+        if (_passwordLockout.IsLockedOut(address))
+        {
+            client.PasswordState = PasswordCheck.LockedOut;
+            return;
+        }
+
+        if (JoinProof.ProvesPassword(expected, nonce, answer))
+        {
+            _passwordLockout.Forget(address);
+            client.PasswordState = PasswordCheck.Ok;
+        }
+        else
+        {
+            _passwordLockout.CountFailure(address);
+            client.PasswordState = PasswordCheck.Wrong;
+        }
+    }
 
     /// <summary>
     /// A ping: answered at once with the world's tick; the round trip the client measured is its ping in the host's list.
@@ -401,7 +490,7 @@ sealed class HubInbound(HubSettings settings, HubStats stats, CommandWire wire, 
     void AdminAuth(HubClient client)
     {
         byte[] answer = HubProtocol.ReadAnswer(_reader);
-        if (client.Phase < ClientPhase.Joining) client.BadMessages++;
+        if (client.Phase < ClientPhase.Queued) client.BadMessages++;
         else admins.Authenticate(client, client.Nonce!, answer, _clients);
     }
 
@@ -436,6 +525,7 @@ sealed class HubInbound(HubSettings settings, HubStats stats, CommandWire wire, 
         if (taken)
         {
             seat.LoadingView = null;
+            if (admitted is not (Bodies.CameraViewCommand or FocusCommand)) seat.CommandedTick = world.Tick;
             world.Commands.Enqueue(admitted);
         }
 
@@ -505,14 +595,14 @@ sealed class HubInbound(HubSettings settings, HubStats stats, CommandWire wire, 
     /// </summary>
     void Chat(World world, HubClient client)
     {
-        var (channel, text, customId) = HubProtocol.ReadChatMessage(_reader);
+        var (channel, text, customId, items, recipient) = HubProtocol.ReadChatPacket(_reader);
         if (world.Settings.Server?.PlayerQuicksaves == true && HubChat.IsQuickCommand(text, out var kind))
         {
             if (chat.QuickCommandChecked(client)) host.Commands(world, client, kind);
             return;
         }
 
-        chat.Receive(world, client, _clients, channel, text, customId);
+        chat.Receive(world, client, _clients, channel, text, customId, items, recipient);
     }
 
     /// <summary>

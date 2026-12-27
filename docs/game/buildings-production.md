@@ -1196,6 +1196,20 @@ Function 10, `CraftingBuilding` (**Observed** unless noted).
   `QueueDescriptionPanel1/2`); the building window's `CraftingPanel` (`CraftingName`, `QueueButton` "QUEUE..."); its rows and slot ghosts: [Selected building](ui-screens.md#selected-building); the description of a hovered queue entry (State, ETA, Current Smith, Predicted Result, Material Costs, Critical Success Chance): [Craft tab](ui-screens.md#craft-tab).
 - Example: Weapon Smith 2033, functionality 2035 (stat 7, tech level 25, consumes Iron Plates 5/100).
 
+### Meitou crafting bills
+
+The Meitou Crafting overview queues one bill per recipe click. A fixed bill starts at one unit, decrements on successful production, and stays
+in its queue position at zero. A stock bill pauses at its target and resumes below the target, or at or below its optional unpause threshold.
+The bench works the first runnable row. Stock counts use the selected bench's settlement and owner, including machine inputs, storage and
+finished output. An isolated bench uses its own premises. Character inventories and items on the ground are excluded.
+
+**Details** edits the bill and lists the output's unlocks, record source and ingredient quantities. Its output previews show armour on a compatible
+body or other items in their ground pose, alongside the inventory icon. The scrollable per-item and bill-total ingredient lists share inventory icons.
+Bill totals multiply recipe costs and craft hours by the remaining fixed quantity or the current deficit to the stock target.
+**Copy** and **Paste** on the overview
+duplicate the selected bill's settings to a compatible bench and assign a new GUID. Saves store the GUID, settings and stock latch in indexed
+`meitou bill ...` fields beside the existing queue fields. Legacy entries and the Faithful crafting overview retain their original queue behavior.
+
 ## Farming
 
 `FarmBuilding` (ctor `FUN_1400e8420`, tick `vfunc_28` `FUN_1400e5580`, harvest `vfunc_150` `FUN_1400e59e0`, save
@@ -1610,8 +1624,10 @@ names exactly one item is that item's `inventory footprint` (Iron Plates 4 x 3, 
 (the factory `FUN_14057cc70`, **Verified**), the one class that reads `limit inventory`; any other building's inventory is `storage size` with no list
 (`FUN_140554530`). Merged base data: 46 buildings have a list, all function 2 but the `Wooden Barrel` (function 13, list Cactus Rum, 10 x 10), which is
 a plain 10 x 10 container taking anything (**Observed** in the original, #685's video; Meitou `MachineData.Limits`). Its window (**Observed**, screenshots) is
-`Kenshi_InventoryGenericWindow`: caption STORAGE, the one limited item's name as heading, `Max Capacity: N` with N the `stackable bonus
-mult`, the line red with "(Full)" once the first stack reaches it. Locks and containers: [locks](locks.md).
+`Kenshi_InventoryGenericWindow`: caption STORAGE; a storage limited to one item has `Max Capacity: N` with N the `stackable bonus mult`, the line
+red with "(Full)" once the first stack reaches it, in place of ARRANGE; every other storage has ARRANGE and no capacity. Any storage with a list
+has a heading: the building's `inventory content name` (Animal Feeder "Food Items"), without one the single item's name
+(`BuildingContainerInventoryLayout::setupSections` `FUN_14014fc00`, **Verified**; `MachineData.StorageWindow`). Locks and containers: [locks](locks.md).
 Water Tower takes only Water and `Storage: Ore` only Raw Iron, both with mult 100 and functionality `Resource
 storage` (function 2); Large Barrels also hold Water. Other `itemtype limit`s (**Verified**, merged game data): ARMOUR
 (Armour Storage, Armour Stand), WEAPON (weapon stands, cabinets, display boards), CROSSBOW (Crossbow Locker); none takes

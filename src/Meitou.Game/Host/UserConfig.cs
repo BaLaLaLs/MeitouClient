@@ -192,6 +192,11 @@ sealed class UserConfig
     /// Default voice activation threshold (<see cref="VoiceThreshold"/>).
     /// </summary>
     public const float DefaultVoiceThreshold = 0.12f;
+
+    /// <summary>
+    /// Default indoor/outdoor voice muffling strength (<see cref="VoiceInteriorMuffle"/>): 30% (slight muffling across building walls).
+    /// </summary>
+    public const float DefaultVoiceInteriorMuffle = 0.30f;
     /// <summary>
     /// The range and default of <see cref="PlayerTagRange"/>: horizontal units from the viewer's living characters within which another clan's
     /// overhead name tags show in multiplayer (0 hides them).
@@ -628,6 +633,16 @@ sealed class UserConfig
     /// only an admin's still does.
     /// </summary>
     public bool ChatPings { get; set; } = true;
+    /// <summary>
+    /// Whether this player's chat lines may be sent to a server's translation service for players of other languages (Interface settings, default
+    /// on; docs/replication.md "Chat translation").
+    /// </summary>
+    public bool ChatTranslateMine { get; set; } = true;
+    /// <summary>
+    /// Whether a server that translates chat sends this player translations of others' lines into the game's language (Interface settings,
+    /// default on).
+    /// </summary>
+    public bool ChatShowTranslations { get; set; } = true;
     /// <summary>
     /// Whether the multiplayer chat panel is collapsed to its compact toggle button (both UIs; default expanded).
     /// </summary>
@@ -1410,6 +1425,43 @@ sealed class UserConfig
     [BenchmarkNeutral]
     public bool DebugMenuEnabled { get; set; } = true;
     /// <summary>
+    /// The player's own translation service (Interface settings): for the chat they read, replacing the server's, and with
+    /// <see cref="MachineTranslationGameText"/> the game's text (docs/formats/localisation.md "Machine translation"): <c>off</c>,
+    /// <c>libretranslate</c>, <c>google</c> or <c>azure</c>.
+    /// </summary>
+    [BenchmarkNeutral]
+    public string MachineTranslation { get; set; } = "off";
+    /// <summary>
+    /// The language machine translation translates into (a locale code such as <c>de_DE</c>); "" the game's language.
+    /// </summary>
+    [BenchmarkNeutral]
+    public string MachineTranslationLanguage { get; set; } = "";
+    /// <summary>
+    /// The machine translation service's address ("" its own: LibreTranslate's on this computer, Google's, Azure's global one).
+    /// </summary>
+    [BenchmarkNeutral]
+    public string MachineTranslationUrl { get; set; } = "";
+    /// <summary>
+    /// The machine translation service's key ("" none; Google and Azure need one). Kept only in this file.
+    /// </summary>
+    [BenchmarkNeutral]
+    public string MachineTranslationKey { get; set; } = "";
+    /// <summary>
+    /// The Azure resource's region ("" global).
+    /// </summary>
+    [BenchmarkNeutral]
+    public string MachineTranslationRegion { get; set; } = "";
+    /// <summary>
+    /// The most characters machine translation sends to Google or Azure in a day (UTC); 0 for no limit. Those services bill by the character.
+    /// </summary>
+    [BenchmarkNeutral]
+    public int MachineTranslationDailyChars { get; set; } = MachineTranslationSetup.DefaultDailyChars;
+    /// <summary>
+    /// Whether the player's translation service also translates the game's own text (interface, items, dialogue), not only the chat.
+    /// </summary>
+    [BenchmarkNeutral]
+    public bool MachineTranslationGameText { get; set; }
+    /// <summary>
     /// The original's `invert X` (default off) and `invert Y` (default on); Controls settings. Null until first used, then taken from the install's
     /// settings.cfg.
     /// </summary>
@@ -1654,6 +1706,12 @@ sealed class UserConfig
     [BenchmarkNeutral]
     public string? VoiceInputDevice { get; set; }
     /// <summary>
+    /// Optional separate sound output for proximity voice chat, by OpenAL's name for it (Audio settings, docs/audio.md "Output device");
+    /// null (default) routes voice chat through the main game output (<see cref="AudioDevice"/>).
+    /// </summary>
+    [BenchmarkNeutral]
+    public string? VoiceOutputDevice { get; set; }
+    /// <summary>
     /// Proximity voice playback volume (0..2 = 0%..200%, default 100%; Audio settings).
     /// </summary>
     [BenchmarkNeutral]
@@ -1668,6 +1726,11 @@ sealed class UserConfig
     /// </summary>
     [BenchmarkNeutral]
     public float VoiceThreshold { get; set; } = DefaultVoiceThreshold;
+    /// <summary>
+    /// Indoor/outdoor voice muffling strength (0..1 = 0%..100%, default 30%; 0% disables muffling; Audio settings).
+    /// </summary>
+    [BenchmarkNeutral]
+    public float VoiceInteriorMuffle { get; set; } = DefaultVoiceInteriorMuffle;
     /// <summary>
     /// The original's Gameplay options (Gameplay settings); null until first used, then taken from the install's settings.cfg.
     /// </summary>
@@ -2355,8 +2418,8 @@ sealed class UserConfig
     {
         string mod = setting.Group.ModId;
         if (!ModSettings.TryGetValue(mod, out var saved)) ModSettings[mod] = saved = [];
-        if (setting.IsDefault) saved.Remove(setting.Key);
-        else saved[setting.Key] = setting.Text;
+        if (setting.KeptDefault) saved.Remove(setting.Key);
+        else saved[setting.Key] = setting.KeptText;
         if (saved.Count == 0) ModSettings.Remove(mod);
     }
 

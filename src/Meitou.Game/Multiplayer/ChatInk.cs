@@ -58,8 +58,37 @@ static class ChatInk
     {
         string? admin = entry.IsAdmin && !entry.IsServer ? Loc.Tr("This player is an admin of this server") : null;
         string? meitou = entry.HasMeitou ? Loc.Tr("This player is carrying a Meitou weapon") : null;
+        string? who = admin is not null && meitou is not null ? admin + "\n" + meitou : admin ?? meitou;
+        if (TranslationTooltip(entry) is not { } translated) return who;
 
-        return admin is not null && meitou is not null ? admin + "\n" + meitou : admin ?? meitou;
+        return who is null ? translated : who + "\n" + translated;
+    }
+
+    /// <summary>
+    /// The sender's name as a line starts with it: "name: ", "name (translated): " for a translated line, or "To/From name: " for whispers.
+    /// </summary>
+    public static string NameLabel(ChatEntry entry)
+    {
+        if (entry.Channel == ChatChannel.Whisper)
+        {
+            if (entry.IsOwn) return Loc.Tr("To {1}: ", entry.Recipient);
+
+            return entry.Original is null ? Loc.Tr("From {1}: ", entry.Sender) : Loc.Tr("From {1} (translated): ", entry.Sender);
+        }
+
+        return entry.Original is null ? entry.Sender + ": " : Loc.Tr("{1} (translated): ", entry.Sender);
+    }
+
+    /// <summary>
+    /// For a line the server translated (<see cref="ChatEntry.Original"/>), who translated it and the line as its sender wrote it; null otherwise.
+    /// </summary>
+    public static string? TranslationTooltip(ChatEntry entry)
+    {
+        if (entry.Original is not { } original) return null;
+
+        string by = entry.TranslatedBy == Meitou.Translation.TranslatorKind.Google ? Loc.Tr("Translated by Google Translate. Original: {1}", original)
+            : Loc.Tr("Machine translated. Original: {1}", original);
+        return by;
     }
 
     /// <summary>
@@ -98,6 +127,11 @@ static class ChatInk
     }
 
     /// <summary>
+    /// The Trade channel's tag (turquoise, distinct from Global's beige and Local's green).
+    /// </summary>
+    const string TradeTag = "0.35 0.82 0.78";
+
+    /// <summary>
     /// The Local channel's tag (saturated green, distinct from Global's beige).
     /// </summary>
     const string LocalTag = "0.36 0.84 0.42";
@@ -111,6 +145,11 @@ static class ChatInk
     /// The Coalition channel's tag (warm amber gold).
     /// </summary>
     const string CoalitionTag = "0.831 0.651 0.353";
+
+    /// <summary>
+    /// The Whisper channel's tag and soft-tinted body colour (magenta-lavender, distinct from all public channels).
+    /// </summary>
+    const string WhisperTag = "0.92 0.56 0.88", WhisperText = "0.94 0.78 0.92";
 
     /// <summary>
     /// Rotating accent colours for custom chat channels, picked deterministically from the channel id.
@@ -144,10 +183,12 @@ static class ChatInk
     public static string Tag(ChatChannel? channel) => channel switch
     {
         null => PlayerInterface.BadBrightColour,
+        ChatChannel.Trade => TradeTag,
         ChatChannel.Local => LocalTag,
         ChatChannel.Faction => FactionTag,
         ChatChannel.Coalition => CoalitionTag,
         ChatChannel.Custom => CustomTags[0],
+        ChatChannel.Whisper => WhisperTag,
         _ => PlayerInterface.MainColour,
     };
 
@@ -162,6 +203,11 @@ static class ChatInk
     /// The text of a message.
     /// </summary>
     public static string Text => PlayerInterface.MainColour;
+
+    /// <summary>
+    /// The body text colour of <paramref name="entry"/>: soft lavender-pink for whispers, else <see cref="Text"/>.
+    /// </summary>
+    public static string TextOf(ChatEntry entry) => entry.Channel == ChatChannel.Whisper ? WhisperText : Text;
 
     /// <summary>
     /// The time after a line's channel letter (<see cref="Letter"/>): its arrival as "[hh:mm:ss] " on the 24-hour clock; empty for the guide's lines

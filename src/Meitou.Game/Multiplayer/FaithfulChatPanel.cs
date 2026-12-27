@@ -19,7 +19,7 @@ sealed class FaithfulChatPanel(PlayerInterface player)
     /// The panel's, the lines', the typing line's, the channel tab buttons', the toggle/resize controls', and the channels popup's widget names.
     /// </summary>
     internal const string RootName = "ChatPanel", LinesBox = "ChatLines", InputBox = "ChatInput",
-        TabAll = "ChatTabAll", TabGlobal = "ChatTabGlobal", TabLocal = "ChatTabLocal", TabFaction = "ChatTabFaction",
+        TabAll = "ChatTabAll", TabGlobal = "ChatTabGlobal", TabTrade = "ChatTabTrade", TabLocal = "ChatTabLocal", TabFaction = "ChatTabFaction",
         TabCoalition = "ChatTabCoalition", CustomTabPrefix = "ChatTabCustom", ChannelsButton = "ChatChannelsButton",
         MuteVoiceToggle = "ChatMuteVoice", ToggleButton = "ChatToggleButton", ResizeGrip = "ChatResizeGrip",
         SuggestionsRoot = "ChatSuggestions", SuggestionsBox = "ChatSuggestionsText",
@@ -58,6 +58,7 @@ sealed class FaithfulChatPanel(PlayerInterface player)
     [
         (TabAll, null),
         (TabGlobal, ChatTopic.Global),
+        (TabTrade, ChatTopic.Trade),
         (TabLocal, ChatTopic.Local),
         (TabFaction, ChatTopic.Faction),
         (TabCoalition, ChatTopic.Coalition),
@@ -92,10 +93,10 @@ sealed class FaithfulChatPanel(PlayerInterface player)
     readonly List<ChatChannelView> _joinedCustom = [];
     readonly List<ChatChannelView> _orderedCustom = [];
     readonly List<(bool IsGlobal, ChatChannelView? Channel)> _popupItems = [];
-    readonly string[] _builtInLabels = new string[5];
-    readonly float[] _builtInWidths = new float[5];
+    readonly string[] _builtInLabels = new string[BuiltInTabs.Length];
+    readonly float[] _builtInWidths = new float[BuiltInTabs.Length];
     readonly float[] _customWidths = new float[MaxCustomTabs];
-    readonly ChatTopic?[] _shownTopics = new ChatTopic?[5 + MaxCustomTabs];
+    readonly ChatTopic?[] _shownTopics = new ChatTopic?[BuiltInTabs.Length + MaxCustomTabs];
 
     /// <summary>
     /// Current popup page index and whether the popup was open last frame.
@@ -313,7 +314,7 @@ sealed class FaithfulChatPanel(PlayerInterface player)
     #region Layout and binding
 
     static bool IsInteractive(string name) =>
-        name is TabAll or TabGlobal or TabLocal or TabFaction or TabCoalition
+        name is TabAll or TabGlobal or TabTrade or TabLocal or TabFaction or TabCoalition
             or ChannelsButton or MuteVoiceToggle or ToggleButton or ResizeGrip
         || name.StartsWith(CustomTabPrefix, StringComparison.Ordinal);
 
@@ -713,7 +714,7 @@ sealed class FaithfulChatPanel(PlayerInterface player)
             return;
         }
 
-        var lines = suggestions.Names.Select((name, i) => SuggestionLine(name, i == suggestions.Selected));
+        var lines = suggestions.Names.Select((name, i) => SuggestionLine(suggestions.Prefix + name, i == suggestions.Selected));
         b.Text[SuggestionsBox] = string.Join('\n', lines);
 
         float dropW = MathF.Min(panel.Width, MathF.Max(DropWidth * width, 160f));
@@ -726,8 +727,8 @@ sealed class FaithfulChatPanel(PlayerInterface player)
         b.Positions[SuggestionsBox] = new UiRect(drop.X + inset, drop.Y + frame, drop.Width - inset * 2, drop.Height - frame * 2);
     }
 
-    static string SuggestionLine(string name, bool selected) =>
-        PlayerInterface.Tag(selected ? ChatInk.Mention : ChatInk.Name) + MyGuiColours.Literal("@" + name);
+    static string SuggestionLine(string text, bool selected) =>
+        PlayerInterface.Tag(selected ? ChatInk.Mention : ChatInk.Name) + MyGuiColours.Literal(text);
 
     /// <summary>
     /// Builds the widget properties for a channel tab or overflow button, applying a warm pulsing tint while unread messages are waiting.
@@ -756,12 +757,12 @@ sealed class FaithfulChatPanel(PlayerInterface player)
     static string Caption(ChatEntry entry)
     {
         string time = PlayerInterface.Tag(ChatInk.Time) + ChatInk.TimePrefix(entry);
-        string ink = PlayerInterface.Tag(entry.IsNotice ? ChatInk.Notice(entry) : ChatInk.Text);
+        string ink = PlayerInterface.Tag(entry.IsNotice ? ChatInk.Notice(entry) : ChatInk.TextOf(entry));
         string text = ink + ChatInk.Marked(entry.Text, entry.Mentions, ink);
         if (entry.Topic is not { } topic) return time + text;
 
         string tag = PlayerInterface.Tag(ChatInk.Tag(topic)) + MyGuiColours.Literal(ChatInk.Letter(topic, entry.CustomChannelName));
-        return tag + time + PlayerInterface.Tag(ChatInk.NameOf(entry)) + MyGuiColours.Literal(entry.Sender) + ": " + text;
+        return tag + time + PlayerInterface.Tag(ChatInk.NameOf(entry)) + MyGuiColours.Literal(ChatInk.NameLabel(entry)) + text;
     }
 
     static string TypingCaption(ChatBox chat)
@@ -772,7 +773,11 @@ sealed class FaithfulChatPanel(PlayerInterface player)
         if (draft.Length == 0) return tag + PlayerInterface.Tag(ChatInk.Hint) + "|" + MyGuiColours.Literal(ChatBox.Hint);
 
         string beforeCaret = MyGuiColours.Literal(draft[..chat.Caret]);
-        return tag + PlayerInterface.Tag(ChatInk.Name) + beforeCaret + "|" + MyGuiColours.Literal(draft[chat.Caret..]);
+        if (chat.DraftLinks.Count == 0) return tag + PlayerInterface.Tag(ChatInk.Name) + beforeCaret + "|" + MyGuiColours.Literal(draft[chat.Caret..]);
+
+        string ink = PlayerInterface.Tag(ChatInk.Name);
+        var spans = chat.DraftLinks.Select(l => new ChatMention(l.Start, l.Length, false, Item: l)).ToList();
+        return tag + ink + ChatInk.Marked(draft, spans, ink);
     }
 
     #endregion

@@ -6,6 +6,7 @@ using System.Text;
 using Meitou.Data.Gameplay;
 using Meitou.Data.Gameplay.Construction;
 using Meitou.Data.Ui;
+using Meitou.Data.World;
 using Meitou.Game.Host.Input;
 using Meitou.Game.Multiplayer;
 using Meitou.Game.Rendering.Overlays;
@@ -470,11 +471,22 @@ sealed class WorldMap(PlayerInterface player)
     internal bool ShowRoads { get; set; }
 
     /// <summary>
+    /// Whether the server's PvP zone red overlay shows on the map (on by default when a PvP zone is configured).
+    /// </summary>
+    internal bool ShowPvpZone { get; set; } = true;
+
+    /// <summary>
     /// Road polyline and no-build corridor colours used on the world map.
     /// </summary>
     internal static readonly Vector4 RoadColour = new(0.95f, 0.78f, 0.36f, 0.85f),
         RoadOutlineColour = new(0.14f, 0.1f, 0.06f, 0.55f),
         RoadMarginColour = new(0.95f, 0.25f, 0.18f, 0.2f);
+
+    /// <summary>
+    /// Translucent fill and perimeter outline colours for the PvP zone overlay on the world map.
+    /// </summary>
+    internal static readonly Vector4 PvpZoneFillColour = new(0.86f, 0.16f, 0.14f, 0.28f),
+        PvpZoneBorderColour = new(0.96f, 0.26f, 0.22f, 0.85f);
 
     /// <summary>
     /// Enable pin filters and Shift-click placement on the Faithful singleplayer map.
@@ -678,6 +690,11 @@ sealed class WorldMap(PlayerInterface player)
     /// The road network for the optional Roads map overlay; the host sets it.
     /// </summary>
     public Func<RoadNetwork?>? MapRoads { get; set; }
+
+    /// <summary>
+    /// The active weather world (areas map and biome groups) for the PvP zone map overlay; the host sets it.
+    /// </summary>
+    public Func<WeatherWorld?>? MapWeather { get; set; }
 
     /// <summary>
     /// A faction (by string id) as the map shows it, null when unknown; the host sets it.
@@ -1003,7 +1020,7 @@ sealed class WorldMap(PlayerInterface player)
         FillFramePlayers(snapshot);
         _pendingControls.Clear();
         var frame = new MapFrame { Controls = _pendingControls, Bounds = bounds, Ui = ui, Level = level, Players = _framePlayers };
-        if (ShowRoads) AddFaithfulRoads(ref frame);
+        if (ShowRoads || player.HasModMapLines) AddFaithfulLines(ref frame);
         PopulateFrame(ref frame, snapshot);
 
         if (_pendingControls.Count > 0) controls.InsertRange(imageIndex + 1, _pendingControls);
@@ -1401,6 +1418,17 @@ sealed class WorldMap(PlayerInterface player)
     }
 
     /// <summary>
+    /// The code mods' lines (<see cref="UiRegistration.AddMapLines"/>) that show at the map's zoom level, for either style to draw over the roads.
+    /// </summary>
+    internal IEnumerable<UiMapLine> ModLines()
+    {
+        if (!player.HasModMapLines) return [];
+
+        int level = MapZoomLevel;
+        return player.ModMapLines(new UiMapContext(player.Session.CurrentSnapshot, level)).Where(line => level >= line.FromLevel);
+    }
+
+    /// <summary>
     /// The player characters the snapshot holds: the viewer's faction's (<see cref="CharacterColour"/>), and another human faction's (in
     /// multiplayer, those near the viewer) in the viewer's standing to it. Shown at all zoom levels (scaled down slightly when zoomed out).
     /// </summary>
@@ -1566,11 +1594,12 @@ sealed class WorldMap(PlayerInterface player)
     void AddFaithfulFilterCheckboxes(List<UiControl> controls, WorldSnapshot snapshot, float ui)
     {
         bool mp = IsMultiplayer(snapshot);
+        bool clans = IsClans(snapshot);
         var items = new List<(string Name, string Label, bool Checked, string? IconGroup)>();
         if (FaithfulPinsEnabled(mp))
         {
             items.Add(("MapFilterOwn", Loc.Tr("Own pins"), ShowOwnPins, null));
-            if (mp)
+            if (clans)
             {
                 items.Add(("MapFilterCoalition", Loc.Tr("Coalition"), ShowCoalitionPins, null));
                 items.Add(("MapFilterAlly", Loc.Tr("Allies"), ShowAllyPins, null));
@@ -1633,23 +1662,34 @@ sealed class WorldMap(PlayerInterface player)
     }
 
     /// <summary>
-    /// Adds the one control the roads are painted at, directly over the Faithful map image (<see cref="DrawFaithfulRoads"/>). The network is
-    /// thousands of segments and the open map is arranged every frame, so a segment is no control of its own.
+    /// Adds the one control the roads and the code mods' lines are painted at, directly over the Faithful map image
+    /// (<see cref="DrawFaithfulLines"/>). The network is thousands of segments and the open map is arranged every frame, so a segment is no control
+    /// of its own.
     /// </summary>
-    void AddFaithfulRoads(ref MapFrame frame) =>
+    void AddFaithfulLines(ref MapFrame frame) =>
         frame.Controls!.Add(new("map-roads", UiPainter.MapRoadsType, _mapViewport, "", "", "", true,
             ReadOnlyDictionary<string, string>.Empty, Vector4.Zero, Pickable: false, Clip: _mapViewport));
 
     /// <summary>
-    /// Queues the road polylines (and translucent no-build corridors when <c>--no-road-building</c> is active) on <paramref name="overlay"/>, where
-    /// the map image last stood; <see cref="UiPainter.MapRoads"/>.
+    /// Queues the roads, when they show, and over them the code mods' lines on <paramref name="overlay"/>, where the map image last stood;
+    /// <see cref="UiPainter.MapRoads"/>.
     /// </summary>
-    internal void DrawFaithfulRoads(DebugOverlay overlay)
+    internal void DrawFaithfulLines(DebugOverlay overlay)
+    {
+        var bounds = _mapView.ImageBounds(_mapViewport);
+        if (ShowRoads) DrawFaithfulRoads(overlay, bounds);
+
+        foreach (var line in ModLines()) DrawPolyline(overlay, line.Points, bounds, line.Width * UiScale, line.Colour);
+    }
+
+    /// <summary>
+    /// Queues the road polylines (and translucent no-build corridors when <c>--no-road-building</c> is active) on <paramref name="overlay"/>.
+    /// </summary>
+    void DrawFaithfulRoads(DebugOverlay overlay, UiRect bounds)
     {
         var roads = MapRoads?.Invoke();
         if (roads is null || roads.Count == 0) return;
 
-        var bounds = _mapView.ImageBounds(_mapViewport);
         float roadThickness = Math.Clamp(bounds.Width / 2200f, 1.4f, 3.2f) * UiScale;
 
         if (player.Session.CurrentSnapshot.Rules.NoRoadBuilding)
@@ -1658,17 +1698,17 @@ sealed class WorldMap(PlayerInterface player)
             for (int r = 0; r < roads.Count; r++)
             {
                 float widthPx = MathF.Max(3f * UiScale, (roads.WidthOf(r) + 2f * PlacementRules.RoadBlockMargin) * pxPerUnit);
-                DrawRoadPolyline(overlay, roads.PointsOf(r), bounds, widthPx, RoadMarginColour);
+                DrawPolyline(overlay, roads.PointsOf(r), bounds, widthPx, RoadMarginColour);
             }
         }
 
-        for (int r = 0; r < roads.Count; r++) DrawRoadPolyline(overlay, roads.PointsOf(r), bounds, roadThickness, RoadColour);
+        for (int r = 0; r < roads.Count; r++) DrawPolyline(overlay, roads.PointsOf(r), bounds, roadThickness, RoadColour);
     }
 
     /// <summary>
-    /// Queues one road polyline on <paramref name="overlay"/>, simplified to steps of 3 pixels, without the segments outside the viewport.
+    /// Queues one polyline of world points on <paramref name="overlay"/>, simplified to steps of 3 pixels, without the segments outside the viewport.
     /// </summary>
-    void DrawRoadPolyline(DebugOverlay overlay, ReadOnlySpan<Vector2> points, UiRect bounds, float thickness, Vector4 colour)
+    void DrawPolyline(DebugOverlay overlay, ReadOnlySpan<Vector2> points, UiRect bounds, float thickness, Vector4 colour)
     {
         if (points.Length < 2) return;
 
@@ -1842,6 +1882,12 @@ sealed class WorldMap(PlayerInterface player)
     /// </summary>
     internal bool IsMultiplayer(WorldSnapshot snapshot) =>
         player.Chat.OnServer || snapshot.Players.Count >= 2 || snapshot.HumanFactions.Count >= 2;
+
+    /// <summary>
+    /// Whether the session is running in Clans multiplayer mode (shows coalition, ally and other-player map filters, legend and pin scopes).
+    /// </summary>
+    internal bool IsClans(WorldSnapshot snapshot) =>
+        IsMultiplayer(snapshot) && snapshot.Viewer.Mode == Simulation.Player.PlayerMode.FreeClans;
 
     /// <summary>
     /// Palette of 5 distinct tints for custom user map pins (<see cref="MapPin.ColourIndex"/>).

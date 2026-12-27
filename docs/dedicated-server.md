@@ -21,7 +21,8 @@ and the world viewer.
   `--max-players 8`, `--pause-when-empty`.
   [Server rules](replication.md#server-rules) include `--freeze-offline --no-offline-raids --no-camera-leash --motd "Welcome!"`.
   Without `--new-game`, `--load` or `--continue` the entrypoint adds `--continue` when `/data/save` holds a save, else `--new-game`.
-- **Environment**: `MEITOU_ADMIN_PASSWORD` (the admin login), `MEITOU_HOST_TOKEN` (a host connection; [host and join](replication.md#host-and-join)), `MEITOU_RCON_PASSWORD` (Source RCON; [below](#rcon)).
+- **Environment**: `MEITOU_ADMIN_PASSWORD` (the admin login), `MEITOU_HOST_TOKEN` (a host connection; [host and join](replication.md#host-and-join)), `MEITOU_RCON_PASSWORD` (Source RCON; [below](#rcon)),
+  `MEITOU_CHAT_TRANSLATION_KEY` ([chat translation](replication.md#chat-translation)).
 
 - **Server config**: `/data/meitou.server.json` ([below](#server-config)) instead of, or with, the arguments.
 - **Persistence**: the server autosaves as a single player's game does (`Auto save`, every 10 minutes of unpaused play, `autosave0`-`2`). `docker stop` ends it
@@ -53,7 +54,8 @@ address is public while it is listed; `docker stop` leaves it listed for up to 3
 `src/Meitou.Game/Host/ListenFailure.cs`.
 
 Every 10 seconds the hub writes two lines. The `hub` line holds the clients, the bytes sent, the capture, encode, fan-out and pump times, the
-sends and frames, the routes, and ends with `world tick <ms> ms`, the smoothed tick time. The `tickprof` line follows it: the world's tick profile
+sends and frames, the routes, the players' chat since the start (`chat <lines> lines <characters> characters`, [Server load](#web-administration)),
+and ends with `world tick <ms> ms`, the smoothed tick time. The `tickprof` line follows it: the world's tick profile
 (`TickProfile`, kept on while the hub runs) summed since the last one, as ms a tick by phase, by system, by system in the slow world phase and by
 part (marks inside a system's time and the parallel phases' `cpu` and `slow`), each list biggest first, entries under 0.01 ms a tick left out.
 There is no `tickprof` line when no tick ran, as on a server paused while empty. Measuring costs a few clock reads per system and phase a tick
@@ -95,9 +97,13 @@ See [server scaling](simulation.md#server-scaling) for recovery after a failed a
 three ticks, about 10 updates per second near 15 TPS and 8 at 12 TPS. A lower `sendRate` still limits sends. Set `"adaptiveSendRate": false`
 or pass `--adaptive-send-rate off` to use only the usual send deadlines. This leaves simulation speed and pause controls unchanged.
 
-Keys: `listen`, `listenBind`, `transport`, `playerMode`, `maxPlayers`, `public`, `serverName`, `publicPort`, `pauseWhenEmpty`, `adminPauseKey`, `releaseNormalSpeed`, `slowshift`, `sendRate`, `adaptiveSendRate`, `motd`, `freezeOffline`,
+`navBackgroundRebuild` (default `true`, `--nav-background-rebuild on|off`) keeps a compatible older mesh usable until its replacement is ready.
+Only the builder version may differ. Changes to the cache format, game data, settings or zone geometry still require a matching mesh.
+Set it to `false` for immediate use of a new builder's fixes everywhere, at the cost of rebuilding on first load.
+
+Keys: `listen`, `listenBind`, `transport`, `playerMode`, `maxPlayers`, `joinRate`, `maxQueue`, `public`, `serverName`, `publicPort`, `pauseWhenEmpty`, `adminPauseKey`, `releaseNormalSpeed`, `slowshift`, `sendRate`, `adaptiveSendRate`, `motd`, `freezeOffline`,
 `allowNonLatinNames`, `noOfflineRaids`, `noOfflineBreakIns`, `localRaidSpawns`, `raidScaling`, `noOfflineWar`, `offlineCagesOpen`, `forceCameraLeash`, `noCameraLeash`, `freeBuildingMoves`, `localHiddenSlots`, `sharedHiddenSlots`, `dyeAllGear`, `mutualWar`, `pvpZone`, `learnInPlace`,
-`interactionTime`, `navPrebake`, `navPrebakeRadius`, `ragdollProxy`, `animationProxy`, `simThreads`, `pinCores`, `hugePages`, `vendorRespawn`, `dailyRestock`,
+`interactionTime`, `navPrebake`, `navPrebakeRadius`, `navBackgroundRebuild`, `ragdollProxy`, `animationProxy`, `simThreads`, `pinCores`, `hugePages`, `vendorRespawn`, `dailyRestock`,
 `dailyNpcWages`, `npcShoppingAllowance`, `npcConsumePurchases`, `npcPriceCeiling` ([NPC shopping](simulation.md#npc-shopping)),
 `marketOrderExpiry`, `hideUnfundedBuyOrders`, `suspendAbandonedShops` ([player market cleanup](simulation.md#player-market-cleanup)),
 `outpostUpkeep` (a string of four daily prices in tier order, e.g. `"250,500,1000,2000"`, or `0` to disable),
@@ -107,10 +113,10 @@ Keys: `listen`, `listenBind`, `transport`, `playerMode`, `maxPlayers`, `public`,
 `nestRespawn`, [`relocateNests`](simulation.md#nest-respawn-meitou-only), `lootRespawn`, `uniqueRespawn`, `barRecruitRespawn`, `barRecruitDespawn`, `npcRedress`, `bossRegear`,
 `townGuardRespawn`, `policeRespawn`, `civilianRespawn`, `npcProsthetics`, `npcReturnHome`, `prisonerDecay`, `freeOrphanedSlaves` ([town recovery](simulation.md#town-recovery)),
 `npcGateRepair`, `npcDoorRepair`, `npcBuildingRepair`, `npcTurretRepair`, `abandonedHouseReclaim`, `abandonedBuildingDismantle`, `removeEmptyOutposts` ([infrastructure maintenance](simulation.md#infrastructure-maintenance)), `reclaimNotice`, `noLandlords`, `noRoadBuilding`, `noMeitouChatHighlight`, `blueprintRecovery`, `noTakeovers`, `npcRelationsChange`, `noBossAssassination`, `noPlayerShops`,
-`noFeedbackSaves`, `playerQuicksaves`, `playerChatChannels`, `globalChatOptOut`, `maxHousesPerTown`, `chatLocalRadius`, `noVoice`, `voiceRadius`, `charactersPerPlayer`, `coopFactionSize`, `coopSquadSize`, `coopMaxSquads`, `maxCoalitionFactions`, `bossLootClaimSeconds`, `noSparring`, `sparringXp`, `warOpenReinforcements`, `adminPort`, `adminBind`, `adminPassword`, `rconPort`, `rconBind`, `rconPassword`, `hostToken`, `pluginsDir` ([launch options](launch-options.md)).
+`noFeedbackSaves`, `playerQuicksaves`, `playerChatChannels`, `globalChatOptOut`, `maxHousesPerTown`, `chatLocalRadius`, `chatTranslation`, `chatTranslationUrl`, `chatTranslationRegion`, `chatTranslationDailyChars`, `chatTranslationChannels`, `chatTranslationKey`, `noVoice`, `voiceRadius`, `charactersPerPlayer`, `coopFactionSize`, `coopSquadSize`, `coopMaxSquads`, `maxCoalitionFactions`, `bossLootClaimSeconds`, `noSparring`, `sparringXp`, `warOpenReinforcements`, `adminPort`, `adminBind`, `adminPassword`, `serverPassword`, `rconPort`, `rconBind`, `rconPassword`, `hostToken`, `pluginsDir` ([launch options](launch-options.md)).
 
-`adminPassword`, `rconPassword` and `hostToken` (strings) are file-only (no command-line flags, so they are not logged or exposed in process
-arguments); `MEITOU_ADMIN_PASSWORD`, `MEITOU_RCON_PASSWORD` and `MEITOU_HOST_TOKEN` override them when set and non-empty. `worldSetting` (also `worldSettings`, object of
+`adminPassword`, `serverPassword`, `rconPassword`, `hostToken` and `chatTranslationKey` (strings) are file-only (no command-line flags, so they are not logged or exposed in process
+arguments); `MEITOU_ADMIN_PASSWORD`, `MEITOU_SERVER_PASSWORD`, `MEITOU_RCON_PASSWORD`, `MEITOU_HOST_TOKEN` and `MEITOU_CHAT_TRANSLATION_KEY` override them when set and non-empty. `worldSetting` (also `worldSettings`, object of
 `key: number|bool` pairs) sets per-world difficulty options for `--new-game` (command-line `--world-setting` entries override matching keys).
 `"spawnTowns": "Heft,Shark"` offers The Hub, Heft and Shark on a standard Wanderer server. Omit it for The Hub alone.
 The comma-separated list adds to the game start's town. Use names or TOWN record IDs. Missing, ambiguous and duplicate
@@ -143,6 +149,8 @@ Keep the default loopback binding and use an SSH tunnel for remote access. In Do
 with `-p 127.0.0.1:8080:8080` on a trusted container network. Framework-dependent builds require the ASP.NET Core 11 runtime.
 
 The dashboard has seven tabs (Overview, Economy, Map, Chat, Players, History and Server). Use the arrow keys on a tab to switch views.
+The dashboard starts in the first browser language the client supports, falling back to English. The language menu remembers
+your choice in this browser and reloads the current tab. It does not change the server language, chat text or console commands.
 Server holds saves and the console. Save archives can be downloaded (`GET /api/saves/download?name=<slot>`) or uploaded as `.zip` files
 (`POST /api/saves/upload?name=<slot>[&overwrite=1]` with `X-Meitou: admin`, up to 512 MiB compressed and 2 GiB extracted). The address remembers the active tab.
 
@@ -180,10 +188,14 @@ capture and excluding frame limiting. The dashed line is its current threshold a
 The live heading shows the switch condition and any time left to sustain it. With Slowshift off the same comparison controls background work.
 The other charts show mean simulation time per tick against the 1x budget, effective game speed against 1x and updates sent per second
 against the configured send rate.
+**Chat characters / sample** shows the characters of the players' chat lines delivered in each window, and its heading the lines and
+characters in the shown history: a line counts once whatever its audience, a refused one not at all, the server's own lines (announcements,
+notices) not at all, and each Unicode code point is one character, spaces included, as translation services bill them.
 Amber shading marks slowshift. Each tick contributes its actual game duration (normally 33.3 ms, shifted 66.7 ms) to the window's
 mean budget and to effective speed (game seconds advanced per real second). A window without ticks shows a gap and zero speed.
 `GET /api/load` takes `since` (Unix seconds, exclusive). Rows give window end, simulation ms or null, sends/s, clients, budget ms, effective speed,
-loop work ms and threshold ms. The last two and `/api/live`'s `workload` are null while paused or before a measurement.
+loop work ms, threshold ms, chat lines and chat characters. Loop work, threshold and `/api/live`'s `workload` are null while paused or
+before a measurement.
 
 Overview shows live server figures (`ServerLive`) below the charts. While open it requests
 `GET /api/live` twice a second. The server samples at that rate between ticks while asked (the first request gets `204` and starts it),
@@ -246,7 +258,7 @@ Web administration records player characters from the first observed tick in `ch
 The initial entry describes the character at load or first sight. Later entries record tasks, names, combat entry and exit, loss and recovery
 of consciousness, and death. Each includes real time, game time, faction and X/Z. The server assigns saved `LastingId` values so selecting a
 name follows the same character across renames and subsequent saves. History spans saves in that folder and has no automatic expiry.
-Each cheat, world edit, allowlist change or faction recovery, rename, kick or coalition change via [RCON](#rcon) or the web console creates an `Admin` entry with the command line and no character.
+Each cheat, world edit, faction recovery, rename, kick or coalition change via [RCON](#rcon) or the web console creates an `Admin` entry with the command line and no character.
 Read-only queries such as `characters`, `npcs`, `towns`, `clans` and `coalitions` leave no history entry.
 
 `GET /api/history` accepts `q` (literal text, case-insensitive), `kind`, `character` (lasting ID) and `before` (exclusive row ID).
@@ -294,10 +306,6 @@ frame thread. The web console runs the same commands:
 - `stop [--in <minutes> [reason...]] | stop cancel`: saves the world (as `shutdown`) and exits cleanly. `--in` (real minutes, fractions too, up to a
   day) announces the time left and the reason at once and again at 60, 30, 15, 10, 5, 2 and 1 minutes, 30 and 10 seconds; a new countdown replaces
   the running one, `stop` alone ends it early, `cancel` calls it off and says so. `status` shows the time left. A load does not end it
-- `allowlist [--json]`, `allow <player|identity> [name...] [--start]`, `disallow <player|identity>`: the [allowlist](replication.md#identity). A
-  player it refused is told the identity to allow. With no list everyone may join and `allow` needs `--start` to make one, which shuts out everyone
-  not listed; deleting `multiplayer/allowlist.txt` opens the server again. `disallow` acts at the next join (`kick` disconnects) and leaves an emptied
-  list in force: nobody joins
 - `clans [text] [--json]`: every player faction (id, name, cats, living characters) with its members' identities, roles and whether they are online. A
   member not seated since the load is listed without a name; a vacant clan says `no members`
 - `givefaction <player|identity> <clan id|name|player>`: gives a faction no present player plays to a seated player or a waiting guest, as the host's
@@ -332,6 +340,8 @@ Seats are not saved: after a load a player is found only once they have joined a
   robotic limb onto the stump of its slot (`removelimb` first; the dev console's `give --equip` does the same)
 - `clearcorpses [radius <x> <z>]`: removes dead non-player corpses (not carried or held) and severed limbs on the ground, everywhere or within the
   radius of a point
+- `clearitems [radius <place> | --radius <m> <place>]`: removes dropped items on the ground (keeps building item-slot and camp/nest items),
+  everywhere or within the radius of a place
 - `rename <who> <new name...>`: one character or animal; 30 characters, the server's name script rule
 - `age <who> [0-1.5]`: shows or sets animals' age (1 is adult)
 - `looks <who> [filter]`: one character's appearance keys and values

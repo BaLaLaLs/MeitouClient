@@ -309,10 +309,10 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     (World? World, long Sites, long Machines) _settledSites;
 
     /// <summary>
-    /// The world, building registry revision, machine revision and human faction count of the last pass of <see cref="Sync"/>'s site creation scan
-    /// (no world: none yet). While all four stand, no site can newly qualify for a machine.
+    /// The world, building registry revision, machine removal count and human faction count of the last pass of <see cref="Sync"/>'s site creation
+    /// scan (no world: none yet). While all four stand, no site can newly qualify for a machine.
     /// </summary>
-    (World? World, long Buildings, long Machines, int Factions) _syncedBuildings;
+    (World? World, long Buildings, long MachineRemovals, int Factions) _syncedBuildings;
 
     /// <summary>
     /// Per-slot cache of <see cref="AtSite"/> within a tick, so an operator that did not move between <see cref="Schedule"/> and
@@ -396,7 +396,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     {
         var reg = world.Buildings;
         int factions = world.Players.Factions.Count;
-        if (_syncedBuildings != (world, reg.Revision, world.Machines.Revision, factions))
+        if (_syncedBuildings != (world, reg.Revision, world.Machines.Removals, factions))
         {
             foreach (var site in reg.All)
             {
@@ -408,7 +408,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
                 }
             }
 
-            _syncedBuildings = (world, reg.Revision, world.Machines.Revision, factions);
+            _syncedBuildings = (world, reg.Revision, world.Machines.Removals, factions);
         }
 
         if (world.Machines.Count == 0 || SitesSettled(world)) return;
@@ -614,7 +614,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     {
         ArgumentNullException.ThrowIfNull(world);
 
-        return _workSites.Of(world, _workSites.GatherJobSiteIds(world), id => WorkSiteOf(world, id));
+        return _workSites.Of(world, id => WorkSiteOf(world, id));
     }
 
     /// <summary>
@@ -661,6 +661,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     /// </summary>
     public void Inputs(World world, IReadOnlyList<SimCommand> commands)
     {
+        bool inventoryChanged = false;
         foreach (var command in commands)
         {
             switch (command)
@@ -707,8 +708,14 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
                 case RemoveJob remove: RemoveJobAt(world, remove); break;
                 case MoveJob move: MoveJobTo(world, move); break;
                 case SetJobHaulReach reach: SetJobHaulReachAt(world, reach); break;
-                case PutInMachine put: Put(world, put); break;
-                case TakeFromMachine take: Take(world, take); break;
+                case PutInMachine put:
+                    Put(world, put);
+                    inventoryChanged = true;
+                    break;
+                case TakeFromMachine take:
+                    Take(world, take);
+                    inventoryChanged = true;
+                    break;
                 case ArrangeMachine arrange when world.Machines.Find(arrange.Site) is { Storage: { } grid, Closed: false }:
                     if (InventoryCommands.Arrange(world, grid, ItemOwner.AtSite(arrange.Site), InventoryArrangeReason.Button)) world.Machines.Touch();
                     break;
@@ -731,6 +738,8 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
                     break;
                 case MoveResearch move when world.Players.SeatOf(move)?.Faction is { } faction: MoveResearchTo(world, faction, move); break;
                 case QueueCraft craft: QueueCraft(world, craft); break;
+                case EditCraftBill editBill: EditBill(world, editBill); break;
+                case AdjustCraftBill adjust: AdjustBill(world, adjust); break;
                 case CancelCraft cancel: CancelCraft(world, cancel); break;
                 case MoveCraft moveCraft: MoveCraft(world, moveCraft); break;
                 case RepeatCrafts repeat:
@@ -758,9 +767,12 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
                     && Site(world, burn.Site) is { Complete: true } lit && lit.Owner == world.Players.FactionIndexOf(burn):
                     Incinerate(furnace);
                     world.Machines.Touch();
+                    inventoryChanged = true;
                     break;
             }
         }
+
+        if (inventoryChanged) RefreshCraftBills(world);
     }
 
     /// <summary>
@@ -1055,7 +1067,17 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     /// The characters operating the site; at a town training dummy also the residents pretend-operating it (row 221, <see cref="PretendsAt"/>),
     /// users of the same machine as its trainees are (<c>Task_OperateMachine</c> treats a dummy as any machine, #996).
     /// </summary>
-    static int OperatorsOf(World world, string site)
+    int OperatorsOf(World world, string site)
+    {
+        if (_roundOperators is { } counts && DummyAt(world, site) is null) return counts.GetValueOrDefault(site);
+
+        return CountOperators(world, site);
+    }
+
+    /// <summary>
+    /// Counts living characters currently operating <paramref name="site"/> directly from <see cref="ColdColumn.Operator"/>.
+    /// </summary>
+    static int CountOperators(World world, string site)
     {
         var table = world.Characters;
         var dummy = DummyAt(world, site);
@@ -1563,14 +1585,19 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
             return;
 
         var table = world.Characters;
+        var tasks = table.NextTaskColumn;
+        var operators = table.ColumnOf(ColdColumn.Operator);
+        int highWater = table.HighWater;
         float dt = world.TickSeconds;
-        for (int i = 0; i < table.HighWater; i++)
+        for (int i = 0; i < highWater; i++)
         {
+            byte task = tasks[i];
+            if (task == HotColumns.DeadTask || task == (byte)CharacterTask.Sleep) continue;
+            if (task != (byte)CharacterTask.Haul && task != (byte)CharacterTask.Operate && operators[i] == 0)
+                continue;
+
             ref var n = ref table.Next[i];
             if (!n.Alive) continue;
-            if (n.Task == (byte)CharacterTask.Sleep) continue;   // the bed of the "Sleep when injured" option, in OperateSite (BedSystem walks it)
-            if (n.Task != (byte)CharacterTask.Haul && n.Task != (byte)CharacterTask.Operate && !table.Has(ColdColumn.Operator, i))
-                continue;
 
             var cold = table.Cold(i)!;
             if (n.Task == (byte)CharacterTask.Haul)
@@ -1781,9 +1808,12 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
         }
 
         float dt = world.TickSeconds;
+        RefreshCraftBills(world);
+        long machinesBefore = world.Machines.Version;
         FrontUnheld(world);
         StepMachines(world, dt);
         OperatorsStep(world, dt);
+        if (world.Machines.Version != machinesBefore) RefreshCraftBills(world);
         long tPrePower = SimDiag ? Stopwatch.GetTimestamp() : 0;
         PowerTick(world, dt);
         long tPower = SimDiag ? Stopwatch.GetTimestamp() : 0;
@@ -1998,7 +2028,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     void OperatorsStep(World world, float dt)
     {
         var table = world.Characters;
-        for (int i = 0; i < table.HighWater; i++)
+        foreach (int i in table.TaskSlots(CharacterTask.Haul, CharacterTask.Operate))
         {
             ref var n = ref table.Next[i];
             if (!n.Alive) continue;
@@ -2108,12 +2138,14 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     /// A rock (an "is foliage" building) becomes the operator's faction's once a player character works it, and joins a player town whose area
     /// holds it (Task_OperateMachine slot 1, FUN_14035b430, the town by its radius here).
     /// </summary>
-    static void ClaimRock(World world, CharacterCold cold, BuildSite site)
+    void ClaimRock(World world, CharacterCold cold, BuildSite site)
     {
         if (!world.Players.IsPlayed(cold.Faction) || site.Owner == cold.Faction || !IsNatural(site.Id)) return;
 
         site.Owner = cold.Faction;
         site.Town = NearestOwnTown(world, cold, new Vector2(site.Position.X, site.Position.Z));
+        _workedRocks[site.Id] = site;
+        world.Buildings.MachineAccessChanged();
     }
 
     /// <summary>

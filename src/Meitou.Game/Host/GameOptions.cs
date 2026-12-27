@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Meitou.Game.DevTools;
 using Meitou.Game.Scenarios;
 using Meitou.Join;
@@ -52,10 +53,10 @@ sealed class GameOptions
     public bool OfflineCagesOpen { get; set; }
 
     /// <summary>
-    /// Keep each client camera but an admin's near its own squads: on unless <c>--no-camera-leash</c> (<c>--force-camera-leash</c> after it turns it
-    /// back on); <see cref="Simulation.ServerScaling.ForceCameraLeash"/>.
+    /// Keep each client camera but an admin's near its own squads: null follows the server mode (on in Clans, off in Co-op);
+    /// <c>--no-camera-leash</c> turns it off, <c>--force-camera-leash</c> turns it on (<see cref="Simulation.ServerScaling.ForceCameraLeash"/>).
     /// </summary>
-    public bool ForceCameraLeash { get; set; } = true;
+    public bool? ForceCameraLeash { get; set; }
 
     /// <summary>
     /// A dedicated server leaves its clients' build gizmos to their own Limit building move distance setting (<c>--free-building-moves</c>); without
@@ -75,9 +76,9 @@ sealed class GameOptions
 
     /// <summary>
     /// How player faction gear marked <c>dont colorise</c> handles dyes on this server (<c>--dye-all-gear</c>, with <c>--server</c>;
-    /// <see cref="Simulation.ServerScaling.DyeAllGear"/>): <c>per-item</c> by default.
+    /// <see cref="Simulation.ServerScaling.DyeAllGear"/>): null follows the server mode (<c>per-item</c> in Clans, <c>off</c> in Co-op).
     /// </summary>
-    public Data.Gameplay.GearDyeMode DyeAllGear { get; set; } = Simulation.ServerScaling.Default.DyeAllGear;
+    public Data.Gameplay.GearDyeMode? DyeAllGear { get; set; }
 
     /// <summary>
     /// Human factions harm each other only at a war both declared (<c>--mutual-war</c>, with --listen; docs/simulation.md "Mutual war").
@@ -142,9 +143,9 @@ sealed class GameOptions
     public bool DailyNpcWages { get; set; }
 
     /// <summary>
-    /// Daily shopping budget in cats for NPC customer squads without wages. Zero disables it.
+    /// Daily shopping budget in cats for NPC customer squads without wages (null follows mode: 2000 in Clans, 0 in Co-op; 0 disables).
     /// </summary>
-    public int NpcShoppingAllowance { get; set; } = Simulation.ServerScaling.Default.NpcShoppingAllowance;
+    public int? NpcShoppingAllowance { get; set; }
 
     /// <summary>
     /// NPC shoppers consume purchases at the counter without occupying inventory space.
@@ -176,9 +177,9 @@ sealed class GameOptions
 
     /// <summary>
     /// Daily percentage upkeep charged per in-game day on player-owned NPC-town real estate (<c>--town-property-upkeep</c>, with <c>--server</c>;
-    /// default 2, 0 disables).
+    /// null follows the server mode: 2 in Clans, 0 in Co-op; 0 disables).
     /// </summary>
-    public float TownPropertyUpkeep { get; set; } = Simulation.ServerScaling.Default.TownPropertyUpkeepPercent;
+    public float? TownPropertyUpkeep { get; set; }
 
     /// <summary>
     /// Daily cats per tier, or null to follow the server mode.
@@ -206,9 +207,9 @@ sealed class GameOptions
     public bool RealDayBilling { get; set; }
 
     /// <summary>
-    /// Share of the NPC town's house price paid to sellers, in percent.
+    /// Share of the NPC town's house price paid to sellers, in percent (null follows mode: 75 in Clans, 0 in Co-op; 0 disables).
     /// </summary>
-    public float TownHouseBuyback { get; set; } = Simulation.ServerScaling.Default.TownHouseBuybackPercent;
+    public float? TownHouseBuyback { get; set; }
 
     /// <summary>
     /// Each player faction trades with its own share of an NPC trader's purse (<c>--per-player-vendor-cats</c>, with <c>--server</c>;
@@ -217,9 +218,9 @@ sealed class GameOptions
     public bool PerPlayerVendorCats { get; set; }
 
     /// <summary>
-    /// Maximum simultaneous melee attackers per NPC boss, independent of race and ordinary attack slots.
+    /// Maximum simultaneous melee attackers per NPC boss (null follows mode: 1 in Clans, 0 in Co-op; 0 uses normal game attack slots).
     /// </summary>
-    public int BossAttackSlots { get; set; } = Simulation.ServerScaling.Default.BossAttackSlots;
+    public int? BossAttackSlots { get; set; }
 
     /// <summary>
     /// A unique character dead, imprisoned or unconscious for this many game hours is made again (<c>--boss-respawn</c>, with <c>--server</c>;
@@ -228,9 +229,9 @@ sealed class GameOptions
     public float BossRespawn { get; set; }
 
     /// <summary>
-    /// Server pursuit radius in metres for bosses and guards at home. Zero disables the limit.
+    /// Server pursuit radius in metres for bosses and guards at home, or null to follow the server mode (500 in Clans, 0 in Co-op). Zero disables.
     /// </summary>
-    public float BossLeash { get; set; } = Simulation.ServerScaling.Default.BossLeash;
+    public float? BossLeash { get; set; }
 
     /// <summary>
     /// What a living boss's guards at home are multiplied by (<c>--boss-guards</c>, with <c>--server</c>;
@@ -269,98 +270,99 @@ sealed class GameOptions
 
     /// <summary>
     /// A living non-player town's depleted generic bar recruit squads are replenished after this many game hours
-    /// (<c>--bar-recruit-respawn</c>, with <c>--server</c>; <see cref="Simulation.ServerScaling.BarRecruitRespawnHours"/>); 0: never.
+    /// (<c>--bar-recruit-respawn</c>, with <c>--server</c>; <see cref="Simulation.ServerScaling.BarRecruitRespawnHours"/>); null follows mode, 0: never.
     /// </summary>
-    public float BarRecruitRespawn { get; set; } = Simulation.ServerScaling.Default.BarRecruitRespawnHours;
+    public float? BarRecruitRespawn { get; set; }
 
     /// <summary>
     /// Unhired generic bar recruits in living non-player towns despawn after this many game hours to free their slot
-    /// (<c>--bar-recruit-despawn</c>, with <c>--server</c>; <see cref="Simulation.ServerScaling.BarRecruitDespawnHours"/>); 0: never.
+    /// (<c>--bar-recruit-despawn</c>, with <c>--server</c>; <see cref="Simulation.ServerScaling.BarRecruitDespawnHours"/>); null follows mode, 0: never.
     /// </summary>
-    public float BarRecruitDespawn { get; set; } = Simulation.ServerScaling.Default.BarRecruitDespawnHours;
+    public float? BarRecruitDespawn { get; set; }
 
     /// <summary>
     /// An NPC whose worn gear a player took gets new gear in the emptied slots after this many game hours
-    /// (<c>--npc-redress</c>, with <c>--server</c>; <see cref="Simulation.ServerScaling.NpcRedressHours"/>); 0: never.
+    /// (<c>--npc-redress</c>, with <c>--server</c>; <see cref="Simulation.ServerScaling.NpcRedressHours"/>); null follows mode, 0: never.
     /// </summary>
-    public float NpcRedress { get; set; } = Simulation.ServerScaling.Default.NpcRedressHours;
+    public float? NpcRedress { get; set; }
 
     /// <summary>
     /// A unique boss whose worn gear a player took (all or part of it) gets new gear in the emptied slots after this many game hours unless
-    /// kidnapped (<c>--boss-regear</c>, with <c>--server</c>; <see cref="Simulation.ServerScaling.BossRegearHours"/>); 0: never.
+    /// kidnapped (<c>--boss-regear</c>, with <c>--server</c>; <see cref="Simulation.ServerScaling.BossRegearHours"/>); null follows mode, 0: never.
     /// </summary>
-    public float BossRegear { get; set; } = Simulation.ServerScaling.Default.BossRegearHours;
+    public float? BossRegear { get; set; }
 
     /// <summary>
-    /// Replace missing town guards after this many game hours (0 disables).
+    /// Replace missing town guards after this many game hours (null follows mode, 0 disables).
     /// </summary>
-    public float TownGuardRespawn { get; set; } = Simulation.ServerScaling.Default.TownGuardRespawnHours;
+    public float? TownGuardRespawn { get; set; }
 
     /// <summary>
-    /// Replace police chiefs and bounty collectors after this many game hours (0 disables).
+    /// Replace police chiefs and bounty collectors after this many game hours (null follows mode, 0 disables).
     /// </summary>
-    public float PoliceRespawn { get; set; } = Simulation.ServerScaling.Default.PoliceRespawnHours;
+    public float? PoliceRespawn { get; set; }
 
     /// <summary>
-    /// Replenish missing civilian residents after this many game hours (0 disables).
+    /// Replenish missing civilian residents after this many game hours (null follows mode, 0 disables).
     /// </summary>
-    public float CivilianRespawn { get; set; } = Simulation.ServerScaling.Default.CivilianRespawnHours;
+    public float? CivilianRespawn { get; set; }
 
     /// <summary>
-    /// Fit prosthetics to NPCs with missing limbs after this many game hours (0 disables).
+    /// Fit prosthetics to NPCs with missing limbs after this many game hours (null follows mode: 72 in Clans, 0 in Co-op; 0 disables).
     /// </summary>
-    public float NpcProsthetics { get; set; } = Simulation.ServerScaling.Default.NpcProstheticsHours;
+    public float? NpcProsthetics { get; set; }
 
     /// <summary>
-    /// Return stranded town residents after inactivity after this many game hours (0 disables).
+    /// Return stranded town residents after inactivity after this many game hours (null follows mode: 24 in Clans, 0 in Co-op; 0 disables).
     /// </summary>
-    public float NpcReturnHome { get; set; } = Simulation.ServerScaling.Default.NpcReturnHomeHours;
+    public float? NpcReturnHome { get; set; }
 
     /// <summary>
-    /// Remove dead NPC prisoners from cages after this many game hours (0 disables).
+    /// Remove dead NPC prisoners from cages after this many game hours (null follows mode: 12 in Clans, 0 in Co-op; 0 disables).
     /// </summary>
-    public float PrisonerDecay { get; set; } = Simulation.ServerScaling.Default.PrisonerDecayHours;
+    public float? PrisonerDecay { get; set; }
 
     /// <summary>
-    /// Free NPC slaves when their entire captor squad dies.
+    /// Free NPC slaves when their entire captor squad dies (null follows mode: on in Clans, off in Co-op).
     /// </summary>
-    public bool FreeOrphanedSlaves { get; set; } = Simulation.ServerScaling.Default.FreeOrphanedSlaves;
+    public bool? FreeOrphanedSlaves { get; set; }
 
     /// <summary>
-    /// Repair broken NPC town gates after this many game hours (<c>--npc-gate-repair</c>; 0 disables).
+    /// Repair broken NPC town gates after this many game hours (<c>--npc-gate-repair</c>; null follows mode, 0 disables).
     /// </summary>
-    public float NpcGateRepair { get; set; } = Simulation.ServerScaling.Default.NpcGateRepairHours;
+    public float? NpcGateRepair { get; set; }
 
     /// <summary>
-    /// Repair destroyed or damaged NPC doors overnight (<c>--npc-door-repair</c>).
+    /// Repair destroyed or damaged NPC doors overnight (<c>--npc-door-repair</c>; null follows mode).
     /// </summary>
-    public bool NpcDoorRepair { get; set; } = Simulation.ServerScaling.Default.NpcDoorRepair;
+    public bool? NpcDoorRepair { get; set; }
 
     /// <summary>
-    /// Gradually repair damaged NPC buildings while out of combat (<c>--npc-building-repair</c>; 0 disables).
+    /// Gradually repair damaged NPC buildings while out of combat (<c>--npc-building-repair</c>; null follows mode, 0 disables).
     /// </summary>
-    public float NpcBuildingRepair { get; set; } = Simulation.ServerScaling.Default.NpcBuildingRepairHours;
+    public float? NpcBuildingRepair { get; set; }
 
     /// <summary>
-    /// Repair broken NPC turret sites after this many game hours (<c>--npc-turret-repair</c>; 0 disables).
+    /// Repair broken NPC turret sites after this many game hours (<c>--npc-turret-repair</c>; null follows mode, 0 disables).
     /// </summary>
-    public float NpcTurretRepair { get; set; } = Simulation.ServerScaling.Default.NpcTurretRepairHours;
+    public float? NpcTurretRepair { get; set; }
 
     /// <summary>
-    /// Reclaim abandoned player-owned city houses after this many real days of clan inactivity (<c>--abandoned-house-reclaim</c>; 0 disables).
+    /// Reclaim abandoned player-owned city houses after this many real days of clan inactivity (<c>--abandoned-house-reclaim</c>; null follows mode,
+    /// 0 disables).
     /// </summary>
-    public float AbandonedHouseReclaim { get; set; } = Simulation.ServerScaling.Default.AbandonedHouseReclaimDays;
+    public float? AbandonedHouseReclaim { get; set; }
 
     /// <summary>
     /// Automatically dismantle player-built buildings of solo, unallied factions after this many real days of inactivity
-    /// (<c>--abandoned-building-dismantle</c>; default 7, 0 disables). Ingredients go into the faction's claimable stash.
+    /// (<c>--abandoned-building-dismantle</c>; null follows mode, 0 disables). Ingredients go into the faction's claimable stash.
     /// </summary>
-    public float AbandonedBuildingDismantle { get; set; } = Simulation.ServerScaling.Default.AbandonedBuildingDismantleDays;
+    public float? AbandonedBuildingDismantle { get; set; }
 
     /// <summary>
-    /// Remove player outposts once no meaningful structures remain (<c>--remove-empty-outposts</c>).
+    /// Remove player outposts once no meaningful structures remain (<c>--remove-empty-outposts</c>; null follows mode: on in Clans, off in Co-op).
     /// </summary>
-    public bool RemoveEmptyOutposts { get; set; } = Simulation.ServerScaling.Default.RemoveEmptyOutposts;
+    public bool? RemoveEmptyOutposts { get; set; }
 
     /// <summary>
     /// The notice a reclaim by eminent domain gives a house's holder, in game hours (<c>--reclaim-notice</c>, with <c>--server</c>;
@@ -450,6 +452,33 @@ sealed class GameOptions
     /// <see cref="Simulation.Replication.Hub.HubSettings.ChatLocalRadius"/>).
     /// </summary>
     public float ChatLocalRadius { get; set; } = Data.World.KenshiCamera.LeashRadius;
+
+    /// <summary>
+    /// The service that machine-translates chat between the players' languages (<c>--chat-translation</c>, with <c>--listen</c>): off (the
+    /// default), libretranslate, google or azure (docs/replication.md "Chat translation").
+    /// </summary>
+    public Meitou.Translation.TranslatorKind ChatTranslation { get; set; }
+
+    /// <summary>
+    /// The LibreTranslate server (<c>--chat-translation-url</c>; empty: http://localhost:5000) or the Azure endpoint (empty: the global one).
+    /// </summary>
+    public string ChatTranslationUrl { get; set; } = "";
+
+    /// <summary>
+    /// The Azure Translator resource's region (<c>--chat-translation-region</c>); empty for a global resource.
+    /// </summary>
+    public string ChatTranslationRegion { get; set; } = "";
+
+    /// <summary>
+    /// The most characters sent to the translation service a day (<c>--chat-translation-daily-chars</c>; 0: no limit).
+    /// </summary>
+    public long ChatTranslationDailyChars { get; set; } = Simulation.Replication.Hub.HubSettings.DefaultChatTranslationDailyChars;
+
+    /// <summary>
+    /// The chat channels whose lines are translated (<c>--chat-translation-channels</c>; Global and Local by default).
+    /// </summary>
+    public IReadOnlySet<Simulation.Replication.Protocol.ChatChannel> ChatTranslationChannels { get; set; } =
+        ParseChatTranslationChannels("global,local");
 
     /// <summary>
     /// Disables proximity voice chat on this server (<c>--no-voice</c>, with <c>--listen</c>;
@@ -553,6 +582,12 @@ sealed class GameOptions
     /// (<see cref="Simulation.ServerScaling.NavPrebakeTownRadius"/>); null: the server settings' default.
     /// </summary>
     public int? NavPrebakeRadius;
+
+    /// <summary>
+    /// Whether a dedicated server serves compatible meshes from earlier builders while it replaces them in the background.
+    /// </summary>
+    public bool NavBackgroundRebuild = true;
+
     /// <summary>
     /// <c>--ragdoll-proxy</c>: with <c>--server</c>, whether a whole-body ragdoll is a root proxy on the server (<see cref="Simulation.ServerScaling.RootProxy"/>);
     /// null: the server settings' default.
@@ -614,6 +649,14 @@ sealed class GameOptions
     /// 0: no limit.
     /// </summary>
     public int MaxPlayers;
+    /// <summary>
+    /// <c>--join-rate</c>: with <c>--listen</c>, max players admitted from the login queue per second (0: unlimited; null: dedicated server default).
+    /// </summary>
+    public double? JoinRate;
+    /// <summary>
+    /// <c>--max-queue</c>: with <c>--listen</c>, max proven clients waiting in the login queue (0: reject when full; null: dedicated server default).
+    /// </summary>
+    public int? MaxQueue;
     /// <summary>
     /// <c>--public</c>: with <c>--listen</c> over UDP, the server asks Meitou's service to put it on the public server list
     /// (<see cref="ServerListing"/>, docs/replication.md "Server list").
@@ -702,6 +745,17 @@ sealed class GameOptions
     public string? AdminPassword;
 
     /// <summary>
+    /// Server join password from <c>meitou.server.json</c> (<c>serverPassword</c>), never from the command line; null when unset.
+    /// <see cref="ServerHubHost.ServerPasswordVariable"/> overrides it.
+    /// </summary>
+    public string? ServerPassword;
+
+    /// <summary>
+    /// Join password supplied by a client connecting to a password-protected server; null when none.
+    /// </summary>
+    public string? JoinPassword;
+
+    /// <summary>
     /// Source RCON password from <c>meitou.server.json</c> (<c>rconPassword</c>), never from the command line; null when unset.
     /// <see cref="Multiplayer.RconServer.PasswordVariable"/> overrides it.
     /// </summary>
@@ -712,6 +766,12 @@ sealed class GameOptions
     /// <see cref="ServerHubHost.HostTokenVariable"/> overrides it.
     /// </summary>
     public string? HostToken;
+
+    /// <summary>
+    /// The chat translation service's key from <c>meitou.server.json</c> (<c>chatTranslationKey</c>), never from the command line; null when unset.
+    /// <see cref="ServerHubHost.ChatTranslationKeyVariable"/> overrides it.
+    /// </summary>
+    public string? ChatTranslationKey;
     /// <summary>
     /// <c>--title-notice</c>: a text the title shows in a message box when it opens (a connection that failed explains itself there).
     /// </summary>
@@ -933,10 +993,9 @@ sealed class GameOptions
     /// </summary>
     public bool NoPrecompile;
     /// <summary>
-    /// The renderer for the whole frame: <c>vulkan</c> (the default) or <c>metal</c> (macOS: the scene, HUD and faithful panels, the port's current
-    /// slice).
+    /// The renderer for the whole frame: <c>vulkan</c> or <c>metal</c> (macOS only); <see cref="DefaultRenderer"/> unless <c>--renderer</c> names one.
     /// </summary>
-    public string Renderer = "vulkan";
+    public string Renderer = DefaultRenderer();
     /// <summary>
     /// <c>--metal-gpu-budget &lt;MB&gt;</c>: the Metal memory guard's ceiling for this run, over <c>MEITOU_METAL_GPU_BUDGET_MB</c> (the launcher's
     /// setting); null: that, else the default.
@@ -962,6 +1021,17 @@ sealed class GameOptions
     /// The town (name, part of it) the turret scene moves the squad to first (<c>--scene-town</c>; null: the nearest turret to where the save is).
     /// </summary>
     public string? SceneTown;
+
+    /// <summary>
+    /// Metal in the Mac's ARM build, which then needs nothing installed; Vulkan in every other, the Mac's Intel build included.
+    /// </summary>
+    static string DefaultRenderer()
+    {
+#if MEITOU_METAL
+        if (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64) return "metal";
+#endif
+        return "vulkan";
+    }
 
     #endregion
 
@@ -1046,6 +1116,13 @@ sealed class GameOptions
           --coop-squad-size <n>      with --server: maximum members in one squad in Co-op mode, 1-2048 (default 20)
           --coop-max-squads <n>      with --server: maximum squads in Co-op mode, 1-2048 (default 10)
           --chat-local-radius <units> with --listen: how far Local chat carries from the speaker, 1-100000 world units (default 2250, the camera leash)
+          --chat-translation <service> with --listen: machine-translate chat between players' languages: off, libretranslate, google or azure
+                                     (default off; the key goes in meitou.server.json chatTranslationKey or MEITOU_CHAT_TRANSLATION_KEY)
+          --chat-translation-url <url> with --listen: the LibreTranslate server (default http://localhost:5000) or the Azure endpoint
+          --chat-translation-region <r> with --listen: the Azure Translator resource's region (default: none, a global resource)
+          --chat-translation-daily-chars <n> with --listen: the most characters sent to the service a day, 0 no limit (default 16000)
+          --chat-translation-channels <names> with --listen: channels translated, comma-separated: global, local, faction, coalition, custom
+                                     (default global,local)
           --no-voice                 with --listen: disable proximity voice chat on this server (default: on)
           --voice-radius <units>     with --listen: how far proximity voice chat carries from the speaker, 1-100000 world units (default: same as --chat-local-radius, 2250)
           --pvp-zone <names>         with --listen: biome groups (comma-separated names or ids) where factions fight without a war (default Bast; off: none)
@@ -1055,6 +1132,8 @@ sealed class GameOptions
           --player-mode <coop|clans> with --listen: the seats' mode before the first client joins (default: as the world is)
           --stop-with-host           with --listen: end the server when its host (MEITOU_HOST_TOKEN) has gone (the Host game dialog starts servers so)
           --max-players <n>          with --listen: the most players at once, the host among them (default 0: no limit)
+          --join-rate <n>            with --listen: max players admitted from the login queue per second (default 2 on dedicated, 0: unlimited)
+          --max-queue <n>            with --listen: max players waiting in the login queue (default 64 on dedicated, 0: reject when full)
           --public                   with --listen over UDP: put the server on the public server list (its address becomes public)
           --server-name <text>       with --listen: the server's name in the server browser, up to 48 characters (default "Meitou server")
           --public-port <port>       with --public: the UDP port players reach the server on, when it is not the --listen one
@@ -1073,6 +1152,7 @@ sealed class GameOptions
           --bots <n>                 with --connect: run n bot clients in this process, no world, no window (they move and select their characters)
           --bot-order <seconds>      with --bots: mean seconds between a bot's orders (default 6)
           --nav-prebake <set>        with --server: build or load the navmesh of none, towns (the towns' zones) or all zones with land at boot (default towns)
+          --nav-background-rebuild <on|off>  dedicated server: use older compatible meshes during gradual rebuilds (default on)
           --nav-prebake-radius <n>   with --nav-prebake towns: also the land zones within n zones of a town's (default 0)
           --ragdoll-proxy <on|off>   with --server: a whole-body ragdoll is one root body on the server, limbs and carried bodies are the replicas' own (default on)
           --animation-proxy <on|off> with --server: lightweight animation proxy on the server, multi-layer blending on replicas (default on)
@@ -1144,7 +1224,7 @@ sealed class GameOptions
           --screenshot-out <png>     where --screenshot-after saves (default ./meitou-shot.png)
           --load <save folder>       start in a save, Meitou's or the original game's (%LOCALAPPDATA%\kenshi\save\<name>), loaded as the game menu's Load does; works with --screenshot
           --continue                 start in the newest save of Meitou's and the original game's save folders, as --load would
-          --renderer <vulkan|metal>  the renderer for the whole frame: vulkan (the default) or metal (macOS: the scene, HUD and faithful panels, the port's current slice)
+          --renderer <vulkan|metal>  the renderer for the whole frame: metal (macOS only, the default on Apple silicon) or vulkan (the default elsewhere)
           --yaw/--pitch/--distance   start view: heading, pitch above the horizon and boom (Kenshi: 30 degrees, boom 150; clamped to 10..2000)
           world options as meitou-viewer --world: --at, --zone, --town, --radius, --time, --screenshot, --size, --no-foliage, ...
         Keys: W/A/S/D or arrows move (or the pointer at a screen edge), Q/E rotate, Comma/Period tilt, wheel or Home/End zoom, PageUp/PageDown floor up/down (lens in the free camera), middle drag or Ctrl orbit, left click or drag selects, right click moves (shift queues), 1..9, 0 / ` select, [ / ] previous / next squad member, R stops,
@@ -1279,8 +1359,8 @@ sealed class GameOptions
         if (g.MutualWar && g.Listen is null) throw new ArgumentException("--mutual-war needs --listen <port>");
         if (g.AdminPauseKey is not null && g.Listen is null) throw new ArgumentException("--admin-pause-key needs --listen <port>");
         if (g.PvpZone is not null && g.Listen is null) throw new ArgumentException("--pvp-zone needs --listen <port>");
-        if ((g.MaxPlayers > 0 || g.PauseWhenEmpty || g.ReleaseNormalSpeed is not null) && g.Listen is null)
-            throw new ArgumentException("--max-players, --pause-when-empty and --release-normal-speed need --listen <port>");
+        if ((g.MaxPlayers > 0 || g.JoinRate is not null || g.MaxQueue is not null || g.PauseWhenEmpty || g.ReleaseNormalSpeed is not null) && g.Listen is null)
+            throw new ArgumentException("--max-players, --join-rate, --max-queue, --pause-when-empty and --release-normal-speed need --listen <port>");
 
         CheckListing(g);
         CheckListeners(g);
@@ -1515,9 +1595,9 @@ sealed class GameOptions
                 break;
             case "--boss-attack-slots":
                 g.BossAttackSlots = int.Parse(Next(), CultureInfo.InvariantCulture);
-                if (g.BossAttackSlots is >= 1 and <= Simulation.Combat.CombatSystem.MaxAttackSlots) break;
+                if (g.BossAttackSlots is >= 0 and <= Simulation.Combat.CombatSystem.MaxAttackSlots) break;
 
-                throw new ArgumentException("--boss-attack-slots must be from 1 to 5");
+                throw new ArgumentException("--boss-attack-slots must be from 0 to 5");
             case "--boss-respawn":
                 g.BossRespawn = ParseBossRespawn(Next());
                 break;
@@ -1652,6 +1732,21 @@ sealed class GameOptions
             case "--chat-local-radius":
                 g.ChatLocalRadius = ParseChatLocalRadius(Next());
                 break;
+            case "--chat-translation":
+                g.ChatTranslation = ParseChatTranslation(Next());
+                break;
+            case "--chat-translation-url":
+                g.ChatTranslationUrl = ParseChatTranslationUrl(Next());
+                break;
+            case "--chat-translation-region":
+                g.ChatTranslationRegion = Next().Trim();
+                break;
+            case "--chat-translation-daily-chars":
+                g.ChatTranslationDailyChars = ParseChatTranslationDailyChars(Next());
+                break;
+            case "--chat-translation-channels":
+                g.ChatTranslationChannels = ParseChatTranslationChannels(Next());
+                break;
             case "--no-voice":
                 g.NoVoice = true;
                 break;
@@ -1696,6 +1791,12 @@ sealed class GameOptions
                 break;
             case "--max-players":
                 g.MaxPlayers = Math.Clamp(int.Parse(Next(), CultureInfo.InvariantCulture), 0, Simulation.Replication.Hub.HubSettings.MostPlayers);
+                break;
+            case "--join-rate":
+                g.JoinRate = ParseJoinRate(Next());
+                break;
+            case "--max-queue":
+                g.MaxQueue = Math.Clamp(int.Parse(Next(), CultureInfo.InvariantCulture), 0, Simulation.Replication.Hub.HubSettings.MostQueue);
                 break;
             case "--public":
                 g.Public = true;
@@ -1906,7 +2007,58 @@ sealed class GameOptions
     }
 
     /// <summary>
-    /// The radius of <c>--chat-local-radius</c> <paramref name="value"/>: from 1 to <see cref="Simulation.Replication.Hub.HubSettings.MostChatLocalRadius"/>.
+    /// <c>--chat-translation</c>: off, libretranslate, google or azure.
+    /// </summary>
+    internal static Meitou.Translation.TranslatorKind ParseChatTranslation(string value)
+    {
+        var kind = Meitou.Translation.TranslatorSettings.KindOf(value.Trim());
+        if (kind != Meitou.Translation.TranslatorKind.Off || value.Trim().Equals("off", StringComparison.OrdinalIgnoreCase)) return kind;
+
+        throw new ArgumentException("--chat-translation must be off, libretranslate, google or azure");
+    }
+
+    /// <summary>
+    /// <c>--chat-translation-url</c>: an http or https address, or empty for the service's default.
+    /// </summary>
+    internal static string ParseChatTranslationUrl(string value)
+    {
+        string url = value.Trim();
+        if (url.Length == 0) return url;
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https") return url;
+
+        throw new ArgumentException("--chat-translation-url must be an http or https address");
+    }
+
+    /// <summary>
+    /// <c>--chat-translation-daily-chars</c>: 0 (no limit) up to 100 million.
+    /// </summary>
+    internal static long ParseChatTranslationDailyChars(string value)
+    {
+        long chars = long.Parse(value, CultureInfo.InvariantCulture);
+        if (chars is >= 0 and <= 100_000_000) return chars;
+
+        throw new ArgumentException("--chat-translation-daily-chars must be from 0 to 100000000");
+    }
+
+    /// <summary>
+    /// <c>--chat-translation-channels</c>: comma-separated channel names (global, trade, local, faction, coalition, custom).
+    /// </summary>
+    internal static IReadOnlySet<Simulation.Replication.Protocol.ChatChannel> ParseChatTranslationChannels(string value)
+    {
+        var channels = new HashSet<Simulation.Replication.Protocol.ChatChannel>();
+        foreach (string name in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!Enum.TryParse(name, ignoreCase: true, out Simulation.Replication.Protocol.ChatChannel channel) || !Enum.IsDefined(channel)
+                || int.TryParse(name, out _))
+                throw new ArgumentException($"--chat-translation-channels: unknown channel {name}");
+            channels.Add(channel);
+        }
+        return channels;
+    }
+
+    /// <summary>
+    /// The radius of <c>--chat-local-radius</c> <paramref name="value"/>: from 1 to
+    /// <see cref="Simulation.Replication.Hub.HubSettings.MostChatLocalRadius"/>.
     /// </summary>
     static float ParseChatLocalRadius(string value)
     {
@@ -1941,6 +2093,17 @@ sealed class GameOptions
     }
 
     /// <summary>
+    /// The rate of <c>--join-rate</c> <paramref name="value"/>: 0 (unlimited) or up to <see cref="Simulation.Replication.Hub.HubSettings.MostJoinRate"/>.
+    /// </summary>
+    static double ParseJoinRate(string value)
+    {
+        double rate = double.Parse(value, CultureInfo.InvariantCulture);
+        if (double.IsFinite(rate) && rate >= 0 && rate <= Simulation.Replication.Hub.HubSettings.MostJoinRate) return rate;
+
+        throw new ArgumentException($"--join-rate must be from 0 to {Simulation.Replication.Hub.HubSettings.MostJoinRate}");
+    }
+
+    /// <summary>
     /// The mode of <c>--player-mode</c> <paramref name="value"/>.
     /// </summary>
     static Simulation.Player.PlayerMode ParsePlayerMode(string value) => value switch
@@ -1967,60 +2130,60 @@ sealed class GameOptions
             RaidScaling = RaidScaling,
             NoOfflineWar = NoOfflineWar,
             OfflineCagesOpen = OfflineCagesOpen,
-            ForceCameraLeash = ForceCameraLeash,
+            ForceCameraLeashOverride = ForceCameraLeash,
             AdminPauseKey = AdminPauseKey ?? StopWithHost,
             LimitBuildingMoves = !FreeBuildingMoves && !StopWithHost,
             LocalHiddenSlots = LocalHiddenSlots,
             SharedHiddenSlots = SharedHiddenSlots,
-            DyeAllGear = DyeAllGear,
+            DyeAllGearOverride = DyeAllGear,
             LearnInPlace = LearnInPlace,
             VendorRespawn = VendorRespawn,
             DailyRestock = DailyRestock,
             DailyNpcWages = DailyNpcWages,
-            NpcShoppingAllowance = NpcShoppingAllowance,
+            NpcShoppingAllowanceOverride = NpcShoppingAllowance,
             NpcConsumePurchases = NpcConsumePurchases,
             NpcPriceCeilingPercent = NpcPriceCeiling,
             MarketOrderExpiryDays = MarketOrderExpiry,
             HideUnfundedBuyOrders = HideUnfundedBuyOrders,
             SuspendAbandonedShops = SuspendAbandonedShops,
-            TownPropertyUpkeepPercent = TownPropertyUpkeep,
+            TownPropertyUpkeepOverride = TownPropertyUpkeep,
             OutpostUpkeep = OutpostUpkeep,
             OfflineUpkeep = OfflineUpkeep,
             NoOfflineRent = NoOfflineRent,
             RentGraceHours = RentGraceHours ?? defaults.RentGraceHours,
             RealDayBilling = RealDayBilling,
-            TownHouseBuybackPercent = TownHouseBuyback,
+            TownHouseBuybackOverride = TownHouseBuyback,
             PerPlayerVendorCats = PerPlayerVendorCats,
-            BossAttackSlots = BossAttackSlots,
+            BossAttackSlotsOverride = BossAttackSlots,
             BossRespawnHours = BossRespawn,
             NestRespawnHours = NestRespawn,
             RelocateNests = RelocateNests,
             LootRespawnHours = LootRespawn,
             UniqueRespawnHours = UniqueRespawn,
-            BarRecruitRespawnHours = BarRecruitRespawn,
-            BarRecruitDespawnHours = BarRecruitDespawn,
-            NpcRedressHours = NpcRedress,
-            BossRegearHours = BossRegear,
-            TownGuardRespawnHours = TownGuardRespawn,
-            PoliceRespawnHours = PoliceRespawn,
-            CivilianRespawnHours = CivilianRespawn,
-            NpcProstheticsHours = NpcProsthetics,
-            NpcReturnHomeHours = NpcReturnHome,
-            PrisonerDecayHours = PrisonerDecay,
-            FreeOrphanedSlaves = FreeOrphanedSlaves,
-            NpcGateRepairHours = NpcGateRepair,
-            NpcDoorRepair = NpcDoorRepair,
-            NpcBuildingRepairHours = NpcBuildingRepair,
-            NpcTurretRepairHours = NpcTurretRepair,
-            AbandonedHouseReclaimDays = AbandonedHouseReclaim,
-            AbandonedBuildingDismantleDays = AbandonedBuildingDismantle,
-            RemoveEmptyOutposts = RemoveEmptyOutposts,
+            BarRecruitRespawnOverride = BarRecruitRespawn,
+            BarRecruitDespawnOverride = BarRecruitDespawn,
+            NpcRedressOverride = NpcRedress,
+            BossRegearOverride = BossRegear,
+            TownGuardRespawnOverride = TownGuardRespawn,
+            PoliceRespawnOverride = PoliceRespawn,
+            CivilianRespawnOverride = CivilianRespawn,
+            NpcProstheticsOverride = NpcProsthetics,
+            NpcReturnHomeOverride = NpcReturnHome,
+            PrisonerDecayOverride = PrisonerDecay,
+            FreeOrphanedSlavesOverride = FreeOrphanedSlaves,
+            NpcGateRepairOverride = NpcGateRepair,
+            NpcDoorRepairOverride = NpcDoorRepair,
+            NpcBuildingRepairOverride = NpcBuildingRepair,
+            NpcTurretRepairOverride = NpcTurretRepair,
+            AbandonedHouseReclaimOverride = AbandonedHouseReclaim,
+            AbandonedBuildingDismantleOverride = AbandonedBuildingDismantle,
+            RemoveEmptyOutpostsOverride = RemoveEmptyOutposts,
             ReclaimNoticeHours = ReclaimNotice ?? defaults.ReclaimNoticeHours,
             BlueprintRecoveryDays = BlueprintRecovery,
             NoTakeovers = NoTakeovers,
             NpcRelationsChange = NpcRelationsChange,
             NoBossAssassination = NoBossAssassination,
-            BossLeash = BossLeash,
+            BossLeashOverride = BossLeash,
             BossGuardFactor = BossGuards,
             BossGuardRespawnHours = BossGuardRespawn,
             NoFeedbackSaves = NoFeedbackSaves,
@@ -2203,6 +2366,9 @@ sealed class GameOptions
                 break;
             case "--nav-prebake":
                 g.NavPrebake = ParseNavPrebake(Next());
+                break;
+            case "--nav-background-rebuild":
+                g.NavBackgroundRebuild = ParseOnOff(Next(), "--nav-background-rebuild");
                 break;
             case "--nav-prebake-radius":
                 g.NavPrebakeRadius = Math.Max(0, int.Parse(Next(), CultureInfo.InvariantCulture));

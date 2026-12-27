@@ -13,7 +13,7 @@ namespace Meitou.Simulation.Replication.Hub;
 /// is checked (its text, a mute, the rate, a Local message's speaker) and sent at once to the channel's audience, which the hub finds from the sender's
 /// seat, never from what the client says. Nothing is kept: a player sees what was said while they were seated.
 /// </summary>
-sealed class HubChat(HubSettings settings, HubModeration moderation) : IDisposable
+sealed class HubChat(HubSettings settings, HubModeration moderation, HubStats stats) : IDisposable
 {
     #region Messages
 
@@ -21,6 +21,11 @@ sealed class HubChat(HubSettings settings, HubModeration moderation) : IDisposab
     /// The writer the lines and refusals are built in.
     /// </summary>
     readonly WireWriter _writer = new(512);
+
+    /// <summary>
+    /// The machine translation of players' lines (off unless the server has a translator).
+    /// </summary>
+    internal HubChatTranslation Translation { get; } = new(settings, stats);
 
     /// <summary>
     /// Optional dedicated operator feed of accepted messages on the tick thread.
@@ -42,27 +47,30 @@ sealed class HubChat(HubSettings settings, HubModeration moderation) : IDisposab
     /// A message from <paramref name="client"/> on <paramref name="channel"/>: refused (and the client told why) or delivered to its audience.
     /// </summary>
     public void Receive(World world, HubClient client, IReadOnlyList<HubClient> clients, ChatChannel channel, string text,
-        ushort customChannelId = 0)
+        ushort customChannelId = 0, IReadOnlyList<ChatItemLink>? items = null, string recipient = "")
     {
         if (client.Seat is not { } seat || client.PlayerId is not { } identity) return;
 
         string line = HubModeration.OneLine(text, HubProtocol.MaxChatChars);
-        if (client.IsAdmin && TryAdminAnnounce(line, out string announcement))
+        if (client.IsAdmin && channel != ChatChannel.Whisper && TryAdminAnnounce(line, out string announcement))
         {
             if (text.Length > HubProtocol.MaxChatChars || !DeliverAnnouncement(clients, announcement, client.LogName))
                 Refuse(client, ChatRefusal.BadText);
             return;
         }
 
-        var speaker = Speaker(world, seat);
+        var speaker = channel == ChatChannel.Whisper ? null : Speaker(world, seat);
         ChatChannelState? custom = channel == ChatChannel.Custom ? Channels?.FindById(customChannelId) : null;
-        if (Refusal(world, seat, identity, channel, text, line, speaker, custom) is { } refused)
+        HubClient? whisperTarget = channel == ChatChannel.Whisper ? FindSeatedByName(clients, recipient) : null;
+        if (Refusal(world, client, seat, identity, channel, text, line, speaker, custom, recipient, whisperTarget) is { } refused)
         {
             Refuse(client, refused);
             return;
         }
 
-        var audience = Audience(world, seat, clients, channel, speaker, custom);
+        var audience = channel == ChatChannel.Whisper
+            ? new List<HubClient> { client, whisperTarget! }
+            : Audience(world, seat, clients, channel, speaker, custom);
         bool hasMeitou = settings.MeitouChatHighlight && CarriesMeitou(world, seat);
         var message = new ChatLine(channel, seat.Name, TagOf(identity), line)
         {
@@ -71,10 +79,58 @@ sealed class HubChat(HubSettings settings, HubModeration moderation) : IDisposab
             HasMeitou = hasMeitou,
             CustomChannelId = custom?.Id ?? 0,
             CustomChannelName = custom?.Name ?? "",
+            Recipient = whisperTarget?.Seat?.Name ?? "",
+            Items = SanitizeItemLinks(items, line.Length),
+            Id = Translation.NextId(),
+            MayTranslate = client.ChatTranslation.HasFlag(ChatTranslationChoice.TranslateMine),
         };
-        Send(message, audience);
+        if (channel == ChatChannel.Whisper) Write(message, audience);
+        else Send(message, audience);
+        stats.CountChat(line);
+        Translation.Offer(message, client, audience, DateTime.UtcNow);
         string chLabel = custom is not null ? $"Custom({custom.Name})" : channel.ToString();
-        Console.WriteLine($"chat      {chLabel} {client.LogName} to {audience.Count}: {line}");
+        string targetInfo = whisperTarget is not null ? $"-> {whisperTarget.LogName}" : $"to {audience.Count}";
+        Console.WriteLine($"chat      {chLabel} {client.LogName} {targetInfo}: {line}");
+    }
+
+    /// <summary>
+    /// Validates and clamps <paramref name="items"/> against <paramref name="lineLength"/>: keeps up to <see cref="HubProtocol.MaxChatItemLinks"/>
+    /// in-bounds, non-overlapping links with a non-empty record id, sorted by start index.
+    /// </summary>
+    static IReadOnlyList<ChatItemLink> SanitizeItemLinks(IReadOnlyList<ChatItemLink>? items, int lineLength)
+    {
+        if (items is not { Count: > 0 } || lineLength <= 0) return [];
+
+        var valid = new List<ChatItemLink>(Math.Min(items.Count, HubProtocol.MaxChatItemLinks));
+        for (int i = 0; i < items.Count && valid.Count < HubProtocol.MaxChatItemLinks; i++)
+        {
+            var item = items[i];
+            if (item is null || item.Record.Length == 0 || item.Start < 0 || item.Length <= 0 || item.Start + item.Length > lineLength) continue;
+
+            valid.Add(item with
+            {
+                Quantity = Math.Max(1, item.Quantity),
+                Weight = float.IsFinite(item.Weight) ? MathF.Max(0f, item.Weight) : 0f,
+                Quality = float.IsFinite(item.Quality) ? item.Quality : 0f,
+                Charges = float.IsFinite(item.Charges) ? MathF.Max(0f, item.Charges) : 0f,
+                MaxCharges = float.IsFinite(item.MaxCharges) ? MathF.Max(0f, item.MaxCharges) : 0f,
+            });
+        }
+
+        if (valid.Count <= 1) return valid;
+
+        valid.Sort(static (a, b) => a.Start.CompareTo(b.Start));
+        var kept = new List<ChatItemLink>(valid.Count);
+        int end = 0;
+        for (int i = 0; i < valid.Count; i++)
+        {
+            if (valid[i].Start < end) continue;
+
+            kept.Add(valid[i]);
+            end = valid[i].Start + valid[i].Length;
+        }
+
+        return kept;
     }
 
     /// <summary>
@@ -216,10 +272,10 @@ sealed class HubChat(HubSettings settings, HubModeration moderation) : IDisposab
 
     /// <summary>
     /// Why a message is refused: not a channel or no text (too long before it was cleaned), a muted sender, a Local message without a speaker,
-    /// missing coalition/channel membership, or the rate spent; null when it goes out (which spends the rate).
+    /// missing coalition/channel membership, an offline or self whisper target, or the rate spent; null when it goes out (which spends the rate).
     /// </summary>
-    ChatRefusal? Refusal(World world, PlayerSeat seat, string identity, ChatChannel channel, string text, string line, CharacterSnapshot? speaker,
-        ChatChannelState? custom)
+    ChatRefusal? Refusal(World world, HubClient client, PlayerSeat seat, string identity, ChatChannel channel, string text, string line,
+        CharacterSnapshot? speaker, ChatChannelState? custom, string recipient, HubClient? whisperTarget)
     {
         if (!Enum.IsDefined(channel) || line.Length == 0 || text.Length > HubProtocol.MaxChatChars) return ChatRefusal.BadText;
         if (moderation.IsMuted(identity)) return ChatRefusal.Muted;
@@ -227,6 +283,13 @@ sealed class HubChat(HubSettings settings, HubModeration moderation) : IDisposab
         if (channel == ChatChannel.Coalition && world.Players.Coalitions.OfFaction(seat.Faction.Index) is null) return ChatRefusal.NoCoalition;
         if (channel == ChatChannel.Global && Channels is { } chs && !chs.IsGlobalMember(identity)) return ChatRefusal.NotInChannel;
         if (channel == ChatChannel.Custom && (custom is null || !custom.IsMember(identity))) return ChatRefusal.NotInChannel;
+        if (channel == ChatChannel.Whisper)
+        {
+            if (recipient.Trim().Length == 0) return ChatRefusal.BadText;
+            if (whisperTarget is null) return ChatRefusal.PlayerNotFound;
+            if (whisperTarget == client || string.Equals(whisperTarget.PlayerId, identity, StringComparison.OrdinalIgnoreCase))
+                return ChatRefusal.CannotWhisperSelf;
+        }
 
         return TakeRate(identity) ? null : ChatRefusal.TooFast;
     }
@@ -263,16 +326,20 @@ sealed class HubChat(HubSettings settings, HubModeration moderation) : IDisposab
     /// <summary>
     /// Gives the writer's buffer back.
     /// </summary>
-    public void Dispose() => _writer.Dispose();
+    public void Dispose()
+    {
+        _writer.Dispose();
+        Translation.Dispose();
+    }
 
     #endregion
 
     #region Audience
 
     /// <summary>
-    /// The seated clients a message of <paramref name="seat"/> on <paramref name="channel"/> reaches: every one (Global), those whose seat plays the
-    /// sender's faction (Faction), or those whose faction has a living character within <see cref="HubSettings.ChatLocalRadius"/> of the speaker
-    /// (Local; the camera does not count). The sender is among them on every channel.
+    /// The seated clients a message of <paramref name="seat"/> on <paramref name="channel"/> reaches: every one (Global and Trade), those whose seat
+    /// plays the sender's faction (Faction), or those whose faction has a living character within <see cref="HubSettings.ChatLocalRadius"/> of the
+    /// speaker (Local; the camera does not count). The sender is among them on every channel.
     /// </summary>
     List<HubClient> Audience(World world, PlayerSeat seat, IReadOnlyList<HubClient> clients, ChatChannel channel, CharacterSnapshot? speaker,
         ChatChannelState? custom)
@@ -280,6 +347,7 @@ sealed class HubChat(HubSettings settings, HubModeration moderation) : IDisposab
         var seated = Seated(clients);
         return channel switch
         {
+            ChatChannel.Trade => [.. seated],
             ChatChannel.Faction => [.. seated.Where(c => c.Seat!.Faction.Index == seat.Faction.Index)],
             ChatChannel.Coalition => CoalitionAudience(world, seat, seated),
             ChatChannel.Local => LocalAudience(world, speaker!, seated),
@@ -303,6 +371,18 @@ sealed class HubChat(HubSettings settings, HubModeration moderation) : IDisposab
     /// The clients that are seated in the world.
     /// </summary>
     internal static IEnumerable<HubClient> Seated(IReadOnlyList<HubClient> clients) => clients.Where(c => c.Phase == ClientPhase.Active && c.Seat is not null);
+
+    /// <summary>
+    /// Finds the unique seated client whose seat name matches <paramref name="targetName"/> (case-insensitive), or null when none or more than one.
+    /// </summary>
+    internal static HubClient? FindSeatedByName(IReadOnlyList<HubClient> clients, string targetName)
+    {
+        string trimmed = targetName.Trim();
+        if (trimmed.Length == 0) return null;
+
+        var matches = Seated(clients).Where(c => c.Seat!.Name.Equals(trimmed, StringComparison.OrdinalIgnoreCase)).ToList();
+        return matches.Count == 1 ? matches[0] : null;
+    }
 
     /// <summary>
     /// The clients of <paramref name="seated"/> whose seat's faction has a living character within the Local radius of <paramref name="speaker"/>.

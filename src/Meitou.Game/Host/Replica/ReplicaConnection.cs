@@ -59,7 +59,18 @@ public readonly record struct ChatArrival(ChatLine? Line, ChatRefusal Refusal)
     /// The world the line arrived in. A message queued across a load belongs in chat history only.
     /// </summary>
     internal long Epoch { get; init; }
+
+    /// <summary>
+    /// A translation of an earlier line (docs/replication.md "Chat translation"); null for a line or a refusal.
+    /// </summary>
+    public ChatTranslatedLine? Translated { get; init; }
 }
+
+/// <summary>
+/// The server's machine translation of chat line <paramref name="Id"/> (<see cref="ChatLine.Id"/>): its <paramref name="Text"/>, made by
+/// <paramref name="By"/>.
+/// </summary>
+public sealed record ChatTranslatedLine(uint Id, string Text, Meitou.Translation.TranslatorKind By);
 
 /// <summary>
 /// A replica's connection to a server (docs/replication.md "Replica session"): the link (UDP or TCP), the receive thread that applies each frame to the
@@ -157,8 +168,19 @@ public sealed class ReplicaConnection : IDisposable
     /// </summary>
     public ReplicaConnection(IConnection connection, string remote, string playerName, IWireRecords records, IModSoundAssets? assets, string? hostToken,
         PlayerKey? key)
+        : this(connection, remote, playerName, records, assets, hostToken, key, null)
     {
-        _link = new ReplicaLink(connection, playerName, records, new CommandWire(() => Mods?.Commands), hostToken, key);
+    }
+
+    /// <summary>
+    /// Plays over <paramref name="connection"/> to the server at <paramref name="remote"/> as the player named <paramref name="playerName"/> holding
+    /// <paramref name="key"/> (null: a key made for this connection alone; the caller keeps one it gave) and, with a <paramref name="hostToken"/> or
+    /// <paramref name="serverPassword"/>, proves them before the key's signature; starts receiving.
+    /// </summary>
+    public ReplicaConnection(IConnection connection, string remote, string playerName, IWireRecords records, IModSoundAssets? assets, string? hostToken,
+        PlayerKey? key, string? serverPassword)
+    {
+        _link = new ReplicaLink(connection, playerName, records, new CommandWire(() => Mods?.Commands), hostToken, key, serverPassword);
         _decoder = new WorldEventDecoder(assets);
         _link.FrameApplied += OnFrame;
         _link.ReplyReceived += OnReply;
@@ -166,6 +188,7 @@ public sealed class ReplicaConnection : IDisposable
         _link.AdminAnswered += OnAdminAnswered;
         _link.ChatReceived += line => _chat.Enqueue(new ChatArrival(line, default) { Epoch = Latest?.Epoch ?? 0 });
         _link.ChatRefused += refusal => _chat.Enqueue(new ChatArrival(null, refusal));
+        _link.ChatTranslatedReceived += t => _chat.Enqueue(new ChatArrival(null, default) { Translated = new(t.Id, t.Text, t.By) });
         _link.ChatChannelsReceived += _channelRosters.Enqueue;
         _link.ChatChannelNoticeReceived += _channelNotices.Enqueue;
         _link.VoiceReceived += packet => Volatile.Read(ref _onVoice)?.Invoke(packet);
@@ -199,6 +222,11 @@ public sealed class ReplicaConnection : IDisposable
     /// The server's join rules when it sent any (<c>multiplayer/rules.txt</c>); null otherwise.
     /// </summary>
     public ServerRulesPayload? ServerRules => _link.ServerRules;
+
+    /// <summary>
+    /// The client's place in the server's login queue while waiting to be seated; null otherwise.
+    /// </summary>
+    public QueueStatus? Queue => _link.Queue;
 
     /// <summary>
     /// Whether the link has ended: the server closed it or refused this client (a kick), or the network lost it.
@@ -503,8 +531,9 @@ public sealed class ReplicaConnection : IDisposable
     public void AskHostMap() => _link.SendQuery(QueryKind.HostMap);
 
     /// <summary>
-    /// Asks the server to carry out a host request (a moderation request refused unless <see cref="IsAdmin"/>, any other unless <see cref="IsHost"/>;
-    /// a feedback save and the world settings go through <see cref="AskHost"/>); the answer lands in <see cref="LastHostReply"/>.
+    /// Asks the server to carry out a host request (a moderation request or the world settings refused unless <see cref="IsAdmin"/>, any other
+    /// unless <see cref="IsHost"/>; a feedback save and the world settings go through <see cref="AskHost"/>); the answer lands in
+    /// <see cref="LastHostReply"/>.
     /// </summary>
     public bool SendHostRequest(HostRequestKind kind, string text) => _link.SendHostRequest(kind, text);
 
@@ -635,9 +664,35 @@ public sealed class ReplicaConnection : IDisposable
     public bool SendChat(ChatChannel channel, string text) => _link.SendChat(channel, text);
 
     /// <summary>
+    /// Sends a chat message on <paramref name="channel"/> carrying <paramref name="items"/>.
+    /// </summary>
+    public bool SendChat(ChatChannel channel, string text, IReadOnlyList<ChatItemLink>? items) => _link.SendChat(channel, text, items);
+
+    /// <summary>
     /// Sends a chat message on custom channel <paramref name="channelId"/>.
     /// </summary>
     public bool SendCustomChat(ushort channelId, string text) => _link.SendCustomChat(channelId, text);
+
+    /// <summary>
+    /// Sends a chat message on custom channel <paramref name="channelId"/> carrying <paramref name="items"/>.
+    /// </summary>
+    public bool SendCustomChat(ushort channelId, string text, IReadOnlyList<ChatItemLink>? items) =>
+        _link.SendCustomChat(channelId, text, items);
+
+    /// <summary>
+    /// Sends a private whisper to the player named <paramref name="recipient"/>.
+    /// </summary>
+    public bool SendWhisper(string recipient, string text) => _link.SendWhisper(recipient, text);
+
+    /// <summary>
+    /// Sends a private whisper to the player named <paramref name="recipient"/> carrying <paramref name="items"/>.
+    /// </summary>
+    public bool SendWhisper(string recipient, string text, IReadOnlyList<ChatItemLink>? items) => _link.SendWhisper(recipient, text, items);
+
+    /// <summary>
+    /// Sends the player's chat translation choices: the language they read chat in and what they allow (docs/replication.md "Chat translation").
+    /// </summary>
+    public bool SendChatTranslation(string language, ChatTranslationChoice choice) => _link.SendChatTranslation(language, choice);
 
     /// <summary>
     /// Sends a custom chat channel action to the server.

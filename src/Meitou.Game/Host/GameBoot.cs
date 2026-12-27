@@ -346,7 +346,13 @@ sealed class GameBoot(GameHost host, NewGameStart? start) : IDisposable
     void KeepWorldContent(WorldBoot boot, WorldLevelData? levels)
     {
         host.Nav = boot.Nav;
-        if (host.Nav is not null) host.Nav.Walkability.StreamsZones = true;   // LoadWantedZones streams in the zones routes ask for
+        if (host.Nav is { } nav)
+        {
+            nav.Walkability.StreamsZones = true;   // LoadWantedZones streams in the zones routes ask for
+            if (host.GameOptions is { Server: true, StopWithHost: false, NavBackgroundRebuild: true })
+                nav.EnableBackgroundRebuild();
+        }
+
         host.RagdollGeometry = boot.RagdollGeometry;
         host.CharacterRigs = boot.Rigs;
         host.AnimationLengths = boot.AnimationLengths;
@@ -717,6 +723,7 @@ sealed class GameBoot(GameHost host, NewGameStart? start) : IDisposable
         host.Loader.AwaitLoading(navmesh);
         host.Transitions.SettleNewWorld();
         host.Saves.FinishLoadNotice(summary);
+        host.Saves.PauseAfterLoad();
     }
 
     #endregion

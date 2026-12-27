@@ -89,6 +89,11 @@ public sealed class NavSystem : IDisposable
     public NavmeshWalkability Walkability { get; }
 
     /// <summary>
+    /// Enables a dedicated server's gradual rebuilds before its first zone request.
+    /// </summary>
+    internal void EnableBackgroundRebuild() => _service.EnableBackgroundRebuild();
+
+    /// <summary>
     /// How many zones keep their tiles for the next rebuild (<see cref="NavMeshService.TileReuseZones"/>; 0: none, the default): a server turns it on
     /// so that a change to the buildings builds only the tiles it reaches.
     /// </summary>
@@ -132,9 +137,9 @@ public sealed class NavSystem : IDisposable
     internal NavBuildStep BuildStep(ZoneCoordinate zone) => _service.StepOf(zone);
 
     /// <summary>
-    /// Ranks missing meshes under player characters in <paramref name="world"/> first, then zones along their paths, then the rest by
-    /// distance (<see cref="NavBuildQueue"/>). Call between ticks, with
-    /// <see cref="NavmeshWalkability.GameSpeed"/> set.
+    /// Ranks missing meshes under player characters in <paramref name="world"/> first, then rebuilds of live meshes under them, then zones along
+    /// their paths, then the rest by distance (<see cref="NavBuildQueue"/>). Call between ticks, with <see cref="NavmeshWalkability.GameSpeed"/>
+    /// set.
     /// </summary>
     public void Favour(World world) => _service.Favour(world, Walkability.GameSpeed);
 

@@ -6,26 +6,32 @@ using Velopack.Sources;
 namespace Meitou.Launcher;
 
 /// <summary>
-/// Self-update through Velopack, one channel per build family (<see cref="Releases.Channel"/>). Standard builds read the launcher releases
-/// of their repository. Fork builds read the channel feed attached to their latest stable release. Only installed launchers update themselves.
+/// Self-update through Velopack (docs/launcher.md, "Self-update"): the feed of each <c>launcher-v*</c> release, one Velopack channel
+/// per build family (<see cref="Releases.Channel"/>; an Intel launcher on Apple silicon thereby becomes the ARM build). Only a launcher installed by
+/// its Setup or AppImage can update itself; a build run from anywhere else reports <see cref="IsInstalled"/> false.
 /// </summary>
 public sealed class LauncherUpdater(Releases releases, bool prereleases)
 {
     /// <summary>
-    /// The configured fork's update feed, or null for the standard launcher release listing.
+    /// Velopack's update manager over the launcher releases of this repository, on the channel of the builds this launcher installs.
     /// </summary>
-    static readonly ForkReleaseSource? ForkFeed = LoadForkFeed();
+    readonly UpdateManager _manager = new((IUpdateSource?)ForkFeed ?? new LauncherReleaseSource(releases, prereleases), new UpdateOptions
+    {
+        ExplicitChannel = Releases.Channel,
 
-    /// <summary>
-    /// Velopack's update manager over the launcher releases of this repository, on this runtime's channel.
-    /// </summary>
-    readonly UpdateManager _manager = new((IUpdateSource?)ForkFeed ?? new LauncherReleaseSource(releases, prereleases),
-        new UpdateOptions { ExplicitChannel = Releases.Channel });
+        // Changing channels, the newest release is taken even when it is the installed version: no waiting for the one after it.
+        AllowVersionDowngrade = Releases.Channel != Releases.OwnChannel,
+    });
 
     /// <summary>
     /// The update found by the last check, downloaded and waiting to be applied; null when none.
     /// </summary>
     UpdateInfo? _pending;
+
+    /// <summary>
+    /// Fork builds use the signed channel feed on their latest stable release. Standard builds use their repository's launcher releases.
+    /// </summary>
+    static readonly ForkReleaseSource? ForkFeed = LoadForkFeed();
 
     /// <summary>
     /// Whether the launcher was installed by its Setup or AppImage, so it can update itself.

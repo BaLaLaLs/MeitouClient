@@ -388,7 +388,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
             {
                 site.ExpiryUnixSeconds = deadline.UnixSeconds;
                 site.ExpiryGameHours = deadline.GameHours;
-                world.Buildings.Touch();
+                world.Buildings.Touch(site);
             }
 
             bool dueUnix = deadline.UnixSeconds > 0 && deadline.UnixSeconds <= now;
@@ -866,29 +866,15 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
                 }
 
                 if (reg.Find(rename.Site) is { LevelPlacement: null } named && named.Owner == faction)
-                {
-                    if (RenameSite.Clean(rename.Name) is var name && named.CustomName != name)
-                    {
-                        named.CustomName = name;
-                        reg.Touch();
-                    }
-                }
+                    named.CustomName = RenameSite.Clean(rename.Name);
                 else if (reg.Find(rename.Site) is { LevelPlacement: not null } rebuild && rebuild.Owner == faction)
-                {
                     world.Fixtures.RenameOwned(world, rebuild.Id, faction, rename.Name);
-                }
-                else
-                {
-                    world.Fixtures.RenameOwned(world, rename.Site, faction, rename.Name);
-                }
+                else world.Fixtures.RenameOwned(world, rename.Site, faction, rename.Name);
 
                 break;
             case SetBuildingPublic open:
                 if (reg.Find(open.Building) is { } shown && shown.Owner == faction && shown.Public != open.Public)
-                {
                     shown.Public = open.Public;
-                    reg.Touch();
-                }
 
                 break;
 
@@ -896,10 +882,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
             case SetSitePublicUse use:
                 if (reg.Find(use.Site) is { } shared && shared.Owner == faction && shared.PublicUse != use.PublicUse
                     && world.Machines.Find(shared.Id) is not null)
-                {
                     shared.PublicUse = use.PublicUse;
-                    reg.Touch();
-                }
 
                 break;
 
@@ -910,36 +893,22 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
             // The panel enables its name box and tick only for a town of the player's faction (FUN_140722de0).
             case RenameTown rename:
                 if (reg.FindTown(rename.Town) is { } renamed && renamed.Owner == faction
-                    && RenameTown.Clean(rename.Name) is { Length: > 0 } townName && renamed.Name != townName)
-                {
+                    && RenameTown.Clean(rename.Name) is { Length: > 0 } townName)
                     renamed.Name = townName;
-                    reg.Touch();
-                }
 
                 break;
             case SetTownPublic tick:
-                if (reg.FindTown(tick.Town) is { } outpost && outpost.Owner == faction && outpost.Public != tick.Public)
-                {
-                    outpost.Public = tick.Public;
-                    reg.Touch();
-                }
+                if (reg.FindTown(tick.Town) is { } outpost && outpost.Owner == faction) outpost.Public = tick.Public;
 
                 break;
             case SetTownTradeVisibility vis:
-                if (reg.FindTown(vis.Town) is { } tradeOutpost && tradeOutpost.Owner == faction && tradeOutpost.TradeVisibility != vis.Visibility)
-                {
+                if (reg.FindTown(vis.Town) is { } tradeOutpost && tradeOutpost.Owner == faction)
                     tradeOutpost.TradeVisibility = vis.Visibility;
-                    reg.Touch();
-                }
 
                 break;
             case SetTownAllyBuildAccess build:
-                if (Enum.IsDefined(build.Access) && reg.FindTown(build.Town) is { } buildOutpost && buildOutpost.Owner == faction
-                    && buildOutpost.AllyBuildAccess != build.Access)
-                {
+                if (Enum.IsDefined(build.Access) && reg.FindTown(build.Town) is { } buildOutpost && buildOutpost.Owner == faction)
                     buildOutpost.AllyBuildAccess = build.Access;
-                    reg.Touch();
-                }
 
                 break;
         }
@@ -958,12 +927,11 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
         {
             case AccessTarget.Entry when site.EntryAccess != access.Tier:
                 site.EntryAccess = access.Tier;
-                reg.Touch();
                 break;
             case AccessTarget.Use when site.UseAccess != access.Tier
                 && (world.Machines.Find(site.Id) is not null || world.Fixtures.HasBed(site.Id)):
                 site.UseAccess = access.Tier;
-                reg.Touch();
+
                 if (world.Fixtures.HasBed(site.Id))
                 {
                     InnRentals.EvictSleepers(world, site.Id,
@@ -973,7 +941,6 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
                 break;
             case AccessTarget.Trade when site.TradeAccess != access.Tier && world.Machines.Find(site.Id) is not null:
                 site.TradeAccess = access.Tier;
-                reg.Touch();
                 world.Players.Exchange.TouchShops();
                 break;
         }
@@ -1272,6 +1239,15 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     }
 
     /// <summary>
+    /// Default <see cref="BuildSite.UseAccess"/> for a building record: <see cref="AccessTier.Ally"/> for beds and skeleton repair beds,
+    /// <see cref="AccessTier.Private"/> for everything else.
+    /// </summary>
+    internal static AccessTier DefaultUseAccess(GameDatabase? db, GameRecord? building) =>
+        db is not null && building is not null && Locks.FixtureRegistry.BedFunctionOf(db, building) is not null
+            ? AccessTier.Ally
+            : AccessTier.Private;
+
+    /// <summary>
     /// Adds the plan's site for <paramref name="faction"/>, in its town (<see cref="TownFor"/>): a ghost, or <paramref name="complete"/> built to its
     /// target with every material delivered. A record whose target is 0 is complete at once unless <paramref name="destroyed"/> is set.
     /// </summary>
@@ -1304,6 +1280,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
             Destroyed = destroyed,
             TownBuilt = townBuilt,
             TownSiteIndex = townSiteIndex,
+            UseAccess = DefaultUseAccess(_db, _db.Find(data.Id)),
         };
         site.Complete = !destroyed && (complete || site.Target <= 0);   // a total of 0 completes at once (Verified)
         if (complete && !destroyed) site.Progress = site.Target;
@@ -1814,6 +1791,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
         foreach (var c in reg.PiecesOf(parent.Id))
         {
             c.Progress = Share(parent, c);
+            reg.Touch(c);
             if (c.Complete == parent.Complete) continue;
             c.Complete = parent.Complete;
             if (c.Complete) c.Destroyed = c.Ruined = false;
@@ -2253,7 +2231,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
             if (s.Dismantling)
             {
                 s.Dismantling = false;
-                reg.Touch();
+                reg.Touch(s);
             }
 
             // Nothing ruins a destroyed building by itself (only a builder's or a delivery's first touch, Touch). A destroyed attached piece of a
@@ -2357,7 +2335,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
             : site.Rate > 0 ? site.Progress + site.Rate * scaled
             : site.Target;
         if (site.Progress > 0) SetBroken(world, site, false);
-        world.Buildings.Touch();
+        world.Buildings.Touch(site);
         cold.UseSkill(StatsEnumerated.Engineering, world.Tick);
         if (cold.Stats is { } stats && cold.Race is { } race) _xp.Engineering(stats, race, world.FrameSeconds(dt));
 
@@ -2758,7 +2736,8 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
         string? store = null;
         float storeGap = float.MaxValue;
         var storeRank = Items.StoragePriority.Forbidden;
-        foreach (var m in _materialStores.Near(world, world.Buildings.Revision, world.Machines.Stores, at))
+        foreach (var m in _materialStores.WithinFor(world, world.Buildings.Revision, world.Machines.Stores, at, WorkOwner(cold),
+            includeOpen: true, world.Machines.StoresRevision))
         {
             if (!m.Data.IsStorage || m.Storage is not { } inv || OwnSource(world, cold, m, at, inTown) is not { } d) continue;
 
@@ -2782,7 +2761,8 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     {
         string? machine = null;
         float machineGap = float.MaxValue;
-        foreach (var m in _materialSuppliers.Near(world, world.Buildings.Revision, world.Machines.Suppliers, at))
+        foreach (var m in _materialSuppliers.WithinFor(world, world.Buildings.Revision, world.Machines.Suppliers, at, WorkOwner(cold),
+            includeOpen: true, world.Machines.SuppliersRevision))
         {
             if (m.Data.IsStorage || m.Output is not { Count: > 0 } output || output.Recipe.Item != want) continue;
             if (OwnSource(world, cold, m, at, inTown) is not { } d) continue;
@@ -3058,7 +3038,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
         foreach (var m in site.Materials)
             given += Give(world, slot, cold, site, m);
 
-        if (given > 0) world.Buildings.Touch();
+        if (given > 0) world.Buildings.Touch(site);
 
         // The task goes on while something owed is carried (Task_AddMaterialsToBuilding), so a builder hands over all it brought before building.
         if (given > 0 && Carries(cold, site)) return;
@@ -3139,7 +3119,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
         site.Progress = site.Rate > 0 ? site.Progress - amount * site.Rate : 0;
         site.Dismantling = true;
         SetBroken(world, site, true);
-        world.Buildings.Touch();
+        world.Buildings.Touch(site);
         SyncChildren(world, site);
         cold.UseSkill(StatsEnumerated.Engineering, world.Tick);
         if (cold.Stats is { } stats && cold.Race is { } race) _xp.Engineering(stats, race, world.FrameSeconds(dt));
@@ -3671,10 +3651,10 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
         void CountWorkers()
         {
             var next = table.Next;
-            for (int i = 0; i < table.HighWater; i++)
+            foreach (int i in table.Slots(ColdColumn.BuildSite))
             {
                 if (i == slot || !next[i].Alive || !IsWork(next[i].Task)) continue;
-                if (table.Cold(i)!.BuildSite is not { } site) continue;
+                if (table.Cold(i)?.BuildSite is not { } site) continue;
 
                 _workers ??= new(StringComparer.Ordinal);
                 _workers[site] = _workers.GetValueOrDefault(site) + 1;

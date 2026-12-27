@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Meitou.Simulation.Player;
+using Meitou.Simulation.Replication.Protocol;
 using Meitou.Simulation.Replication.Transport;
 
 namespace Meitou.Simulation.Replication.Hub;
@@ -20,6 +21,11 @@ enum ClientPhase
     AwaitProof,
 
     /// <summary>
+    /// The player proved its identity and is waiting in the login queue for admission.
+    /// </summary>
+    Queued,
+
+    /// <summary>
     /// The player proved its identity; the seat is being made or looked up.
     /// </summary>
     Joining,
@@ -28,6 +34,32 @@ enum ClientPhase
     /// Seated: commands are taken and frames sent.
     /// </summary>
     Active,
+}
+
+/// <summary>
+/// Outcome of a connection's <see cref="ClientMessage.PasswordAuth"/> before <see cref="ClientMessage.Proof"/>.
+/// </summary>
+enum PasswordCheck : byte
+{
+    /// <summary>
+    /// No join password proof was sent.
+    /// </summary>
+    None,
+
+    /// <summary>
+    /// The join password proof matched the server's password.
+    /// </summary>
+    Ok,
+
+    /// <summary>
+    /// The join password proof was wrong.
+    /// </summary>
+    Wrong,
+
+    /// <summary>
+    /// Too many wrong join passwords came from this address.
+    /// </summary>
+    LockedOut,
 }
 
 /// <summary>
@@ -109,6 +141,11 @@ sealed class HubClient(IConnection connection)
     public byte[]? Nonce { get; set; }
 
     /// <summary>
+    /// Whether this connection proved the server's join password before <see cref="ClientMessage.Proof"/>.
+    /// </summary>
+    public PasswordCheck PasswordState { get; set; }
+
+    /// <summary>
     /// Who the client is in the server's log: its name, the short form of its identity and its address.
     /// </summary>
     public string LogName =>
@@ -159,6 +196,16 @@ sealed class HubClient(IConnection connection)
     public long JoiningSince { get; set; } = Stopwatch.GetTimestamp();
 
     /// <summary>
+    /// The clock when the client last received a <see cref="Protocol.ServerMessage.QueueStatus"/> update (0: none sent yet).
+    /// </summary>
+    public long LastQueueSentAt { get; set; }
+
+    /// <summary>
+    /// The last <see cref="Protocol.QueueStatus"/> sent to this client while queued (null: none sent yet).
+    /// </summary>
+    public Protocol.QueueStatus? LastQueueSent { get; set; }
+
+    /// <summary>
     /// The clock when a message last came.
     /// </summary>
     public long LastMessageAt { get; set; } = Stopwatch.GetTimestamp();
@@ -200,6 +247,16 @@ sealed class HubClient(IConnection connection)
     /// connection, not the seat, as <see cref="IsHost"/>.
     /// </summary>
     public bool IsAdmin { get; set; }
+
+    /// <summary>
+    /// The language the client reads chat in (a locale code such as <c>de_DE</c>; "" not told), for chat translation (tick thread).
+    /// </summary>
+    public string ChatLanguage { get; set; } = "";
+
+    /// <summary>
+    /// The player's chat translation choices (tick thread); both until told otherwise, so a player opts out.
+    /// </summary>
+    public ChatTranslationChoice ChatTranslation { get; set; } = ChatTranslationChoice.Both;
 
     /// <summary>
     /// The round trip to the client in milliseconds, as the client measured it with its pings (smoothed); -1 until it reports one.

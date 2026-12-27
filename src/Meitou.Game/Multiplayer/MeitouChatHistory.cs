@@ -45,6 +45,11 @@ internal sealed class MeitouChatHistory
     readonly LogScrollFollow _follow = new();
 
     /// <summary>
+    /// Whether the pointer hovered an item link last frame, pausing auto-scroll so the tooltip stays put.
+    /// </summary>
+    bool _hoveringItem;
+
+    /// <summary>
     /// Draws the search box, the visible channel filter buttons, the match count while searching, and the lines that match in <paramref name="r"/>;
     /// a click on a shared place hands it to <see cref="ChatBox.ShowPlace"/>.
     /// </summary>
@@ -78,10 +83,11 @@ internal sealed class MeitouChatHistory
     }
 
     /// <summary>
-    /// The lines matching <paramref name="view"/> whose sender or text holds <paramref name="query"/> (any case).
+    /// The lines matching <paramref name="view"/> whose sender, whisper recipient, or text holds <paramref name="query"/> (any case).
     /// </summary>
     static List<ChatEntry> Matching(IReadOnlyList<ChatEntry> lines, ChatTopic? view, Func<ChatTopic, bool>? inAll, string query) =>
-        [.. lines.Where(e => ChatLog.MatchesTopic(e, view, inAll) && (query.Length == 0 || Holds(e.Sender, query) || Holds(e.Text, query)))];
+        [.. lines.Where(e => ChatLog.MatchesTopic(e, view, inAll)
+            && (query.Length == 0 || Holds(e.Sender, query) || Holds(e.Recipient, query) || Holds(e.Text, query)))];
 
     /// <summary>
     /// Whether <paramref name="text"/> holds <paramref name="query"/>, in any case.
@@ -109,13 +115,13 @@ internal sealed class MeitouChatHistory
         float shoutRowH = ChatRows.RowHeight(renderer, px, lineGap, shout: true);
         var rows = ChatRows.Wrap(renderer, entries, inner.Width, px);
         float contentH = ChatRows.TotalHeight(rows, normalRowH, shoutRowH);
-        _follow.Update(canvas.Input, IdScroll, contentH, inner.Height);
+        if (!_hoveringItem) _follow.Update(canvas.Input, IdScroll, contentH, inner.Height);
         float scroll = canvas.Input.Scroll(IdScroll, r, contentH, viewHeight: inner.Height, barPadY: 8f * s, barHitW: 14f * s);
 
         var (first, count, firstY) = VisibleRange(rows, normalRowH, shoutRowH, scroll, inner.Height);
         renderer.PushClip(inner);
         var shownRows = CollectionsMarshal.AsSpan(rows).Slice(first, count);
-        ChatRows.Draw(canvas, shownRows, inner.X, inner.Y - scroll + firstY, normalRowH, shoutRowH, px, inner, showPlace);
+        _hoveringItem = ChatRows.Draw(canvas, shownRows, inner.X, inner.Y - scroll + firstY, normalRowH, shoutRowH, px, inner, showPlace);
         renderer.PopClip();
 
         canvas.Scrollbar(IdScroll, r, contentH, inner.Height, insetRight: 4f, padY: 8f);

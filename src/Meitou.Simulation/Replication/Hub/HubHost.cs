@@ -9,13 +9,13 @@ namespace Meitou.Simulation.Replication.Hub;
 
 /// <summary>
 /// What only the host's connection may do (docs/replication.md "Host and join"), on the tick thread: proving itself with the host token (which also
-/// makes it an admin's, <see cref="HubAdmins"/>), saving, loading, switching the players' mode, the allowlist and giving a faction; the gate of the
+/// makes it an admin's, <see cref="HubAdmins"/>), saving, loading, switching the players' mode and giving a faction; the gate of the
 /// moderation requests, which an admin's connection may make too (<see cref="HubModeration"/>); and the feedback saves any seated player may ask
 /// for (<see cref="HostRequestKind.FeedbackSave"/>); and, when the server turns it on (<see cref="ServerScaling.PlayerQuicksaves"/>), a seated
 /// player's quicksave and quickload. The host flag is on the connection
 /// (<see cref="HubClient.IsHost"/>), not the seat: a load numbers the seats again.
 /// </summary>
-sealed class HubHost(HubSettings settings, HubReplies replies, HubAllowlist allowlist, HubModeration moderation)
+sealed class HubHost(HubSettings settings, HubReplies replies, HubModeration moderation)
 {
     #region Authority
 
@@ -83,10 +83,10 @@ sealed class HubHost(HubSettings settings, HubReplies replies, HubAllowlist allo
     readonly ConcurrentQueue<(HubClient Client, HostRequestKind Kind, HostResult Result)> _playerSaves = new();
 
     /// <summary>
-    /// A host request: a moderation request is carried out for an admin's connection (the host's is one), a feedback save for any seated player's,
-    /// any other for the host's alone; the client is told how it ended (a feedback save once it is uploaded, a save once it is written, unless
-    /// refused at once). A seated player's empty save and load are the chat commands' own (<see cref="Commands"/>), asked for no other way, and
-    /// are refused here rather than carried out unanswered.
+    /// A host request: a moderation request or a change of the world settings is carried out for an admin's connection (the host's is one), a
+    /// feedback save for any seated player's, any other for the host's alone; the client is told how it ended (a feedback save once it is
+    /// uploaded, a save once it is written, unless refused at once). A seated player's empty save and load are the chat commands' own
+    /// (<see cref="Commands"/>), asked for no other way, and are refused here rather than carried out unanswered.
     /// </summary>
     public void Request(World world, HubClient client, IReadOnlyList<HubClient> clients, HostRequestKind kind, string text)
     {
@@ -137,10 +137,11 @@ sealed class HubHost(HubSettings settings, HubReplies replies, HubAllowlist allo
     }
 
     /// <summary>
-    /// Carries out the request when <paramref name="client"/> may make it; else why not.
+    /// Carries out the request when <paramref name="client"/> may make it (the world settings: the host or an admin); else why not.
     /// </summary>
     HostResult Authorized(World world, HubClient client, IReadOnlyList<HubClient> clients, HostRequestKind kind, string text)
     {
+        if (kind == HostRequestKind.WorldSettings) return client.IsAdmin ? Carry(world, clients, kind, text) : HostResult.NotAdmin;
         if (!HubModeration.Moderates(kind)) return client.IsHost ? Carry(world, clients, kind, text) : HostResult.NotHost;
         if (!client.IsAdmin) return HostResult.NotAdmin;
 
@@ -220,7 +221,6 @@ sealed class HubHost(HubSettings settings, HubReplies replies, HubAllowlist allo
         HostRequestKind.Import => Import(text),
         HostRequestKind.SetMode => SetMode(world, text),
         HostRequestKind.SetMutualWar => SetMutualWar(world, text),
-        HostRequestKind.Allow => Allow(world, text),
         HostRequestKind.GiveFaction => Enqueued(world, GiveFaction(world, clients, text, out var give), give),
         HostRequestKind.RecoverOwnership => Enqueued(world, RecoverOwnership(world, clients, text, out var recover), recover),
         HostRequestKind.WorldSettings => Actions?.ChangeWorldSettings(text) ?? HostResult.Busy,
@@ -261,18 +261,6 @@ sealed class HubHost(HubSettings settings, HubReplies replies, HubAllowlist allo
 
         world.Commands.Enqueue(new MutualWarCommand(on.Value) { Tick = world.Tick });
         return HostResult.Ok;
-    }
-
-    /// <summary>
-    /// Adds the player of a seat whose identity is <paramref name="playerId"/> to the allowlist, named after the seat's player.
-    /// </summary>
-    HostResult Allow(World world, string playerId)
-    {
-        string member = world.Players.Logins.MemberOf(playerId);
-        var seat = world.Players.Seats.FirstOrDefault(s => s.Id >= 1 && s.PlayerId == member);
-        if (seat is null) return HostResult.NoSuchPlayer;
-
-        return allowlist.Add(playerId, seat.Name) ? HostResult.Ok : HostResult.NoAllowlist;
     }
 
     /// <summary>

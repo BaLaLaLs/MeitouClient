@@ -4,6 +4,7 @@ using Meitou.Data.World;
 using Meitou.Game.Host;
 using Meitou.Game.Host.Replica;
 using Meitou.Simulation;
+using Meitou.Simulation.Replication.Protocol;
 
 namespace Meitou.Game.Multiplayer;
 
@@ -38,8 +39,36 @@ sealed class ServerSessions(GameHost host) : IServerJoin
     /// </summary>
     string? _failure;
 
+    /// <summary>
+    /// Pending password prompt when a server refused a join because a password is required or wrong.
+    /// </summary>
+    (JoinRequest Request, string PlayerId, bool Wrong)? _passwordPrompt;
+
+    /// <summary>
+    /// Current login queue status reported by the server for the active join attempt, or null when not queued.
+    /// </summary>
+    QueueStatus? _queueStatus;
+
+    /// <summary>
+    /// Last queue status displayed in the reconnect dialog so it refreshes only when the position or reason changes.
+    /// </summary>
+    QueueStatus? _shownReconnectQueue;
+
     /// <inheritdoc/>
     public bool Connecting => _attempt is not null;
+
+    /// <inheritdoc/>
+    public QueueStatus? QueueStatus => Volatile.Read(ref _queueStatus);
+
+    /// <summary>
+    /// Localised status line for a client waiting in the server's login queue.
+    /// </summary>
+    internal static string FormatQueue(QueueStatus queue) => queue.Reason switch
+    {
+        QueueReason.Full => Loc.Tr("In login queue: position {1} of {2} (server full)", queue.Position, queue.Total),
+        QueueReason.Busy => Loc.Tr("In login queue: position {1} of {2} (server busy)", queue.Position, queue.Total),
+        _ => Loc.Tr("In login queue: position {1} of {2}", queue.Position, queue.Total),
+    };
 
     /// <summary>
     /// Why the last attempt failed, until the Multiplayer window takes it (<see cref="TakeFailure"/>); null when it did not.
@@ -47,7 +76,8 @@ sealed class ServerSessions(GameHost host) : IServerJoin
     internal string? LastFailure => _failure;
 
     /// <inheritdoc/>
-    public bool Start(JoinRequest request, string playerId) => StartAttempt(request, playerId, hostToken: null);
+    public bool Start(JoinRequest request, string playerId, string? serverPassword = null) =>
+        StartAttempt(request, playerId, hostToken: null, serverPassword);
 
     /// <inheritdoc/>
     public void Cancel()
@@ -66,6 +96,7 @@ sealed class ServerSessions(GameHost host) : IServerJoin
         if (_attempt is not { } attempt) return false;
 
         _attempt = null;
+        Volatile.Write(ref _queueStatus, null);
         attempt.Cancel.Cancel();
         attempt.Work.ContinueWith(_ => CloseLate(attempt.Cancel, attempt.Work), TaskScheduler.Default);
         return true;
@@ -77,6 +108,14 @@ sealed class ServerSessions(GameHost host) : IServerJoin
         string? failure = _failure;
         _failure = null;
         return failure;
+    }
+
+    /// <inheritdoc/>
+    public (JoinRequest Request, string PlayerId, bool Wrong)? TakePasswordPrompt()
+    {
+        var prompt = _passwordPrompt;
+        _passwordPrompt = null;
+        return prompt;
     }
 
     /// <summary>
@@ -102,6 +141,7 @@ sealed class ServerSessions(GameHost host) : IServerJoin
         if (_attempt is not { Work.IsCompleted: true } attempt) return;
 
         _attempt = null;
+        Volatile.Write(ref _queueStatus, null);
         attempt.Cancel.Dispose();
         var result = attempt.Work.IsCompletedSuccessfully
             ? attempt.Work.Result
@@ -120,6 +160,8 @@ sealed class ServerSessions(GameHost host) : IServerJoin
 
         EndHostedServer();
         if (result.Refusal is { } refusal) OfferModSync(refusal);
+        else if (result.Rejected && result.RejectReason is HubProtocol.PasswordRequiredRefusal or HubProtocol.WrongPasswordRefusal)
+            _passwordPrompt = (attempt.Join.Request, attempt.Join.PlayerId, result.RejectReason == HubProtocol.WrongPasswordRefusal);
         else _failure = Loc.Tr("Could not join the game: {1}", result.Failure ?? "?");
     }
 
@@ -127,7 +169,7 @@ sealed class ServerSessions(GameHost host) : IServerJoin
     /// Starts an attempt on a worker; <paramref name="hostToken"/> goes only to this server: the token of the server this game started, else null.
     /// False, with the reason kept for the window, when an attempt cannot start now.
     /// </summary>
-    bool StartAttempt(JoinRequest request, string playerId, string? hostToken)
+    bool StartAttempt(JoinRequest request, string playerId, string? hostToken, string? serverPassword = null)
     {
         if (!CanJoin())
         {
@@ -135,7 +177,7 @@ sealed class ServerSessions(GameHost host) : IServerJoin
             return false;
         }
 
-        Launch(new(request, playerId, hostToken));
+        Launch(new(request, playerId, hostToken, serverPassword));
         return true;
     }
 
@@ -147,10 +189,12 @@ sealed class ServerSessions(GameHost host) : IServerJoin
         var db = host.Scene.Database!;
         var (options, _) = GameOptions.Split([.. join.Request.Arguments, "--player-id", join.PlayerId]);
         options.NetImpairment = host.GameOptions.NetImpairment;
+        options.JoinPassword = join.ServerPassword;
         var cancel = new CancellationTokenSource();
         var levels = host.SaveLevels;
         if (options.Join is { IsLobby: true }) SteamSession.StartOnlineLate(host.Install, host.GameOptions);   // the lobby and its transport
 
+        Volatile.Write(ref _queueStatus, null);
         var work = Task.Run(() => Open(db, levels, options, join.HostToken, cancel.Token));
         (_attempt, _attemptWorld, _failure) = ((cancel, work, join), host.Session.Epoch, null);
         Console.WriteLine($"multiplayer  joining {join.Request.Display} as {join.PlayerId}{(join.HostToken is null ? "" : " (host)")}");
@@ -163,7 +207,8 @@ sealed class ServerSessions(GameHost host) : IServerJoin
     {
         if (ReplicaStart.ResolveLobby(options) is { } problem) return new(null, problem, 3, null);
 
-        return ReplicaStart.Open(host.Install, db, Records(db, levels), options, hostToken, cancel);
+        return ReplicaStart.Open(host.Install, db, Records(db, levels), options, hostToken, cancel,
+            status => Volatile.Write(ref _queueStatus, status));
     }
 
     /// <summary>
@@ -456,7 +501,16 @@ sealed class ServerSessions(GameHost host) : IServerJoin
     /// </summary>
     void StepReconnect()
     {
-        if (_reconnect is not { } reconnect || _attempt is not null || Stopwatch.GetTimestamp() < reconnect.NextAt) return;
+        if (_reconnect is not { } reconnect) return;
+
+        var queue = QueueStatus;
+        if (queue != _shownReconnectQueue)
+        {
+            _shownReconnectQueue = queue;
+            ShowReconnect();
+        }
+
+        if (_attempt is not null || Stopwatch.GetTimestamp() < reconnect.NextAt) return;
         if (reconnect.Attempts >= RetryWaits.Length)
         {
             GiveUp(reconnect.Reason, null);
@@ -514,27 +568,34 @@ sealed class ServerSessions(GameHost host) : IServerJoin
     void EndReconnect()
     {
         _reconnect = null;
+        _shownReconnectQueue = null;
         host.Player.CloseMessageBox(_reconnectBox);
         _reconnectBox = null;
     }
 
     /// <summary>
-    /// Puts up the box with the reason, the attempt and Cancel.
+    /// Puts up the box with the reason, the attempt (or login queue position) and Cancel.
     /// </summary>
     void ShowReconnect()
     {
         var reconnect = _reconnect!.Value;
         int attempt = Math.Max(reconnect.Attempts, 1);
-        string text = Loc.Tr("The connection to the server was lost: {1}. Joining it again, attempt {2} of {3}...", reconnect.Reason, attempt,
-            RetryWaits.Length);
+        string text = QueueStatus is { } queue
+            ? FormatQueue(queue)
+            : Loc.Tr("The connection to the server was lost: {1}. Joining it again, attempt {2} of {3}...", reconnect.Reason, attempt,
+                RetryWaits.Length);
         host.Player.MessageBox("Connection lost", text, CancelReconnect, button: "Cancel");
         _reconnectBox = host.Player.Frontend.PendingConfirmation;
     }
 
     /// <summary>
-    /// The clock <paramref name="wait"/> from now.
+    /// The clock <paramref name="wait"/> from now, jittered by +-25% so clients disconnected together do not retry in lockstep.
     /// </summary>
-    static long Due(TimeSpan wait) => Stopwatch.GetTimestamp() + (long)(wait.TotalSeconds * Stopwatch.Frequency);
+    static long Due(TimeSpan wait)
+    {
+        double jitter = 0.75 + Random.Shared.NextDouble() * 0.5;
+        return Stopwatch.GetTimestamp() + (long)(wait.TotalSeconds * jitter * Stopwatch.Frequency);
+    }
 
     #endregion
 
@@ -711,4 +772,4 @@ sealed class ServerSessions(GameHost host) : IServerJoin
 /// A join as it was made: the server's request, the player id and the host token of a server this game hosts (null for any other), so joining again
 /// repeats it.
 /// </summary>
-readonly record struct PlayedJoin(JoinRequest Request, string PlayerId, string? HostToken);
+readonly record struct PlayedJoin(JoinRequest Request, string PlayerId, string? HostToken, string? ServerPassword = null);

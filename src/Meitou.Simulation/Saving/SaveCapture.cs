@@ -168,6 +168,9 @@ public static partial class SaveCapture
         ArgumentNullException.ThrowIfNull(data);
         options ??= new SaveCaptureOptions();
 
+        // A squad made in the last tick is in the world with everyone, and one removed in it is gone, whichever state a writer below reads.
+        world.Characters.Settle();
+
         // The item on the mouse is not saved: it goes back into its window first (docs/game/ui-screens.md section 6 "Holding an item").
         world.ReturnHeldItem();
 
@@ -1201,8 +1204,8 @@ public static partial class SaveCapture
             jobs.Add(new PlayerPlatoonJob(platoon, side.FactionId, squad.Id, trackWritten, members));
         }
 
-        DropGone(builder, names, side.Spawned, seen);
-        DropDeleted(builder, world, names, side.Loaded, kept);
+        DropGone(builder, names, side, seen);
+        DropDeleted(builder, world, names, side, kept);
     }
 
     /// <summary>
@@ -1298,14 +1301,13 @@ public static partial class SaveCapture
     /// <summary>
     /// Characters of a loaded platoon that the world had and now has no more (killed, left the squad): gone from the file.
     /// </summary>
-    static void DropGone(SaveBuilder builder, PlatoonNames names, HashSet<(string Platoon, int Slot)> spawned,
-        HashSet<(string Platoon, int Slot)> seen)
+    static void DropGone(SaveBuilder builder, PlatoonNames names, SidePlatoons side, HashSet<(string Platoon, int Slot)> seen)
     {
-        foreach (var (platoonName, slot) in spawned)
+        foreach (var (platoonName, slot) in side.Spawned)
         {
             if (seen.Contains((platoonName, slot))) continue;
 
-            var platoon = names.First(platoonName);
+            var platoon = names.First(platoonName, side.Owns);
             var sc = platoon?.Characters.FirstOrDefault(c => c.Handle.I == slot);
             if (platoon is not null && sc is not null) builder.RemoveCharacter(platoon, sc);
         }
@@ -1314,13 +1316,13 @@ public static partial class SaveCapture
     /// <summary>
     /// A loaded player squad removed since (DELETE on the squads screen): its platoon goes, as the original destroys it (FUN_1406ba9d0).
     /// </summary>
-    static void DropDeleted(SaveBuilder builder, World world, PlatoonNames names, IReadOnlyList<LoadedPlatoon> loaded, HashSet<string> kept)
+    static void DropDeleted(SaveBuilder builder, World world, PlatoonNames names, SidePlatoons side, HashSet<string> kept)
     {
-        foreach (var lp in loaded)
+        foreach (var lp in side.Loaded)
         {
             if (kept.Contains(lp.Platoon.Name)) continue;
             if (world.Squads.Find(lp.Squad.Id) is not null && !(lp.Squad.Dead && lp.Squad.Members.Count == 0)) continue;
-            if (names.First(lp.Platoon.Name) is { } gone) RemovePlatoon(builder, names, gone);
+            if (names.First(lp.Platoon.Name, side.Owns) is { } gone) RemovePlatoon(builder, names, gone);
         }
     }
 
@@ -1879,10 +1881,11 @@ public static partial class SaveCapture
     }
 
     /// <summary>
-    /// A save's platoon whose saved home is a house the player has bought or taken over since: the purchase moved it out (<see cref="Ai.AiSystem.Evict"/>, again at
-    /// each load), so it is written as the original's purchase leaves it (<b>Observed</b>, ShopCounterSold, docs/formats/save.md "NPC platoons"):
-    /// <c>homebuilding</c> its new home, else the null handle; that entry of its owned list (<c>owned stuff count</c>, <c>owned&lt;k&gt;</c>) replaced
-    /// by the new home, else dropped; <c>persistent</c> false when it has no home, but for a house taken over, which is no purchase (<see cref="Ai.AiSystem.Evict"/>).
+    /// A save's platoon whose saved home is a house the player has bought or taken over since: the purchase moved it out
+    /// (<see cref="Ai.AiSystem.Evict"/>, again at each load), so it is written as the original's purchase leaves it (<b>Observed</b>,
+    /// ShopCounterSold, docs/formats/save.md "NPC platoons"): <c>homebuilding</c> its new home, else the null handle; that entry of its owned list
+    /// (<c>owned stuff count</c>, <c>owned&lt;k&gt;</c>) replaced by the new home, else dropped; <c>persistent</c> false when it has no home, but for
+    /// a squad of a house taken over that is still to be given another when it comes back (<see cref="Platoon.MovedOut"/> not set).
     /// <c>is resident</c>, <c>sqt</c> and <c>hometown</c> stay.
     /// </summary>
     static void WriteMovedOut(SaveGame game, World world, PopulationData data, FcsRecord record, SavedPlatoon sp, Platoon p, Squad? squad)
@@ -1895,7 +1898,7 @@ public static partial class SaveCapture
         var hand = home is not null && home.Key != old.Key ? HomeHandle(game, home) : null;
         (hand ?? Hand.Null).Write(record, "homebuilding");
         WriteOwned(record, oldHand, hand);
-        if (hand is null && !world.Fixtures.IsTakenOver(old.Key)) record.Bools["persistent"] = false;
+        if (hand is null && (p.MovedOut || !world.Fixtures.IsTakenOver(old.Key))) record.Bools["persistent"] = false;
     }
 
     /// <summary>
