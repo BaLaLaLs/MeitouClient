@@ -169,6 +169,10 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
     /// </summary>
     readonly Dictionary<ZoneCoordinate, long> _loadedUntil = [];
     /// <summary>
+    /// When the zones were first visited, against since when they are asked for.
+    /// </summary>
+    internal ZoneVisits Visits { get; } = new();
+    /// <summary>
     /// The zone the 3 x 3 block round the camera is centred on (null: none yet; recentred when the camera strays).
     /// </summary>
     ZoneCoordinate? _loadCentre;
@@ -550,7 +554,8 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
 
     /// <summary>
     /// Advances at most one in-progress or queued town commit step for the current play tick, skipping ticks that run periodic
-    /// <see cref="TickPhases.PopulationCheck"/> work so town commits do not stack onto roaming/zone checks.
+    /// <see cref="TickPhases.PopulationCheck"/> work so town commits do not stack onto roaming/zone checks. With none, a step of a far town with a
+    /// house of a human faction (<see cref="StepHouseTown"/>).
     /// </summary>
     int StepPendingCommits(World world)
     {
@@ -578,6 +583,7 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
             return 1;
         }
 
+        StepHouseTown(world);
         return 0;
     }
 
@@ -1614,6 +1620,7 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
         if (world.Player.Exists) GatherPlayers(world);
 
         _layoutZones.Clear();
+        _waitingTowns.Clear();
         var camera = CameraToLoad(world);
         if (_players.Count == 0 && camera is null) return;
 
@@ -1661,28 +1668,37 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
     /// <summary>
     /// Registers the buildings of a town in which a human faction's house stands in an active zone, without waiting for the town itself
     /// (<b>Engine</b>, #3409): the town loads with its own zone, once the navmesh of all its zones is ready, and until then the house was drawn as
-    /// the level's ruin round the furniture its owner had placed. The town's residents still come with the town. A server registers one town a look:
-    /// all at once, those of many players held it up as they joined.
+    /// the level's ruin round the furniture its owner had placed. The town's residents still come with the town. A server registers one such town a
+    /// look: all at once, those of many players held it up as they joined. The houses farther off follow in steps (<see cref="StepHouseTown"/>), all
+    /// of them behind the loading screen of a single player's game.
     /// </summary>
     void RegisterHumanHouses(World world)
     {
         _houseTowns ??= HouseTowns(world);
         if (_houseTowns.Count == 0) return;
 
-        bool registered = false;
-        foreach (int site in _houseTowns.Keys.Order().ToList())
+        bool server = world.Settings.Server is not null, all = _preparingLoad && !server;
+        foreach (int site in _houseTowns.Where(t => all || t.Value.Overlaps(_active)).Select(t => t.Key).Order().ToList())
         {
-            if (!world.Fixtures.IsRegistered(site))
-            {
-                if (!_houseTowns[site].Overlaps(_active)) continue;
-
-                world.Fixtures.RegisterSite(world, _data, site);
-                registered = true;
-            }
-
             _houseTowns.Remove(site);
-            if (registered && world.Settings.Server is not null) return;
+            if (world.Fixtures.IsRegistered(site)) continue;
+
+            world.Fixtures.RegisterSite(world, _data, site);
+            if (server) return;
         }
+    }
+
+    /// <summary>
+    /// Registers the next few buildings of a town of <see cref="_houseTowns"/> away from the active zones, as a town coming in does
+    /// (<see cref="RegisterBuildingsPerTick"/>): a house is its owner's only once it is registered
+    /// (<see cref="Locks.FixtureRegistry.OwnedProperties"/>, the Plots tab), wherever the owner's characters stand at the load.
+    /// </summary>
+    void StepHouseTown(World world)
+    {
+        if (_houseTowns is not { Count: > 0 } towns) return;
+
+        int site = towns.Keys.Min();
+        if (world.Fixtures.RegisterSiteStep(world, _data, site, RegisterBuildingsPerTick)) towns.Remove(site);
     }
 
     /// <summary>
@@ -1748,6 +1764,7 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
         world.RequestedZones = _active;
         world.ActiveZones = world.LoadedZones;   // the ready ones (RefreshLoaded)
         world.VisitedZones.UnionWith(world.ActiveZones!);
+        Visits.Look(_active, world.ActiveZones!, world.Tick);
     }
 
     /// <summary>
@@ -1809,6 +1826,7 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
     {
         if (!TownZonesReady(site))
         {
+            _waitingTowns.Add(site);
             AskCoverage(site);
             return;   // retried at the next look
         }
@@ -1988,6 +2006,17 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
 
         return true;
     }
+
+    /// <summary>
+    /// The towns not made yet because the navmesh of one of their zones is not ready (<see cref="TownZonesReady"/>), as of the last look. Their
+    /// people and containers are missing until then, though a player standing there sees the buildings and furniture.
+    /// </summary>
+    internal IReadOnlyList<TownSite> WaitingTowns => _waitingTowns;
+
+    /// <summary>
+    /// The list behind <see cref="WaitingTowns"/>, filled anew at each look.
+    /// </summary>
+    readonly List<TownSite> _waitingTowns = [];
 
     /// <summary>
     /// Zones a nest waits for whose navmesh is not ready (<see cref="LayoutZonesReady"/>), as of the last look. The host loads their navmesh; they
@@ -2283,6 +2312,7 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
             state.SwitchedAway = true;
             ResetZone(world, site);
         }
+        else world.Fixtures.TownKept(world, _data, site.Index);
 
         LogSwitch(site, version, offscreen: true);
         world.TownSwitchObservers.Observe(world, new TownSwitch(world.Tick, site.Index, fromId, version?.Id, [], Offscreen: true));
@@ -2786,7 +2816,12 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
         // docs/formats/save.md "Zone files"), but for the centre zone of another town: a file there would tell the original that town was made, with
         // no residents saved for it.
         foreach (var b in site.Buildings)
-            if (b.Zone == site.Zone || !_centres.Contains(b.Zone)) world.VisitedZones.Add(b.Zone);
+        {
+            if (b.Zone != site.Zone && _centres.Contains(b.Zone)) continue;
+
+            world.VisitedZones.Add(b.Zone);
+            Visits.Visit(b.Zone, world.Tick);
+        }
     }
 
     /// <summary>

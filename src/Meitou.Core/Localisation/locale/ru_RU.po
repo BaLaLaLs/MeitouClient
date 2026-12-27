@@ -4911,6 +4911,12 @@ msgstr "Набеги сохраняют прогресс"
 msgid "A raid under way when you save goes on where it was when that save is loaded. The game starts its current stage over at every load, so its waits and time limits begin again."
 msgstr "Набег, идущий в момент сохранения, продолжается с того же места при загрузке этого сохранения. Игра начинает текущий этап заново при каждой загрузке, поэтому его ожидания и сроки начинаются снова."
 
+msgid "Prisoners don't lead raids"
+msgstr "Пленники не возглавляют набеги"
+
+msgid "When a faction gathers a raid, a leader who is held prisoner is passed over and the next one who is free leads it. In the game the prisoner leads it from the cage, so the raid appears around that cage, even inside your walls."
+msgstr "Когда фракция собирает набег, предводитель, находящийся в плену, пропускается, и набег ведёт следующий, кто на свободе. В оригинальной игре пленник ведёт его прямо из клетки, поэтому набег появляется вокруг этой клетки, даже внутри ваших стен."
+
 msgid "Guards stop passing bodies"
 msgstr "Стражники перестают передавать тела"
 
@@ -13498,6 +13504,18 @@ msgstr "Бонус безоружного урона протезов"
 msgid "Fitted prosthetics add their unarmed damage bonus to martial arts attacks. In the game the stat is shown on the item tooltip but never applied."
 msgstr "Установленные протезы добавляют свой бонус безоружного урона к атакам боевыми искусствами. В игре эта характеристика отображается в подсказке предмета, но никогда не применяется."
 
+msgid "Player dogs play near their squad and obey Hold"
+msgstr "Собаки игрока играют рядом с отрядом и слушаются СТОЯТЬ"
+
+msgid "Your dogs run in short legs round the nearest squad mate when they play with a severed limb, and on Hold they leave limbs alone. In the game they run off far with a limb, whatever their orders."
+msgstr "Ваши собаки, играя с отрубленной конечностью, бегают недалеко вокруг ближайшего члена отряда, а с приказом СТОЯТЬ не трогают конечности. В оригинальной игре они убегают с конечностью далеко, какие бы приказы ни получили."
+
+msgid "Workers skip leftovers that don't fit"
+msgstr "Работники пропускают остатки, которые не помещаются"
+
+msgid "At a full bench a worker whose pack has no room for a leftover ingredient leaves it there and takes the finished item instead, so the work goes on. In the game the worker keeps going for the leftover and the bench stands still."
+msgstr "Если верстак заполнен, а для оставшегося ингредиента у работника нет места, он оставляет его и забирает готовый предмет, и работа продолжается. В оригинальной игре он снова и снова пытается взять остаток, и верстак простаивает."
+
 msgid "Reset controls"
 msgstr "Сбросить управление"
 
@@ -16145,3 +16163,12 @@ msgstr "Вы точно уверены?"
 
 msgid "Are you really sure you want to restart your clan? This cannot be undone."
 msgstr "Вы точно уверены, что хотите начать клан заново? Это действие нельзя отменить."
+
+msgid "This is a multiplayer Clans game. Loading it here plays its first faction, not your own, which stays in the save. To go on with your faction, host it from the main menu."
+msgstr "Это сетевая игра в режиме «Кланы». Если загрузить её здесь, вы будете играть за её первую фракцию, а не за свою; ваша остаётся в сохранении. Чтобы продолжить за свою фракцию, выберите это сохранение в главном меню при создании сетевой игры и нажмите «Создать»."
+
+msgid "The hosted game could not be saved when its server stopped."
+msgstr "Не удалось сохранить размещённую игру при остановке её сервера."
+
+msgid "The hosted game could not be saved when its server stopped. Its last save is {1}."
+msgstr "Не удалось сохранить размещённую игру при остановке её сервера. Её последнее сохранение: {1}."

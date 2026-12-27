@@ -763,6 +763,12 @@ public sealed partial class World : IDisposable
     /// </summary>
     public bool FreedThanksFix { get; set; } = true;
     /// <summary>
+    /// A campaign that gathers its squads passes over a <c>special leader</c> who is a prisoner, and the next one who is free leads
+    /// (<see cref="Population.PopulationSystem"/>; Fixes settings, Meitou, #4000); off, the first one in the world leads, a prisoner too, as in the
+    /// game, so the raid is made round his cage (docs/optional-fixes.md "A raid led by a prisoner").
+    /// </summary>
+    public bool CaptiveLeaderFix { get; set; } = true;
+    /// <summary>
     /// Hunger drain stops at a character's free-food floor (<see cref="Bodies.MedicalContext.HoldHungerFloor"/>; Fixes settings, Meitou, #756,
     /// #1931) instead of dipping below it on one tick and bouncing back on the next, so a slave at 100 hunger does not flicker between Starving and
     /// Hungry or Wounded (docs/optional-fixes.md "Slave hunger flickers at the floor").
@@ -804,6 +810,16 @@ public sealed partial class World : IDisposable
     /// (docs/optional-fixes.md "Prosthetic unarmed damage bonus does nothing").
     /// </summary>
     public bool LimbUnarmedDamageFix { get; set; } = true;
+    /// <summary>
+    /// A player's dog plays with a severed limb in short legs round its squad, and on Hold leaves limbs alone (Fixes settings, Meitou); off, it runs
+    /// off with it in legs of 1000-1400 whatever its orders, as in the game (docs/optional-fixes.md "Dogs run off with limbs").
+    /// </summary>
+    public bool DogPlayLeashFix { get; set; } = true;
+    /// <summary>
+    /// A worker emptying a bench passes over a leftover its pack has no room for and takes the finished item (Fixes settings, Meitou); off, it keeps
+    /// going for the leftover and the bench stands still, as in the game (docs/optional-fixes.md "A leftover that does not fit stops a bench").
+    /// </summary>
+    public bool LeftoverSkipFix { get; set; } = true;
     /// <summary>
     /// Multiplayer's Learn in place (the server's <c>--learn-in-place</c>, Meitou, off by default; docs/game/loot-recovery.md "Learn in place"): a blueprint or map item is read
     /// where it lies, for the reader's faction, and never moves (<see cref="Trading.BlueprintReading"/>); off, they are taken and read as in the game.
@@ -1976,6 +1992,7 @@ public sealed partial class World : IDisposable
 
         _pool.Warm = Settings.Server is not null && _pool.ThreadCount >= WarmFromThreads;
         ApplyHeldCommands();
+        LetGoOfStoppedMods();
         try
         {
             Offline.Begin(this);
@@ -2002,7 +2019,6 @@ public sealed partial class World : IDisposable
     void AdvanceSystems(CharacterTable table, TickProfile? prof)
     {
         table.BeginTick();
-        ModFaults.Settle();
         Walkability.TickStarts(Tick, TickSeconds);
 
         // 1. Inputs (serial), then the code mods' modifiers caught up for characters made or changed since the last tick.

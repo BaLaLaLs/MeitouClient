@@ -4909,6 +4909,12 @@ msgstr "Les raids gardent leur progression"
 msgid "A raid under way when you save goes on where it was when that save is loaded. The game starts its current stage over at every load, so its waits and time limits begin again."
 msgstr "Un raid en cours lors de la sauvegarde reprend là où il en était quand cette sauvegarde est chargée. Le jeu recommence son étape actuelle à chaque chargement, si bien que ses attentes et ses délais repartent de zéro."
 
+msgid "Prisoners don't lead raids"
+msgstr "Les prisonniers ne mènent pas de raids"
+
+msgid "When a faction gathers a raid, a leader who is held prisoner is passed over and the next one who is free leads it. In the game the prisoner leads it from the cage, so the raid appears around that cage, even inside your walls."
+msgstr "Quand une faction rassemble un raid, un chef retenu prisonnier est ignoré et le prochain qui est libre le mène. Dans le jeu, le prisonnier le mène depuis sa cage, si bien que le raid apparaît autour de cette cage, même à l'intérieur de vos murs."
+
 msgid "Guards stop passing bodies"
 msgstr "Les gardes cessent de se passer les corps"
 
@@ -13490,6 +13496,18 @@ msgstr "Bonus de dégâts à mains nues des prothèses"
 msgid "Fitted prosthetics add their unarmed damage bonus to martial arts attacks. In the game the stat is shown on the item tooltip but never applied."
 msgstr "Les prothèses équipées ajoutent leur bonus de dégâts à mains nues aux attaques d'arts martiaux. Dans le jeu, cette statistique apparaît dans l'infobulle de l'objet mais n'est jamais appliquée."
 
+msgid "Player dogs play near their squad and obey Hold"
+msgstr "Vos chiens jouent près de l'escouade et respectent TENIR"
+
+msgid "Your dogs run in short legs round the nearest squad mate when they play with a severed limb, and on Hold they leave limbs alone. In the game they run off far with a limb, whatever their orders."
+msgstr "Vos chiens courent sur de courtes distances autour du coéquipier le plus proche quand ils jouent avec un membre tranché, et avec l'ordre TENIR ils laissent les membres tranquilles. Dans le jeu, ils partent loin avec, quels que soient leurs ordres."
+
+msgid "Workers skip leftovers that don't fit"
+msgstr "Les ouvriers laissent les restes trop encombrants"
+
+msgid "At a full bench a worker whose pack has no room for a leftover ingredient leaves it there and takes the finished item instead, so the work goes on. In the game the worker keeps going for the leftover and the bench stands still."
+msgstr "À un établi plein, un ouvrier qui n'a pas la place pour un ingrédient restant le laisse et prend l'objet terminé, et le travail continue. Dans le jeu, il s'obstine à vouloir prendre le reste et l'établi reste à l'arrêt."
+
 msgid "Reset controls"
 msgstr "Réinitialiser les commandes"
 
@@ -16137,3 +16155,12 @@ msgstr "Êtes-vous vraiment sûr ?"
 
 msgid "Are you really sure you want to restart your clan? This cannot be undone."
 msgstr "Êtes-vous vraiment sûr de vouloir recommencer votre clan ? Cette action est irréversible."
+
+msgid "This is a multiplayer Clans game. Loading it here plays its first faction, not your own, which stays in the save. To go on with your faction, host it from the main menu."
+msgstr "Ceci est une partie multijoueur en Clans. Si vous la chargez ici, vous jouez sa première faction et non la vôtre, qui reste dans la sauvegarde. Pour continuer avec votre faction, hébergez-la depuis le menu principal."
+
+msgid "The hosted game could not be saved when its server stopped."
+msgstr "La partie hébergée n'a pas pu être sauvegardée à l'arrêt de son serveur."
+
+msgid "The hosted game could not be saved when its server stopped. Its last save is {1}."
+msgstr "La partie hébergée n'a pas pu être sauvegardée à l'arrêt de son serveur. Sa dernière sauvegarde est {1}."

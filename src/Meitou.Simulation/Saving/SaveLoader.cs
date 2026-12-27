@@ -465,6 +465,7 @@ public static class SaveLoader
                 site.KeepUnknownReplacement(replacement);
         }
 
+        world.Fixtures.SwapsFromSave(world, data, save, context.TownStates);   // the buildings their factions have there
         world.Fixtures.LayoutsFromSave(world, data, save, context.Handles);   // the layouts the original furnished the saved buildings with
         world.Fixtures.RuinsFromSave(world, data);
 
@@ -540,7 +541,7 @@ public static class SaveLoader
 
         foreach (var child in world.Platoons.All)
         {
-            if (child is not { Origin: >= 0, Dead: false, Saved: { Pinned: false, SplitOff: false } saved }) continue;
+            if (child is not { Origin: >= 0, Dead: false, Saved: { Pinned: false, Separated.IsNull: true } saved }) continue;
             if (saved.Members.Count != 1 || !saved.Source.Record.Bools.GetValueOrDefault(SaveCapture.RoamsKey)) continue;
             if (saved.Source.Record.Strings.GetValueOrDefault("currentPackage") != PopulationSystem.CapturedPackage) continue;
 

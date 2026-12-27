@@ -1888,7 +1888,9 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   uses it.
   - `CharacterCold.ModHold = new CharacterHold(carrier) { Lean }`: the mod holds the character in place, beside the game's own holds (a
     shoulder, a bed, a cage). Its own movement, separation and facing stop, and the snapshot draws it where the mod puts it each tick, leaned
-    by `Lean` (`CharacterSnapshot.HeldBy` names the carrier).
+    by `Lean` (`CharacterSnapshot.HeldBy` names the carrier). When a system of the mod is stopped after an error, everyone the mod's carriers
+    hold or have aboard is let go before the next tick, out of a cage or bed too, their orders dropped, and stands on walkable ground near there;
+    so are the characters of offline players and of squads out of the world (`StoppedModHolds`).
   - `CharacterCold.ModClip = new ModClip(name, until)`: the character plays that clip, whatever its task, while the tick is at most
     `until` + 1 (`long.MaxValue`: until cleared). A seat's clip; a mod's handiwork, set every tick it works. `Name` is an ANIMATION record's
     name (a clip only a COMBAT_TECHNIQUE names is not found). Optional: `Start` (a tick) drives the clip's time from the elapsed game seconds
@@ -2914,7 +2916,7 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   with `PlayerTown.ModTags`).
 - **Taking over buildings** (engine API, not in the original; serial phases and `IWorldReady`): `world.Fixtures.TakeOverBuilding(world,
   building)` gives a town building (its key) to the player without emptying it, at no cost: the purchase's ownership change ([simulation](simulation.md)
-  "Town house purchases": owner, doors and fixtures the player's, doors opened, private), the loose items inside pass to the player (picking them up
+  "Town house purchases": owner, doors and fixtures the player's, doors opened, private), what an earlier owner built in it and the loose items inside pass to the player (picking them up
   is no theft), the residents' camp on it goes, the squads living in it move out as from a bought house, and a shop squad trading from its
   containers moves its shop to its new home's containers, else to a squad stock (the old containers keep the goods; fill count and restock time
   carry over). A ruined house has nothing to keep and is taken as a purchase is (emptied, a construction site). It returns false, changing

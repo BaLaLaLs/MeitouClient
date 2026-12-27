@@ -1193,6 +1193,7 @@ public sealed partial class ProductionSystem
         if (job.Site is not { } id || Site(world, id) is not { } site) return Nothing;
         if (Vector3.DistanceSquared(at, site.Position) >= JobRangeSq) return Stuck(JobStuckKind.TooFar);
         if (!site.Complete) return Stuck(JobStuckKind.Unbuilt);
+        if (WorkFrozen(world, site)) return Stuck(JobStuckKind.OwnerOffline, AbsentHolder(world, site));
         if (Ensure(world, site) is not { } m) return Nothing;
 
         switch (job.Type)
@@ -2022,7 +2023,6 @@ public sealed partial class ProductionSystem
     /// </summary>
     void ApproachLoose(World world, int slot, ref CharacterHot n, CharacterCold cold, int item, float dt)
     {
-        const ushort path = (ushort)MoveFlags.AnyPath;
         if (world.GroundItems.Find(item) is not { } loose || !Able(cold))
         {
             End(world, slot);
@@ -2035,7 +2035,7 @@ public sealed partial class ProductionSystem
             return;
         }
 
-        if ((n.Flags & path) != 0) return;
+        if ((n.Flags & (ushort)MoveFlags.OnItsWay) != 0) return;
         if (n.TaskTime > 0)
         {
             cold.NoteUnreachable(LooseSource.Key(item), world.Tick + (long)MathF.Ceiling(ConstructionSystem.UnreachableSeconds / world.TickSeconds));

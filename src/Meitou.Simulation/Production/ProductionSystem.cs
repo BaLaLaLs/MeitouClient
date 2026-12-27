@@ -205,7 +205,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     static readonly HashSet<string> WarmPowerMethods = new(StringComparer.Ordinal)
     {
         "PowerTick", "FormGrids", "CountOccupants", "JoinGrids", "FindGridRows", "GridRowOf", "KnownPowerTown", "KnownGrid",
-        "PowerModeOf", "RegisterInGrid", "JoinGridStatePass", "JoinGridState", "ShareOneTown", "NpcGeneration", "Share", "ConsumerOrder",
+        "PowerModeOf", "RegisterInGrid", "JoinGridStatePass", "JoinGridState", "ShareTowns", "NpcGeneration", "Share", "ConsumerOrder",
         "ShareOut", "TopUpFromBatteries", "RecordPseudoGrants", "ChargeFromSurplus", "ChargeBatteries", "BurnGenerators", "PowerStatePass",
         "PowerState", "GridFlows", "PanelPower", "Wanted", "Users", "Satisfaction", "Efficiency", "TownHasPower", "HasPower", "Output",
         "Capacity", "Rated", "NpcOutput", "NpcOutputNow", "FillNpcDraws", "LayoutOutput", "AddTownlessDraws",
@@ -682,8 +682,10 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
                         {
                             foreach (var id in world.Ordered(order, order.Characters))
                             {
-                                if (table.TryResolveNext(id, out int hauler))
-                                    PlayerOrders.Give(world, hauler, Clicked(world, TaskType.OperateStorage, site, order), order.Queued);
+                                if (!table.TryResolveNext(id, out int hauler)) continue;
+
+                                var trip = Clicked(world, TaskType.OperateStorage, site, order);
+                                if (PlayerOrders.Give(world, hauler, trip, order.Queued) is { Posted: true }) break;   // said once
                             }
 
                             break;
@@ -837,8 +839,10 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
         if (order.Row == TaskType.OperateStorage)
         {
             if (!(m.Data.IsStorage || m.Data.IsFurnace) || m.Storage is null || m.Closed) return OrderCheck.Gone;
+            if (WorkFrozen(world, site)) return OrderCheck.Blocked(OwnerOffline(world, site), posted: true);
             return Able(cold) ? OrderCheck.Run : OrderCheck.Blocked();
         }
+        if (WorkFrozen(world, site)) return OrderCheck.Blocked(OwnerOffline(world, site), posted: true);
         if (order.Row == TaskType.OperateMachinery && NoOperatorNeeded(world, m)) return OrderCheck.Blocked();
         if (order.Row == TaskType.OperateMachinery && OutputStuck(world, site, m, cold) is not null)
             return OrderCheck.Blocked(JobStuck.StateLine(StateType.IsMachineOutputFull));
@@ -1259,7 +1263,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     /// </summary>
     bool AtSiteCached(World world, int slot, in CharacterHot n, BuildSite site, Machine m)
     {
-        ushort moveFlag = (ushort)(n.Flags & (ushort)MoveFlags.AnyPath);
+        ushort moveFlag = (ushort)(n.Flags & (ushort)MoveFlags.OnItsWay);
         if (slot < _atSiteCache.Length)
         {
             ref readonly var cached = ref _atSiteCache[slot];
@@ -1302,7 +1306,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
         // a 150 slack let gunners man turrets from 15 m off, #580).
         if (_turretSpots.TryGetValue(site.Id, out var turret))
         {
-            bool stopped = (n.Flags & (ushort)MoveFlags.AnyPath) == 0;
+            bool stopped = (n.Flags & (ushort)MoveFlags.OnItsWay) == 0;
             bool atSpot = Gap(n.Position, turret.Spot) <= AiSystem.TurretSlack && TurretReach.OnFloor(world, n.Position, turret.Post);
             return atSpot || TurretReach.Within(world, n.Position, turret.Post, stopped);
         }
@@ -1352,7 +1356,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     /// snap's clearance step (engine choice): there its walk to the point <see cref="RockGoal"/> aims at has ended.
     /// </summary>
     static bool AtRockWalkEnd(in CharacterHot n, BuildSite site) =>
-        (n.Flags & (ushort)MoveFlags.AnyPath) == 0 && Gap(n.Position, site.Position) <= RockApproach + RockReach;
+        (n.Flags & (ushort)MoveFlags.OnItsWay) == 0 && Gap(n.Position, site.Position) <= RockApproach + RockReach;
 
     /// <summary>
     /// Whether the character is at the player machine of site <paramref name="siteId"/> (<see cref="AtSite"/>); false when there is none.
@@ -1391,7 +1395,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     /// house's storages): its walk gets no nearer, so it counts as there (engine choice; the original's floor test passes on the same floor only).
     /// </summary>
     static bool OffFloor(World world, in CharacterHot n, BuildSite site) =>
-        (n.Flags & (ushort)MoveFlags.AnyPath) == 0
+        (n.Flags & (ushort)MoveFlags.OnItsWay) == 0
         && world.Walkability.FloorNear(site.Position.X, site.Position.Z, site.Position.Y, MovementSystem.FloorSlack) is null;
 
     /// <summary>
@@ -2129,10 +2133,40 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     }
 
     /// <summary>
-    /// A rock outside a player town records its last miner's faction, but is not part of that faction's frozen base.
+    /// Whether no work is done at <paramref name="site"/> while its owner, or an inn unit's tenant, is away
+    /// (<see cref="OfflineProtection.FrozenSite(World, string)"/>). A rock outside a player town records its last miner's faction, but is not part of
+    /// that faction's frozen base.
     /// </summary>
     static bool WorkFrozen(World world, BuildSite site) =>
-        world.Offline.Frozen(site.Owner) && (site.Town != 0 || !IsNatural(site.Id));
+        world.Offline.FrozenSite(world, site.Id, site) && (site.Town != 0 || !IsNatural(site.Id));
+
+    /// <summary>
+    /// What a player is told whose order or item move a frozen site refuses (<see cref="WorkFrozen"/>): whose absence keeps it shut.
+    /// </summary>
+    string? OwnerOffline(World world, BuildSite site) => AbsentHolder(world, site) is { } holder
+        ? new JobStuck(JobStuckKind.OwnerOffline, holder).Text
+        : null;
+
+    /// <summary>
+    /// The name of the clan whose absence freezes <paramref name="site"/>: an inn unit's tenant, else the owner; null when it is no player's.
+    /// </summary>
+    string? AbsentHolder(World world, BuildSite site)
+    {
+        int holder = world.Players.InnRentals.TenantOfSite(site.Id) is >= 0 and var tenant ? tenant : site.Owner;
+        return _towns is { } data && world.Players.Of(holder) is { } clan ? Factions.ClanMembership.FactionLabel(data, clan) : null;
+    }
+
+    /// <summary>
+    /// Whether the site named by <paramref name="command"/> is suspended, so nothing goes in or out of it; tells the player when it is for its
+    /// owner's absence.
+    /// </summary>
+    bool RefusedFrozen(World world, SimCommand command, string id)
+    {
+        if (!world.Offline.FrozenSite(world, id)) return false;
+        if (Site(world, id) is { } site && WorkFrozen(world, site) && OwnerOffline(world, site) is { } why) world.Post(command, why);
+
+        return true;
+    }
 
     /// <summary>
     /// A rock (an "is foliage" building) becomes the operator's faction's once a player character works it, and joins a player town whose area
@@ -4115,7 +4149,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     /// </summary>
     void Put(World world, PutInMachine put)
     {
-        if (world.Offline.FrozenSite(world, put.Site)) return;
+        if (RefusedFrozen(world, put, put.Site)) return;
 
         if (ContainerAccess.ContainerFor(world, put.Site, put.Character, out var holder) is { } container)
         {
@@ -4189,7 +4223,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     /// </summary>
     void Take(World world, TakeFromMachine take)
     {
-        if (world.Offline.FrozenSite(world, take.Site)) return;
+        if (RefusedFrozen(world, take, take.Site)) return;
 
         if (ContainerAccess.ContainerFor(world, take.Site, take.Character, out var holder) is { } container)
         {

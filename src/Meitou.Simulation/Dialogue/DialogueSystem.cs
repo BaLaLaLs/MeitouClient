@@ -689,7 +689,7 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
     {
         var table = world.Characters;
         var (a, b) = (table.Next[talker].Position, table.Next[target].Position);
-        bool stopped = (table.Next[talker].Flags & (ushort)MoveFlags.AnyPath) == 0;
+        bool stopped = (table.Next[talker].Flags & (ushort)MoveFlags.OnItsWay) == 0;
         float stride = stopped ? TalkReach * 2
             : CounterReach(world, target) ? CounterTalkReach
             : TalkReach;
@@ -1017,6 +1017,12 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
     /// </summary>
     internal bool WouldTrade(string recordId, string templateId, bool leader) =>
         _data.Db.Find(recordId)?.GetBool("is trader") == true || _dialogue.SetFor(recordId, templateId, leader, false, false).Trades;
+
+    /// <summary>
+    /// Whether a character of CHARACTER record <paramref name="recordId"/> in a squad of template <paramref name="templateId"/>, leading it or not,
+    /// would serve players without a shop's stock (<see cref="DialogueSet.Serves"/>): slaves, animals or a new look.
+    /// </summary>
+    internal bool WouldServe(string recordId, string templateId, bool leader) => _dialogue.SetFor(recordId, templateId, leader, false, false).Serves;
 
     /// <summary>
     /// Whether this resident post offers bounty payments or prisoner bail.

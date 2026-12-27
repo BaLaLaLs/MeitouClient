@@ -1153,6 +1153,11 @@ sealed class GamePages(SettingsMenu menu)
             + "The game starts its current stage over at every load, so its waits and time limits begin again.",
             Toggle: new("Raids keep their progress", () => menu.WorldConfig.FixRaidClocks,
                 v => menu.SetWorldSetting(nameof(UserConfig.FixRaidClocks), c => c.FixRaidClocks = v), Remaster: true, OnOff: true)));
+        result.Add(new("Prisoners don't lead raids",
+            "When a faction gathers a raid, a leader who is held prisoner is passed over and the next one who is free leads it. "
+            + "In the game the prisoner leads it from the cage, so the raid appears around that cage, even inside your walls.",
+            Toggle: new("Prisoners don't lead raids", () => menu.WorldConfig.FixCaptiveLeader,
+                v => menu.SetWorldSwitch(WorldSwitch.CaptiveLeader, v), Remaster: true, OnOff: true)));
         result.Add(new("Guards stop passing bodies",
             "A guard picks up a knocked-out prisoner only when a cage is free for them, and never takes one from a guard of his own faction. "
             + "The game lets guards lift and grab prisoners anyway, so at a full prison they hand the same body round without end.",
@@ -1406,6 +1411,16 @@ sealed class GamePages(SettingsMenu menu)
             + "In the game the stat is shown on the item tooltip but never applied.",
             Toggle: new("Prosthetic unarmed damage bonus", () => menu.WorldConfig.FixLimbUnarmedDamage,
                 v => menu.SetWorldSwitch(WorldSwitch.LimbUnarmedDamage, v), Remaster: true, OnOff: true)));
+        result.Add(new("Player dogs play near their squad and obey Hold",
+            "Your dogs run in short legs round the nearest squad mate when they play with a severed limb, and on Hold they leave limbs alone. "
+            + "In the game they run off far with a limb, whatever their orders.",
+            Toggle: new("Player dogs play near their squad and obey Hold", () => menu.WorldConfig.FixDogPlayLeash,
+                v => menu.SetWorldSwitch(WorldSwitch.DogPlayLeash, v), Remaster: true, OnOff: true)));
+        result.Add(new("Workers skip leftovers that don't fit",
+            "At a full bench a worker whose pack has no room for a leftover ingredient leaves it there and takes the finished item instead, "
+            + "so the work goes on. In the game the worker keeps going for the leftover and the bench stands still.",
+            Toggle: new("Workers skip leftovers that don't fit", () => menu.WorldConfig.FixLeftoverSkip,
+                v => menu.SetWorldSwitch(WorldSwitch.LeftoverSkip, v), Remaster: true, OnOff: true)));
         result.Add(new("Guards spare their own",
             "Slavers and other cage guards leave their own faction's people in their cages alone instead of making them slaves. "
             + "In the game they enslave them too. Arrests that end in slavery are not affected.",

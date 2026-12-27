@@ -1141,12 +1141,15 @@ public sealed partial class PopulationSystem : IStateHashed
 
     /// <summary>
     /// The <c>special leader</c>'s platoon, joined whatever it is doing; or the first template naming one leader, made near the faction's town
-    /// nearest the target.
+    /// nearest the target. With <see cref="World.CaptiveLeaderFix"/> (Meitou) a leader who is a prisoner is passed over; without, he leads from his
+    /// cage and the new squads are made round it, as in the original, which reads no state here (<c>FUN_1409c5040</c>, <b>Observed</b>).
     /// </summary>
     void GatherLeader(World world, WarManager m, CampaignData c, CampaignInstance inst, Vector2 targetAt)
     {
         foreach (var leader in c.SpecialLeaders)
         {
+            if (world.CaptiveLeaderFix && world.Uniques.Find(leader) is { State: UniqueState.Imprisoned }) continue;
+
             if (FindUniquePlatoon(world, leader) is { } p)
             {
                 // No eligibility test (FUN_1409c4720 only returns when it is already in this campaign): the old campaign drops it at its next update.
@@ -2571,8 +2574,8 @@ public sealed partial class PopulationSystem : IStateHashed
 
     /// <summary>
     /// The announcement's conditions (task 129, <c>FUN_140354990</c>): the leader within 2500 of the camera and a member of the target faction
-    /// within 2500 of the leader. On a multiplayer server any present seat of the target faction (or any present seat when the target is not a
-    /// played faction) satisfies the camera check.
+    /// within 2500 of the leader. On a multiplayer server any present seat of a clan the announcement is for (<see cref="IsAnnouncedTo"/>) satisfies
+    /// the camera check, and any of these clans' characters the other.
     /// </summary>
     bool AnnouncementHeard(World world, CampaignInstance inst, Vector2 at)
     {
@@ -2581,10 +2584,28 @@ public sealed partial class PopulationSystem : IStateHashed
         var table = world.Characters;
         for (int i = 0; i < table.Previous.Length; i++)
         {
-            if (!table.Previous[i].Alive || table.Cold(i) is not { } c || c.Faction != inst.Enemy) continue;
+            if (!table.Previous[i].Alive || table.Cold(i) is not { } c) continue;
 
             var memberAt = new Vector2(table.Previous[i].Position.X, table.Previous[i].Position.Z);
-            if (Vector2.DistanceSquared(memberAt, at) <= AnnounceRange * AnnounceRange) return true;
+            if (Vector2.DistanceSquared(memberAt, at) <= AnnounceRange * AnnounceRange && IsAnnouncedTo(world, inst.Enemy, c.Faction)) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether a campaign's announcement to <paramref name="enemy"/> is for <paramref name="faction"/> too: the faction itself and, on a server, the
+    /// clans on its side (<see cref="Player.PlayerRoster.SideOf"/>; engine choice: the original has one player). The announcement waited for the
+    /// base's owner alone, so with him elsewhere the raid stood at the gate before the allies who had come to defend the base (#3965).
+    /// </summary>
+    internal static bool IsAnnouncedTo(World world, int enemy, int faction)
+    {
+        if (faction == enemy) return true;
+        if (world.Settings.Server is null) return false;
+
+        foreach (var clan in world.Players.SideOf(enemy))
+        {
+            if (clan.Index == faction) return true;
         }
 
         return false;
@@ -2592,8 +2613,8 @@ public sealed partial class PopulationSystem : IStateHashed
 
     /// <summary>
     /// Whether a relevant camera is within <see cref="AnnounceRange"/> of <paramref name="at"/>: single-player checks <see cref="_focus"/>; a
-    /// multiplayer server checks every present seat of <paramref name="enemy"/> (or every present seat when <paramref name="enemy"/> is not a
-    /// played faction).
+    /// multiplayer server checks every present seat the announcement is for (<see cref="IsAnnouncedTo"/>; every present seat when
+    /// <paramref name="enemy"/> is not a played faction).
     /// </summary>
     bool CameraNearAnnouncement(World world, int enemy, Vector2 at)
     {
@@ -2604,7 +2625,7 @@ public sealed partial class PopulationSystem : IStateHashed
         bool played = world.Players.IsPlayed(enemy);
         foreach (var seat in world.Players.Seats)
         {
-            if (seat.Id == 0 || seat.Away || played && seat.Faction.Index != enemy) continue;
+            if (seat.Id == 0 || seat.Away || played && !IsAnnouncedTo(world, enemy, seat.Faction.Index)) continue;
             if (FocusOf(seat.Id) is { } cam && Vector2.DistanceSquared(at, new Vector2(cam.X, cam.Z)) <= range2)
                 return true;
         }

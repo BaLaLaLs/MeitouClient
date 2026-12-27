@@ -845,7 +845,9 @@ waits silently until it is up; one with a provider is a step the act-out carries
   none in a bed or cage and, while carried, only once put down (the original pushes none while carried, `FUN_140598c20` false, and pushes it every
   tick its WHOLE ragdoll is on and it is able, so the first tick after the put-down; the owed wake is not saved, as a load re-requests WHOLE only for
   a body out cold or dead, [ragdolls](game/ragdolls.md#saves): one that came round on a shoulder before the save gets none, **Observed** from those reads); a return to standing from staying low or crawling (Stand Up, a leg back up; not at a
-  kneeling treatment; not in a bed or cage, engine) gives 65 with the clear flag unless one is queued. A flight
+  kneeling treatment; not in a bed or cage, engine) gives 65 with the clear flag unless one is queued. One stood by a standing order (sneak off, a
+  speed) stands at once and starts its 65 at its next periodic turn, and an order given before clears it, so it goes with no get-up
+  (`BodyOrders.StandByOrder`, `CharacterCold.GetUpWait`, not saved; [staying low](game/ragdolls.md#staying-low)). A flight
   ends when one of these starts (`PlayerOrders.BodyHolds`; **Verified**: its body task replaces `Task_Runaway`, `FUN_1405c6ec0`, and the replan after it
   chooses again, a new run starting from a new first leg, `FUN_14034b440`); a ditch ends;
   an [engine goal](#engine-goals) ends when one starts (`AiSystem.ReplanDuty`, as the original's replan; no duty goal commits). A stagger outside a fight (`CombatSystem.Stagger`, not getting up, not at a turret;
@@ -1179,7 +1181,7 @@ Eight Faithful/Meitou switches (the fifth, campaign inheritance, under Campaigns
   stays (#1085) and rejoins his squad once up and near it. Those a squad with no home town leaves behind go together into one squad that runs
   its template's packages (`PopulationSystem.SplitDowned`; engine choice): that squad may not be kept, and with the captured NPC package they
   stood where they woke for good (#3652). Out of the world such a squad counts against its sector's limit as any homeless squad kept there does
-  (`PopulationSystem.LeftBehind`). A captive's squad that is free and has no squad to go back to is not kept as it leaves the world
+  (`PopulationSystem.LeftBehind`). A captive's or slave's split-off squad that is free and has no squad to go back to is not kept as it leaves the world
   (`PopulationSystem.Stranded`), as in the original. Faithful (the original): he goes with his squad once no member is on screen.
 - **Fights far away** (`OffscreenFights`). Meitou: every 2 s, an unloaded travelling or wild stand-in (not a town's own, not the player's,
   not a captive's: `Platoon.Captive`, not a declared-dead one: `Platoon.Dead`, whose carried corpse must still load, #1813, not one the
@@ -1684,7 +1686,8 @@ and highest quality first (as are the owner's item list and customer rows). Zero
 (`NpcTrade`) buy from the counter and its linked shop-stock storages and pay the counter's custom quality-specific sale price (falling back to the
 built-in market price when unpriced). Customers in reach buy or sell one unit per click, including at closed outposts: the first selected
 character with an open inventory in [trading range](game/economy.md#trading-range) of the counter (40 of its footprint or 60 of its position, as an
-item moved by hand in or out of another faction's building) that holds the item (selling) or has room for it (buying) trades. A click that
+item moved by hand in or out of another faction's building) that holds the item in its inventory or worn backpack
+(`Counter.CarriedGoods`, selling) or has room for it (buying) trades. A click that
 trades nothing posts the customer's faction a message saying why (`Counter.Terms`, `Counter.Hand`, `Exchange.Apply`): the shop is closed; the
 offer is no longer open (the menu, price or order changed since it was shown, the counter sold out, or no one in reach holds the item); the
 buyer or shopkeeper can't afford it; no character selected; it is too far away; or no room. A click from a menu
@@ -1874,8 +1877,9 @@ combo rentals inside player-owned buildings or outposts.
 - **Access.** While leased, only the tenant faction may sleep in the bed or open/put/take/arrange the chest (`PlayerRoster.MayUse`,
   `ContainerAccess`, `ProductionSystem`, `BedSystem.Cost`, `ClanShield`, `CommandGuards.UsableSite`); leased sites and their host building cannot be
   dismantled, upgraded, downgraded or moved (`ConstructionSystem.RentedOut`). Rented units and the host building's doors (and outpost gates) stay
-  accessible to the tenant even while the landlord is offline (`OfflineProtection.FrozenSite`, `FixtureRegistry.StepDoors`) or the door is locked
-  and private (`LockSystem` opens a locked door for a passing tenant and closes/re-locks it behind them via `CloseBehindDoors.NoteLocked`).
+  accessible to the tenant even while the landlord is offline (`OfflineProtection.FrozenSite`, `LockSystem.PassesFrozen`) or the door is locked
+  and private (`LockSystem` opens a locked door for a passing tenant and closes/re-locks it behind them, `CloseBehindDoors`). A tenant's doors
+  shut the same way as [a frozen base's](replication.md#server-rules).
 - **UI, both styles.** The selected building panel (`InnRentalLines`, from `WorldSnapshot.InspectedInnRental`) lets the owner set rent and link or
   unlink chests, prospective tenants rent, and landlord/tenant view due time and end the lease. Saved in `meitou-house-market.json`
   ([save](formats/save.md#house-market)). Whether a record makes a storage chest is read once per record id while the game data's
@@ -1915,8 +1919,10 @@ Passive/Hold/Block/Taunt/Jobs state belongs to the character (medic and rescue a
 systems; the rules follow [combat](game/combat.md#fight-lifecycle-and-orders). A player's character defends itself (32 Self preservation, a [decision step](#decision-step) goal) only when no order of its runs or can start (a
 held Loot window ends by the [inventory pause](#inventory-pause)'s combat rule) and against an attacker within √33000 ≈ 182; Passive does not stop that but keeps it
 from joining others' defence and from attack on sight. Hold adds attack on sight (goal 16, another decision-step goal; not Passive, sneaking outside a fight, or prone), and every target of a
-holder (sight, self-defence, re-pick) passes the post test (`Orders.HoldPost`); it walks to a target only within 80 (140 when the target is in a fight and heads for it) of
-its hold point (`CharacterCold.HoldPoint`: where Hold was turned on, then each ground move's destination and each follow step's aim at the followed character's height (`MovementSystem.CarryHoldPoint`, as `Task_Follow`, [standing orders](game/combat.md#fight-lifecycle-and-orders)); not saved: a loaded holder holds where it stands, as setStandingOrder 12 does; **Observed**: the loader replays the jobs switch through it, Verified; Hold assumed alike). The player's own attack target (orders 5 and 61) is the exception: a melee fighter on Hold walks to it wherever it is, Passive or not (the original's chooser returns that focused target without the post test, and its fight decision's only Hold test gates the path chase, [leaving a fight](game/combat.md#leaving-a-fight); **Verified** with the harness on the original 1.0.65: a player character with Hold and Passive on, CharStats `+0x12b` and `+0x12c` both 1, given order 5 on a Dust Bandit about 490 away ran about 270 from where Hold was turned on towards it, on "Attacking target" with its focus set, until the bandits knocked it out); a crossbowman's closing in still reads Hold.
+holder (sight, self-defence, re-pick) passes the post test (`Orders.HoldPost`), measured from
+its hold point; that test only says whom it may fight. It stands where it is until its target is within 40 of it and only then walks in
+([fight steering](game/combat.md#fight-steering), `CombatSteering.HoldWalkIn`; no path round a blocked line either), so it does not run at an enemy that heads for it.
+The hold point is `CharacterCold.HoldPoint`: where Hold was turned on, then each ground move's destination and each follow step's aim at the followed character's height (`MovementSystem.CarryHoldPoint`, as `Task_Follow`, [standing orders](game/combat.md#fight-lifecycle-and-orders)); not saved: a loaded holder holds where it stands, as setStandingOrder 12 does; **Observed**: the loader replays the jobs switch through it, Verified; Hold assumed alike. The player's own attack target (orders 5 and 61) is the exception: a melee fighter on Hold walks to it wherever it is, Passive or not (the original's chooser returns that focused target without the post test, and neither the walk-in's Hold test nor the path chase's applies to it, [fight steering](game/combat.md#fight-steering); **Verified** with the harness on the original 1.0.65: a player character with Hold and Passive on, CharStats `+0x12b` and `+0x12c` both 1, given order 5 on a Dust Bandit about 490 away ran about 270 from where Hold was turned on towards it, on "Attacking target" with its focus set, until the bandits knocked it out); a crossbowman on Hold never closes in, whoever picked its target.
 A toggle (button or hotkey) sets every selected character to the opposite of the first one's state, so a mixed selection ends uniform (engine choice). Toggles and the run speed arrows also apply while paused ([time model](#time-model)).
 New player characters start with Jobs and Ranged enabled. Jobs gates the job list and automatic rescue (the medic, robotics, splint, attacking-enemies, Bodyguard and Staying close jobs run regardless, as the original, [perma-jobs](game/ai-tasks.md#perma-jobs)). A right click on JOBS turns every job off, those too and the animals' Staying close (`CharacterOrders.AllJobsOff`, Meitou's: the original's right click does nothing), and a second one goes back to plain off; a left click turns JOBS on from either, as does any job added to the list (a Shift order, the Medic and Rescue buttons, a building's job menu), which turns the switch on as in the original. A fight already under way runs to its end (the decision step never stops a fight). The three states are one setting (`Orders.After`), and `PermaJobs.SwitchLets` is the one test of whether the switch lets a job-list job run (automatic rescue, sleep and the obedient slave's job read Jobs alone, which every job off always clears); Hold does not stop a bodyguard or follower from following (#838, [standing orders](game/combat.md#fight-lifecycle-and-orders)); direct orders still run. The saved `chase mode` is this switch. Saved toggles override
 defaults, including explicit false values. Jobs is GAMESTATE_AI `jobs` ([perma-jobs](game/ai-tasks.md#perma-jobs)), every job off Meitou's bool `meitou jobs all off` beside it ([save](formats/save.md)); Meitou's older `meitou jobs enabled` is read, not written.
@@ -2527,7 +2533,9 @@ Hub bar's Ninja Guards "Thief!" with DA 6 (#1251, **Observed** with the probe on
 `Restrains`) and bed of a town (a destroyed building: no doors or own lock, `TownBuilding.Destroyed`), registered once when the population first spawns the town (`RegisterSite`, or incrementally outside the loading screen via `RegisterSiteStep` at 5 buildings/tick while keeping `IsRegistered(site)` false until all buildings are registered and `Bind`/`EmptyPurchased` run; any synchronous `RegisterSite` call finishes remaining buildings at once), kept on
 unload, hashed only once non-empty. A town in which a loaded save gives a human faction a house is registered as soon as that house's zone is
 active (`PopulationSystem.RegisterHumanHouses`, engine choice, #3409): the town itself waits for its own zone and the navmesh of all its zones,
-and until a rebuilt house has its site it is drawn as the level's ruin, with the furniture placed in it standing free. A town squad with a home
+and until a rebuilt house has its site it is drawn as the level's ruin, with the furniture placed in it standing free. The towns whose houses
+stand in no active zone follow, all behind the loading screen of a single player's game, else at 5 buildings a tick while no town comes in
+(`StepHouseTown`), since only a registered house counts as its owner's (the Plots tab, their power, a server's property upkeep). A town squad with a home
 that comes in ahead of its town (its own zone is active, the town's is not) registers the town first (`PopulationSystem.RegisterHomeTown`, engine choice, #3653): its shopkeeper otherwise
 finds no door to open and clears the house flag of a shop that is still locked, which then stays shut for good. Facts: [locks](game/locks.md), [economy 11.5/11.7](game/economy.md#115-bail-and-sentence).
 - **Player orders on locks and cages** (`LockSystem.Force.cs`, `LockSystem.Cages.cs`; [locks](game/locks.md#player-orders-on-locks)): `ForceLockOrder` (Use Tools / Use Strength / Smash), `SetFreeOrder`, `GetInCageOrder`, `PutInCageOrder.Cage`,
@@ -3127,7 +3135,7 @@ gather jobs while walking home under 43, and a job that waited on that walk reac
   plays `bowing` and barks event 53 every 3-14 game s; ends once the cage is empty or the job grows old (the original runs on while the cage stands).
 - **Dogs' limb play** (race goals 277-279): 277 sends an animal with an empty mouth (an adult only when its stomach is empty and hunger at most 2.75) to the nearest limb within
   200, which the pick-up takes into its mouth; 278 (a mouthful, not a player squad's adult over 0.95) sprints in random 1000-1400 legs while it holds it; 279 (any NPC animal, a player
-  squad's only under 0.95) runs after the first allied animal in sight with something in its mouth. Engine: the play's first leg is random too. An NPC's 277 is the pick-up (row 3, `TaskSource.Goal`), done once it ends.
+  squad's only under 0.95) runs after the first allied animal in sight with something in its mouth. Engine: the play's first leg is random too. With Fixes "Player dogs play near their squad and obey Hold" (`World.DogPlayLeashFix`, on by default) a player's dog plays in legs of 80-180 round its nearest squad mate and does none of the three on Hold: [Dogs run off with limbs](optional-fixes.md#dogs-run-off-with-limbs-3726-3935). An NPC's 277 is the pick-up (row 3, `TaskSource.Goal`), done once it ends.
   A player's dog holding a limb so leaves its Bodyguard and Staying close jobs until it eats the limb ([mouth](game/character-stats.md)): the Bonedog race lists 278 urgent at
   weight 1.4 (0.42 for a player dog of 0.4-0.95), the chooser weighs every urgent goal before the job list (`chooseGoal` `FUN_140510ef0`, **Verified**), and Protect allies for a
   charge more than 32 away is near 0 (its distance weighing, [precedence](game/ai-tasks.md#precedence)); only an attack on the dog itself (32 Self preservation, 0.7 to 1) beats it
@@ -3738,8 +3746,12 @@ lost 60 % at the town's load is made afresh ([pools](#population)). Engine rules
 
 - Watched: a squad in the world with a shop, a town and a home building, of a faction no player plays, not declared dead, its shop no code mod's.
   Its vendor posts are the CHARACTERs its template plans (`leader` as leader, `choosefrom` as leader when it names none, else as members, `squad`,
-  `squad2`) that trade in that role (`is trader`, or their dialogue reaches a Trade line: `DialogueSystem.WouldTrade`); a template with none (a
-  bank) is not watched.
+  `squad2`) that trade in that role (`is trader`, or their dialogue reaches a Trade line: `DialogueSystem.WouldTrade`).
+- Vendors without a stock: a template that keeps no shop (no `vendors`, or no `is trader`) or plans nobody who trades has as its posts the
+  CHARACTERs whose talk opens another window: selling or buying slaves, buying animals, the character editor (`DialogueSystem.WouldServe`). In the
+  base data these are the slave shops and slave platforms (`Slaver Boss`: `Slaver Shop`, `Slaver Shop w/ workers`, `Slaver Shop (override)`,
+  `Slave platform sales`), Rebirth's `Holy Slave Processing`, the `hospital` without `is trader`, `Crab Man Shop`, `Farmer family`,
+  `farm village barracks peasant` and `tinfist hq`. A template with neither (a bank) is not watched.
 - On duty: a member of a post's record, not replaced, alive, not caged and not carried off by a stranger (the captive split's `CarriedAway`);
   knocked out at home counts. Without one the shop's wait starts (`Shop.VendorGoneHours`), naming the vendor that went (a post's member in the
   squad, else in a squad split off it: given a [lasting id](formats/save.md#character-ids), its record noted); one back on duty ends it.
@@ -3747,10 +3759,10 @@ lost 60 % at the town's load is made afresh ([pools](#population)). Engine rules
   the missing one's post, else the template's first, is made at a node of the home (`SpawnResident`, a resident's look, body and kit), leading the
   squad when its post is the leader's or it has no leader; a claimed unique record waits. A save's platoon first takes its squad as its own
   (`AdoptSaved`, as a regenerated one: record and name kept, its characters written anew), so the new member is saved.
-- The old vendor is retired (`CharacterCold.FormerVendor`): no Trade line or verb, no trade opens with it (`TradeSystem.CanOpen`), `IS_A_TRADER`
-  false, never rejoins the shop squad (`Rejoins`). A living one still in the squad is split off as a captive is (`SplitOffMember`); one out of the
-  world is marked where it is kept (a stored squad, a save's platoon as it left or its record). A shop squad the town's regeneration remakes retires
-  the vendor its old shop waited for (`Remade`).
+- The old vendor is retired (`CharacterCold.FormerVendor`): no Trade line or verb, no trade opens with it (`TradeSystem.CanOpen`), nor a slave,
+  animal or character editor window (`DialogueSystem.ConversationEffect`), `IS_A_TRADER` false, never rejoins the shop squad (`Rejoins`). A living
+  one still in the squad is split off as a captive is (`SplitOffMember`); one out of the world is marked where it is kept (a stored squad, a save's
+  platoon as it left or its record). A shop squad the town's regeneration remakes retires the vendor its old shop waited for (`Remade`).
 - A replaced vendor that gets free (not held, carried, down, enslaved or fighting) leaves the world for good once no player sees it
   (`PopulationSystem.RemoveReplaced`, each roam check on a server), as does a unique's replaced body: it has no squad to go back to.
 - A shop squad with nobody left alive while its shop waits is kept to be made afresh, as a `regenerates` one (`KeptWiped`), but stays out of the
@@ -3764,7 +3776,14 @@ lost 60 % at the town's load is made afresh ([pools](#population)). Engine rules
   such a town platoon stays in the save unmade); either is made afresh once the day is up (the wait read from the save, `KeptShop`).
 - Each roam check also checks one loaded, living, started town for standing NPC shop buildings whose shop squad is missing (ignoring surviving
   housemate squads in the same building), starting the town's `SitePools.MissingShopSince` clock (`meitou shop shortage`) and spawning the missing
-  shop squads after 24 game hours.
+  shop squads after 24 game hours, with their template's slaves. Slaves still in the building's cages go to the new squad instead, also those
+  `freeOrphanedSlaves` freed there (`TakeOverSlaves`). A building needs stock containers only for a template that keeps a shop. A squad with nobody
+  alive that nothing makes afresh does not hold its building (`GoneForGood`): in a town that never unloads it stays in the world. Nor does anybody
+  split off the squad (a caged vendor, a replaced one): the lost squad's captives become the new squad's and its vendors are retired (`Restore`).
+  Town recovery fills the living squad of a home before a wiped one.
+- A squad with no shop has nowhere to keep a wait of its own, so the same town clock runs for one with someone alive but nobody on duty
+  (`ShopVendorRespawn.Vacant`); its new vendor comes when the clock is due, also when it went later than the town's first loss. The old one is
+  retired then, in the world or out of it (`RetireSplit`).
 - [RCON `respawnvendor`](dedicated-server.md#rcon) advances each eligible shop's wait by a day, starting it first for an off-duty vendor.
   With `--squads`, a missing shop uses the template the building is the home of now (`FixtureRegistry.HomeTemplate`). A pending request is keyed by town, building and template,
   rechecked after the town places its residents and discarded on a server restart.
@@ -4700,7 +4719,11 @@ indoor build permission become the player's, every door is opened (`FUN_14029704
 their contents, beds, dummies) and seats go, occupants let out first; its loose-item slots go with the items lying in them; the
 renderer, navmesh and lamps lay it out without its interior layout (`BuildingPlacement.WithoutInterior`: `FixtureRegistry.PublishedEmptied`,
 or a bought ruin's site placement). The pieces of its residents' camp standing on it (as a Hub squatters' ruin's campfire and camp beds) and
-the camp's debris round it go too, the camp's pieces beside it when the town unloads, and a town never lays one round the player's buildings ([nest debris](formats/zones.md#nest-debris-and-loot), #857). Every squad living in it (engine reading: the original takes the owner faction's, whose town
+the camp's debris round it go too, the camp's pieces beside it when the town unloads, and a town never lays one round the player's buildings
+([nest debris](formats/zones.md#nest-debris-and-loot), #857). What an earlier owner built in or on a house and left there when it went back to
+its city (sold back or reclaimed) becomes the buyer's with it, whoever owns it (`PropertyTransfers.GiveContents`; an admin-placed house too, and a house a code mod takes over;
+furniture an admin placed there can be used but not dismantled, as before),
+and so does the house's rebuild site. Every squad living in it (engine reading: the original takes the owner faction's, whose town
 housed them) is left without a home and its members leave on a patrol at once: the original looks for another building of the town for sale,
 but its finder never holds a house ([what it does](game/ui-screens.md#selected-building)). Only the code mods' takeover and ruin
 ([modding](modding.md)) give the squad another house of its town for sale. Their town never houses residents in a building the player owns (`ResidentHomes.Assign`, `AiSystem.AssignHome`), so nobody

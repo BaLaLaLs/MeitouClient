@@ -545,6 +545,11 @@ public sealed class NavQuery(NavWorld world, NavDoors? doors = null)
         || World.TryFindPolygon(from, StrandedStartReach, out start, out startPoint, skip);
 
     /// <summary>
+    /// Whether a search from <paramref name="from"/> has ground to start on (<see cref="TryFindStart"/>).
+    /// </summary>
+    internal bool HasStart(Vector3 from) => TryFindStart(from, out _, out _);
+
+    /// <summary>
     /// When the last search on this thread failed after exploring all it could reach or hitting <see cref="MaxIterations"/>, adds the polygons it
     /// closed to <paramref name="into"/> (<see cref="NavRef.Key"/>): neighbouring off-mesh retry starts in the same component would fail the same way.
     /// </summary>
@@ -647,7 +652,13 @@ public sealed class NavQuery(NavWorld world, NavDoors? doors = null)
     public PathResult FindPathToward(Vector3 from, Vector3 to, NavAgent? agent = null)
     {
         agent ??= NavAgent.Human;
-        if (!TryFindStart(from, out var start, out var startPoint)) return PathResult.NotFound;
+        if (!TryFindStart(from, out var start, out var startPoint))
+        {
+            // No search ran: the last one's ground says nothing about this walker (LastSearchExhaustive).
+            if (s_searchScratch is { } last) last.Exhaustive = false;
+            return PathResult.NotFound;
+        }
+
         if (!World.TryFindGoalPolygon(to, out var goal, out var goalPoint))
             (goal, goalPoint) = (new NavRef(-1, -1), to);
 

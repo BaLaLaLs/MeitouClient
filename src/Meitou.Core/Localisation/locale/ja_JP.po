@@ -4907,6 +4907,12 @@ msgstr "襲撃が進行状況を保つ"
 msgid "A raid under way when you save goes on where it was when that save is loaded. The game starts its current stage over at every load, so its waits and time limits begin again."
 msgstr "セーブ時に進行中の襲撃は、そのセーブを読み込むと元の場所から続きます。ゲームは読み込むたびに現在の段階をやり直すため、待ち時間と制限時間が最初から始まります。"
 
+msgid "Prisoners don't lead raids"
+msgstr "囚人は襲撃を率いない"
+
+msgid "When a faction gathers a raid, a leader who is held prisoner is passed over and the next one who is free leads it. In the game the prisoner leads it from the cage, so the raid appears around that cage, even inside your walls."
+msgstr "派閥が襲撃の部隊を集めるとき、囚われているリーダーは飛ばされ、次の自由なリーダーが率います。ゲームでは囚人が檻の中から率いるため、壁の内側であっても、襲撃はその檻の周りに現れます。"
+
 msgid "Guards stop passing bodies"
 msgstr "看守が体を回し合わなくなる"
 
@@ -13482,6 +13488,18 @@ msgstr "義肢の素手ダメージボーナス"
 msgid "Fitted prosthetics add their unarmed damage bonus to martial arts attacks. In the game the stat is shown on the item tooltip but never applied."
 msgstr "装着した義肢の素手ダメージボーナスを武術攻撃に加算します。元のゲームではアイテムのツールチップに表示されるだけで、実際には適用されません。"
 
+msgid "Player dogs play near their squad and obey Hold"
+msgstr "味方の犬は部隊の近くで遊び、待機に従う"
+
+msgid "Your dogs run in short legs round the nearest squad mate when they play with a severed limb, and on Hold they leave limbs alone. In the game they run off far with a limb, whatever their orders."
+msgstr "味方の犬は切断された手足で遊ぶとき、最も近い仲間の周りを短い距離だけ走り、待機の命令中は手足に手を出しません。原作では、どんな命令を受けていても手足をくわえて遠くまで走り去ります。"
+
+msgid "Workers skip leftovers that don't fit"
+msgstr "作業者は入らない残り材料を飛ばす"
+
+msgid "At a full bench a worker whose pack has no room for a leftover ingredient leaves it there and takes the finished item instead, so the work goes on. In the game the worker keeps going for the leftover and the bench stands still."
+msgstr "作業台が満杯のとき、荷物に空きがなく持てない残り材料はそのままにして、代わりに完成品を取り出し、作業を続けます。原作では残り材料を取ろうとし続け、作業台が止まったままになります。"
+
 msgid "Reset controls"
 msgstr "操作設定をリセット"
 
@@ -16129,3 +16147,12 @@ msgstr "本当によろしいですか？"
 
 msgid "Are you really sure you want to restart your clan? This cannot be undone."
 msgstr "本当にクランをやり直しますか？この操作は元に戻せません。"
+
+msgid "This is a multiplayer Clans game. Loading it here plays its first faction, not your own, which stays in the save. To go on with your faction, host it from the main menu."
+msgstr "これはマルチプレイのクランのゲームです。ここでロードすると、自分の勢力ではなく最初の勢力でプレイします。自分の勢力はセーブに残っています。自分の勢力で続けるには、メインメニューからホストしてください。"
+
+msgid "The hosted game could not be saved when its server stopped."
+msgstr "ホストしたゲームは、サーバーの停止時にセーブできませんでした。"
+
+msgid "The hosted game could not be saved when its server stopped. Its last save is {1}."
+msgstr "ホストしたゲームは、サーバーの停止時にセーブできませんでした。最後のセーブは{1}です。"

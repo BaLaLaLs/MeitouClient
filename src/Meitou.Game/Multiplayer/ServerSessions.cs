@@ -1,11 +1,13 @@
 using System.Diagnostics;
 using System.Numerics;
+using Meitou.Data.Save;
 using Meitou.Data.Ui;
 using Meitou.Data.World;
 using Meitou.Game.Host;
 using Meitou.Game.Host.Replica;
 using Meitou.Simulation;
 using Meitou.Simulation.Replication.Protocol;
+using Meitou.Simulation.Saving;
 
 namespace Meitou.Game.Multiplayer;
 
@@ -171,6 +173,17 @@ sealed class ServerSessions(GameHost host) : IServerJoin
     {
         WorldSettings.Step();
         if (host.Transitions.ActiveSceneLoad is not null) return;
+        if (_hostedEnded)
+        {
+            _hostedEnded = false;
+            TakeHostedSave(atExit: false);
+        }
+
+        if (_saveFailure is { } failure && host.Player.Frontend.PendingConfirmation is null)
+        {
+            _saveFailure = null;
+            host.Player.PlainMessageBox("MULTIPLAYER", failure);
+        }
 
         StepReconnect();
         StepFriendJoin();
@@ -217,9 +230,37 @@ sealed class ServerSessions(GameHost host) : IServerJoin
         ClearQueueUi();
         EndHostedServer();
         if (result.Refusal is { } refusal) OfferModSync(refusal);
-        else if (result.Rejected && result.RejectReason is HubProtocol.PasswordRequiredRefusal or HubProtocol.WrongPasswordRefusal)
+        else if (result.PasswordRefused)
             _passwordPrompt = (attempt.Join.Request, attempt.Join.PlayerId, result.RejectReason == HubProtocol.WrongPasswordRefusal);
         else _failure = Loc.Tr("Could not join the game: {1}", result.Failure ?? "?");
+
+        LeavesServerMods();   // at once, while the reason is not yet the window's
+    }
+
+    /// <summary>
+    /// The arguments of the title that starts once this run has ended, on the player's own mods (<see cref="LeavesServerMods"/>); null for none.
+    /// </summary>
+    internal string[]? TitleArguments { get; private set; }
+
+    /// <summary>
+    /// Whether this run ends because the join it was started for on a server's mods (<see cref="GameOptions.TitleOnServerMods"/>) was given up or
+    /// failed for good: nothing of it connects, waits in a queue, asks the player or loads any more, however that came about (Cancel, Esc, a closed
+    /// window, a refusal, no server). The title then starts again on the player's own mods, with the reason of a failure
+    /// (<see cref="GameRelaunch.StartTitle"/>).
+    /// </summary>
+    internal bool LeavesServerMods()
+    {
+        if (TitleArguments is not null) return true;
+
+        var game = host.GameOptions;
+        if (!game.TitleOnServerMods || game.PendingJoin is not null || Connecting || ModParityPrompt.Busy) return false;
+        if (host.Player.Frontend.PendingConfirmation is not null || host.Transitions.ActiveSceneLoad is not null) return false;
+        if (_passwordPrompt is not null && host.Player.MultiplayerDialog.IsOpen) return false;
+
+        TitleArguments = TakeFailure() is { } failure ? ["--title-notice", failure] : [];
+        Console.WriteLine("multiplayer  the join ended on the server's mods: starting the title again on the player's own");
+        host.Player.RaiseScreenAction(new("menu", "ExitGameButton", "exit"));
+        return true;
     }
 
     /// <summary>
@@ -475,6 +516,7 @@ sealed class ServerSessions(GameHost host) : IServerJoin
 
         host.Replica = connection;
         (_joined, _played) = (true, played);
+        host.GameOptions.TitleOnServerMods = false;
         EndReconnect();
         Swap(session);
         host.BootHost.ConfigureSession();
@@ -659,7 +701,7 @@ sealed class ServerSessions(GameHost host) : IServerJoin
         if (game.Connect is not { } address || game.PlayerId is not { } playerId) return null;
 
         var request = game.Join is { } join ? JoinInput.FromInvite(join) : new(Relaunch.JoinOptions(game), address);
-        return new(request, playerId, Environment.GetEnvironmentVariable(ServerHubHost.HostTokenVariable));
+        return new(request, playerId, Environment.GetEnvironmentVariable(ServerHubHost.HostTokenVariable), game.JoinPassword);
     }
 
     /// <summary>
@@ -823,8 +865,9 @@ sealed class ServerSessions(GameHost host) : IServerJoin
         {
             if (!CanJoin() || host.Player.Frontend.PendingConfirmation is not null) return;
 
-            host.GameOptions.PendingJoin = null;
-            StartFriendJoin(request);
+            string? password = host.GameOptions.JoinPassword;
+            (host.GameOptions.PendingJoin, host.GameOptions.JoinPassword) = (null, null);
+            StartFriendJoin(request, password);
             return;
         }
 
@@ -842,14 +885,14 @@ sealed class ServerSessions(GameHost host) : IServerJoin
     }
 
     /// <summary>
-    /// Starts an invite or deferred startup join only after the player has chosen a name.
+    /// Starts an invite or deferred startup join (with the <paramref name="password"/> it was given) only after the player has chosen a name.
     /// </summary>
-    void StartFriendJoin(JoinRequest request)
+    void StartFriendJoin(JoinRequest request, string? password = null)
     {
         var dialog = host.Player.MultiplayerDialog;
         dialog.WithUsername(() =>
         {
-            if (Start(request, dialog.PlayerId)) dialog.ShowJoining(request.Display);
+            if (Start(request, dialog.PlayerId, password)) dialog.ShowJoining(request.Display);
         });
     }
 
@@ -868,6 +911,26 @@ sealed class ServerSessions(GameHost host) : IServerJoin
     /// </summary>
     Process? _hostedServer;
 
+    /// <summary>
+    /// When this game took over the server it plays on as its host.
+    /// </summary>
+    DateTime _hostedSince;
+
+    /// <summary>
+    /// When the hosted server stopped, by itself or ended by this game; set before <see cref="_hostedEnded"/>.
+    /// </summary>
+    DateTime _hostedUntil;
+
+    /// <summary>
+    /// What to say about a hosted game whose last save failed, once no other message box is open; null for nothing.
+    /// </summary>
+    string? _saveFailure;
+
+    /// <summary>
+    /// Whether the hosted server has stopped and its save is still to be taken (<see cref="TakeHostedSave"/>); set on a worker.
+    /// </summary>
+    volatile bool _hostedEnded;
+
     /// <inheritdoc/>
     public bool HostsServer => _hostedServer is not null;
 
@@ -878,7 +941,7 @@ sealed class ServerSessions(GameHost host) : IServerJoin
     /// <inheritdoc/>
     public bool StartHosted(JoinRequest request, string playerId, Process server, string hostToken)
     {
-        _hostedServer = server;
+        (_hostedServer, _hostedSince, _hostedEnded) = (server, DateTime.UtcNow, false);
         if (StartAttempt(request, playerId, hostToken)) return true;
 
         EndHostedServer();
@@ -896,10 +959,38 @@ sealed class ServerSessions(GameHost host) : IServerJoin
         _hostedServer = null;
         return Task.Run(() =>
         {
-            if (!server.WaitForExit(HostedServerWait)) HostLauncher.Kill(server);
+            bool stopped = server.WaitForExit(HostedServerWait);
+            _hostedUntil = stopped ? server.ExitTime.ToUniversalTime() : DateTime.UtcNow;
+            if (!stopped) HostLauncher.Kill(server);
             Console.WriteLine("multiplayer  the hosted server stopped");
             server.Dispose();
+            _hostedEnded = true;
         });
+    }
+
+    /// <summary>
+    /// The hosted server has stopped: the newest save it wrote is the one Continue and the Host page go on from, and the autosaves go on after its
+    /// newest one (this game's settings do not follow the server's meanwhile, <see cref="UserConfig.SaveHostedMarks"/>). When the server wrote none
+    /// in the <see cref="HostedServerStop.SaveLimit"/> before it stopped, the play since its last save is lost, which the title says
+    /// (<see cref="_saveFailure"/>); nothing does <paramref name="atExit"/>.
+    /// </summary>
+    void TakeHostedSave(bool atExit)
+    {
+        var written = SaveCatalog.Scan(QuickSave.DefaultRoot).Where(s => s.ModifiedUtc >= _hostedSince).ToList();
+        var autosaves = Enumerable.Range(0, QuickSave.AutosaveSlots).Select(i => QuickSave.AutosaveFolder(i)).ToList();
+        if (written.Find(s => autosaves.Contains(s.Folder)) is { } autosave) host.Config.AutosaveIndex = autosaves.IndexOf(autosave.Folder);
+
+        var last = written.FirstOrDefault();
+        if (last is not null) host.Config.NoteHostedSave(last.Folder);
+        host.Config.Save();
+        if (atExit) return;
+
+        host.Player.Frontend.RefreshSaveSlots();   // the title listed the saves before the server had written its last
+        if (last?.ModifiedUtc >= _hostedUntil - HostedServerStop.SaveLimit) return;
+
+        _saveFailure = last is null
+            ? Loc.Tr("The hosted game could not be saved when its server stopped.")
+            : Loc.Tr("The hosted game could not be saved when its server stopped. Its last save is {1}.", last.Name);
     }
 
     /// <summary>
@@ -920,6 +1011,7 @@ sealed class ServerSessions(GameHost host) : IServerJoin
 
         Console.WriteLine("multiplayer  waiting for the hosted server to save and stop");
         stop.Wait();
+        TakeHostedSave(atExit: true);
     }
 
     /// <summary>

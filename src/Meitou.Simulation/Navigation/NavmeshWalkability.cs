@@ -578,9 +578,10 @@ public sealed partial class NavmeshWalkability : IWalkability
 
     /// <summary>
     /// Resolves a failed <see cref="Exact"/> search over joined loaded zones: snaps within <see cref="NavQuery.GoalSnap"/>, returns provisional
-    /// when an open frontier could still connect walker and goal, or remembers and returns <see cref="PathResult.ShutOff"/>. When
-    /// <paramref name="prefix"/> is supplied (a road walk failing on its final loaded leg), appends snapped/provisional legs onto
-    /// <paramref name="prefix"/> and preserves the road metadata while remembering both arrivals and <see cref="PathResult.ShutOff"/> identically.
+    /// when an open frontier could still connect walker and goal (also for a walker standing at the nearest point already, which else gets
+    /// <paramref name="fallback"/>), or remembers and returns <see cref="PathResult.ShutOff"/>. When <paramref name="prefix"/> is supplied (a road
+    /// walk failing on its final loaded leg), appends snapped/provisional legs onto <paramref name="prefix"/> and preserves the road metadata while
+    /// remembering both arrivals and <see cref="PathResult.ShutOff"/> identically.
     /// </summary>
     PathResult UnreachableOrSnap(NavQuery query, Vector3 from, Vector3 to, NavAgent agent, (NavRef, float, bool)? key, int doors, PathResult fallback,
         List<Vector3>? prefix = null, RoadWaypoint[]? roadWaypoints = null, int roadStartIndex = 0, List<int>? roadStopCursors = null,
@@ -588,7 +589,12 @@ public sealed partial class NavmeshWalkability : IWalkability
     {
         var w = query.World;
         var part = Toward(query, from, to, agent);
-        if (!part.Found) return fallback;
+
+        // No way toward the goal for a walker that stands at the nearest point already (NavQuery.FindPathToward). The ground its search covered
+        // may still go on into zones not loaded, as that of one still on its way there, also where the search ended at its limit.
+        bool stands = !part.Found;
+        if (stands && !query.HasStart(from)) return fallback;
+        if (stands) part = new PathResult([from]);
 
         NavKeyRange[] ground = key is null ? [] : NavQuery.LastSearchReachedRanges();
         var nearest = part.Points[^1];
@@ -607,6 +613,8 @@ public sealed partial class NavmeshWalkability : IWalkability
                 RoadExitChecked = exitProof,
             };
         }
+
+        if (stands) return fallback;
 
         // Also after a search cut short by its limit: the exact search would be cut short the same way, so the walker gets this same answer.
         if (key is { } found) Remember(found, new Unreachable(w, doors, nearest, arrives, ground, Volatile.Read(ref _tick)));
@@ -1649,15 +1657,17 @@ public sealed partial class NavmeshWalkability : IWalkability
         // the reachable point nearest it is a dead end, which the next part of the route turned the walker back from.
         var query = new NavQuery(w, Doors);
         var part = Toward(query, from, stops[^1].Point, agent);
-        if (!part.Found) return Unrefined(w, route);
-        if (Near(part.Points[^1], stops[^1].Point)) return HandedOver(w, part.Points, route, stops[^1].Next);
+        if (part.Found && Near(part.Points[^1], stops[^1].Point)) return HandedOver(w, part.Points, route, stops[^1].Next);
 
+        // Also with no part: a walker already at the reachable point nearest the stop would otherwise push on at the cliff before it.
         if (NavQuery.LastSearchExhaustive)
         {
             var ground = NavQuery.LastSearchReachedRanges();
             if (ShutInByDoor(w, ground, from, stops[^1].Point, agent)) return PathResult.ShutOff;
             if (RoundShutGround(query, ground, from, to, agent) is { } round) return round;
         }
+
+        if (!part.Found) return Unrefined(w, route);
 
         // Nothing along the route is known to be reached: to the nearest point, and from there the rest of the route is looked for again.
         var rest = Coarse.Find(part.Points[^1], to, agent.Water);
@@ -1717,7 +1727,8 @@ public sealed partial class NavmeshWalkability : IWalkability
 
     /// <summary>
     /// The long route when the walker at <paramref name="from"/> can only reach <paramref name="ground"/>: over the terrain grid again, round the
-    /// loaded ground out of its reach, with its navmesh part to the farthest stop within it. Null when no stop is.
+    /// loaded ground out of its reach, with its navmesh part to the farthest stop within it. The terrain route alone when it leaves the loaded zones
+    /// before its first stop; null when no stop is within reach.
     /// </summary>
     PathResult? RoundShutGround(NavQuery query, NavKeyRange[] ground, Vector3 from, Vector3 to, NavAgent agent)
     {
@@ -1725,7 +1736,10 @@ public sealed partial class NavmeshWalkability : IWalkability
         var route = Coarse.Find(from, to, agent.Water,
             p => w.Contains(WorldLayout.ZoneOf(p.X, p.Z)) && !Reached(w, ground, p, CoarseRoute.Cell / 2));
 
+        // A route that leaves the loaded ground at once, from a walker at its edge, has no stop to test: it is taken as it is.
         var stops = Stops(w, route);
+        if (stops.Count == 0) return route.Count > 1 ? Unrefined(w, route) : null;
+
         for (int i = stops.Count - 1; i >= 0; i--)
         {
             if (!Reached(w, ground, stops[i].Point, NavQuery.GoalSnap)) continue;

@@ -1218,6 +1218,13 @@ sealed class UserConfig
     [WorldSetting]
     public bool FixFreedThanks { get; set; } = true;
     /// <summary>
+    /// A leader who is held prisoner is passed over when his faction gathers a raid (Fixes settings,
+    /// <see cref="Simulation.World.CaptiveLeaderFix"/>; off: he leads it from his cage and it appears round him, as in the game;
+    /// docs/optional-fixes.md "A raid led by a prisoner").
+    /// </summary>
+    [WorldSetting]
+    public bool FixCaptiveLeader { get; set; } = true;
+    /// <summary>
     /// Characters kept fed by the game stop draining at their hunger floor instead of dipping below it and bouncing back every tick (Fixes settings,
     /// <see cref="Simulation.World.HungerFloorFix"/>; off: a slave at 100 hunger flickers between Starving and Hungry or Wounded, as in the game;
     /// docs/optional-fixes.md "Slave hunger flickers at the floor").
@@ -1265,6 +1272,20 @@ sealed class UserConfig
     /// </summary>
     [WorldSetting]
     public bool FixLimbUnarmedDamage { get; set; } = true;
+    /// <summary>
+    /// The player's dogs play with severed limbs near their squad and leave them alone on Hold (Fixes settings,
+    /// <see cref="Simulation.World.DogPlayLeashFix"/>; off: they run off far with a limb whatever their orders, as in the game;
+    /// docs/optional-fixes.md "Dogs run off with limbs").
+    /// </summary>
+    [WorldSetting]
+    public bool FixDogPlayLeash { get; set; } = true;
+    /// <summary>
+    /// A worker emptying a full bench passes over a leftover ingredient its pack has no room for (Fixes settings,
+    /// <see cref="Simulation.World.LeftoverSkipFix"/>; off: it keeps going for the leftover and the bench stands still, as in the game;
+    /// docs/optional-fixes.md "A leftover that does not fit stops a bench").
+    /// </summary>
+    [WorldSetting]
+    public bool FixLeftoverSkip { get; set; } = true;
     /// <summary>
     /// A shopkeeper at its counter is talked to from the counter's front (Gameplay settings, Meitou; off: the game's talk reach, so the customer
     /// walks round behind the counter; <c>World.CounterTalk</c>).
@@ -2126,6 +2147,29 @@ sealed class UserConfig
         config.Normalize();
         if (migrated && !readOnly) config.Save();
         return config;
+    }
+
+    /// <summary>
+    /// Writes only which save was written last into the file as it is now: a hosted server's (<c>--stop-with-host</c>), whose other settings are its
+    /// host's game's to keep. The Host page selects that save the next time.
+    /// </summary>
+    internal void SaveHostedMarks()
+    {
+        if (ReadOnly || !File.Exists(Path) || Read(Path, out _) is not { } file) return;
+
+        file.Path = Path;
+        file.AutosaveIndex = AutosaveIndex;
+        if (ContinueSave is { Length: > 0 } folder) file.NoteHostedSave(folder);
+        file.Save();
+    }
+
+    /// <summary>
+    /// The save in <paramref name="folder"/> is what the hosted game goes on from: Continue's and the Host page's.
+    /// </summary>
+    internal void NoteHostedSave(string folder)
+    {
+        ContinueSave = folder;
+        if (Multiplayer is { } hosting) hosting.Save = folder;
     }
 
     /// <summary>

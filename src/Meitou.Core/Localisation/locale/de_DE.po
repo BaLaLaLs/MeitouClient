@@ -4903,6 +4903,12 @@ msgstr "Überfälle behalten ihren Fortschritt"
 msgid "A raid under way when you save goes on where it was when that save is loaded. The game starts its current stage over at every load, so its waits and time limits begin again."
 msgstr "Ein Überfall, der beim Speichern läuft, geht beim Laden dieses Spielstands dort weiter, wo er war. Das Spiel beginnt die aktuelle Phase bei jedem Laden von vorn, sodass ihre Wartezeiten und Fristen neu beginnen."
 
+msgid "Prisoners don't lead raids"
+msgstr "Gefangene führen keine Überfälle an"
+
+msgid "When a faction gathers a raid, a leader who is held prisoner is passed over and the next one who is free leads it. In the game the prisoner leads it from the cage, so the raid appears around that cage, even inside your walls."
+msgstr "Wenn eine Fraktion einen Überfall sammelt, wird ein Anführer, der gefangen ist, übergangen, und der nächste freie führt ihn an. Im Spiel führt der Gefangene ihn aus dem Käfig heraus an, sodass der Überfall rund um diesen Käfig erscheint, sogar innerhalb deiner Mauern."
+
 msgid "Guards stop passing bodies"
 msgstr "Wachen reichen keine Körper mehr weiter"
 
@@ -13491,6 +13497,18 @@ msgstr "Waffenloser Schadensbonus von Prothesen"
 msgid "Fitted prosthetics add their unarmed damage bonus to martial arts attacks. In the game the stat is shown on the item tooltip but never applied."
 msgstr "Angelegte Prothesen fügen ihren waffenlosen Schadensbonus zu Kampfkunst-Angriffen hinzu. Im Spiel wird dieser Wert im Gegenstands-Tooltip angezeigt, aber nie angewendet."
 
+msgid "Player dogs play near their squad and obey Hold"
+msgstr "Eigene Hunde spielen beim Trupp und befolgen HALTEN"
+
+msgid "Your dogs run in short legs round the nearest squad mate when they play with a severed limb, and on Hold they leave limbs alone. In the game they run off far with a limb, whatever their orders."
+msgstr "Deine Hunde laufen beim Spielen mit einem abgetrennten Körperglied nur kurze Strecken um das nächste Truppmitglied, und mit dem Befehl HALTEN lassen sie Gliedmaßen liegen. Im Spiel rennen sie damit weit davon, egal welche Befehle sie haben."
+
+msgid "Workers skip leftovers that don't fit"
+msgstr "Arbeiter lassen Reste liegen, die nicht passen"
+
+msgid "At a full bench a worker whose pack has no room for a leftover ingredient leaves it there and takes the finished item instead, so the work goes on. In the game the worker keeps going for the leftover and the bench stands still."
+msgstr "An einer vollen Werkbank lässt ein Arbeiter übrige Zutaten liegen, für die er keinen Platz im Gepäck hat, und nimmt stattdessen den fertigen Gegenstand, damit es weitergeht. Im Spiel versucht er es immer wieder mit dem Rest, und die Werkbank steht still."
+
 msgid "Reset controls"
 msgstr "Steuerung zurücksetzen"
 
@@ -16138,3 +16156,12 @@ msgstr "Bist du dir wirklich sicher?"
 
 msgid "Are you really sure you want to restart your clan? This cannot be undone."
 msgstr "Bist du dir wirklich sicher, dass du deinen Clan neu starten möchtest? Dies kann nicht rückgängig gemacht werden."
+
+msgid "This is a multiplayer Clans game. Loading it here plays its first faction, not your own, which stays in the save. To go on with your faction, host it from the main menu."
+msgstr "Dies ist ein Clans-Spiel für mehrere Spieler. Wenn du es hier lädst, spielst du seine erste Fraktion und nicht deine eigene, die im Spielstand bleibt. Um mit deiner Fraktion weiterzuspielen, hoste es vom Hauptmenü aus."
+
+msgid "The hosted game could not be saved when its server stopped."
+msgstr "Das gehostete Spiel konnte nicht gespeichert werden, als sein Server anhielt."
+
+msgid "The hosted game could not be saved when its server stopped. Its last save is {1}."
+msgstr "Das gehostete Spiel konnte nicht gespeichert werden, als sein Server anhielt. Sein letzter Spielstand ist {1}."

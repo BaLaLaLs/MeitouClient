@@ -4907,6 +4907,12 @@ msgstr "습격이 진행 상황을 유지"
 msgid "A raid under way when you save goes on where it was when that save is loaded. The game starts its current stage over at every load, so its waits and time limits begin again."
 msgstr "저장할 때 진행 중이던 습격은 그 저장을 불러오면 있던 곳에서 이어집니다. 게임은 불러올 때마다 현재 단계를 처음부터 다시 시작하므로 대기 시간과 제한 시간이 다시 시작됩니다."
 
+msgid "Prisoners don't lead raids"
+msgstr "포로는 습격을 이끌지 않음"
+
+msgid "When a faction gathers a raid, a leader who is held prisoner is passed over and the next one who is free leads it. In the game the prisoner leads it from the cage, so the raid appears around that cage, even inside your walls."
+msgstr "세력이 습격대를 모을 때 포로로 잡힌 지도자는 건너뛰고 다음으로 자유로운 지도자가 이끕니다. 게임에서는 포로가 우리 안에서 습격을 이끌기 때문에, 당신의 성벽 안이라도 습격대가 그 우리 주위에 나타납니다."
+
 msgid "Guards stop passing bodies"
 msgstr "경비병이 몸을 주고받지 않음"
 
@@ -13482,6 +13488,18 @@ msgstr "의체 맨손 피해 보너스"
 msgid "Fitted prosthetics add their unarmed damage bonus to martial arts attacks. In the game the stat is shown on the item tooltip but never applied."
 msgstr "장착한 의체의 맨손 피해 보너스를 무술 공격에 더합니다. 원본 게임에서는 아이템 툴팁에만 표시되고 실제로는 적용되지 않습니다."
 
+msgid "Player dogs play near their squad and obey Hold"
+msgstr "플레이어의 개가 부대 근처에서 놀고 대기를 따름"
+
+msgid "Your dogs run in short legs round the nearest squad mate when they play with a severed limb, and on Hold they leave limbs alone. In the game they run off far with a limb, whatever their orders."
+msgstr "플레이어의 개가 잘린 팔다리를 가지고 놀 때 가장 가까운 부대원 주위를 짧게 달리며, 대기 명령 중에는 팔다리를 건드리지 않습니다. 원작에서는 어떤 명령을 받았든 팔다리를 물고 멀리 달려갑니다."
+
+msgid "Workers skip leftovers that don't fit"
+msgstr "작업자가 넣을 수 없는 남은 재료를 건너뜀"
+
+msgid "At a full bench a worker whose pack has no room for a leftover ingredient leaves it there and takes the finished item instead, so the work goes on. In the game the worker keeps going for the leftover and the bench stands still."
+msgstr "작업대가 가득 찼을 때 남은 재료를 넣을 자리가 없는 작업자는 그 재료를 두고 완성품을 꺼내 작업을 이어 갑니다. 원작에서는 남은 재료만 계속 집으려 해서 작업대가 멈춰 있습니다."
+
 msgid "Reset controls"
 msgstr "조작 초기화"
 
@@ -16129,3 +16147,12 @@ msgstr "정말 확실합니까?"
 
 msgid "Are you really sure you want to restart your clan? This cannot be undone."
 msgstr "정말로 클랜을 다시 시작하시겠습니까? 이 작업은 되돌릴 수 없습니다."
+
+msgid "This is a multiplayer Clans game. Loading it here plays its first faction, not your own, which stays in the save. To go on with your faction, host it from the main menu."
+msgstr "이것은 멀티플레이 클랜 게임입니다. 여기서 불러오면 자신의 세력이 아니라 첫 번째 세력으로 플레이합니다. 자신의 세력은 저장 파일에 남아 있습니다. 자신의 세력으로 계속하려면 메인 메뉴에서 호스트하세요."
+
+msgid "The hosted game could not be saved when its server stopped."
+msgstr "호스트한 게임의 서버가 멈출 때 게임을 저장하지 못했습니다."
+
+msgid "The hosted game could not be saved when its server stopped. Its last save is {1}."
+msgstr "호스트한 게임의 서버가 멈출 때 게임을 저장하지 못했습니다. 마지막 저장은 {1}입니다."
