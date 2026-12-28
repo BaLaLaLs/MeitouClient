@@ -319,7 +319,7 @@ answer for any seat); `ISnapshotSource.Publish(world)` keeps its signature (its 
 | `MachinesVersion` | Public | the machines' view list, which changes only when a neutral view does |  |
 | `ContainerSections` | Seat | `ContainerSections.Published(world, seat)`: the sections of the containers the seat shows | neutral empty |
 | `Research` | Faction | `ProductionSystem.ResearchView(world, faction)` | on a server, the cost counts use the benches near every present seat of `faction` that sent a focus (`FactionFocusZones`) |
-| `CraftStations` | Faction | crafting machines of the faction, its allies and [public use](simulation.md#public-use) sites |  |
+| `CraftStations` | Faction | crafting machines the faction may order crafts at: its own, an NPC ally's and another clan's whose [access](simulation.md#public-use) is open to it |  |
 | `Crafts` | Faction | options of the stations in `CraftStations`, unlocked by the faction's research |  |
 | `Smiths` | Public | each crafting bench's smith |  |
 | `Epoch` | Public | `World.Epoch`: a counter of the worlds the process made | another value after a new game or a load |
@@ -482,8 +482,8 @@ Game assemblies.
    `ProspectOrder`, `DismissCommand`, `TakeOffShacklesOrder`, `ReadMapItem`, `ArrangeInventory`, `RotateItem`, `QuickMoveItem` (and its `Into`), `PutInMachine`, `TakeFromMachine`, `LiftItem`, `MoveJob`,
    `RemoveJob`, `EditCharacter` (also `AnyCharacter` cleared). With Item rotation off the server refuses both `RotateItem` and `RotateHeld`.
    A site the seat's faction does not own (`world.Buildings`) refuses `CancelSite`, `PauseSite` and
-   `SetMachinePower`; `QueueCraft`, `CancelCraft`, `MoveCraft`, `RepeatCrafts` and `ArrangeMachine` also pass on a site marked for
-   [public use](simulation.md#public-use), and `ArrangeMachine` on the seat's open container. Positions and rotations must be finite and within 1,000,000 (`MoveOrder` and its points, `FocusCommand`, `NewSquadCommand`,
+   `SetMachinePower`; `QueueCraft`, `CancelCraft`, `MoveCraft` and `RepeatCrafts` pass on every bench the faction's crafting stations list
+   (`ProductionSystem.MayCraftAt`), `ArrangeMachine` also on a site marked for [public use](simulation.md#public-use), and `ArrangeMachine` on the seat's open container. Positions and rotations must be finite and within 1,000,000 (`MoveOrder` and its points, `FocusCommand`, `NewSquadCommand`,
    `MoveBuilding`, each plan of `PlaceBuildings`); `PlaceBuildings` has at most 64 plans, `ShowContainers` 16 sites, `MoveCraft.Expected` is not null.
 4. **Tick clamp**: the command's tick is clamped to the world's current tick and `MaxTicksAhead` = 10 ticks (a third of a second at 30 ticks a second) after it. A tick at or before the world's is
    due at the next tick (`CommandQueue.TakeDue` takes every command at or before it), and in the paused interface step at once (it takes those at or before the world's tick: clamping up
@@ -750,7 +750,7 @@ An event goes to every addressed client unless its position falls outside that c
 `Wanted | LocalWanted` (the hub sets `Wanted` to the or of its clients' streams; a stream nobody wants records nothing, as a queue left null does) and always takes the
 notices. `World.RunTick` calls `EventCollector?.EndTick` after the table's end: the queues are emptied into one immutable list stamped **`world.Tick + 1`**, the tick of
 the first snapshot that shows the outcome, with each event placed and addressed at that moment (a spark or a mod's sound on a character takes the character's place; one whose
-character is gone is dropped). What is posted between ticks (a mod's sound, a message of a paused game) is swept by `Seal()` and stamped with the tick the world shows. `Log`
+character is gone is dropped). What is posted between ticks (a mod's sound, a message of a paused game) is swept by every paused step (`WorldSession.RunPausedStep`) and by `Seal()`, and stamped with the tick the world shows. `Log`
 keeps the newest 1024 tick lists, numbered and never reused. **Nothing else may drain those queues of a world that has a collector**: `WorldSessionEvents` reads the log instead.
 
 A mod's posted sound gets a playback number: the collector binds a stopper to its `SoundHandle` (as the host's audio does), so a later `Stop` becomes a `SoundStop` event; a sound
@@ -1068,10 +1068,12 @@ as it stands, with no creation (a binding from an earlier session still wins);
 replying with the `Welcome`. A client not seated within `JoinTimeout` (15 s outside recovery) of its proof is rejected. With `HubSettings.MaxPlayers` above 0 (`--max-players`, the Host window's *Max players*, at most `MostPlayers` 200), a client other than the host's is rejected
 ("the server is full") when that many other players (members seated, waiting for recovery or with a seat requested) are already in, its own identity left out: a reconnect
 takes its seat back while its dropped connection still holds it, and two new players in one pump cannot both take the last place. The replica shows the refusal and does not
-retry. The game caps connections before hello at the player limit (200 when unset) plus the queue limit and 16 handshake slots.
+retry. With a player limit the hub caps all connections at that limit plus the queue limit and 16 handshake slots.
+With no player limit the hub allows up to 200 unseated connections plus the queue limit and 16 handshake slots.
+UDP and Steam omit their total connection caps in that mode.
 TCP, UDP and Steam each hold at most 128 pending accepts. Each hub pump takes at most 128. Message queues hold at most
 8,192 messages even when empty messages cost no byte budget. TCP starts a reader only when accepted by the hub and gives
-a partially received message 60 seconds to finish. Steam allows 16 MiB of queued incoming messages and at most 716 links.
+a partially received message 60 seconds to finish. Steam allows 16 MiB of queued incoming messages and, on capped servers, at most 716 links.
 `HubSettings.Mode` (`--player-mode`) puts the roster in a mode before the first join while the host holds
 the only seat. A new world (a load, a new game) keeps every connection and sends each client back to joining with its join timeout restarted (`HubClient.JoiningSince`; the
 timeout counts from the proof otherwise, which for a long-lived client has long passed): the identity finds the faction it is bound to in the loaded save's `meitou-factions` sidecar (the
@@ -1867,7 +1869,7 @@ default). The keys older builds kept directly under `multiplayer` (`freezeOfflin
 `ReplicaLink.SendChat`, `src/Meitou.Game/Multiplayer/ChatBox.cs`, `ChatLog.cs`, `ChatPings.cs`, `ChatLocation.cs`, `ChatHelp.cs`, `FaithfulChatPanel.cs`,
 `MeitouChatPanel.cs`.
 
-- **Wire.** `ClientMessage.Chat` (11): a `ChatChannel` byte (0 Global, 1 Local, 2 Faction, 3 Coalition, 4 Custom, 5 Trade, 6 Whisper; protocol 64, Trade in 141, Whisper in 142) and the text (plus custom channel id for `Custom`, recipient name for `Whisper`, and optional item links). The hub sends `ServerMessage.Chat` (7: channel,
+- **Wire.** `ClientMessage.Chat` (11): a `ChatChannel` byte (0 Global, 1 Local, 2 Faction, 3 Coalition, 4 Custom, 6 Whisper; protocol 64, Whisper in 142, Trade removed in 146) and the text (plus custom channel id for `Custom`, recipient name for `Whisper`, and optional item links). The hub sends `ServerMessage.Chat` (7: channel,
   sender's name, sender's tag, text, a flags byte with bit 0 admin, bit 1 Meitou carrier, bit 2 HUD announcement and bit 3 the sender allows translation (protocol 138), then the speaker's `CharacterId`, none when the sender has no character selected or on whispers, custom id/name or whisper recipient, item links (protocol 137), last the line's number, protocol 138,
   [chat translation](#chat-translation)) to the audience, or `ServerMessage.ChatRefused` (8: a `ChatRefusal`, 1 muted, 2 no speaker, 3 too fast, 4 bad text, 5 no coalition, 6 not in channel, 7 player not found, 8 cannot whisper self) to
   the sender alone. Read and answered in the hub's message pump, apart from the frames and the world events and not a command (no `CommandTable` key), so it
@@ -1883,7 +1885,7 @@ default). The keys older builds kept directly under `multiplayer` (`freezeOfflin
   refill it. A refused message spends no rate.
 - **Count.** Each delivered line adds one to `HubStats.ChatLines` and its Unicode code points to `ChatCharacters` (the dashboard's Server load
   and the `hub` log line, [dedicated server](dedicated-server.md#web-administration)); a refused line and the server's own lines add nothing.
-- **Audience**: the seated clients (`ClientPhase.Active`), the sender among them on every channel. Global and Trade: all (Global respects opt-out when allowed). Faction: those whose seat plays the sender's
+- **Audience**: the seated clients (`ClientPhase.Active`), the sender among them on every channel. Global: all (respects opt-out when allowed). Faction: those whose seat plays the sender's
   faction (`PlayerFaction.Index`, at send time). Coalition: seated clients whose faction is in the sender's active coalition (refused with `NoCoalition` if not in one). Local: the speaker is the first character of the sender's `PlayerSeat.Selection` that lives
   (`CharacterTable.IsAlive` and not `MedicalState.Dead`) and is of the seat's faction; each client whose seat's faction has a living player character within `HubSettings.ChatLocalRadius`
   (`--chat-local-radius`, default 2250 world units, the camera leash's `KenshiCamera.LeashRadius`; X/Z distance, from the last publish) of the speaker gets the line once. The camera (`ViewPosition`) never counts; a client out of range
@@ -1944,13 +1946,14 @@ default). The keys older builds kept directly under `multiplayer` (`freezeOfflin
   player as chat notices (`ChatLog.TakeQuickAnswer`, the notices' colour): a save written, failed, found busy or refused in Clans, a load found
   busy, refused in Clans or with no player quicksave to load; a load that ran says nothing, the world visibly rewinds. While the server keeps it
   off, the line is chat text like a `/say` from one who may not announce.
-- **Channel shortcuts and whispers** (protocol 142): `/g` (`/a`, `/all`, `/global`), `/t` (`/trade`), `/l` (`/local`), `/f` (`/faction`), and
+- **Channel shortcuts and whispers** (protocol 142): `/g` (`/a`, `/all`, `/global`), `/l` (`/local`), `/f` (`/faction`), and
   `/c` (`/coalition`) switch the active sending channel immediately when followed by a space while typing, or on Enter (sending any following text
   directly to that channel). `/w <player> <message>` (`/whisper`, `/tell`) sends a private whisper (`ChatChannel.Whisper`) delivered only to the
   sender and the uniquely matched online recipient (supporting quoted names, multi-word online names, Tab completion of recipient names, `@location`,
   and item links; never shown as an overhead speech bubble and not published to `AdminChat`). `/r <message>` (`/reply`) replies to the last player
   who whispered you (typing `/r ` expands to `/w <player> `). Whispers show in every channel view as `[W] [hh:mm:ss] From/To Name: text` in
-  lavender-pink, respect `/ignore`, and ring a ping chime on incoming messages.
+  lavender-pink, respect `/ignore`, and ring a ping chime on incoming messages; in the Meitou UI, an incoming whisper's `From Name` is underlined
+  and clicking it opens chat prefilled with `/w <sender> `.
 - **Ignores and local commands** (this player's own, never sent as chat): `/help` lists the `@` words and commands (`ChatHelp`; `/announce` and `/say`
   only for an admin, `ReplicaConnection.IsAdmin`), `/players` opens the roster, `/motd` reopens the server's MOTD (and Clans guide on a Clans
   server), `/rules` reopens the server's join rules read-only, `/unstuck` triggers [Unstuck](#unstuck) for the
@@ -2022,7 +2025,7 @@ Meitou's own, off by default; the server's admin picks a service and pays for it
 - **Server** (`HubChatTranslation`): `--chat-translation libretranslate|google|azure` with `--chat-translation-url` (LibreTranslate's server,
   or Azure's endpoint), `--chat-translation-region` (Azure) and the key in `chatTranslationKey` (file-only) or `MEITOU_CHAT_TRANSLATION_KEY`;
   without a key Google and Azure stay off. A line goes out at once as it was said, numbered (`ChatLine.Id`, 0 when the server does not
-  translate). If its channel is one of `--chat-translation-channels` (default `global,trade,local`) and its sender allows it, it is translated off the
+  translate). If its channel is one of `--chat-translation-channels` (default `global,local`) and its sender allows it, it is translated off the
   tick once into each language its readers told (not the sender's) and sent to each of them who shows translations and still reads that
   language (`ChatTranslated`: the line's number, the text, the service). Mentions (`@name`), links and a shout's `#` stay as they are. A text
   said again is not sent again (the last 2,000 kept); at most 32 lines are under way. `--chat-translation-daily-chars` (default 16,000, a month

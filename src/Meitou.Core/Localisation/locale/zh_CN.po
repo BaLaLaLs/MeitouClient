@@ -1945,6 +1945,12 @@ msgstr "1名玩家 - {1}"
 msgid "{1} players - {2}"
 msgstr "{1}名玩家 - {2}"
 
+msgid "Admin help button"
+msgstr "联系管理员按钮"
+
+msgid "Show the Admin help button in multiplayer."
+msgstr "在多人游戏中显示\"联系管理员”按钮。"
+
 msgid "Feedback button"
 msgstr "反馈按钮"
 
@@ -14593,10 +14599,6 @@ msgid "Global"
 msgstr "全局"
 
 msgctxt "admin"
-msgid "Trade"
-msgstr "交易"
-
-msgctxt "admin"
 msgid "Faction"
 msgstr "派系"
 
@@ -16899,8 +16901,8 @@ msgstr "用法: /r 消息"
 msgid "Faction chat requires another player in your faction."
 msgstr "派系频道需要同派系中有其他玩家。"
 
-msgid "/g (/a), /t, /l, /f, /c switch to Global, Trade, Local, Faction, or Coalition chat (add text to send directly)."
-msgstr "/g (/a)、/t、/l、/f、/c 切换至全局、交易、本地、派系或联盟频道（后接内容可直接发送）。"
+msgid "/g (/a), /l, /f, /c switch to Global, Local, Faction, or Coalition chat (add text to send directly)."
+msgstr "/g (/a)、/l、/f、/c 切换至全局、本地、派系或联盟频道（后接内容可直接发送）。"
 
 msgid "/w player message whispers a player privately; /r message replies to the last whisper."
 msgstr "/w 玩家名 消息 向玩家发送私聊；/r 消息 回复上一条私聊。"
@@ -17346,3 +17348,16 @@ msgstr "联系管理员 •"
 
 msgid "#{1} · {2} · {3}"
 msgstr "#{1} · {2} · {3}"
+
+msgid "Character dormant"
+msgstr "角色已暂停"
+
+msgid "Your character is dormant while the server rebuilds the navmesh. Please wait."
+msgstr "服务器正在重建导航网格，您的角色暂时处于休眠状态，请稍候。"
+
+msgid "Your character is dormant while the navmesh is being built. Please wait."
+msgstr "正在生成导航网格，您的角色暂时处于休眠状态，请稍候。"
+
+
+msgid "Gizmo axis"
+msgstr "操作轴方向"

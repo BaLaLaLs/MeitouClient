@@ -1320,6 +1320,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             FixFloaterRange = host.Config.FixFloaterRange,
             FixReplaceTargetWindow = host.Config.FixReplaceTargetWindow,
             FeedbackButtonInPlay = host.Config.FeedbackButton,
+            AdminHelpButtonInPlay = host.Config.AdminHelpButton,
             FeedbackCheckActivity = host.Config.FeedbackCheckActivity,
             PlayerTagRange = host.Config.PlayerTagRange,
             PlayerTagDots = host.Config.PlayerTagDots,
@@ -3544,7 +3545,11 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         host.Gpu.HoverKeys = hoverKeys;
         if (host.ActiveObjects is { } objs) objs.MeitouGhosts = _hud?.NativeMeitouHud == true;
         var outlined = outlines && host.Config.BuildingOutline ? _hud!.BuildingSelection.OutlinedBuildings(hover: true) : [];
-        if (outlines && _hud is not null) _hud.Build.Gizmo.AddOutlines(_hud.Build, outlined);
+        if (outlines && _hud is not null)
+        {
+            _hud.Build.Gizmo.AddOutlines(_hud.Build, outlined);
+            _hud.LevelEditorPanel.AddOutlines(outlined);
+        }
         if (outlines) host.Modding.AppendModOutlines(outlined);
         host.Gpu.OutlinedBuildings = outlined;
         host.Gpu.HoverOutline = _hoverOutline;

@@ -149,6 +149,8 @@ cells and what finds no room is lost, as in the original's loader ([loading a sa
 A player storage's put and take priorities (Meitou's setting) are the GAMESTATE_BUILDING ints `meitou put priority` and `meitou take priority`
 (`StoragePriority` numbers, Forbidden -3 to Critical 4), written only when not Normal (0); a missing or unknown value reads as Normal (`Saving/MachineSave`). A player storage marked as shop stock (`Machine.ShopStock`) has the GAMESTATE_BUILDING bool `meitou shop stock` (true), written only when set (`Saving/MachineSave`). A player building's own name (Meitou's
 Rename) is the GAMESTATE_BUILDING string `meitou custom name`, written only when set; `name` keeps the record's name (`Saving/BuildingSave`).
+A tier V defensive wall, wall piece or gate has the GAMESTATE_BUILDING bool `meitou full size`: whether it stands at the scale 1 of before v0.54.0.
+Without the key its size is told by its joints ([stock buildings](../game/buildings-production.md), `Saving/FullSizeWalls`).
 A player building marked for [public use](../simulation.md#public-use) has the GAMESTATE_BUILDING bool `meitou public use` (true), written only when
 set; a missing key reads as private (`Saving/BuildingSave`).
 **Observed** (headless, that save under the install's load order, which lacks all 68 of its mods): saves 1, 2 and 3 of an unchanged load write
@@ -1393,7 +1395,8 @@ without that, a running Bandit Demands raid was gone after a save and load and i
 not started) and, per campaign platoon, `meitou carry start p<i>` (beside `p<i>`; a cannibal assault's carrier stamp), always, and reads them back
 while the Fixes option **Raids keep their progress** (`PopulationSystem.KeepCampaignClocks`, on by default) is on (the older
 campaign-wide `meitou carry start c<i>` is read onto each platoon and dropped on the next write). A missing key, or every key with the option off, is
-the original's clock after a load: the phase starts at the load's hour, the fight clock is not started (**Verified**, decompile: the campaign load
+the original's clock after a load (the bool `meitou made for p<i>`, a squad made for the campaign and not drafted, which asks the enemy clan's
+[world states](../simulation.md), is no clock and always read): the phase starts at the load's hour, the fight clock is not started (**Verified**, decompile: the campaign load
 `FUN_1409c5b80` sets both the phase start `+0x18` and the fight clock `+0x20` to the current time, and `FUN_1409c70f0` reads the two equal as no
 fight yet); the arrival and announcement hours (Meitou's own, read by nothing but the state hash) and the carry stamps are not started, as a
 new campaign's (**Observed**, decompile: the load reads no other clock, and the original's carry stamp lives in the assault package, which it

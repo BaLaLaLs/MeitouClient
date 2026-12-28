@@ -1144,6 +1144,12 @@ sealed partial class PlayerInterface
             return;
         }
 
+        if (Ui.Hud.HudBanners.HasDormantCharacter(this))
+        {
+            b.Text["LoadingPanel"] = Ui.Hud.HudBanners.DormantDetail(Session);
+            return;
+        }
+
         b.Hidden.Add("LoadingPanel");
     }
 
@@ -1640,7 +1646,7 @@ sealed partial class PlayerInterface
         PointerPanel.AddPointerRefill(controls);
         ContextMenuWindow.AddContextMenu(controls);
         if (!NativeMeitouHud) ChatPanel.AddPopup(controls);
-        FeedbackPanel.AddFeedbackButton(controls);
+        FeedbackPanel.AddShortcuts(controls);
         MemoryWarning.AddMemoryWarning(controls);
     }
 
@@ -2413,6 +2419,7 @@ sealed partial class PlayerInterface
             return true;
         }
         if (!ModalOpen && !UiEditing && Build.BuildShortcutKey(key, ctrl, shift)) return true;
+        if (!ModalOpen && !UiEditing && !FaithfulScreens.HasKeyboardFocus && LevelEditorPanel.ShortcutKey(key, ctrl, shift)) return true;
         if (!EscapeForWindowsOnTop(key) && ModKeyInput(key, ctrl, shift)) return true;
         if (key == Key.Escape && (InventoryWindows.CancelInventoryDrag() || ItemsWindow.CancelDrag())) return true;
 

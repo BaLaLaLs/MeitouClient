@@ -604,7 +604,7 @@ sealed class GameOptions
     public int? NavPrebakeRadius;
 
     /// <summary>
-    /// Whether a dedicated server serves compatible meshes from earlier builders while it replaces them in the background.
+    /// Whether a dedicated server uses compatible meshes with stale stamps while it replaces them in the background.
     /// </summary>
     public bool NavBackgroundRebuild = true;
 
@@ -2110,7 +2110,7 @@ sealed class GameOptions
     }
 
     /// <summary>
-    /// <c>--chat-translation-channels</c>: comma-separated channel names (global, trade, local, faction, coalition, custom).
+    /// <c>--chat-translation-channels</c>: comma-separated channel names (global, local, faction, coalition, custom).
     /// </summary>
     internal static IReadOnlySet<Simulation.Replication.Protocol.ChatChannel> ParseChatTranslationChannels(string value)
     {

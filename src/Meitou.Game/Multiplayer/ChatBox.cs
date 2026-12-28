@@ -568,7 +568,6 @@ sealed class ChatBox(PlayerInterface player)
     {
         tabs.Add(null);
         if (IsTopicAvailable(ChatTopic.Global)) tabs.Add(ChatTopic.Global);
-        tabs.Add(ChatTopic.Trade);
         tabs.Add(ChatTopic.Local);
         if (IsTopicAvailable(ChatTopic.Faction)) tabs.Add(ChatTopic.Faction);
         if (IsTopicAvailable(ChatTopic.Coalition)) tabs.Add(ChatTopic.Coalition);
@@ -758,6 +757,22 @@ sealed class ChatBox(PlayerInterface player)
     }
 
     /// <summary>
+    /// Opens the typing line prefilled to whisper <paramref name="sender"/> (<c>/w &lt;sender&gt; </c>).
+    /// </summary>
+    public void WhisperReply(string sender)
+    {
+        if (string.IsNullOrWhiteSpace(sender)) return;
+
+        OpenPrefilled(FormatWhisperPrefill(sender));
+    }
+
+    /// <summary>
+    /// Formats a <c>/w &lt;recipient&gt; </c> draft prefix, quoting names that contain spaces.
+    /// </summary>
+    static string FormatWhisperPrefill(string recipient) =>
+        recipient.Contains(' ') ? $"/w \"{recipient}\" " : $"/w {recipient} ";
+
+    /// <summary>
     /// Opens the typing line prefilled with <paramref name="prefill"/> (used when joining a password-protected channel from the popup).
     /// </summary>
     public void OpenPrefilled(string prefill)
@@ -785,31 +800,22 @@ sealed class ChatBox(PlayerInterface player)
     }
 
     /// <summary>
-    /// Whether screen point <paramref name="p"/> lies inside the visible chat panel and can accept a dropped item link.
-    /// </summary>
-    internal bool ContainsDrop(Vector2 p)
-    {
-        if (!CanType || player.UiEditing) return false;
-
-        var bounds = VisiblePanelBounds();
-        return bounds.Width > 0f && bounds.Height > 0f && bounds.Contains(p.X, p.Y);
-    }
-
-    /// <summary>
-    /// If <paramref name="p"/> lies over the chat panel, opens typing (when not already typing) and inserts a link to <paramref name="held"/> into
-    /// the draft; returns true when the drop landed on chat.
+    /// Takes any drop on the visible chat panel so the item goes back even when chat cannot accept a link. Opens the draft if needed and inserts
+    /// the link at the caret.
     /// </summary>
     internal bool TryDropHeldAt(Vector2 p, HeldItemView held)
     {
-        if (!ContainsDrop(p)) return false;
+        if (!VisiblePanelBounds().Contains(p.X, p.Y)) return false;
+        if (!CanType || _draftLinks.Count >= HubProtocol.MaxChatItemLinks) return true;
 
         if (!Typing)
         {
+            // UiEditing includes chat itself, so only check for another editor when opening the draft.
+            if (player.UiEditing) return true;
+
             ChannelsPopupOpen = false;
             (Typing, _scroll, _scrollLimit, _swallowChar, _high) = (true, 0, null, false, null);
         }
-
-        if (_draftLinks.Count >= HubProtocol.MaxChatItemLinks) return true;
 
         var item = held.Tooltip ?? FallbackItemView(held);
         string label = FormatItemLink(item);
@@ -1021,15 +1027,14 @@ sealed class ChatBox(PlayerInterface player)
         if ((word.Equals("/r", StringComparison.OrdinalIgnoreCase) || word.Equals("/reply", StringComparison.OrdinalIgnoreCase))
             && Log.LastWhisperFrom is { Length: > 0 } last)
         {
-            string target = last.Contains(' ') ? $"\"{last}\"" : last;
             _draft.Clear();
-            _draft.Append("/w ").Append(target).Append(' ');
+            _draft.Append(FormatWhisperPrefill(last));
             _caret = _draft.Length;
         }
     }
 
     /// <summary>
-    /// Handles channel switch shortcuts (<c>/a</c>, <c>/g</c>, <c>/t</c>, <c>/l</c>, <c>/f</c>, <c>/c</c>) and private whisper commands
+    /// Handles channel switch shortcuts (<c>/a</c>, <c>/g</c>, <c>/l</c>, <c>/f</c>, <c>/c</c>) and private whisper commands
     /// (<c>/w</c>, <c>/whisper</c>, <c>/tell</c>, <c>/r</c>, <c>/reply</c>) on submit; returns true when consumed.
     /// </summary>
     bool TryHandleShortcutOrWhisper(string text, int lead, List<ChatItemLink>? links, ReplicaConnection? conn)
@@ -1174,7 +1179,7 @@ sealed class ChatBox(PlayerInterface player)
     }
 
     /// <summary>
-    /// Maps a channel switch slash command (<c>/a</c>, <c>/g</c>, <c>/t</c>, <c>/l</c>, <c>/f</c>, <c>/c</c> and full names) to its channel.
+    /// Maps a channel switch slash command (<c>/a</c>, <c>/g</c>, <c>/l</c>, <c>/f</c>, <c>/c</c> and full names) to its channel.
     /// </summary>
     static bool TryParseChannelShortcut(string cmd, out ChatChannel channel)
     {
@@ -1182,9 +1187,6 @@ sealed class ChatBox(PlayerInterface player)
         {
             case "/a" or "/all" or "/g" or "/global":
                 channel = ChatChannel.Global;
-                return true;
-            case "/t" or "/trade":
-                channel = ChatChannel.Trade;
                 return true;
             case "/l" or "/local":
                 channel = ChatChannel.Local;

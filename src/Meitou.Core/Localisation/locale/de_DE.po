@@ -1281,6 +1281,12 @@ msgstr "1 Spieler - {1}"
 msgid "{1} players - {2}"
 msgstr "{1} Spieler - {2}"
 
+msgid "Admin help button"
+msgstr "Schaltfläche \"Admin-Hilfe\""
+
+msgid "Show the Admin help button in multiplayer."
+msgstr "Zeigt im Mehrspielermodus die Schaltfläche \"Admin-Hilfe\" an."
+
 msgid "Feedback button"
 msgstr "Feedback-Schaltfläche"
 
@@ -13795,10 +13801,6 @@ msgid "Global"
 msgstr "Global"
 
 msgctxt "admin"
-msgid "Trade"
-msgstr "Handel"
-
-msgctxt "admin"
 msgid "Faction"
 msgstr "Fraktion"
 
@@ -16104,8 +16106,8 @@ msgstr "Verwendung: /r Nachricht"
 msgid "Faction chat requires another player in your faction."
 msgstr "Für den Fraktionschat muss ein weiterer Spieler in deiner Fraktion sein."
 
-msgid "/g (/a), /t, /l, /f, /c switch to Global, Trade, Local, Faction, or Coalition chat (add text to send directly)."
-msgstr "/g (/a), /t, /l, /f, /c wechseln zu Global, Handel, Lokal, Fraktion oder Koalition (Text anhängen zum direkten Senden)."
+msgid "/g (/a), /l, /f, /c switch to Global, Local, Faction, or Coalition chat (add text to send directly)."
+msgstr "/g (/a), /l, /f, /c wechseln zu Global, Lokal, Fraktion oder Koalition (Text anhängen zum direkten Senden)."
 
 msgid "/w player message whispers a player privately; /r message replies to the last whisper."
 msgstr "/w Spieler Nachricht flüstert einem Spieler privat; /r Nachricht antwortet auf die letzte Flüsternachricht."
@@ -16557,3 +16559,16 @@ msgstr "Admin-Hilfe •"
 
 msgid "#{1} · {2} · {3}"
 msgstr "#{1} · {2} · {3}"
+
+msgid "Character dormant"
+msgstr "Charakter inaktiv"
+
+msgid "Your character is dormant while the server rebuilds the navmesh. Please wait."
+msgstr "Dein Charakter ist inaktiv, während der Server das Navmesh neu erstellt. Bitte warten."
+
+msgid "Your character is dormant while the navmesh is being built. Please wait."
+msgstr "Dein Charakter ist inaktiv, während das Navmesh erstellt wird. Bitte warten."
+
+
+msgid "Gizmo axis"
+msgstr "Gizmo-Achse"

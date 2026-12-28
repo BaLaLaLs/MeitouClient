@@ -330,7 +330,8 @@ public sealed partial class World
                 }
 
                 if (kept is not null && !Steps(i) && lastPublished >= 0 && _steps.SteppedBefore(i, lastPublished)
-                    && i < kept.Length && kept[i] is { } last && last.Id == new CharacterId(i, state[i].Generation))
+                    && i < kept.Length && kept[i] is { } last && last.Id == new CharacterId(i, state[i].Generation)
+                    && last.Dormant == state[i].Dormant)
                 {
                     slots[i] = last;
                     continue;
@@ -530,6 +531,11 @@ public sealed partial class World
             MapOrigin = GroundViews.MapOrigin,
             MapOriginShiftSeq = GroundViews.MapOriginShiftSeq,
             MapOriginCameraOffset = GroundViews.MapOriginCameraOffset,
+            MapFeatureEdits = GroundViews.MapFeatureEdits,
+            MapFeatureEditsRevision = GroundViews.MapFeatureEditsRevision,
+            FogVolumeEdits = GroundViews.FogVolumeEdits,
+            FogVolumeEditsActive = GroundViews.FogVolumeEditsActive,
+            FogVolumeEditsRevision = GroundViews.FogVolumeEditsRevision,
             LevelBuildings = LevelViews.States(population),
             LevelBuildingsRevision = LevelViews.Revision,
             PlayedTownBuildings = Fixtures.PlayedProperties(this),
@@ -1252,6 +1258,7 @@ public sealed partial class World
         s.SquadId = cold?.SquadId ?? -1;
         s.IsSquadLeader = cold is { SquadId: >= 0 } && Squads.Find(cold.SquadId) is { Members.Count: > 1 } squad
             && PopulationSystem.ActingLeaderOf(this, squad) == id;
+        s.Dormant = state[i].Dormant;
         s.IsPlayer = cold?.IsPlayer ?? false;
         bool withoutTalk = true;
         s.IsTrader = talk?.Trades(this, i, out withoutTalk)

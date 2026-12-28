@@ -408,10 +408,14 @@ collection every minute or two and one save lost to `OutOfMemoryException`. A zo
 fell from 6.03 to 5.26 GB). By those figures the 2,048 zones of an 18 GiB limit are 5.1 GB, with the 4 GB of
 everything else half that limit, and the 128 zones of a batch are 28 minutes of loading.
 
-**Builder upgrades** (`NavCacheRefresh`, [dedicated server option](dedicated-server.md#server-config)). On first server ranking, scan cache
-headers for stamps made with an older builder (95 onwards for format 10) and the current data and settings. Replace occupied zones first,
+**Player priority** (`NavBuildQueue`). While a missing mesh under a player or at a crossing they wait for is queued or loading, the server
+stops submitting pre-bake and cache refresh work. Outstanding work finishes. A rebuild with a live mesh does not hold up background work.
+
+**Cache refresh** (`NavCacheRefresh`, [dedicated server option](dedicated-server.md#server-config)). On first server ranking, scan compatible
+headers for any stamp differing from the current builder, settings and shared data stamp. Replace occupied zones first,
 then other live zones, then disk-only zones without loading them into the world. One background worker builds one tile at a time with a
-one-second pause between zones, independently of pre-bake. It claims the zone only to install the finished file, checks the old stamp again,
+one-second pause between zones, checking each second while players wait. It checks the zone geometry hash before and after building,
+claims the zone only to install the finished file, verifies the file is still stale with the same geometry hash,
 then queues a live zone for normal publication and repathing. Restarts resume from the headers. Explicit rebuilds and clients stay strict.
 
 **Pre-bake**: from the first frame `NavPrebaker` asks the builder for the zones of
@@ -426,18 +430,24 @@ zones (the install has navtiles for 3,995, `seeds.def` seeds for 563), 388 town 
 (54 ms a zone) and 4.6 GB resident, against 1.9 GB with `--nav-prebake none` (measured with a float height grid per polygon, 7.1 MB a zone; a cold build leaves ~1.9 GB more in the
 gatherer's caches and unreclaimed garbage). With the packed heights a zone is 2.5 MB of heap (above) and a cache file 1.0 MB on average (538 files,
 543 MB, against 5.8 MB before). So 1,926 zones are ~4.8 GB and all land ~7.5 GB; `Towns` with radius 0 is the default, and a larger set is loaded only as far as the zone budget goes. A pre-baked zone
-has its cache file, so it is never built on the hot path, loaded or dropped. **Gate codes** (`NavStreamer.UpdateGateRegions`, `NavSystem.LabelGates`, `GateConnectionMemo`) are
-labelled on a pool thread after zones went live or were dropped. A labelling's cost is its connection tests, a path search of up to 100,000 iterations for a pair
-of gate sides, as many as the pairs "Interior region test" and "Update codes" compare ([Gate codes](game/pathfinding.md#gate-codes)): **Observed** 100 ms with 60
-zones loaded and 450 ms with 210, and on the 24-player server above, with about 1,900, one labelling after another through a 90 s trace, a pool thread held (all
-with every test searched). A gate's codes depend on the gate list's order (the numbers follow it, so one more gate renumbers the rest), on each test's answer
-and on the floods, which fail at an edge toward a zone with no mesh; the face codes are keyed by zone slot, which a drop renumbers. So every labelling runs the
-numbering, the floods and the interior codes in full on the world as it is, and only the tests' answers are kept between labellings: one is taken again while
-every zone its search read (those it reached a polygon in, and the 3 x 3 block round each of its two points) has the stamp it had then (`NavWorld.StampOf`: new
-when the zone or one of the four next to it is added, replaced or removed), when the search would read the same meshes and links and end the same way; the
-codes are those of a labelling that searches every test. A test no labelling asks for any more is forgotten, and the kept answers hold no mesh. On a server a
-labelling starts at most every 10 s (`ServerRelabelSeconds`) and no sooner than twice the last one's time after that one started, and one of 1 s or more is
-logged with how many of its tests it searched. **Republish** (`NavMeshService`): a publish holds `_publishLock`, which `KeepAt` (path threads) waits for. It works out the kept sets of the cluster of zones the
+has its cache file, so it is never built on the hot path, loaded or dropped.
+
+**Gate codes** (`NavStreamer.UpdateGateRegions`, `NavSystem.LabelGates`). After zones go live or drop, a pool thread runs the
+[gate pass](game/pathfinding.md#gate-codes). Gate order determines numbering, missing neighbours can stop floods and drops renumber zone
+slots. Each pass therefore recomputes numbering, floods and interior codes. Between passes `GateConnectionMemo` keeps only connection answers,
+keyed by ordered endpoints and footprint. A search result holds while the zones it reached and both endpoints' 3 × 3 blocks have unchanged
+stamps (`NavWorld.StampOf` changes on a zone or cardinal neighbour loading, changing or dropping). Unasked answers expire at the end of the pass.
+
+Within one pass, the mesh, door filter and footprint stay fixed. `GateSearchCache` reuses each polygon's exits and clearance in traversal order
+and indexes search nodes by zone slot and polygon. Each A* still computes its own costs and observes the 100,000-iteration limit.
+The cache recycles between searches at 786,432 entries or portals and returns its buffers after the pass. **Observed** (Release, 435 cached zones
+nearest 25.31, 118 gates, empty memo): 294 of 5,038 checks ran A*, 182 hit the limit. Reusing exits and indexing nodes took 6.15 s against 7.75 s
+with matching gate and face codes and about 50 MB of pooled buffers in use at peak.
+
+Server passes start at least 10 s apart (`ServerRelabelSeconds`) and at least twice the last pass's duration apart. Passes of 1 s or more
+log A* searches, how many hit the limit, and checks answered from enclosed regions. The remaining counted checks reused memoized answers.
+
+**Republish** (`NavMeshService`): a publish holds `_publishLock`, which `KeepAt` (path threads) waits for. It works out the kept sets of the cluster of zones the
 change reaches (`ZoneKeptSolver`, see "Navmesh"; before the branch point of this work, of every loaded zone), republishes only the zones whose kept set changed,
 `KeepAt` tries its point on a fork of the solver, growing the kept sets from where they are (`ZoneKeptSolver.Extend`: a point only adds, so no zone starts
 again and only the new polygons are matched across the borders; **Observed**, 130 cached zones, 1,200 random points with zones loaded and unloaded between:
@@ -1391,8 +1401,10 @@ the player has one and stands in it; requests (victory/loss chains, ally help) c
   In Clans, targeted dialogue and all campaigns (including visits and queued starts) see another clan's captures and kills as the NPC's
   initial alive state before evaluating [the record and its required value](game/factions-squads-towns.md#campaigns). The first capture records
   the carrier or cage owner. A player kill takes precedence. Release or revival clears attribution. An older player flag without a faction
-  implicates nobody. NPC-only events remain global unless the record requires player involvement. Untargeted speech, spawns, town overrides
-  and special leader availability use the shared world.
+  implicates nobody. NPC-only events remain global unless the record requires player involvement. The squads made for a campaign against a clan
+  are gated by that clan's answers too (`Platoon.PlannedAgainst`), so one that lets the raid start does not leave its squads without men; a town's
+  patrol drafted into it keeps the shared answers it was planned with. Untargeted speech, other spawns, town overrides and special
+  leader availability use the shared world.
 - **Save**: WAR_SAVESTATE read and written with the original's keys (unknown keys kept; numbered keys past the new counts removed); a
   characterless campaign stand-in is written as a PLATOON with content file `platoon/` so `p<i>` resolves; a loaded campaign platoon travels.
   The phase, fight, arrival, announcement and carry clocks are Meitou keys ([WAR_SAVESTATE](formats/save.md#war_savestate-type-9-faction-campaigns)), so
@@ -1757,8 +1769,9 @@ anyone's to use, whatever the faction (`PlayerRoster.MayUse`):
   faction; with one, it reads as Public. A rented building stays its tenant's alone. Under Private an operate job on another clan's public machine
   finds no output storage or input source of that clan. The faction default is saved in the clans' sidecar (`haulReach`, [save](formats/save.md#clans)),
   and per-job overrides on the job (`meitou pjobReach<i>`, [save](formats/save.md)).
-- Every seat may queue, cancel, reorder and repeat its crafts and arrange its inventory (`CommandGuards.UsableSite`); its machine is in every
-  faction's machine views and crafting stations. Power, storage priorities, pause, rename, dismantle and the toggle stay the owner's.
+- Every seat may queue, cancel, reorder and repeat its crafts (`ProductionSystem.MayCraftAt`, also what lists the crafting stations, so a bench is
+  listed exactly where its orders are taken) and arrange its inventory (`CommandGuards.UsableSite`); its machine is in every faction's machine
+  views and crafting stations. A craft is unlocked by the research of the faction that orders it, which its item list shows, or by the owner's. Power, storage priorities, pause, rename, dismantle and the toggle stay the owner's.
 - NPC haulers and builders, and every builder's material search, take it as a storage they may use (`StoresFor`, `FixtureRegistry.CanUse` for a
   site, `ConstructionSystem.OwnSource`), even of a hostile faction; the material search and row 94's fill finder (`FixtureRegistry.CanUse`) do so
   whatever the Haul to storage. Selecting it opens its window for every viewer.
@@ -2108,15 +2121,20 @@ areas. A* checks portal clearance (radius per wall end, default radius 4), water
 [collision.md](formats/collision.md), [pathfinding.md](game/pathfinding.md).
 Cache key: the zone's building hash (id, position with height, full rotation, destroyed, layout names of the buildings near it), the build settings and a content hash (`NavContentHash`, by name, size and write time: the data
 files in load order, a fingerprint of each code mod's record changes in the [data phase](modding.md#data-phase), `seeds.def`, the height, blend, biome, map feature and overlay maps, every zone, level and interiors file of every
-level layer, every collision file a record names (collision and boundary fields, any `.xml`) as the install resolves it (missing ones too), and the DotRecast version), so a mod
-update that changes any of them builds the meshes again. The F10 menu's Tools "Rebuild navmesh zone" (`NavSystem.RebuildZoneFresh`) builds the loaded zone
+level layer, every collision file a record names (collision and boundary fields, any `.xml`) as the install resolves it (missing ones too),
+its cooked file when present, and the DotRecast version). Changes trigger a rebuild, which dedicated servers can
+[run in the background](dedicated-server.md#server-config). The F10 menu's Tools "Rebuild navmesh zone" (`NavSystem.RebuildZoneFresh`) builds the loaded zone
 under the camera's target from scratch, skipping (and then overwriting) its cache file. A rebuilt mesh is always published again, also when its kept
 set equals the old mesh's. The cache holds the zone's own pruning; the kept set of every loaded
 zone is resolved again whenever one is published or unloaded (the border rule toward unloaded sides, the neighbours' kept edges, `KeepAt` points;
 [zone borders](game/pathfinding.md#own-builder)); the flood, the interiors' carry and the fallback region never pass an exterior edge under 9 units
 ([narrow portals](game/pathfinding.md#own-builder)). Unloading a zone skips its queued build;
-a running one is still cached but not published, and its task is cancelled. A zone's tiles and interiors build in parallel on every core but one under a
-loading screen and on a quarter of the cores in play (`NavMeshService.Covered`): **Observed** (allocation trace, coming down into unbuilt zones) the tile
+a running one is still cached but not published, and its task is cancelled. By default a zone's tiles and interiors build in parallel on every CPU
+but one under a loading screen and a quarter of the CPUs in play (`NavMeshService.BuildSettings`). A missing mesh under a player or at a crossing
+they wait for on a server gets a third in play. Under Linux hybrid pinning the increase only goes up to half the background CPUs with other
+requests queued or active, or all but one for a lone request. **Observed** (Release, Ryzen 9950X3D, .NET reporting 12 CPUs, two builders,
+nine simultaneous cold loads under players in the base game, median of three runs): 4.16 s with three threads per zone, 3.43 s with four.
+**Observed** (allocation trace, coming down into unbuilt zones) the tile
 builds allocated ~13 GB in 5 s and, on every core, starved every simulation system and the render thread into 100-180 ms frames.
 A tile's heightfield stage is ours (`NavTriangleRaster`, `NavSpanField`, `NavTileSpans`, `NavCompactField`: rasterization, the two span filters, the
 compact field; adapted from DotRecast, same output) in arrays rented from `ArrayPool<T>.Shared` for the tile: a rented array is longer than its
@@ -3584,7 +3602,8 @@ crafting benches, generators and batteries. Facts: [production](game/buildings-p
   job then passes on, an order ends; [blocked output](game/buildings-production.md#blocked-output), #3292); a "Hauling to" job fetches the first entry of the bench's list its storage takes, the instances themselves (quality and model
   kept) (#762). Each take moves at most the target's count ([NPC town machines](game/buildings-production.md#npc-town-machines)), 5 for a storage (with Haulers carry full loads, Meitou, what the storage has room for). Carried output
   goes only with a full output just taken, while the output stays full, or when an empty input needs fetching and the operator has no room for
-  it: a stray unit otherwise sends no one on a trip (#388).
+  it: a stray unit otherwise sends no one on a trip (#388). A delivery its target had too little room for goes straight on to the next storage or
+  machine that takes the rest, and only then back to the machine (#4040; row 87's `!89`, [state evaluators](game/buildings-production.md#hauling)).
   A trip goes to the nearest target for the item just taken, else for the machine's current output (at a bench its first craft's item or its first
   finished item) or a carried material the machine makes (engine choice: the original's finder takes any carried material and the bench's leftovers
   too, [what starts a trip](game/buildings-production.md#hauling)); a repair kit or a weapon the operator was given starts none while the bench makes
@@ -3947,7 +3966,7 @@ after the unique states are refreshed):
 - When a boss returns to a squad with a home building (`MakeAt`, `MakeInTown`, or a regenerating platoon via `BeforeRegenerate`), that building's
   placed loot (`ItemSlots.ResetBuilding`: existing slot items despawned and slots refilled) and stock containers (`TradeSystem.ResetBossHome`:
   every item including uniques cleared, any `HomeRefill` clock ended, regular stock and special items refilled, and missing town artifacts
-  restored via `UniqueRespawn.RestoreForBoss`) are reset, skipping player-owned, emptied, ruined, active shop or player-occupied buildings.
+  restored via `UniqueRespawn.RestoreForBoss`) are reset. This skips shops, player-owned, emptied or ruined buildings and buildings with an open container.
 - World states, campaigns and dialogue count a dead or held unique as alive once it returns or its entry is erased.
   A town replaced meanwhile stays replaced, and a town's load checks its `override town`
   list before its residents come in, so a unique whose absence replaces its own town loses its home unless the server also runs
@@ -4063,8 +4082,7 @@ loose-item slots and trader shops respawn by themselves and are not touched.
     [carries a housemate's](game/factions-squads-towns.md#whose-template-a-home-carries)) rolls its vendor lists and spreads them as a home's first fill does, without its special
     items, for the faction owning the containers; the used containers holding something are locked again. No squad is needed: a home whose
     residents are dead fills too.
-  - It waits while a player character is in or on the building, a player has one of its containers open, or one of its containers is not
-    registered.
+  - It waits while a container is open or a stock container is unregistered. Players can stay inside.
   - Never filled, the clock ending at the next check with nothing done: a building with no stock container, a human faction's, a bought or
     ruined one, a trader's shop (it restocks itself) and a template that stocks nothing.
   - Each container of a building whose clock runs publishes the hour (`ContainerSpot.RefillDue`, protocol 31); the pointer over it shows
@@ -4092,8 +4110,8 @@ and stocks a template's special items on a first fill only. Engine rules (`Tradi
   is not missing, and a kind short of units gets its lesser ones back.
 - A town is looked at only while loaded with every stock container registered and no trade open on one of its building shops.
 - The town's clock (`SitePools.UniquesSince`) starts at the look that first finds a unit missing and ends when none is. Once the option's
-  hours old, and no player character is in or on one of those buildings nor has one of their containers open, each missing unit is made and
-  put back with nothing cleared: an artifact for a building drawn among the first ones worth at least as much, by the template each is
+  hours old, the town waits for players to close all containers in those buildings. Each missing unit is then made and put back without
+  clearing anything: an artifact for a building drawn among the first ones worth at least as much, by the template each is
   the home of now, into its first stock container that takes it, strongest lock first (`PutBackArtifact`); a special item into its home's containers, a
   shuffled one first. The containers holding something are locked. A unit no container takes is not made and is found missing again.
 - A unit a player took and still holds is missing all the same, so uniques multiply under this rule, by one set each period at most.

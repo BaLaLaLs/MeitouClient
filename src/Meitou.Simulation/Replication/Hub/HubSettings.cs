@@ -36,7 +36,12 @@ public sealed record HubSettings
     public int MaxClients { get; init; } = ConnectionLimit;
 
     /// <summary>
-    /// Transport ceiling for the largest supported roster, login queue and clients still proving their identity.
+    /// Bounds unfinished logins on servers without a player cap. Zero disables this separate check.
+    /// </summary>
+    internal int MaxUnseated { get; init; }
+
+    /// <summary>
+    /// Default transport ceiling for the largest configurable roster, queue and handshakes.
     /// </summary>
     internal const int ConnectionLimit = MostPlayers + MostQueue + HandshakeSlots;
 
@@ -262,10 +267,10 @@ public sealed record HubSettings
     public const long DefaultChatTranslationDailyChars = 16_000;
 
     /// <summary>
-    /// The channels whose lines are translated (Global, Trade and Local by default).
+    /// The channels whose lines are translated (Global and Local by default).
     /// </summary>
     public IReadOnlySet<ChatChannel> ChatTranslationChannels { get; init; } =
-        new HashSet<ChatChannel> { ChatChannel.Global, ChatChannel.Trade, ChatChannel.Local };
+        new HashSet<ChatChannel> { ChatChannel.Global, ChatChannel.Local };
 
     /// <summary>
     /// The most chat messages a player may send at once before the rate holds them back (<see cref="ChatRefill"/> gives one back).

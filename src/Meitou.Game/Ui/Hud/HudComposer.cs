@@ -322,6 +322,11 @@ internal sealed class HudComposer : IDisposable
     public Meitou.Simulation.InventoryItemView? HoveredItem => EditOverlay.Active ? null : _input.FrameItem;
 
     /// <summary>
+    /// Whether <see cref="HoveredItem"/>'s tooltip also shows the item's icon (<see cref="KitInput.FrameItemIcon"/>).
+    /// </summary>
+    public bool HoveredItemIcon => !EditOverlay.Active && _input.FrameItemIcon;
+
+    /// <summary>
     /// The screen bounds of the visible native chat plate or collapsed pill last frame, for item drag-and-drop linking.
     /// </summary>
     internal UiRect ChatDropBounds => _chat.LastDropBounds;
@@ -753,7 +758,7 @@ internal sealed class HudComposer : IDisposable
                         HasOpacity: true));
                 }
 
-                _myGuiScreens.DrawFeedbackButton(_canvas, player, controls, baseScale);
+                _myGuiScreens.DrawShortcuts(_canvas, player, controls, baseScale);
                 if (player.FeedbackPanel.ButtonBounds.Width > 0f)
                 {
                     _editableDocks.Add(new(HudLayoutConfig.FeedbackButtonId, Loc.Tr("Feedback"), player.FeedbackPanel.ButtonBounds,
@@ -830,12 +835,12 @@ internal sealed class HudComposer : IDisposable
         bool drewWarning = _warningWindow.Draw(_canvas, player, width, height);
         bool drewContext = _contextMenu.Draw(_canvas, player, controls, baseScale);
         bool drewMessage = !feedback.HiddenInShot("message") && _messageBox.Draw(_canvas, player, width, height, baseScale);
-        bool drewFeedback = !EditOverlay.Active && _myGuiScreens.DrawFeedbackButton(_canvas, player, controls, baseScale);
+        bool drewShortcuts = !EditOverlay.Active && _myGuiScreens.DrawShortcuts(_canvas, player, controls, baseScale);
 
         _input.BlockedByWindow = prevBlocked;
 
         bool drewAny = drewEditor || drewImportChar || drewMyGuiModal || drewDialogue || drewPause || drewNewGame || drewLoad || drewMultiplayer
-            || drewJoinQueue || drewHostMenu || drewPlayers || drewMotd || drewRules || drewWarning || drewContext || drewMessage || drewFeedback;
+            || drewJoinQueue || drewHostMenu || drewPlayers || drewMotd || drewRules || drewWarning || drewContext || drewMessage || drewShortcuts;
         if (flush && drewAny)
             _renderer.Flush(target);
     }

@@ -105,8 +105,9 @@ three ticks, about 10 updates per second near 15 TPS and 8 at 12 TPS. A lower `s
 or pass `--adaptive-send-rate off` to use only the usual send deadlines. This leaves simulation speed and pause controls unchanged.
 
 `navBackgroundRebuild` (default `true`, `--nav-background-rebuild on|off`) keeps a compatible older mesh usable until its replacement is ready.
-Only the builder version may differ. Changes to the cache format, game data, settings or zone geometry still require a matching mesh.
-Set it to `false` for immediate use of a new builder's fixes everywhere, at the cost of rebuilding on first load.
+On first load, a readable mesh must match the file format, zone coordinates and hash of buildings and terrain patches.
+Changes to the builder, settings or shared game data trigger a background refresh. Paths may follow outdated collision geometry until it finishes.
+Set it to `false` to require a current mesh on first load.
 
 Keys: `listen`, `listenBind`, `transport`, `playerMode`, `maxPlayers`, `joinRate`, `maxQueue`, `public`, `serverName`, `publicPort`, `pauseWhenEmpty`, `adminPauseKey`, `releaseNormalSpeed`, `slowshift`, `sendRate`, `adaptiveSendRate`, `motd`, `freezeOffline`,
 `allowNonLatinNames`, `noOfflineRaids`, `adaptivePatrolSpawns`, `raidBudget`, `noOfflineBreakIns`, `localRaidSpawns`, `raidScaling`, `noOfflineWar`, `offlineCagesOpen`, `forceCameraLeash`, `noCameraLeash`, `freeBuildingMoves`, `localHiddenSlots`, `sharedHiddenSlots`, `dyeAllGear`, `mutualWar`, `pvpZone`, `learnInPlace`,
@@ -153,6 +154,10 @@ Stop the server before copying or restoring the database. Keep backups private. 
 without it can import stale JSON. Server settings, `rules.txt`, the optional bot outbox and the existing history databases stay separate.
 
 ### Admin tickets and Discord
+
+**Observed** in `FeedbackPanel.AddShortcuts`. On multiplayer servers offering tickets, **Admin help** (**Tickets** for admins)
+appears beside **Feedback** during play, taking its place if Feedback is hidden. Interface settings control each button independently.
+Both default to on. The Esc menu entry remains available.
 
 **Verified** on a local hub with three logins and the Faithful UI. On a dedicated server, **Esc → Admin help** opens a private request.
 Log in as an admin with F10 for **Esc → Tickets**. Use Previous and Next to browse open tickets, then **Reply and resolve**. Players

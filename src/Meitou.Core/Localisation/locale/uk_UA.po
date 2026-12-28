@@ -1283,6 +1283,12 @@ msgstr "1 гравець - {1}"
 msgid "{1} players - {2}"
 msgstr "Гравців: {1} - {2}"
 
+msgid "Admin help button"
+msgstr "Кнопка \"Допомога адміна\""
+
+msgid "Show the Admin help button in multiplayer."
+msgstr "Показувати кнопку \"Допомога адміна\" у мережевій грі."
+
 msgid "Feedback button"
 msgstr "Кнопка відгуку"
 
@@ -13797,10 +13803,6 @@ msgid "Global"
 msgstr "Загальний"
 
 msgctxt "admin"
-msgid "Trade"
-msgstr "Торгівля"
-
-msgctxt "admin"
 msgid "Faction"
 msgstr "Фракція"
 
@@ -16105,8 +16107,8 @@ msgstr "Використання: /r повідомлення"
 msgid "Faction chat requires another player in your faction."
 msgstr "Для чату фракції потрібен інший гравець у вашій фракції."
 
-msgid "/g (/a), /t, /l, /f, /c switch to Global, Trade, Local, Faction, or Coalition chat (add text to send directly)."
-msgstr "/g (/a), /t, /l, /f, /c перемикають на Глобальний, Торгівлю, Локальний, Фракцію або Коаліцію (додайте текст для надсилання)."
+msgid "/g (/a), /l, /f, /c switch to Global, Local, Faction, or Coalition chat (add text to send directly)."
+msgstr "/g (/a), /l, /f, /c перемикають на Глобальний, Локальний, Фракцію або Коаліцію (додайте текст для надсилання)."
 
 msgid "/w player message whispers a player privately; /r message replies to the last whisper."
 msgstr "/w гравець повідомлення шепоче гравцю приватно; /r повідомлення відповідає на останній шепіт."
@@ -16558,3 +16560,16 @@ msgstr "Допомога адміна •"
 
 msgid "#{1} · {2} · {3}"
 msgstr "#{1} · {2} · {3}"
+
+msgid "Character dormant"
+msgstr "Персонаж призупинений"
+
+msgid "Your character is dormant while the server rebuilds the navmesh. Please wait."
+msgstr "Ваш персонаж призупинений, поки сервер перебудовує навмеш. Будь ласка, зачекайте."
+
+msgid "Your character is dormant while the navmesh is being built. Please wait."
+msgstr "Ваш персонаж призупинений, поки будується навмеш. Будь ласка, зачекайте."
+
+
+msgid "Gizmo axis"
+msgstr "Вісь маніпулятора"

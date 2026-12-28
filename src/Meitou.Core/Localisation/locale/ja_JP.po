@@ -1287,6 +1287,12 @@ msgstr "プレイヤー1人 - {1}"
 msgid "{1} players - {2}"
 msgstr "プレイヤー{1}人 - {2}"
 
+msgid "Admin help button"
+msgstr "「管理者に相談」ボタン"
+
+msgid "Show the Admin help button in multiplayer."
+msgstr "マルチプレイで「管理者に相談」ボタンを表示します。"
+
 msgid "Feedback button"
 msgstr "フィードバックボタン"
 
@@ -13786,10 +13792,6 @@ msgid "Global"
 msgstr "全体"
 
 msgctxt "admin"
-msgid "Trade"
-msgstr "取引"
-
-msgctxt "admin"
 msgid "Faction"
 msgstr "勢力"
 
@@ -16095,8 +16097,8 @@ msgstr "使い方: /r メッセージ"
 msgid "Faction chat requires another player in your faction."
 msgstr "派閥チャットを使うには同じ派閥に他のプレイヤーが必要です。"
 
-msgid "/g (/a), /t, /l, /f, /c switch to Global, Trade, Local, Faction, or Coalition chat (add text to send directly)."
-msgstr "/g (/a)、/t、/l、/f、/c でグローバル・取引・ローカル・派閥・同盟チャットに切り替えます（文章を続けると直接送信）。"
+msgid "/g (/a), /l, /f, /c switch to Global, Local, Faction, or Coalition chat (add text to send directly)."
+msgstr "/g (/a)、/l、/f、/c でグローバル・ローカル・派閥・同盟チャットに切り替えます（文章を続けると直接送信）。"
 
 msgid "/w player message whispers a player privately; /r message replies to the last whisper."
 msgstr "/w プレイヤー名 メッセージ で個別にささやきます。/r メッセージ で最後のささやきに返信します。"
@@ -16548,3 +16550,16 @@ msgstr "管理者に相談 •"
 
 msgid "#{1} · {2} · {3}"
 msgstr "#{1} · {2} · {3}"
+
+msgid "Character dormant"
+msgstr "キャラクター休止中"
+
+msgid "Your character is dormant while the server rebuilds the navmesh. Please wait."
+msgstr "サーバーがナビメッシュを再構築しているため、キャラクターは一時停止しています。しばらくお待ちください。"
+
+msgid "Your character is dormant while the navmesh is being built. Please wait."
+msgstr "ナビメッシュを構築しているため、キャラクターは一時停止しています。しばらくお待ちください。"
+
+
+msgid "Gizmo axis"
+msgstr "ギズモ軸"

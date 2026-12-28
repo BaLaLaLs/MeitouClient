@@ -538,11 +538,6 @@ public enum ChatChannel : byte
     Custom = 4,
 
     /// <summary>
-    /// Every seated player, for trading.
-    /// </summary>
-    Trade = 5,
-
-    /// <summary>
     /// A private message delivered only to the sender and the named recipient (<see cref="ChatLine.Recipient"/>).
     /// </summary>
     Whisper = 6,
@@ -1036,14 +1031,19 @@ public static class HubProtocol
     /// Version 140 adds crafting bills: <see cref="Production.AdjustCraftBill"/>, <see cref="Production.EditCraftBill"/>, a bill's id and settings
     /// on <see cref="Production.QueueCraft"/>, grouped <see cref="Production.MoveCraft"/> and <see cref="Production.CancelCraft"/>, and the bills and
     /// settlement stock in each bench's craft view.
-    /// Version 141 adds the global trading chat channel (<see cref="ChatChannel.Trade"/>).
+    /// Version 141 added the global trading chat channel (removed in 146).
     /// Version 142 adds private whispers (<see cref="ChatChannel.Whisper"/>, <see cref="ChatLine.Recipient"/>,
     /// <see cref="ChatRefusal.PlayerNotFound"/>, <see cref="ChatRefusal.CannotWhisperSelf"/>).
     /// Version 143 adds the buildings of replaced towns: <see cref="Locks.RuinedBuilding.Swapped"/>, <see cref="Locks.RuinedBuilding.Gone"/> and
     /// <see cref="Meitou.Data.World.BuildingPlacement.FurnitureOwner"/>.
     /// Version 144 adds private support tickets.
+    /// Version 145 adds the zone-dormant flag (<see cref="CharacterSnapshot.Dormant"/>).
+    /// Version 146 removes the global Trade chat channel.
+    /// Version 147 adds <see cref="Construction.DebugMoveBuilding"/>, <see cref="Ground.DebugSetMapFeatureZones"/>,
+    /// <see cref="Ground.DebugSetFogVolumes"/>, <see cref="WorldSnapshot.MapFeatureEdits"/> and <see cref="WorldSnapshot.FogVolumeEdits"/> for
+    /// multiplayer level editor building moves, terrain features and terrain fog.
     /// </summary>
-    public const int Version = 144;
+    public const int Version = 147;
 
     /// <summary>
     /// Refusal reason when the server has reached <see cref="Hub.HubSettings.MaxPlayers"/> or its login queue is full.

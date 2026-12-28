@@ -6,7 +6,7 @@ using Velopack.Sources;
 namespace Meitou.Launcher;
 
 /// <summary>
-/// Self-update through Velopack (docs/launcher.md, "Self-update"): the feed of each <c>launcher-v*</c> release, one Velopack channel
+/// Self-update through Velopack (docs/launcher.md, "Self-update"): the feed of the newest <c>launcher-v*</c> release, one Velopack channel
 /// per build family (<see cref="Releases.Channel"/>; an Intel launcher on Apple silicon thereby becomes the ARM build). Only a launcher installed by
 /// its Setup or AppImage can update itself; a build run from anywhere else reports <see cref="IsInstalled"/> false.
 /// </summary>
@@ -58,6 +58,21 @@ public sealed class LauncherUpdater(Releases releases, bool prereleases)
     }
 
     /// <summary>
+    /// Reads the update repository embedded by the fork's build.
+    /// </summary>
+    static ForkReleaseSource? LoadForkFeed()
+    {
+        var value = typeof(LauncherUpdater).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => a.Key == "MeitouLauncherUpdateRepository")?.Value;
+        if (value is null) return null;
+
+        if (LauncherRepository.Parse(value) is not { Host: "github.com" } repository)
+            throw new InvalidOperationException("MeitouLauncherUpdateRepository is not a valid GitHub repository URL.");
+
+        return new ForkReleaseSource(repository.GetLeftPart(UriPartial.Path));
+    }
+
+    /// <summary>
     /// The newer launcher version in the repository, or null (none, or not installed).
     /// </summary>
     public async Task<string?> CheckAsync()
@@ -78,23 +93,9 @@ public sealed class LauncherUpdater(Releases releases, bool prereleases)
     }
 
     /// <summary>
-    /// Reads the update repository embedded by the fork's build.
-    /// </summary>
-    static ForkReleaseSource? LoadForkFeed()
-    {
-        var value = typeof(LauncherUpdater).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .FirstOrDefault(a => a.Key == "MeitouLauncherUpdateRepository")?.Value;
-        if (value is null) return null;
-
-        if (LauncherRepository.Parse(value) is not { Host: "github.com" } repository)
-            throw new InvalidOperationException("MeitouLauncherUpdateRepository is not a valid GitHub repository URL.");
-
-        return new ForkReleaseSource(repository.GetLeftPart(UriPartial.Path));
-    }
-
-    /// <summary>
-    /// Velopack's GitHub source reads assets from their public download URLs for both hosts. The override supplies only this repository's
-    /// <c>launcher-v*</c> releases from <see cref="Releases"/>, bypassing Velopack's own GitHub listing.
+    /// Velopack's GitHub source, given only the newest <c>launcher-v*</c> release with a feed for this channel, from <see cref="Releases"/>' cached
+    /// list. Velopack downloads the feed of every release it is given, one after another, and takes the highest version; its own listing reads only
+    /// the newest 10 releases, which game releases would soon crowd the launcher's out of.
     /// </summary>
     sealed class LauncherReleaseSource(Releases releases, bool prereleases)
         : GithubSource(LauncherRepository.Web, null, prereleases)
@@ -105,9 +106,11 @@ public sealed class LauncherUpdater(Releases releases, bool prereleases)
         protected override async Task<GithubRelease[]> GetReleases(bool includePrereleases)
         {
             var (list, _) = await releases.FetchForLauncherUpdateAsync();
-            return [.. list
-                .Where(r => r.Kind == ReleaseKind.Launcher && (includePrereleases || !r.Prerelease))
-                .Select(ToGithubRelease)];
+            string feed = $"releases.{Releases.Channel}.json"; // Velopack's name for a channel's feed
+            var newest = list
+                .Where(r => r.Kind == ReleaseKind.Launcher && (includePrereleases || !r.Prerelease) && r.Assets.Any(a => a.Name == feed))
+                .MaxBy(r => r.Version, Comparer<string>.Create(Releases.CompareVersions));
+            return newest is null ? [] : [ToGithubRelease(newest)];
         }
 
         /// <summary>
