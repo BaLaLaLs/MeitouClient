@@ -3286,6 +3286,12 @@ msgstr "Cascatas de sombra (Meitou)"
 msgid "Landmark distance (Meitou)"
 msgstr "Distância dos marcos (Meitou)"
 
+msgid "Skylink from afar"
+msgstr "Skylink de longe"
+
+msgid "Show the Ashland Skylink, the cable into the sky above the Ashlands, from across the map. Off: only nearby, as in the original."
+msgstr "Mostra o Ashland Skylink, o cabo que sobe ao céu sobre as Terras Cinzentas, de qualquer ponto do mapa. Desligado: só de perto, como no original."
+
 msgid "Distant towns (zones)"
 msgstr "Cidades distantes (zonas)"
 
@@ -5366,8 +5372,8 @@ msgstr "Quando uma facção reúne um ataque, um líder mantido prisioneiro é i
 msgid "Guards stop passing bodies"
 msgstr "Guardas param de passar corpos"
 
-msgid "A guard picks up a knocked-out prisoner only when a cage is free for them, and never takes one from a guard of his own faction. The game lets guards lift and grab prisoners anyway, so at a full prison they hand the same body round without end."
-msgstr "Um guarda só pega um prisioneiro desacordado quando há uma jaula livre para ele, e nunca tira um de um guarda da própria facção. O jogo deixa os guardas levantarem e agarrarem prisioneiros mesmo assim, então numa prisão cheia eles passam o mesmo corpo de mão em mão sem fim."
+msgid "During arrests, guards only pick up prisoners if a cage is free and never take them from others in their faction. This keeps guards from passing prisoners back and forth at a full jail. Even if a player outpost overlaps their town, guards can jail wanted prisoners when they return instead of carrying them on patrol forever."
+msgstr "Durante uma prisão, os guardas só pegam um prisioneiro se houver uma jaula livre e nunca o tiram de outro membro da mesma facção. Assim, deixam de passá-lo de mão em mão quando a cadeia está cheia. Se o posto avançado de um jogador se sobrepuser à cidade, os guardas ainda poderão prender os procurados ao voltar à cidade, em vez de patrulhar com eles nas costas para sempre."
 
 #. machine-translated
 msgid "Split stacks"
@@ -6745,6 +6751,12 @@ msgstr "Escravos libertados continuam livres"
 msgid "A slave you set free from a cage stops obeying its owner and is marked an escaped slave, so it can run off. In the game it still obeys, and a farm slave walks straight back into its cage, which locks behind it."
 msgstr "Um escravo que você liberta de uma jaula deixa de obedecer ao dono e é marcado como escravo fugitivo, então pode fugir. No jogo ele continua obedecendo, e um escravo de fazenda volta direto para a jaula, que se tranca atrás dele."
 
+msgid "Medics share out patients"
+msgstr "Médicos dividem os pacientes"
+
+msgid "At most two NPC medics treat one wounded person at a time, so guards don't all crowd around one prisoner. In the game a whole squad of guards can kneel around the same cage."
+msgstr "No máximo dois médicos NPC tratam o mesmo ferido ao mesmo tempo, para que os guardas não se amontoem todos em volta de um prisioneiro. No jogo, um esquadrão inteiro de guardas pode se ajoelhar em volta da mesma jaula."
+
 #. machine-translated
 msgid "Sleepers stay in bed"
 msgstr "Quem dorme fica na cama"
@@ -7062,6 +7074,12 @@ msgstr "Prisioneiros libertados sempre agradecem"
 msgid "A prisoner you free right after talking to them thanks you, and joins you if they offer to. In the game they stay silent while their last line is still showing, and stand where they were freed."
 msgstr "Um prisioneiro que você liberta logo depois de falar com ele agradece e se junta a você se oferecer. No jogo ele fica calado enquanto a última fala ainda aparece, e fica parado onde foi libertado."
 
+msgid "Regenerating squads keep survivors"
+msgstr "Esquadrões regenerados mantêm sobreviventes"
+
+msgid "When a town or nest squad marked for regeneration still has living members, it keeps them and spawns only the missing ones. In the game it deletes the survivors and rebuilds the whole squad from its template."
+msgstr "Quando um esquadrão de cidade ou ninho marcado para regeneração ainda tem membros vivos, ele os mantém e gera apenas os que faltam. No jogo original, ele remove os sobreviventes e recria todo o esquadrão a partir do modelo."
+
 msgid "Steady slave hunger"
 msgstr "Fome estável de escravos"
 
@@ -7113,8 +7131,8 @@ msgstr "Faithful, como no jogo: um trabalhador leva 5 unidades da produção che
 msgid "Workers carry what no storage takes"
 msgstr "Trabalhadores carregam o que nenhum depósito aceita"
 
-msgid "Faithful, as in the game: a worker stops at a full farm, mine or machine when no storage takes its output. Meitou: it carries the output and keeps working until its inventory is full."
-msgstr "Faithful, como no jogo: um trabalhador para diante de uma fazenda, mina ou máquina cheia quando nenhum depósito aceita sua produção. Meitou: ele mesmo carrega a produção e continua trabalhando até o inventário ficar cheio."
+msgid "Faithful, as in the game: a worker stops at a full farm, mine or machine when no storage takes its output. Meitou: it carries the output and keeps working until its inventory is full. A worker with a hauling job for a storage or machine that takes the output leaves it there while that is full, and goes on to its next job."
+msgstr "Faithful, como no jogo: um trabalhador para diante de uma fazenda, mina ou máquina cheia quando nenhum depósito aceita sua produção. Meitou: ele mesmo carrega a produção e continua trabalhando até o inventário ficar cheio. Um trabalhador com uma tarefa de transporte para um depósito ou máquina que aceita a produção a deixa onde está enquanto esse destino estiver cheio e passa para a próxima tarefa."
 
 msgid "Stats & Vitals"
 msgstr "Atributos e sinais vitais"
@@ -7985,6 +8003,9 @@ msgstr "Dias"
 
 msgid "Only the server's host can do this."
 msgstr "Somente o anfitrião do servidor pode fazer isso."
+
+msgid "This tool works only in singleplayer."
+msgstr "Esta ferramenta só funciona no modo individual."
 
 msgid "Clans are only available while every player has a faction of their own."
 msgstr "Clãs só estão disponíveis enquanto cada jogador tiver a própria facção."
@@ -13723,6 +13744,12 @@ msgstr "A manutenção de casas em cidades de NPCs custa {1,num}% do valor de av
 msgid "In Properties, sell a house back to the city for {1,num}% of its current city price."
 msgstr "Em Propriedades, você pode revender uma casa à cidade por {1,num}% do preço que ela cobra atualmente."
 
+msgid "Fogmen share prisoner poles"
+msgstr "Homens da Névoa compartilham postes de prisioneiro"
+
+msgid "Fogmen can use prisoner poles in any nest of their faction. Otherwise they may carry a captive back and forth between nests."
+msgstr "Os Homens da Névoa podem usar postes de prisioneiro em qualquer ninho da própria facção. Caso contrário, podem ficar levando um prisioneiro de um ninho a outro sem parar."
+
 msgid "Hide robot replies from organics"
 msgstr "Ocultar respostas de robô para orgânicos"
 
@@ -17568,6 +17595,12 @@ msgstr "Contar grau"
 
 msgid "Man Counter"
 msgstr "Atender balcão"
+
+msgid "Outline tint"
+msgstr "Tingir contorno"
+
+msgid "Tint the visible parts of outlined characters, buildings and objects in the outline's colour. Off keeps only the outline."
+msgstr "Tinge com a cor do contorno as partes visíveis de personagens, construções e objetos contornados. Desligado deixa só o contorno."
 
 msgid "Shop guard radius"
 msgstr "Raio dos guardas da loja"

@@ -1340,7 +1340,9 @@ Implemented (`PopulationRoaming.cs`):
     8 rolls. A `regenerates` squad of that pool is marked at any loss, past the share and budget tests. The town's own roamers out of the world follow
     (their pool's budget, the running living shared), each marked one coming in rolled from its template into the same platoon. A nest's load runs the same pass over the
     save's platoons of the nest (its roaming pool: share and budget tests only), and a marked one comes back made afresh into the same platoon, round the nest, at its
-    place ([off-screen world](game/factions-squads-towns.md#off-screen-world)). A save's `regenerates` platoon that comes in with only its dead stays as its corpses
+    place ([off-screen world](game/factions-squads-towns.md#off-screen-world)). With the Fixes setting
+    "Regenerating squads keep survivors" (`World.RegenerateMembersOnlyFix`, on by default, [optional fixes](optional-fixes.md)), a marked squad
+    that still has living members keeps them and spawns only its missing template members instead. A save's `regenerates` platoon that comes in with only its dead stays as its corpses
     and is made afresh when it next comes in after leaving the world.
   - **Nests**: the pool starts at 0.7 × `nest resident population` (or the save's `pop2`); a load fills it to `floor(pop2)` members, unless a player character is within 1250 of the centre it picks (then
     it only weighs, as a top-up; engine choice, the original has no load fill: #731, a save loaded beside a nest made squads 150 from the player); one nest a tick in turn (tick mod nest count; the tick stands in for the original's frame),
@@ -1359,6 +1361,11 @@ Implemented (`PopulationRoaming.cs`):
     A squad belongs to the sector it stands in: one that walks into an unloaded sector leaves the world (after the roaming
     10 s grace outside the active zones, ≥ 1382.4 from every player character), kept there with
     `KeepWild` up to that sector's count (the limit of every squad the switch keeps, above), else dropped, unless a code mod's veto keeps it (`WildSquadDropped`). The area tick refills each island of loaded sectors by itself (`IslandsOfSectors`: the loaded zones joined by their sides, so players far apart have islands of their own): while below the sum of its sectors' shares one sector is drawn by weight and, if it makes no squad (no spot), the next in the same look, as the original. Sectors a town stands in (re-read each refill, not Ruins or points of interest) and the one under the camera focus are never refilled; a town's sector makes none at load either (#1311).
+    **Server patrols** (`localPatrols`, default on). For ordinary sector patrols, count straight and diagonal steps from the
+    [original spawn](formats/save.md#wild-and-nest-platoons-meitou-mapping). Keep the faction home tether only if its centre is within one sector of spawn.
+    Across an edge whose farther end is d > 2 sectors from spawn, multiply the inward weight by (d − 1)² and divide the outward weight by it.
+    Equal-distance moves keep their crowd weights. If placement fails, try the nearest usable sector of the same group, breaking ties toward
+    spawn. This affects only PATROL waypoints, leaving combat, trader routes, campaigns, town and nest squads alone.
     **Server placement** (`adaptivePatrolSpawns`, default on). For initial wild patrols and refills, take the first valid point at least
     1382.4 world units from all living player characters. If none of the 40 rolls qualifies, take the valid point farthest from its nearest
     player, down to 500 units. Both passes exclude every counting camera's sector and points within 1382.4 of its focus, even across a
@@ -1552,7 +1559,8 @@ with one seat it is hidden. Its left column holds the faction's members and offe
 search box's text, five at most with a count of the rest (**Engine**); a right click on another player's character offers Invite to Faction
 (one row per player when its faction has several; `ClanSection.InviteVerbs`, **Engine**). **Name tags** (**Observed** in `StealthView`): in clans mode, a visible living
 character of another clan shows its name within the Player tag range setting (Interface settings, 0 to 3,000 horizontal units, default 3,000; 0 hides them; `UserConfig.PlayerTagRange`) of a living member of the viewer's faction, fading in and out as it enters or leaves range, unless it stands inside a building this client shows from outside (roof on), and
-under it the players of that faction (`WorldSnapshot.Players`), prefixed by its three-letter tag when the faction has two or more players. Hover adds a grey "[disconnected]" when none is connected ([Logging off](#server-scaling)).
+under it the players of that faction (`WorldSnapshot.Players`), prefixed by its three-letter tag when the faction has two or more players; a faction of more than four shows three names and how many
+more it has ("+7"), all of them on hover. Hover also adds a grey "[disconnected]" when none is connected ([Logging off](#server-scaling)).
 On a server only (**Engine**, `MultiplayerNameTags`), faction colours identify player lines and markers. Hover shows the full tag. Selected
 characters, speakers, the viewer's clan and others get space in that order. Crowded tags can move up one row; when on-screen player characters exceed the Player tag dots slider (`UserConfig.PlayerTagDots`, Interface settings: 0 = Always to 105 = Off in steps of 5, default 20), tags that still overlap can lose the player list, shrink
 to a dot or disappear if even the dot overlaps (otherwise the full tag draws). Carrier stacks, speaking, stealth and mod labels retain their information.
@@ -2363,14 +2371,16 @@ triangles of the cells it spans (Möller–Trumbore), the nearest crossing kept 
 fused multiply-add), taking the lanes' crossings in triangle order and a crossing at fraction 0 from the one-at-a-time test, so every answer is the
 scalar loop's. A building is there once its zone's collision has been read on a worker (about 0.1-0.2 s a zone, headless, Black Desert City),
 and a zone loads only after that, as in the original ([zone loading](game/game-loop.md#zone-loading-and-collision)), so the loaded zones'
-buildings are always there. Collision still being read (a zone not loaded) holds the line of fire's shot, and the closing ray, the melee alert
-line and the sight ray (`SightRay`) count it as blocked; a flying bolt passes it, as the original's flight ray meets only what its scene holds
+buildings are always there. Collision still being read (a zone not loaded) holds the line of fire's shot, and the closing ray (as far as its
+target), the melee alert line and the sight ray (`SightRay`) count it as blocked; a flying bolt passes it, as the original's flight ray meets only what its scene holds
 ([flight collision](game/combat.md#shot-origin-and-flight-collision)).
 A crossbow reload paused by the fight's end or a switch to melee resumes where it stopped (as the original's controller timer,
 [combat.md](game/combat.md#turrets) fire gate); in a fight without a target the controller stays on (state 3) and the reload counts on.
 Bolts and the line of fire hit each character's click hull, an axis-aligned box from the race's `hull size` (`CombatSystem.HullHalf`); the line of fire and the closing
 ray follow the original's tests ([combat.md](game/combat.md#line-of-fire-and-the-hit-shape)). Engine bounds: the line of fire looks the loaded ammunition's range on (the crossbow's `range` for base data; at
-least to the aim point), the closing ray `RangedTuning.RayReach` (2000); the original's rays are unbounded. Not modelled: the aim clip's blend before the steady time
+least to the aim point), the closing ray `RangedTuning.RayReach` past its target for the ground (9216, the loaded terrain two zones on) and, where
+it meets none, `RayBuildingReach` (2000) for a building; the original's rays are unbounded. The closing ray is cast once a tick by each shooter walking
+in, at about 25 µs and no allocations, as with the single 2000 unit ray before it (the ground past the target is sampled every 100 units, not 20). Not modelled: the aim clip's blend before the steady time
 counts, the near-camera gate on aiming, and the controller's own target choice (Meitou's crossbowmen choose as fighters do, every second).
 Ranged state is hashed when used. Weapon/turret research: [combat.md](game/combat.md). A data mod's ammunition lists and per-ammunition bolt
 fields (Meitou): [modding](modding.md#registration-surface), "Ammunition".
@@ -2883,9 +2893,9 @@ which an order's hold refuses. The chain's rows and states are in [AI tasks](gam
   liberators) does too, unless the cage owner is not real; a jailer's release (`Task_ReleasePrisoner`) leaves it.
 - **HUD**: `CharacterSnapshot.Prison`; the State line shows the status panel's prison text.
 - **Bail** (DA 43, [economy 11.5](game/economy.md#115-bail-and-sentence); United Cities police chief, Shek bounty desk and Holy Nation Inquisitor): the conversation
-  closes and the same seat's window reopens with its own bail list (engine stand-in for the trading window): "Pay Bounty", one choice "Name (c.N)" per prisoner of
-  `ArrestSystem.BailOffers` (cages within the speaker's town extent, as `InOwnTown`; player-faction or not hostile to the speaker; `BailFor` not
-  null: the cage's owner neither the player's faction nor lawless), `[Leave]`. A click pays (`PayBail(prisoner, payer)`, `ArrestSystem.Bail`): erases the jail's
+  closes and the same seat's [character trading window](game/ui-screens.md#6-inventory-trade-dialogue-build) shows the prisoners from
+  `ArrestSystem.BailOffers` (#4026). Pay rechecks the selected offers and available funds. For each prisoner still offered at the listed price,
+  `PayBail(prisoner, payer)` calls `ArrestSystem.Bail`, which erases the jail's
   entry and forgives the prisoner across that booking faction (`DialogueSystem.ForgiveBookingFaction`), splits the prisoner from a squad of others (`DialogueSystem.Separate`, a new player squad for a player's character), unlocks its worn shackles and gives 133 (no escape); the cage stays locked. NPC prisoners are only freed, not recruited. `PayBailOrder` (no UI) is the same bail paid by a player character within 500 of the cage.
 - **Put in Cage / claim** (`PutInCageOrder`, a cage's Put in while a selected character carries someone): the carrier walks to
   that cage, or with none named the best free cage within 1500 (`FindCage`; others' cages reserved), `LetGo` + `Imprison` as an arrest does, then `Claim`
@@ -3089,6 +3099,7 @@ Facts: [ai-tasks](game/ai-tasks.md) "Finders of the jobs", [carry-loot 3.2](game
     the usual put-in sentence (108 `Task_PutInSomething` sets none without a bounty, [economy 11.5](game/economy.md#115-bail-and-sentence); not `Kidnapped`, **Verified**
     `FUN_140358670`), with the relation event and the bounty claim. A cage taken or a lost walk (the cage ignored for 20 s, which the cage finder skips: `FUN_1408d0770` asks `FUN_1405b0290`) end the goal with
     the body on the shoulder. **Observed** (#314 save): a Sho-Battai police guard loaded carrying a raider cages it.
+    [Guards stop passing bodies](optional-fixes.md#guards-carry-prisoners-past-the-jail) lets returning guards ignore an overlapping outpost here.
   - **274** (plan `[274]`, list A 164) and **224** (plan `[224]`, list A 137): desire 2.0 unless the carrier regards the body as friendly (`FUN_1405a13a0`, **Verified**; no
     town, animal or death test). 274 walks to its town's exit point (`TownExit`: 200 outward from the first gate outside the walls or wall with an interior of its gate set, a player town's last built asked first, the same for every
     carrier, **Verified** `FUN_140927120`), 224 to the point past the home's first door (`AiSystem.LeavePoint`; a home with no door: the exit point of the home building's town, not the
@@ -3239,6 +3250,8 @@ gather jobs while walking home under 43, and a job that waited on that walk reac
   any building) of the floor under the cage's use node nearest the worker (`FixtureRegistry.FloorMarker`), not of the cage's origin: rebirth's Storm House cages stand 17 to 19 over their floor (**Observed**, #1383).
   A cage a squad mate works on or the slave ignores is passed over; another squad's work does not count (172 and 245, `FUN_1408db510` with limit 0 on the squad's own
   blackboard, `FUN_1402690e0`, **Verified**).
+  A job on a body lying free (167, 168, processing a loose slave, eating a body) does the same: it walks onto the floor the body lies on and is at it only there (`CaptiveSystem.AtBody`,
+  `WalkToBody`): their rows reach a character through `isAtLocation`, `AI::isWithinChoppingRange` (`FUN_14059c6d0`, **Verified**: the flat distance and the same floor, or heights close enough), #4564.
 - **Packages** (`PackageClass` 8 to 11, rules in `AiSystem.Captives.cs` as the facts): cannibal retreat (1, 25; it ends when the effective leader's status town is of the squad's faction, so a wiped
   squad keeps it), cannibals at home (27), prisoner gathering (10, 24), slave shipping (11, 28); the cannibal patrol (4) does not start while the town's cages
   are full. A squad's slaves are its live slave members in slave state 1 (engine reading of the platoon's slave list).
@@ -3667,7 +3680,7 @@ crafting benches, generators and batteries. Facts: [production](game/buildings-p
   (`--nav`, 3,300 ticks): state hashes identical.
 - **Hauling** (`ProductionSystem.Hauling.cs`, `ProductionSettings.AutoHaul`, default on; facts in
   [buildings-production](game/buildings-production.md#hauling)). An operator at its machine first puts carried items
-  into empty input room. It takes a full output only when a storage will accept it (else the machine stays full, its job is skipped and an order at it waits or ends, as in the game; with "Workers carry what no storage takes", Meitou, `World.CarryUnstoredOutput`, on in the settings, it takes all of it that fits its inventory and works on, but not at another faction's machine whose goods the Loot window would mark as stolen, #2428, #2910) and
+  into empty input room. It takes a full output only when a storage will accept it (else the machine stays full, its job is skipped and an order at it waits or ends, as in the game; with "Workers carry what no storage takes", Meitou, `World.CarryUnstoredOutput`, on in the settings, it takes all of it that fits its inventory and works on, but not at another faction's machine whose goods the Loot window would mark as stolen, nor while it [waits for a storage](optional-fixes.md#workers-fill-up-while-their-storage-is-full), #2428, #2910) and
   carries it to the nearest storage (function 2 or 13) that accepts it and has room, or machine of the finder's mask and another record whose input of it has room (its inputs get it), of the worker's faction (the player's too for one of its side, `FUN_14059acd0`, `StoresFor`, [storage pick](game/buildings-production.md#hauling)); or it fetches an empty input's item (a "Hauling to" job's hauler also that of an input with room, [job lists](#job-lists)) from the nearest storage holding it, else the nearest machine of another record whose output holds it (a well's water for a farm). A
   storage accepts an item when `itemtype limit` matches and `limit inventory` (a function 2 storage's only) is empty or lists it; `stackable bonus
   mult` scales its stacks. The player's drops into a storage follow the same rule ("does not take").
@@ -3675,10 +3688,10 @@ crafting benches, generators and batteries. Facts: [production](game/buildings-p
   the bound of the original's fill and per-item storage finders in the default ROAM_FAR mode (`FUN_14059d000`,
   `FUN_14059acd0`, [material delivery](game/buildings-production.md#material-delivery); they measure from the character): the source from the
   machine, the output's target from where the operator stands (a large mine's work spot is some 180 from its origin), a job's look from afar
-  from the machine (#963, #965, #1406). Before walking to a machine whose input is empty (or, for a "Hauling to" job on a machine, has room) and not already carried, the operator or hauler sets out straight for the source (or picks up immediately when already standing there, e.g. at a mine whose first stone woke a higher processor job; `ProductionSystem.FetchBeforeWalk`, #4038). An operator's fetch takes the item it went for, up to the room this machine's inputs have for it (engine choice: the original's operator fetches nothing, [hauling](game/buildings-production.md#hauling)); a "Hauling to" job's hauler takes what the town wants, the NPC fetch's take (`FillDemand`, [NPC town machines](game/buildings-production.md#npc-town-machines)), not what this machine's inputs have room for. Engine choices: ties by site id; the trip is not saved. The finders walk, in the registry's order, only the machines each can pick (`MachineRegistry.Stores` for a storage, `PutTargets` for the output's target, `Suppliers` for a fetch's producer; listed again at each change of the machine set). A crafting bench's output is its finished items: an operator
+  from the machine (#963, #965, #1406). Before walking to a machine whose input is empty (or, for a "Hauling to" job on a machine, has room) and not already carried, the operator or hauler sets out straight for the source (or picks up immediately when already standing there, e.g. at a mine whose first stone woke a higher processor job; `ProductionSystem.FetchBeforeWalk`, #4038). An operator's fetch takes the item it went for, up to the room this machine's inputs have for it (engine choice; [the original's operator](game/buildings-production.md#hauling)); a "Hauling to" job's hauler takes what the town wants, the NPC fetch's take (`FillDemand`, [NPC town machines](game/buildings-production.md#npc-town-machines)), not what this machine's inputs have room for. Engine choices: ties by site id; the trip is not saved. The finders walk, in the registry's order, only the machines each can pick (`MachineRegistry.Stores` for a storage, `PutTargets` for the output's target, `Suppliers` for a fetch's producer; listed again at each change of the machine set). A crafting bench's output is its finished items: an operator
   takes the first once the first craft's store is full and a storage takes it; with no storage it keeps the items in its inventory and works on, as the original's does, until one no longer fits (the
   job then passes on, an order ends; [blocked output](game/buildings-production.md#blocked-output), #3292); a "Hauling to" job fetches the first entry of the bench's list its storage takes, the instances themselves (quality and model
-  kept) (#762). Each take moves at most the target's count ([NPC town machines](game/buildings-production.md#npc-town-machines)), 5 for a storage (with Haulers carry full loads, Meitou, what the storage has room for). Carried output
+  kept) (#762). Each take moves at most the target's count ([NPC town machines](game/buildings-production.md#npc-town-machines)), 5 for a storage (with Haulers carry full loads, Meitou, what the storage has room for beside the loads others are bringing it). Carried output
   goes only with a full output just taken, while the output stays full, or when an empty input needs fetching and the operator has no room for
   it: a stray unit otherwise sends no one on a trip (#388). A delivery its target had too little room for goes straight on to the next storage or
   machine that takes the rest, and only then back to the machine (#4040; row 87's `!89`, [state evaluators](game/buildings-production.md#hauling)).
@@ -4159,6 +4172,7 @@ Engine rules (`Population/NestRespawn`, each roam check, serial, loaded or not):
   the old camp and a walkable spot in the same zone and biome at least 1250 units away. Each check tries up to 16 spots, avoiding players,
   cameras, towns, outposts and other nests. The outpost check applies at the destination. Fixed-marker and ungrouped nests respawn in place.
   Moving a camp resets discovery for every faction and moves its furniture without granting fresh loot.
+  Whoever its cages held goes free, a prisoner out of the world meanwhile when it comes back (`PopulationSystem.CampGone`).
 - Saved: the clock in the nest's state ([save keys](formats/save.md)). A save without it starts a `ded` nest's clock at the first check after
   the load.
 

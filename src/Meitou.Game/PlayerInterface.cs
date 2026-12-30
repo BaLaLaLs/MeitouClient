@@ -999,12 +999,18 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     /// A single scrollable message box listing clickable links (<see cref="Title.MessageLinkList"/>); clicking a link opens it in the browser
     /// without closing the box, and <paramref name="ok"/> closes it.
     /// </summary>
-    internal void ShowLinks(string title, string intro, IReadOnlyList<Title.MessageLink> links, string ok = "OK")
+    internal void ShowLinks(string title, string intro, IReadOnlyList<Title.MessageLink> links, string ok = "OK") =>
+        PlainMessageLinks(title, Loc.Tr(intro), links, ok);
+
+    /// <summary>
+    /// <see cref="ShowLinks"/> with <paramref name="intro"/> shown as given, untranslated (a server's greeting with links).
+    /// </summary>
+    internal void PlainMessageLinks(string title, string intro, IReadOnlyList<Title.MessageLink> links, string ok = "OK")
     {
         Frontend.PendingConfirmation = new(TitleMenu.UpperTr(title), "", () => { }, TitleMenu.UpperTr(ok))
         {
             OkOnly = true,
-            Links = new Title.MessageLinkList(Loc.Tr(intro), links),
+            Links = new Title.MessageLinkList(intro, links),
         };
         FaithfulScreens.Open("message");
         UpdateMenuPause();
@@ -2380,7 +2386,12 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     /// </summary>
     public void Steer(bool final = false)
     {
-        if (!final) HotkeyEventsThisFrame = 0;
+        if (!final)
+        {
+            HotkeyEventsThisFrame = 0;
+            GameHotkeys.ReleaseClickKeys();
+        }
+
         ContextMenuWindow.UpdateContextMenu();
         FactionWindow.UpdateFactionName();
         TownPanel.UpdateTownName();
@@ -2461,10 +2472,11 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     internal CharacterId? FloorFocus { get; set; }
 
     /// <summary>
-    /// Places the camera's pivot on a character, keeping the view, shows its floor and follows it. With <paramref name="follow"/> false (a dialogue's
-    /// cut to an announcer) only the pivot moves and the floor in view stays, as in the original (<c>FUN_1407f2ab0</c>).
+    /// Places the camera's pivot on a character, keeping the view, shows its floor and follows it. With <paramref name="follow"/> false (the
+    /// <c>focus_char</c> key) it is not followed; with <paramref name="showFloor"/> false too (a dialogue's cut to an announcer) only the pivot moves
+    /// and the floor in view stays, as in the original (<c>FUN_1407f2ab0</c>).
     /// </summary>
-    internal void CentreOn(CharacterId id, bool follow = true)
+    internal void CentreOn(CharacterId id, bool follow = true, bool showFloor = true)
     {
         if (Session.CurrentSnapshot.Characters.FirstOrDefault(c => c.Id == id) is not { } c) return;
         var view = Session.Camera.Current;
@@ -2472,7 +2484,7 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
         var pos = c.BedPosition ?? c.Position;
         Session.Camera.Place(new Vector2(pos.X, pos.Z), view.Yaw, view.Pitch, view.Distance, pos.Y);
         Follow = follow ? id : null;
-        if (follow) FloorFocus = id;
+        if (showFloor) FloorFocus = id;
     }
 
     /// <summary>
