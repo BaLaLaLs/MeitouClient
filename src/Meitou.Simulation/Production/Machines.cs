@@ -268,6 +268,11 @@ public sealed class CraftState
     /// Published settlement inventory for bill ingredient and stock counts.
     /// </summary>
     internal IReadOnlyDictionary<string, int> BillStock { get; set; } = new Dictionary<string, int>();
+
+    /// <summary>
+    /// Published settlement graded gear counts, keyed by <see cref="CraftStock.GradeKey"/>.
+    /// </summary>
+    internal IReadOnlyDictionary<string, int> GradedBillStock { get; set; } = new Dictionary<string, int>();
     /// <summary>
     /// Changes when jobs are added, removed or reordered, even when their recipes are identical. Not saved; guards a pending UI drag.
     /// </summary>
@@ -679,7 +684,8 @@ public sealed class Machine : IPowerDraw
     /// </summary>
     public bool Closed => Burning && Data.IsFurnace;
     /// <summary>
-    /// An item furnace's grid metal (<see cref="ProductionSystem.FurnaceMetal"/>), for its panel; derived each tick, not saved, not hashed.
+    /// An item furnace's grid metal (<see cref="ProductionSystem.FurnaceMetal"/>), for its panel; derived each tick and after commands applied while
+    /// paused, not saved, not hashed.
     /// </summary>
     public float Metal { get; set; }
     /// <summary>
@@ -788,6 +794,8 @@ public sealed class Machine : IPowerDraw
                     h.Add(bill.Settings.Remaining);
                     h.Add(bill.Settings.StockTarget ?? -1);
                     h.Add(bill.Settings.ResumeAt ?? -1);
+                    h.Add(bill.Settings.StockGrade);
+                    h.Add(bill.Settings.ExactGrade ? 1 : 0);
                     h.Add(bill.StockPaused ? 1 : 0);
                 }
             }

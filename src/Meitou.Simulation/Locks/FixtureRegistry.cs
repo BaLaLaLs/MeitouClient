@@ -7,6 +7,7 @@ using Meitou.Data.Gameplay;
 using Meitou.Data.World;
 using Meitou.Simulation.Ai;
 using Meitou.Simulation.Crime;
+using Meitou.Simulation.Items;
 using Meitou.Simulation.Movement;
 using Meitou.Simulation.Player;
 using Meitou.Simulation.Population;
@@ -77,6 +78,11 @@ public sealed partial class FixtureRegistry
     /// The registered buildings' keys, in registration order.
     /// </summary>
     readonly List<string> _buildings = [];
+
+    /// <summary>
+    /// Fixture registration changes outside the player-building pass also have to be checked at the next structural revision.
+    /// </summary>
+    internal Construction.SiteJournal BuildingChanges { get; } = new();
 
     /// <summary>
     /// The sites whose buildings are registered.
@@ -850,7 +856,7 @@ public sealed partial class FixtureRegistry
     /// The doors of the player's buildings and every other door that is not plainly closed, unlocked and whole (open, moving, locked, set to lock,
     /// broken or damaged), for the snapshot; a new dictionary only when one of them changed.
     /// </summary>
-    internal IReadOnlyDictionary<(string Building, int Door), DoorView> PublishedDoors()
+    internal IReadOnlyDictionary<(string Building, int Door), DoorView> PublishedDoors(World world)
     {
         _doorList ??= [.. _all.Where(f => f.Kind == FixtureKind.Door)];
         ulong key = 0x446F6F72 ^ (ulong)_doorList.Count;
@@ -860,7 +866,7 @@ public sealed partial class FixtureRegistry
             if (f.Kind != FixtureKind.Door || !Shown(f)) continue;
             key = Rng.Mix(key ^ (ulong)i) ^ BitConverter.SingleToUInt32Bits(f.OpenAmount) ^ ((ulong)f.Motion << 32)
                     ^ (f.Lock is { EffectivelyLocked: true } ? 1UL << 40 : 0) ^ (f.WantsLock ? 1UL << 41 : 0) ^ (f.DoorBroken ? 1UL << 42 : 0)
-                    ^ (Damaged(f) ? 1UL << 43 : 0);
+                    ^ (Damaged(f) ? 1UL << 43 : 0) ^ (EntryOf(world, f) is { } tier ? (ulong)(tier + 1) << 44 : 0);
         }
 
         if (key == _publishedDoorsKey) return _publishedDoors;
@@ -870,7 +876,10 @@ public sealed partial class FixtureRegistry
             if (Shown(f))
             {
                 doorViews[(f.Building, f.DoorIndex)] = new DoorView(f.OpenAmount, f.Motion, f.Lock is { EffectivelyLocked: true }, f.WantsLock,
-                        f.DoorBroken, DoorSpotOf(f)?.Centre ?? f.Position, f.RecordId, f.Lock?.Level ?? 0, Damaged(f));
+                        f.DoorBroken, DoorSpotOf(f)?.Centre ?? f.Position, f.RecordId, f.Lock?.Level ?? 0, Damaged(f))
+                {
+                    Entry = EntryOf(world, f),
+                };
             }
         }
 
@@ -879,6 +888,11 @@ public sealed partial class FixtureRegistry
 
         static bool Shown(Fixture f) => f.Site < 0 || f.OpenAmount > 0 || f.Motion != DoorMotion.Closed || f.WantsLock || f.DoorBroken
                 || f.Lock is { EffectivelyLocked: true } || Damaged(f);
+
+        static Data.Gameplay.AccessTier? EntryOf(World world, Fixture f) =>
+            f.Lock is { EffectivelyLocked: true } && world.Players.IsPlayed(f.Owner) && !world.Offline.Frozen(f.Owner)
+                ? world.Players.EntryTierOf(world, f.Building)
+                : null;
 
         // Below its whole progress and not broken: a bash blow, or a repair not yet finished (#1571).
         static bool Damaged(Fixture f) => !f.DoorBroken && f.DoorProgress < 1;
@@ -939,10 +953,10 @@ public sealed partial class FixtureRegistry
     #region Registration
 
     /// <summary>
-    /// How far outside the room's volume a character may stand and still be in it for <see cref="InStoreRoom"/> (engine choice: a walk to a use
-    /// node at the volume's edge stopped a unit outside it).
+    /// How far outside the room's volume a character may stand and still be in it for <see cref="InStoreRoom"/> and a worker of a player's
+    /// site (<see cref="Construction.SiteReach.ThroughWall"/>; engine choice: a walk to a use node at the volume's edge stopped a unit outside it).
     /// </summary>
-    const float StoreRoomMargin = 2;
+    internal const float StoreRoomMargin = 2;
 
     /// <summary>
     /// The node type of a bed's use node.
@@ -1163,13 +1177,14 @@ public sealed partial class FixtureRegistry
     }
 
     /// <summary>
-    /// A building taken out of a town's list (<see cref="TownEdits.Clear"/>): its fixtures, property, public flag, room and lamps go; whoever lies in
-    /// its beds or sits in its cages is let out first (<see cref="LetAllOut"/>).
+    /// A building taken out of a town's list (<see cref="TownEdits.Clear"/>): its fixtures, property with its rebuild site, public flag, room and
+    /// lamps go; whoever lies in its beds or sits in its cages is let out first (<see cref="LetAllOut"/>).
     /// </summary>
     internal void RemoveBuilding(World world, string building)
     {
         LetAllOut(world, building);
         Unregister(world, building);
+        TakeSite(world, building);
 
         // A bought house also has a runtime placement in the renderer and navmesh until PublishedEmptied drops it.
         if (_properties.Remove(building, out var property))
@@ -1328,8 +1343,10 @@ public sealed partial class FixtureRegistry
     {
         _byBuilding[building] = list;
         _buildings.Add(building);
+        BuildingChanges.Note(building);
         foreach (var f in list)
         {
+            f.BuildingOrder = IdsRevision;
             _all.Add(f);
             _byId[f.Id] = f;
         }
@@ -1559,6 +1576,7 @@ public sealed partial class FixtureRegistry
         {
             f.Nest = site < 0;
             f.Wild = wild;
+            f.OnHome = piece.OnHome;
         }
         IndexBuilding(piece.Id, list);
     }
@@ -1886,10 +1904,12 @@ public sealed partial class FixtureRegistry
     }
 
     /// <summary>
-    /// The one way to choose where a walk to a container ends: its use node nearest <paramref name="from"/> that stands on a floor within
-    /// <see cref="WorkHeight"/> of the container in its room (the original walks to <c>getPositionMarker</c>, docs/game/buildings-production.md
-    /// "Work distance"), else its position; null for no container. Never walk to a container's position: it lies in the container's collision, its
-    /// floor point could be the terrain outside the wall, out of <see cref="InStoreRoom"/>, and under a large box the floor has no polygon (#2912).
+    /// The one way to choose where a walk to a container ends: its use node nearest <paramref name="from"/> that stands on the container's own floor
+    /// (<see cref="Perception.SightMap.OnFloorOf"/>) in its room, also for one stacked on other furniture, else that floor beside the furniture that
+    /// covers the nodes; for one without use nodes, that floor beside its position (#4416); failing those, a node on any floor within
+    /// <see cref="WorkHeight"/> of it there, else its position; null for no container. The original walks to <c>getPositionMarker</c>
+    /// (docs/game/buildings-production.md "Work distance"). Never walk to a container's position: it lies in the container's collision, its floor
+    /// point could be the terrain outside the wall, out of <see cref="InStoreRoom"/>, and under a large box the floor has no polygon (#2912).
     /// </summary>
     internal static Vector3? WalkSpot(World world, GameDatabase db, string id, Vector3 from)
     {
@@ -1898,7 +1918,64 @@ public sealed partial class FixtureRegistry
         Vector3? Stand(Vector3 node) =>
             world.Walkability.FloorNear(node.X, node.Z, box.Position.Y, WorkHeight) is { } floor && InStoreRoom(world, box, floor) ? floor : null;
 
-        return NodeNear(db, box, from, Stand) ?? box.Position;
+        // On top of a tall chest the box can be nearer the level above than its own floor.
+        const float stacked = ContainerAccess.StackedHeight;
+        Vector3? OnItsFloor(Vector2 at)
+        {
+            var floor = world.Walkability.FloorNear(at.X, at.Y, box.Position.Y, WorkHeight);
+            if (floor is not { } level || !world.Sight.OnFloorOf(world, box, level))
+                floor = world.Walkability.FloorNear(at.X, at.Y, box.Position.Y - stacked / 2, stacked / 2);
+
+            return floor is { } f && ContainerAccess.SameFloor(world, box, f) && world.Sight.OnFloorOf(world, box, f) && InStoreRoom(world, box, f)
+                ? f
+                : null;
+        }
+
+        // The furniture under it can cover every spot: the first floor going outward, a step at a time (engine choice), from which the container is
+        // still in use range.
+        float reach = MathF.Min(StillReachFactor * MathF.Max(box.UseRange, ContainerAccess.ContainerReach), ContainerAccess.TradingRange);
+        var origin = new Vector2(box.Position.X, box.Position.Z);
+        Vector3? Outward(Vector2 at, Vector2 way)
+        {
+            for (float step = 5; step < reach; step += 5)
+            {
+                if (OnItsFloor(at + way * step) is not { } floor) continue;
+
+                var stand = new Vector2(floor.X, floor.Z);
+                if (Vector2.Distance(stand, at) < reach && Vector2.Distance(stand, origin) <= ContainerAccess.TradingRange) return floor;
+            }
+
+            return null;
+        }
+
+        Vector3? Beside(Vector3 node)
+        {
+            var way = new Vector2(node.X, node.Z) - origin;
+            return way.Length() < 1 ? null : Outward(new(node.X, node.Z), Vector2.Normalize(way));
+        }
+
+        // Without a use node its reach is measured from its position: of the floors found in eight directions (engine choice), the one nearest the
+        // walker.
+        Vector3? Around()
+        {
+            if (db.Find(box.RecordId) is { } record && UseNodes(db, record) is not null) return null;
+
+            Vector3? best = null;
+            for (int i = 0; i < 8; i++)
+            {
+                var way = new Vector2(StrictMathF.Cos(i * MathF.PI / 4), StrictMathF.Sin(i * MathF.PI / 4));
+                if (Outward(origin, way) is { } floor
+                    && (best is not { } b || Vector3.DistanceSquared(floor, from) < Vector3.DistanceSquared(b, from)))
+                {
+                    best = floor;
+                }
+            }
+
+            return best;
+        }
+
+        return NodeNear(db, box, from, node => OnItsFloor(new(node.X, node.Z))) ?? NodeNear(db, box, from, Beside) ?? NodeNear(db, box, from, Stand)
+                ?? Around() ?? box.Position;
     }
 
     /// <summary>
@@ -2000,6 +2077,7 @@ public sealed partial class FixtureRegistry
     {
         if (!_byBuilding.Remove(buildingInstance, out var list)) return;
         _buildings.Remove(buildingInstance);
+        BuildingChanges.Note(buildingInstance);
         RemoveSeats(world, buildingInstance);
         foreach (var f in list)
         {
@@ -2681,9 +2759,19 @@ public sealed partial class FixtureRegistry
 
     /// <summary>
     /// The height difference below which a character is on a cage's floor when it is not on the same floor number (<c>AI::isWithinChoppingRange</c>:
-    /// 15 for a building with a containing building; the 45 of an outdoor one is not modelled).
+    /// 15 for a building with a containing building).
     /// </summary>
     public const float WorkHeight = 15;
+
+    /// <summary>
+    /// <see cref="WorkHeight"/> of a building outside any other one (<c>DAT_1416a1b84</c>, <c>AI::isWithinChoppingRange</c>, <b>Verified</b>).
+    /// </summary>
+    const float OutdoorWorkHeight = 45;
+
+    /// <summary>
+    /// The height limit of <paramref name="f"/>: <see cref="WorkHeight"/> in or on another building, <see cref="OutdoorWorkHeight"/> outside.
+    /// </summary>
+    static float WorkHeightOf(Fixture f) => f.Floor is null && !f.OnHome ? OutdoorWorkHeight : WorkHeight;
 
     /// <summary>
     /// How far (X/Z) the bed search looks: the original takes the beds of the character's town, or of the nearest town within this distance
@@ -2765,23 +2853,23 @@ public sealed partial class FixtureRegistry
 
     /// <summary>
     /// The level half of <c>AI::isWithinChoppingRange</c> for a cage (<c>FUN_14059c6d0</c>, <b>Verified</b>: the same floor, or less than
-    /// <see cref="WorkHeight"/> apart). Engine stand-in for the floor number: <paramref name="at"/> is within <see cref="WorkHeight"/> of the floor
+    /// <see cref="WorkHeightOf"/> apart). Engine stand-in for the floor number: <paramref name="at"/> is within that height of the floor
     /// under the cage's use node nearest it (<see cref="FloorMarker"/>; its origin when no node has a floor), not of the cage's origin, which can
     /// stand 17 to 19 over that floor (rebirth's Storm House cages, <b>Observed</b>, #1383).
     /// </summary>
     public bool OnCageFloor(Fixture cage, Vector3 at, IWalkability walk)
     {
         float floor = FloorMarker(cage.Id, at, walk)?.Y ?? cage.Position.Y;
-        return MathF.Abs(at.Y - floor) < WorkHeight;
+        return MathF.Abs(at.Y - floor) < WorkHeightOf(cage);
     }
 
     /// <summary>
     /// Whether a character is at a bed or a storage container to use it (<c>isAtLocation</c> for a building, <c>AI::isWithinChoppingRange</c>
-    /// <c>FUN_14059c6d0</c>, <b>Verified</b>): within its reach (<see cref="InReach"/>) and less than <see cref="WorkHeight"/> above or below its
+    /// <c>FUN_14059c6d0</c>, <b>Verified</b>): within its reach (<see cref="InReach"/>) and less than <see cref="WorkHeightOf"/> above or below its
     /// origin.
     /// </summary>
     public static bool AtFixture(Fixture f, Vector3 character, bool moving) =>
-        InReach(f, character, moving) && MathF.Abs(character.Y - f.Position.Y) < WorkHeight;
+        InReach(f, character, moving) && MathF.Abs(character.Y - f.Position.Y) < WorkHeightOf(f);
 
     /// <summary>
     /// The flat half of <c>AI::isWithinChoppingRange</c> for furniture: the flat distance to its position below its <c>use range</c>, doubled while
@@ -2887,12 +2975,18 @@ public sealed partial class FixtureRegistry
     /// <summary>
     /// <see cref="AnyCage"/> over the carrier's <see cref="CageCandidates"/> when <paramref name="towns"/> is given, else over every cage.
     /// </summary>
-    internal bool AnyCageAmong(World world, CharacterCold carrier, Vector3 at, PopulationData? towns, Func<Fixture, bool>? skip)
+    internal bool AnyCageAmong(World world, CharacterCold carrier, Vector3 at, PopulationData? towns, Func<Fixture, bool>? skip) =>
+        AnyCageOf(world, carrier, CagesInReach(world, towns, carrier, at), towns is not null, skip);
+
+    /// <summary>
+    /// <see cref="AnyCage"/> over <paramref name="cages"/>, without those in the carrier's ignore map when <paramref name="ignores"/>.
+    /// </summary>
+    internal bool AnyCageOf(World world, CharacterCold carrier, IReadOnlyList<Fixture> cages, bool ignores, Func<Fixture, bool>? skip)
     {
         (string? Building, bool Closed) doors = default;
-        foreach (var f in CagesInReach(world, towns, carrier, at))
+        foreach (var f in cages)
         {
-            if (towns is not null && carrier.IsUnreachable(f.Id, world.Tick)) continue;
+            if (ignores && carrier.IsUnreachable(f.Id, world.Tick)) continue;
             if (Admits(world, carrier, f, occupied: false, skip, ref doors)) return true;
         }
 
@@ -2944,11 +3038,11 @@ public sealed partial class FixtureRegistry
     public bool Reachable(World world, Fixture f, int faction) => !ClosedTo(world, f.Building, faction) && !WalksFail(world, f, faction);
 
     /// <summary>
-    /// Whether <paramref name="building"/> is shut (<see cref="IsShut"/>) by doors that <paramref name="faction"/> neither owns nor may use as a
-    /// tenant in it.
+    /// Whether <paramref name="building"/> is shut (<see cref="IsShut"/>) by doors that <paramref name="faction"/> neither owns nor may pass
+    /// (<see cref="Player.PlayerRoster.EntersLocked"/>).
     /// </summary>
     bool ClosedTo(World world, string building, int faction) =>
-        IsShut(building) && DoorOwner(building) != faction && !world.Players.InnRentals.HasTenantInBuilding(world, building, faction);
+        IsShut(building) && DoorOwner(building) != faction && !world.Players.EntersLocked(world, building, faction);
 
     /// <summary>
     /// Whether a walk of <paramref name="faction"/> to the fixture is known to fail now (<see cref="MarkUnreachable"/>).
@@ -3804,7 +3898,7 @@ public sealed partial class FixtureRegistry
     /// <c>Task_GetOutOfBed</c> (<c>FUN_140345760</c> start, <c>FUN_140348480</c> update, <b>Verified</b>): a bed whose clip is
     /// <see cref="GoToBedClip"/> keeps the sleeper while the clip plays backwards (<see cref="CharacterCold.LeavingBed"/>, the animation system sets
     /// <see cref="CharacterCold.BedExitDone"/> under a tenth of the clip), then it leaves; any other bed (every base one: <c>sleepinbed</c>) is left
-    /// at once (<see cref="LeaveBed"/>). True once the character is out.
+    /// at once (<see cref="LeaveBed"/>), as any is by an animal, which has no such clip (engine choice). True once the character is out.
     /// </summary>
     public bool GetOutOfBed(World world, CharacterId sleeper)
     {
@@ -3812,7 +3906,7 @@ public sealed partial class FixtureRegistry
         if (!table.TryResolveNext(sleeper, out int s) || table.Cold(s) is not { InSomething: HeldState.Bed } c)
             return true;
 
-        bool backwards = c.InWhat is { } id && Find(id) is { } bed && bed.Bed.Clip == GoToBedClip;
+        bool backwards = c.InWhat is { } id && Find(id) is { } bed && bed.Bed.Clip == GoToBedClip && !Factions.SquadRegistry.IsAnimal(c);
         if (!backwards || c.BedExitDone) return LeaveBed(world, sleeper);
         c.LeavingBed = true;
         return false;

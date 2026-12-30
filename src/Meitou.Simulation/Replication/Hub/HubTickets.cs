@@ -13,6 +13,36 @@ sealed class HubTickets(HubSettings settings, HubReplies replies)
     readonly TicketStore? _store = settings.TicketFile is { } path ? new(path, settings.Store) : null;
 
     /// <summary>
+    /// Whether this hub stores player tickets.
+    /// </summary>
+    public bool Enabled => _store is not null;
+
+    /// <summary>
+    /// Incremented whenever a ticket is created, resolved or acknowledged.
+    /// </summary>
+    public int Version { get; private set; }
+
+    /// <summary>
+    /// Returns every stored ticket oldest first, or null when the inbox is disabled or unreadable.
+    /// </summary>
+    public IReadOnlyList<SupportTicket>? All() => _store?.Load();
+
+    /// <summary>
+    /// Resolves an open ticket from the server's operator dashboard and refreshes online viewers.
+    /// </summary>
+    public SupportTicket? ResolveAsServer(IReadOnlyList<HubClient> clients, int id, string text)
+    {
+        if (_store is null || id <= 0) return null;
+
+        var saved = _store.Change(TicketAction.Resolve, ModerationActor.ServerId, ModerationActor.Server.Name, admin: true, id, text);
+        if (saved is null) return null;
+
+        Version++;
+        Publish(sender: null, clients, saved, TicketAction.Resolve);
+        return saved;
+    }
+
+    /// <summary>
     /// Rebuilds the visible page at join or after a role change.
     /// </summary>
     public void Refresh(HubClient client)
@@ -48,18 +78,22 @@ sealed class HubTickets(HubSettings settings, HubReplies replies)
             return;
         }
 
-        if (action == TicketAction.Submit) settings.Notify?.Invoke(new(saved.At, saved.Id));
+        Version++;
+        if (action == TicketAction.Submit) settings.Notify?.Invoke(new(saved.At, saved.Id, saved.Name, Reason: saved.Request));
         Publish(client, clients, saved, action);
     }
 
     /// <summary>
     /// Refreshes the sender and viewers affected by the change without disturbing another moderator's selection.
     /// </summary>
-    void Publish(HubClient sender, IReadOnlyList<HubClient> clients, SupportTicket saved, TicketAction action)
+    void Publish(HubClient? sender, IReadOnlyList<HubClient> clients, SupportTicket saved, TicketAction action)
     {
-        if (action == TicketAction.Submit) sender.TicketId = saved.Id;
-        Show(sender, action == TicketAction.Read ? TicketResult.Update : TicketResult.Saved);
-        if (action == TicketAction.Read) return;
+        if (sender is not null)
+        {
+            if (action == TicketAction.Submit) sender.TicketId = saved.Id;
+            Show(sender, action == TicketAction.Read ? TicketResult.Update : TicketResult.Saved);
+            if (action == TicketAction.Read) return;
+        }
 
         foreach (var other in clients)
         {
@@ -81,27 +115,54 @@ sealed class HubTickets(HubSettings settings, HubReplies replies)
         if (all is null) result = TicketResult.Failed;
 
         bool admin = client.IsAdmin;
-        var visible = Visible(all ?? [], client.PlayerId, admin);
+        var list = all ?? [];
+        var visible = Visible(list, client.PlayerId, admin);
         int i = Math.Max(0, visible.FindIndex(t => t.Id == client.TicketId));
         var ticket = visible.Count == 0 ? null : visible[i];
         client.TicketId = ticket?.Id ?? 0;
         int previous = i > 0 ? visible[i - 1].Id : 0;
         int next = i + 1 < visible.Count ? visible[i + 1].Id : 0;
-        int open = admin ? visible.Count : visible.Count(t => t.Reply.Length == 0);
+        int open = admin ? list.Count(t => t.Reply.Length == 0) : visible.Count(t => t.Reply.Length == 0);
         bool unread = !admin && ticket is { Reply.Length: > 0, Read: false };
+        IReadOnlyList<TicketListEntry> items = admin ? BuildItems(visible) : [];
 
         replies.Ticket(client, new(admin, open, previous, next, client.TicketId, ticket?.Name ?? "", ticket?.Request ?? "",
-            ticket?.Reply ?? "", unread, result));
+            ticket?.Reply ?? "", unread, result) { Items = items });
     }
 
     /// <summary>
-    /// The queue or the player's own requests, in browsing order.
+    /// The queue or the player's own requests, in browsing order. Admins see open tickets oldest first, then resolved newest first.
     /// </summary>
     static List<SupportTicket> Visible(IReadOnlyList<SupportTicket> all, string owner, bool admin)
     {
-        if (admin) return [.. all.Where(t => t.Reply.Length == 0)];
+        if (!admin)
+            return [.. all.Reverse()
+                .Where(t => t.Owner == owner)];
 
-        return [.. all.Reverse()
-            .Where(t => t.Owner == owner)];
+        var open = all.Where(t => t.Reply.Length == 0)
+            .OrderBy(t => t.Id);
+        var resolved = all.Where(t => t.Reply.Length > 0)
+            .OrderByDescending(t => t.Resolved ?? DateTime.MinValue)
+            .ThenByDescending(t => t.Id);
+        return [.. open.Concat(resolved)
+            .Take(TicketPage.MaxItems)];
+    }
+
+    /// <summary>
+    /// Builds compact browser rows for the admin ticket list.
+    /// </summary>
+    static TicketListEntry[] BuildItems(List<SupportTicket> visible)
+    {
+        var items = new TicketListEntry[visible.Count];
+        for (int i = 0; i < visible.Count; i++)
+        {
+            var t = visible[i];
+            string preview = t.Request.Length <= TicketPage.PreviewLimit
+                ? t.Request
+                : t.Request[..(TicketPage.PreviewLimit - 1)] + "…";
+            items[i] = new(t.Id, t.Name, preview, t.Reply.Length > 0);
+        }
+
+        return items;
     }
 }

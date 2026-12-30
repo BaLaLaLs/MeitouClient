@@ -334,7 +334,7 @@ sealed class FeedbackPanel(PlayerInterface player)
         player.NativeMeitouHud && !player.TitleOpen && !player.FaithfulScreens.IsOpen("menu") && !player.CharacterEditor.EditorOpen;
 
     /// <summary>
-    /// Arrange the two independently visible shortcuts together. Neither belongs in a feedback screenshot.
+    /// Arrange the independently visible HUD shortcuts, omitting them from feedback screenshots.
     /// </summary>
     internal void AddShortcuts(List<UiControl> controls)
     {

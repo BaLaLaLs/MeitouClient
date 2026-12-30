@@ -542,7 +542,7 @@ sealed class FrontendScreens(PlayerInterface player)
     /// a later seat change cannot kill the new faction.
     /// </summary>
     void ConfirmRestart() =>
-        AskRestart("Start a new clan? All your characters will die and leave corpses. The main faction and shared clans are spared.");
+        AskRestart("Start a new faction? All your characters will die and leave corpses. The main faction and shared factions are spared.");
 
     /// <summary>
     /// Requests multiplayer character unstuck for the seat's currently selected character(s) and closes the Esc menu if open.
@@ -576,7 +576,7 @@ sealed class FrontendScreens(PlayerInterface player)
         {
             long unlockAt = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(5.0 * System.Diagnostics.Stopwatch.Frequency);
             player.Confirm("Are you really sure?",
-                "Are you really sure you want to restart your clan? This cannot be undone.",
+                "Are you really sure you want to restart your faction? This cannot be undone.",
                 Restart, "Restart", confirmUnlockAt: unlockAt);
         }
 
@@ -735,7 +735,6 @@ sealed class FrontendScreens(PlayerInterface player)
                 }
 
                 break;
-            case "ExtrasButton":
             case "OptionsButton": player.RaiseScreenAction(e); break;
             case Multiplayer.MultiplayerLayouts.TitleButton: player.MultiplayerDialog.Open(); break;
             case "ReplaysButton":
@@ -1126,7 +1125,7 @@ sealed class FrontendScreens(PlayerInterface player)
             return;
         }
 
-        Enable(b, "ExitButton", "ExtrasButton", "CreditsButton", "ReplaysButton", Multiplayer.MultiplayerLayouts.TitleButton);
+        Enable(b, "ExitButton", "CreditsButton", "ReplaysButton", Multiplayer.MultiplayerLayouts.TitleButton);
         bool mergedImport = player.MeitouMainMenu && player.NativeMeitouHud;
         if (mergedImport)
         {

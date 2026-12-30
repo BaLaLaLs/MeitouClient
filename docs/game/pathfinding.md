@@ -132,7 +132,12 @@ load, `DialogueSystem.Recruit`, action 23, `MoveStart.Start` (the move-task star
 `MoveStart.EnterBuilding` (156's: the AI's walk into the home building and 216's run into the building it ransacks) and `MoveStart.HuntSmell` (176's). The
 walks that take the move start: one with no mode of its own (`TaskStart.StartOwn`, `MovementSystem`'s walk start: the AI's and the orders' walks), the order 67
 (`EngineOrders`), and the approaches of first aid, lifting and smashing (row 67), production, construction, looting, the lock, cage, shackle and bed tasks, a gate's
-bashing, an item's pick-up, the arrest's walk to a cage and a food, loot, stash, fetch or ditch run (`TownDutySystem.ErrandMode`; row 1). A stealth knock-out's
+bashing, an item's pick-up, the arrest's walk to a cage (`ArrestSystem.ToCage`), and a food, loot, stash, fetch or ditch run and a carrier's walk to a cage under 112 / 281 (`TownDutySystem.ErrandMode`; row 1).
+**Observed** for 112 (original 1.0.65 through the harness, Fogmen carrying a captive at a Fog Islands nest): after a stretch of 36 Patrolling town (`+0xbc` 15) the carrier's
+cap is 55 and its speed `+0xb8` 55 to 57, its top speed `+0xb4` 87.4.
+A lift writes the mode only when it walks to the body (`CarrySystem.Schedule`): **Observed** (original 1.0.65 through the harness, Stack's guards arresting a player
+character, orders 240 then 112, 8 runs): a guard that ran up to the body (act 67) carries it in mode 2 at its top speed, 77 to 82; one that lifts where it stood (act 240
+straight after 4) stays in mode 0, and 112's walk raises it to mode 1, cap 55, speed 55 (top speeds 78 to 85). A stealth knock-out's
 approach reads `RunSpeed` itself (`Task_StealthKO` drives the mover). `MovementSystem.PathSpeed` raises an NPC carrier's walk, applies the force speed and asks the
 helper's threat test on every tick of a walk, for a player character too (`MoveThreat`): a walk or a jog runs while it holds, the walker's own mode is not written and a
 group walker keeps its group's cap. The test is not asked of a fight's movement, a follower, the engine's wander, a travel (the functor's cap is its pace,
@@ -204,7 +209,7 @@ Not modelled: a conscious ragdolled character (a stagger that ragdolls a limb or
 **Observed** (original 1.0.65 through the harness: the #1024 save with its knocked-out leader's saved position edited, his height read at load; floors are Meitou's mesh heights there): the face nearest in height in the column wins, up or down. Where the floors
 are 3682, 3705, 3765 and 3851, a saved 3720 loaded on 3705 and 3750 and 3762 on 3765 (the body lying 8 to 9 over the floor); where the only floor is 3855, saved heights 3500 (under the terrain), 3632 and 3700 loaded on it.
 Meitou (`SavedCharacters.Make`, `IWalkability.SeatHeight`): a character made from a save that stands on no surface (`StandRise` / `StandDrop`; a polygon within `EdgeTolerance` counts, engine choice: Meitou's walkers stand that far off an edge and would change floors at a load)
-is put on the column's surface nearest in height and its saved ragdoll is dropped; a column with no face keeps the saved position (no 30-unit snap), and so does a character over every face of its column
+is put on the column's surface nearest in height (from a hill hidden inside a building on its lowest floor, `HiddenHillFloor`, "Heights" below; engine choice) and its saved ragdoll is dropped; a column with no face keeps the saved position (no 30-unit snap), and so does a character over every face of its column
 (engine choice: the floors of a building the save or the world's state adds enter the mesh after its characters are made, and the ground under them would take it).
 A load seeds `NavSystem.Runtime` and `TerrainEditLayer.Shared` from the save (`SaveNavSeed`, `GameSaves.PrepareSaveNavmesh`) and waits for the mesh round the save's first player character before it makes the world, so the initial zone load hits the on-disk cache with the final building hash and the player's squad there is made on it; a character made where no mesh is loaded keeps its saved position.
 
@@ -516,7 +521,12 @@ ground at 395); that polygon's only exits were narrower than the radius, the nex
 <a id="shoved-into-furniture"></a>A walker whose next step finds no surface at its height, itself on none (shoved into something that cuts a hole in the mesh; a floor below the
 hole is not a surface at its height) or only within `EdgeTolerance` of one once a step there was refused and its path asked again (at the hole's edge; one pushed to the side
 of a table first gets a path round it), may step only nearer its path's current point, and only when it can stand there (engine choice, `MovementSystem.EscapesToward`,
-`IWalkability.IsOnSurface`); back on the mesh the normal rule holds. **Observed** (#460, the issue's save, a
+`IWalkability.IsOnSurface`); back on the mesh the normal rule holds. A layer out of the walker's reach that has its surface only from a floor's
+edge beside the spot is none it stands on (`NavmeshWalkability.OnlyBeside`, engine choice; **Observed**, #4420's save: a character at the rim of a
+stair opening, the stair 15 below it, was held there). One in a hole whose step was
+refused comes right up to its path's first point, on the mesh beside the hole, before it heads for the next (`MovementSystem.BackOntoMesh`, engine
+choice; **Observed**, #4464's save: a character 1.7 off the side of a stair passed that point where it stood and never moved).
+**Observed** (#460, the issue's save, a
 chest on the upper floor of a Storm House at Stack, -55386,1220,-12848, scratch probe): the walker stood within 2 of a floor polygon, the first 1.25 units of its path
 crossed the chest's hole (the ground floor 66 below), every step was refused and it stood for good; with the rule it walks out and arrives. **Observed** (Hub market stall
 -51119,2797, scratch sim, PR #230): its path was found, every step was refused, the GoTo dropped after 3 asks and it stood for good; with the rule it walks out and arrives.
@@ -1173,7 +1183,12 @@ edge beside the spot, more than `StandRise` off a character within `StandRise` o
 of it (engine choice; **Observed**, zone 33.28, scratch probe: by the foot of a walkable top at ~560 west of Black Desert City, ground 537, polygons
 at ~550, walkers at 7245, -13968 stopped and dropped their order). A polygon under the terrain, more than `StandRise` off a character standing on the terrain with no
 collision surface near it, takes the terrain however far it sags (engine choice; **Observed**, zone 19.34, `--probe -56752,9502`: a planar polygon spanning a
-hillside lies 31 under the ground, its height samples empty there, and the original's polygon 28 under it; the Hub-to-Squin walker stalled); with no layer in range, a
+hillside lies 31 under the ground, its height samples empty there, and the original's polygon 28 under it; the Hub-to-Squin walker stalled). None of this takes the
+terrain over an interior's polygon more than `StandRise` under it (`HiddenGround`): an interior's mesh holds no terrain, so that polygon is a floor and the terrain a hill
+hidden in the room (**Observed**, #4187, Bark's bar `51.8:154-`: floor at 174, terrain from 165 in the middle to 250 in the west; whoever stood on it before the mesh was
+there walked up and down through the air, and a squad from off screen would have been put on it). Whoever is up there is set on the
+lowest floor (`WalkableSpots.HiddenHillFloor`, engine choice: nobody gets there in the original) as it is made from a save, as the zone's mesh arrives (`RepathCommand`), also one
+standing still, and as it asks for a path (`SeatOnFloor`), so the search starts in the room and not outside at the hill's height. One knocked out or dead stays with its ragdoll. With no layer in range, a
 polygon within `EdgeTolerance` counts, its height put on the real surface as a layer's is (`SurfaceNear`), so a top beside the walker's floor more than `StandRise` over it
 is not taken (engine choice; **Observed**, #1587's save, `meitou-tools probe --nav`: over the sand along the outer side of a stair down a United Cities town wall, a walker
 at 1185 found only the stair polygon's edge, at 1195.7, and its plain snap took the parapet top at 1203.3; a patrolling policeman was lifted onto it and stood there for
@@ -1451,8 +1466,10 @@ lose the collision too once a destroyed one was made; Meitou clears it per place
       ([optional fixes](../optional-fixes.md#wall-tops-joined-across-a-parapet-1566)).
     - job type 1: two ground seeds on each edge of the job's box (corner table DAT_1416ccd30).
     - ground seeds (FUN_1403d8ac0): terrain height at (x, z), raised to the water level, then a ray down against
-      groups 2, 6, 9, 14, 19 (mask 0x84244); the seed is added only when the ray finds nothing (or a hit of one
-      particular kind).
+      groups 2, 6, 9, 14, 19 (mask 0x84244) from 100 over it; the seed is added only when the ray finds nothing or the terrain
+      (group 2) first (**Verified**), so none lands inside furniture on floor 0, a floor-0 part, a tree or a map feature. Meitou:
+      `ZoneGeometryGatherer.AddGroundSeed`, the grid's and the walls' ground seeds. A grid seed inside a player's Iron Refinery IV kept the
+      closed ground in its shell, so workers were taken in there and had no way out (**Observed**, #4464's save).
     - interior jobs (**Verified**, FUN_1403cbfa0 from 0x1403cc57c): the door's inner marker point, else the first node of the building
       with type 0 or 1, else a PhysX ray from 1000 units above the building's origin along its own down axis (orientation ×
       NEGATIVE_UNIT_Y), unlimited length, against group 9 only (mask 0x200): the nearest hit, raised to the water level, is the seed;

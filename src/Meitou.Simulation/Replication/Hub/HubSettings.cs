@@ -26,6 +26,11 @@ public sealed record HubSettings
     internal IServerStore? Store { get; init; }
 
     /// <summary>
+    /// Only the dedicated instance owns remembered F10 logins in its data directory.
+    /// </summary>
+    internal bool RememberAdmins { get; init; }
+
+    /// <summary>
     /// Receives committed events for optional server notifications.
     /// </summary>
     public Action<ServerNotice>? Notify { get; init; }
@@ -41,7 +46,7 @@ public sealed record HubSettings
     internal int MaxUnseated { get; init; }
 
     /// <summary>
-    /// Default transport ceiling for the largest configurable roster, queue and handshakes.
+    /// Default transport ceiling for a hosted roster, the largest queue and handshake slots.
     /// </summary>
     internal const int ConnectionLimit = MostPlayers + MostQueue + HandshakeSlots;
 
@@ -53,14 +58,19 @@ public sealed record HubSettings
     /// <summary>
     /// The most players seated at once, the host's own connection among them; 0 or less: no limit. A player beyond it is refused with "the server is
     /// full" when its join would seat it (<see cref="SeatJoiner"/>); its own seat never counts against it, so a player whose dropped connection still
-    /// holds the seat gets it back. The host is never refused.
+    /// holds the seat gets it back. The host and admins are never refused.
     /// </summary>
     public int MaxPlayers { get; init; }
 
     /// <summary>
-    /// The highest <see cref="MaxPlayers"/> a server is given (<c>--max-players</c>, the Host window).
+    /// The largest explicit player limit in the Host window and on Steam. Also bounds pending logins when seats are unlimited.
     /// </summary>
     public const int MostPlayers = 200;
+
+    /// <summary>
+    /// The largest explicit player limit on a dedicated UDP or TCP server.
+    /// </summary>
+    internal const int MostDedicatedPlayers = 500;
 
     /// <summary>
     /// The default dedicated-server login admission rate, in players per second (<c>--join-rate</c>).

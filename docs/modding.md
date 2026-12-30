@@ -134,7 +134,8 @@ appearance, health, stats, world states, chat, and vanilla sounds).
   and refuses the plugin. A regular (non-`serverOnly`) mod cannot have a required dependency on a `serverOnly` plugin.
 - **Allowed APIs.** `AddSystem` (including simulation observers such as `ICharacterSpawnObserver`, `ICombatHitObserver`, `ITradeObserver`,
   `IRaidObserver`, `IModSaveData`, `IStateHashed`), `AddWorldState`, `AddDialogueCondition`, `AddDialogueEffect`, `AddItemUse`,
-  `AddSaveWritten`, `AddConsoleCommand`, `AddDebugCommand`, `AddSettings`, `AddTranslations`, `Harmony`, `Dependency<T>`, `Enqueue`,
+  `AddSaveWritten`, `AddTelemetryProvider` (collected via `ModHost.CollectTelemetryJson` with per-provider and total byte caps and fault
+  isolation), `AddConsoleCommand`, `AddDebugCommand`, `AddSettings`, `AddTranslations`, `Harmony`, `Dependency<T>`, `Enqueue`,
   `Log`/`LogError`, `Data`, `Population`, `RngPurpose`, and `ModContext.IsServerOnly`.
 - **Example (boss respawn weapon downgrade).** Leaves a boss's first spawn unchanged; on each respawn (`spawn.IsUnique && spawn.IsRespawn`),
   rolls 25% to keep its Meitou weapon and 75% to replace its grade with Edge Type 3, synced automatically through equipment replication:
@@ -168,6 +169,10 @@ sealed class BossWeaponSystem(PopulationData data, RngPurpose purpose) : ICharac
     }
 }
 ```
+
+`world.Seed` is the save's: a roll keyed on it and the tick comes out the same after every load. For a chance a player can try again (a
+theft, a dialogue line), hash `world.RollSeed` instead, which is new at each load; keep `world.Seed` for what must stay as rolled (a layout, a
+character's looks).
 
 ## Loading
 
@@ -216,7 +221,7 @@ settings, terrain and navigation types resolve in `Meitou.Simulation`; a mod bui
   removes its Harmony patches (`UnpatchAll` of its id). Records are not changed in it: much is built from them by then, and the renderer reads
   them on other threads at the same time; change them in the [data phase](#data-phase).
 - Worlds are built again for every new game and load, so systems are registered as factories and made per world.
-- `ModContext`: `Id`, `Name`, `Folder`, `Manifest`, the merged `Data` (`GameDatabase`), `Population` (`PopulationData`), `Log`/`LogError`,
+- `ModContext`: `Id`, `Name`, `Folder`, `KenshiDataDir` (resolved read-only path to the active Kenshi `data` folder, null in data-free tests), `Manifest`, the merged `Data` (`GameDatabase`), `Population` (`PopulationData`), `Log`/`LogError`,
   `RngPurpose`, `Harmony`, `Tick`, `Enqueue(SimCommand)` and the `PostSound` calls ("Sounds" below) for the running world (a command dropped
   and logged before the first world; a queued order is the player's, so it leaves out the player's characters getting up, `OrderGiver`),
   `Dependency<T>(id)` and `HasDependency(id)` for declared dependencies ([dependencies](modding-dependencies.md#using-a-dependency)).
@@ -722,8 +727,9 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
 - **Engagements:** a registered system implementing `ICombatEngageFilter` (`Meitou.Simulation.Combat`) is asked `Allows(World, in EngageAsk)`
   whether a fighter may take on a target: the tick, attacker, target, `Kind`, whether the target is the player's pick (an attack order the
   player gave, or the current target such an order named) and whether the fight is a defence. `EngageKind.Start` is every fight start
-  (`CombatSystem`'s single start: the player's order, a defence, a goal's or squad's join, an arrest, an NPC order's assault, a loaded attack
-  order), asked serially once the game's own tests pass; refused, the fighter does not fight. `Choice` is every candidate of a target choice (a
+  (`CombatSystem`'s single start: the player's order, a defence, a goal's or squad's join, an arrest, an NPC order's assault, Attack All),
+  asked serially once the game's own tests pass; refused, the fighter does not fight. The check of Attack All and of an assault asks it too, before
+  the start: refused, the order waits in the queue. `Choice` is every candidate of a target choice (a
   fighter choosing whom to fight next, `CombatSystem.BestAttackerOf` for a joiner, a manned turret's gunner choosing whom to shoot), asked on
   any thread; refused, it is passed over for the next best. A turret's Shoot At target is asked as the player's pick: refused, the turret
   chooses as if no order were given while the order goes on. The aggro look and an assault choose without it: what they pick starts a fight,
@@ -2021,7 +2027,8 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   (FCS type BUILDING) whole: its parts and materials as the game builds them. The game's turrets are such records, so a mod can draw one it
   carries; `turret` (optional) is the simulation's key for that turret, and the barrel is turned to where it aims. `DrawTurret(key,
   record, transform, angles)` (and with a `carrier`) draws a turret record the mod aims itself: `angles` are its parts' turns in radians
-  in `TurretGun.Parts` order, as `TurretRig.Turn` fills them. A key not drawn in a
+  in `TurretGun.Parts` order, as `TurretRig.Turn` fills them (given
+  the turret's whole rotation when it leans, else its yaw). A key not drawn in a
   frame is gone. `Lamps(lamps)` shows `WorldLight`s (world space) this frame as moving lamps, in the list the characters' lanterns are
   in: each is lit by its own `Rule` (a `Night` lamp only by night), counts toward the renderer's lamp limit and casts the traced lamp
   shadows; lamps not shown again in a frame are gone, and nothing of them reaches the simulation. The meshes are real objects with
@@ -2716,8 +2723,8 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   one of the mods' pooled objects at the muzzle; a `.wav` on a pooled object at the shooter's place or the muzzle (it does not follow), through
   the SFX bus as `PostSound`'s (the shot plays through the same placement as a posted sound). `sounds` names the `.wav` files a filter may
   play, read at load; one it does not name is read the first time it plays, on the host thread, as `PostSound` reads one. Display only:
-  the simulation never reads it and it is not hashed; the shot's record id already travels with its sound to multiplayer clients, so each
-  client hears what its own data and mods choose. With no record naming a sound and no filter, every shot plays as before. To enter the field in
+  the simulation never reads it and it is not hashed; a multiplayer client knows the weapon record too (the crossbow the character is seen with), so each client
+  hears what its own data and mods choose. With no record naming a sound and no filter, every shot plays as before. To enter the field in
   the construction set, add `meitou shoot sound: "" "Meitou: this weapon's own shot sound"` under `[CROSSBOW]` and `[GUN_DATA]` in the
   install's `fcs.def` (kept as the weapon fields above are). Engine API, not in the original.
 - **Status effects:** `AddStatusEffect(new StatusEffect(id, name) { Description, Tone, Stacking, MaxStacks, Modifiers, Terms, Tags, Priority })`
@@ -2749,6 +2756,24 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   an unknown operation, a trait with an operation other than `Set`, two terms on one target and operation, or an amount not finite at
   `MaxStacks`. With no effect registered the tick step does nothing, and a save without effect keys makes, saves and hashes nothing. Engine API,
   not in the original.
+- <a id="status-effect-observers"></a>**Status effect observers.** A system implementing `IStatusEffectObserver` (`Meitou.Simulation.Bodies`) receives
+  `StatusEffectChanged(World, in StatusEffectChange)` once per successful operation on a character in the table, after its modifier entries change.
+  The change gives `Tick`, `Character`, `EffectId`, `Kind` and the `Before` and `After` states (ticks left and stacks).
+  `Applied` has no previous state. Applying a held effect again is `Reapplied` even if the values stay the same, as on a derived effect's refresh.
+  `Expired` reports the timer running out. `Before.TicksLeft` counts clock steps before that tick, so it can be 2 under Slowshift.
+  `Removed` reports an explicit `Remove` or `StatusEffects.Forget`,
+  including a forgotten orphan id. Both endings have no new state. A call to `Forget` on attached stats reports even while the character is
+  suspended for a tick. In that case the effect and its entries are already gone, but computed stats such as strength can still include its
+  terms until the next active modifier update after `Inputs`. Detached stats, loading, unloading and ordinary countdown ticks send nothing.
+  Calls run immediately in system order in serial phases, even during another system's `IWorldReady` before yours. Only read the world,
+  record changes in your own state and defer gameplay actions to `Inputs`. No change is refused for its timing. One made while observers are being
+  told (by another mod's hook answering an observer, say) takes effect at once and is told next, so all observers hear every change in order;
+  the effects may then be past `After`, and `effect.On(world, character)` gives their state now. An observer that answers one change with over
+  10,000 of its own is disabled (engine choice). A change made in a parallel phase, where mods should not change effects, is told at the commit,
+  in slot order. Effects ending on one tick have all ended before the first is told.
+  A throw disables that observer for the world and enters the state hash. For effects already present at load, read the character's stats in
+  `ICharacterLoadedObserver.Loaded` with `effect.On(stats)`. **Verified** by `StatusEffectObserverTests` (lifecycle, modifier order, observer
+  faults and isolation, parallel and nested writes, stats replacement, loading and table handoff). Engine API, not in the original.
 - **Commands:** a mod's own `SimCommand` types, queued with `Enqueue` and handled in its system's `Inputs`. Every system's `Inputs` gets every due
   command (`World.RunInputs`), so a system picks its own by type. A type is its load context's: each mod loads its assemblies into its own context
   ([loading](#loading)), so another mod's command type, even from a copy of the same DLL in another mod folder, is a different type and does not
@@ -2936,9 +2961,10 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
 - **Damaging town buildings** (engine API, not in the original; serial phases): `world.Fixtures.DamageBuilding(world, building, amount, attacker)`
   lowers a town building's condition (its key; 0 to 1 of whole, `Condition(building)`, 1 when none is kept) by `amount` for faction `attacker` (-1
   none); at 0 it becomes a ruin. `SetRuined(world, building, destroyed)` ruins one at once (condition 0) or stands a ruin up whole (a level-file
-  ruin too), registered again with its doors, fixtures and item slots. The squads living in a ruin a mod makes move out as from a building the
-  player takes over (another house of their town for sale, never the ruin, else none), and a shop over its stock containers moves to their new
-  home's, else to a squad stock, keeping its fill count and restock time. A ruin goes as an override's does
+  ruin too, and a house an earlier owner left half rebuilt), registered again with its doors, fixtures and item slots. The squads living in a ruin a
+  mod makes move out as from a building the player takes over (another house of their town for sale, never a ruin, else none), and a shop over its
+  stock containers moves to their new home's, else to a squad stock, keeping its fill count and restock time; a squad away from the world then moves
+  out when it comes back, and a save keeps who moved out and where to. A ruin goes as an override's does
   ([buildings](game/buildings-production.md#ruined-by-residents): its doors, furniture and item slots with what they hold; drawn, pathed and lit
   as a ruin). `CanRuin(world, building)` says which they take: a building of a registered town that is not the player's and has a ruin (a
   `destroyed mesh`, or a wall gate); the calls return false, changing nothing, for any other, in a parallel phase, for a ruin (damage) or one
@@ -3028,12 +3054,22 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   and an any-range target taken past the reach. A chooser goal's act-out (below) drives its character with what the engine's own duties use:
   `TaskStart.Walk`, `CharacterOrders.Sneak` on `Orders` (speed, sight and spot meters follow it for any faction), `LockSystem.Picking.Step` (books the Burglary
   a witness answers), `LockSystem.WorkSpot(world, fixture, from)` (where to stand to work a fixture's lock and how near counts: a door's
-  side nearer `from`, out from the leaf, within `DoorWorkReach`; any other fixture its own place within its `UseRange` plus `Reach`),
+  side nearer `from`, out from the leaf, within `DoorWorkReach`; a container's use node nearest `from`, any other fixture its own place, within its `UseRange` plus `Reach`),
   `CrimeSystem.Pickpocket`, `CarrySystem.BeginPickUp` / `BeginPutDown`, `ArrestSystem.TakeOver(enslave: true)` (a guard takes the carried
   body to a cage as its faction's slave), `AggroSystem.Spotted` / `Unseen`. `CharacterCold.FedTo` is a free hunger level that comes before the
   game's rule (not saved), for a captive the mod's squad carries. `CharacterCold.ContestedSneak` makes the player's characters spot that
   character while it sneaks as NPCs spot the player's: the view cone, the light and its stealth less the looker's perception
   ([contested sneaking](game/perception.md#contested-sneaking)); not saved, so a mod sets it again after a load (setting it every step is cheap).
+- **Taking a wild squad** (engine API; serial phases): `population.DraftSquad(world, member)` gives the homeless squad `member` is in to a mod: a
+  squad of a loaded sector, which is no platoon to hold or send, becomes one, its characters left as they are, and its sector may make another. The
+  platoon has no home town and is in no town's pool, no campaign takes it or a `special leader` in it, and it is kept off screen like a mod's spawn
+  and saved. Hold, send, tag and despawn it as any other (Driving NPCs, above); let go, its stand-in stays where it is, or follows its employer if
+  hired. A homeless squad a save brought back has a platoon already, which becomes the mod's (no `PlatoonChanged` notice: it was there). Returns the
+  platoon's id, the same one when asked again, so mods share a squad and a named hold settles who sends it. -1, with nothing changed, for a
+  character out of the world (one of a squad kept in an unloaded sector too), a squad still being made (in its `CharacterSpawned`), a town's,
+  nest's, player's, roaming or campaign's squad, members split off another squad, one a mod or a dialogue made outside the sectors, one of no
+  faction, one with nobody alive and free, one occupying a town, slaves or their master (wherever his slaves are), the parallel phase and the
+  off-screen fights. **Verified** by `WildTests` (synthetic sectors).
 - **A platoon kept back to be made afresh** (`Platoon.Regenerate`, `Platoon.AwaitsLeave`; read them, never set them): a save's platoon of a
   `regenerates` template whose town or nest still stands, coming into the world with only its dead, is not declared dead but marked and kept
   unloaded, its dead lying (`HoldsDead`). While its place is wanted (in the loaded area, or its town's zones active for a town's own) it is not
@@ -3042,7 +3078,7 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   `PopulationRoaming` (the unloaded platoons' step and `HoldsDead`); the original's behaviour is under `regenerates` in
   [factions, squads and towns](game/factions-squads-towns.md).
 - **Platoon notices** (engine API, not in the original): a registered system implementing `IPlatoonObserver` (`Meitou.Simulation.Factions`)
-  receives `PlatoonChanged(World, in PlatoonNotice)` for each platoon `Added` (a town's pool, a campaign, a split or a mod made it, a campaign drafted a homeless squad, or a town
+  receives `PlatoonChanged(World, in PlatoonNotice)` for each platoon `Added` (a town's pool, a campaign, a split or a mod made it, a campaign or a mod drafted a homeless squad, or a town
   kept its squads on as stand-ins or loaded; not the platoons a save brings, though those whose characters are made at its first ticks are
   told `Loaded`), `Removed` (with `Gone`: `Despawned` by the engine, `LostFight` with `By` the winner's id, `NoMembers`, `Dropped` for a
   save's stand-in a town replaced, `ByMod`, `Other` (also a drafted homeless squad back in its sector as a squad of no platoon); the platoon object is no longer in `World.Platoons`, and a loaded platoon removed gets no

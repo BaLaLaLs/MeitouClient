@@ -299,6 +299,8 @@ sealed partial class PlayerInterface
             AdvancedOptions.WithAdvancedPanel(Multiplayer.MultiplayerLayouts.Dialog(), advancedLayout), modal: true);
         FaithfulScreens.Register(Multiplayer.MultiplayerLayouts.HostScreen, Multiplayer.MultiplayerLayouts.HostMenu(), modal: true);
         FaithfulScreens.Register(Multiplayer.MultiplayerLayouts.PlayersScreen, Multiplayer.MultiplayerLayouts.Players(), modal: true);
+        FaithfulScreens.Register(Multiplayer.HubWindow.Screen, Multiplayer.MultiplayerLayouts.Hub(), modal: true);
+        FaithfulScreens.Register(Multiplayer.TitlesWindow.Screen, Multiplayer.MultiplayerLayouts.Titles(), modal: true);
         FaithfulScreens.Register(Multiplayer.TicketWindow.Screen, Multiplayer.MultiplayerLayouts.Tickets(), modal: true);
         FaithfulScreens.Register(Multiplayer.MultiplayerLayouts.MotdScreen, Multiplayer.MultiplayerLayouts.Motd(), modal: true);
         FaithfulScreens.Register(Multiplayer.MultiplayerLayouts.WarningScreen, Multiplayer.MultiplayerLayouts.Warning(), modal: true);
@@ -1318,6 +1320,18 @@ sealed partial class PlayerInterface
     int _topControlsStart;
 
     /// <summary>
+    /// With the classic HUD, where the open chat and the notices and banners at the top, which are drawn over the open windows, begin in the
+    /// arranged controls list (<see cref="NoticeAt"/>; unused while a modal dialog is open).
+    /// </summary>
+    int _noticesStart;
+
+    /// <summary>
+    /// The end of the controls that begin at <see cref="_noticesStart"/>; the same index with the native Meitou HUD, which paints its own notices
+    /// under the windows.
+    /// </summary>
+    int _noticesEnd;
+
+    /// <summary>
     /// With the native Meitou HUD, the end index in <see cref="_uiBase"/> of the Back and Hud mod overlay controls, which lead it, under the
     /// screens, and are drawn over the HUD's docks and under its windows (<see cref="DrawGameUi"/>); 0 otherwise.
     /// </summary>
@@ -1342,13 +1356,15 @@ sealed partial class PlayerInterface
 
     /// <summary>
     /// True while a native Meitou frontend modal dialog (<c>menu</c>, <c>new-game</c>, <c>load</c>, <c>import</c>, <c>save</c>, <c>dialogue</c>,
-    /// <c>message</c>, the Multiplayer window, the host menu, the players list, MOTD, or a warning prompt) is open.
+    /// <c>file</c>, <c>message</c>, the Multiplayer window, join queue, the host menu, the players list, titles, Hub contributions, MOTD, rules,
+    /// or a warning prompt) is open.
     /// </summary>
     internal bool NativeFrontendDialogActive => NativeMeitouHud
         && (FaithfulScreens.IsOpen("menu") || FaithfulScreens.IsOpen("new-game") || FaithfulScreens.IsOpen("load")
             || FaithfulScreens.IsOpen("import") || FaithfulScreens.IsOpen("save") || FaithfulScreens.IsOpen("dialogue")
-            || FaithfulScreens.IsOpen("message") || MultiplayerDialog.IsOpen || HostMenu.IsOpen || Players.IsOpen || Motd.IsOpen
-            || Warning.IsOpen || RulesPrompt.IsOpen);
+            || FaithfulScreens.IsOpen("file") || FaithfulScreens.IsOpen("message") || MultiplayerDialog.IsOpen
+            || MultiplayerDialog.Joins?.QueueState is not null || HostMenu.IsOpen || Players.IsOpen || TitlesWindow.IsOpen
+            || HubWindow.IsOpen || Motd.IsOpen || Warning.IsOpen || RulesPrompt.IsOpen);
 
     /// <summary>
     /// What a base was arranged from: when it changes, the base is arranged again.
@@ -1459,7 +1475,9 @@ sealed partial class PlayerInterface
             if (HudScale != InterfaceScale) MarkHudScale(controls, layers);
         }
 
+        int hudEnd = controls.Count;
         AddScreens(controls, hud);
+        if (faithfulHud) InsertControls(controls, hudEnd, HubWindow.BannerControls(controls));
         if (layers is not null) AddPopupOverlays(controls, [.. layers[UiOverlayLayer.Popup]]);
 
         if (controls.Count == 0) return controls;
@@ -1540,6 +1558,7 @@ sealed partial class PlayerInterface
                 or "menu" or "new-game" or "load" or "import" or "save"
                 or "dialogue" or "message" or "editor" or "file" or Multiplayer.MultiplayerLayouts.DialogScreen
                 or Multiplayer.MultiplayerLayouts.HostScreen or Multiplayer.MultiplayerLayouts.PlayersScreen
+                or Multiplayer.TitlesWindow.Screen or Multiplayer.HubWindow.Screen
                 or Multiplayer.MultiplayerLayouts.MotdScreen or Multiplayer.MultiplayerLayouts.WarningScreen
                 or Multiplayer.MultiplayerLayouts.RulesScreen or Building.ShopSignPicker.ScreenId
                 or DevTools.DebugRelationsLayout.Screen
@@ -1578,18 +1597,22 @@ sealed partial class PlayerInterface
     /// Adds the popup mod overlays over the screens just added. The native Meitou HUD paints the windows it skins over every control drawn in list
     /// order, so there they go under the first of those: the press goes to what is drawn on top, a popup over a mod's screen included.
     /// </summary>
-    void AddPopupOverlays(List<UiControl> controls, IReadOnlyList<UiControl> popups)
-    {
-        int at = _nativeSkinnedRanges.Count > 0 ? _nativeSkinnedRanges[0].Start : controls.Count;
-        controls.InsertRange(at, popups);
+    void AddPopupOverlays(List<UiControl> controls, IReadOnlyList<UiControl> popups) =>
+        InsertControls(controls, _nativeSkinnedRanges.Count > 0 ? _nativeSkinnedRanges[0].Start : controls.Count, popups);
 
-        // The screens' starts recorded at or after that place move along.
-        if (_modalControlsStart >= at) _modalControlsStart += popups.Count;
-        if (_messageControlsStart >= at) _messageControlsStart += popups.Count;
+    /// <summary>
+    /// Puts <paramref name="added"/> at <paramref name="at"/> among the arranged controls: the screens' starts recorded at or after that place move
+    /// along.
+    /// </summary>
+    void InsertControls(List<UiControl> controls, int at, IReadOnlyList<UiControl> added)
+    {
+        controls.InsertRange(at, added);
+        if (_modalControlsStart >= at) _modalControlsStart += added.Count;
+        if (_messageControlsStart >= at) _messageControlsStart += added.Count;
         for (int i = 0; i < _nativeSkinnedRanges.Count; i++)
         {
             var (start, end) = _nativeSkinnedRanges[i];
-            if (start >= at) _nativeSkinnedRanges[i] = (start + popups.Count, end + popups.Count);
+            if (start >= at) _nativeSkinnedRanges[i] = (start + added.Count, end + added.Count);
         }
     }
 
@@ -1618,10 +1641,12 @@ sealed partial class PlayerInterface
     void AddFrameControls(List<UiControl> controls, bool hud)
     {
         if (hud) TutorialWindow.AddTutorialHighlight(controls);
+        _noticesStart = controls.Count;
         if (!NativeMeitouHud && Chat.Typing) ChatPanel.Add(controls);
         if (!NativeMeitouHud)
         {
             float nextY = FaithfulBannerStartY(controls);
+            int banners = controls.Count;
             if (hud)
             {
                 ChristmasNotice?.AddBanner(this, controls, ref nextY);
@@ -1632,8 +1657,10 @@ sealed partial class PlayerInterface
                 CarryOffers.AddBanner(controls, ref nextY);
             }
 
+            MoveUnderModals(controls, banners);
             MessageRoller.AddNotice(controls, nextY);
         }
+        _noticesEnd = controls.Count;
         InventoryWindows.AddInventoryDrag(controls);
         ItemsWindow.AddDrag(controls);
         OrdersPanel.AddJobDrag(controls);
@@ -1648,6 +1675,20 @@ sealed partial class PlayerInterface
         if (!NativeMeitouHud) ChatPanel.AddPopup(controls);
         FeedbackPanel.AddShortcuts(controls);
         MemoryWarning.AddMemoryWarning(controls);
+    }
+
+    /// <summary>
+    /// Moves the banners, <paramref name="controls"/> from <paramref name="start"/> on, under the first modal dialog while one is open: the dialog
+    /// takes every press then, so nothing of theirs may show over it.
+    /// </summary>
+    void MoveUnderModals(List<UiControl> controls, int start)
+    {
+        int modal = _modalControlsStart;
+        if (!ModalOpen || modal < 0 || modal >= start || start == controls.Count) return;
+
+        var banners = controls.GetRange(start, controls.Count - start);
+        controls.RemoveRange(start, banners.Count);
+        controls.InsertRange(modal, banners);
     }
 
     /// <summary>
@@ -1696,7 +1737,12 @@ sealed partial class PlayerInterface
         _nameTagLayer.AddRange(_dialogLayer);
         _underHudLayer.Clear();
         if (NativeMeitouHud) _underHudLayer.AddRange(_nameTagLayer);
-        else controls.InsertRange(0, _nameTagLayer);
+        else
+        {
+            controls.InsertRange(0, _nameTagLayer);
+            _noticesStart += _nameTagLayer.Count;
+            _noticesEnd += _nameTagLayer.Count;
+        }
         _nameTagLayer.Clear();
         _dialogLayer.Clear();
     }
@@ -1749,7 +1795,7 @@ sealed partial class PlayerInterface
         || WorldMap.MapShown
         || CharactersWindow.Shown || ItemsWindow.Shown || SpawnWindow.Shown || ResearchWindow.Shown || (!NativeMeitouHud && RelationsEditor.Shown)
         || (!NativeMeitouHud && RulesPrompt.IsOpen && !RulesPrompt.TimerComplete)
-        || PortraitBar.PortraitFlashes.Count > 0
+        || PortraitBar.PortraitFlashes.Count > 0 || Exchange.IsFlashing
         || TutorialWindow.TutorialFlashes.Count > 0 || SquadTabAlerts.Animating || FaithfulScreens.CapturesPointer || _uiHost.Animating;
 
     #endregion
@@ -1823,6 +1869,23 @@ sealed partial class PlayerInterface
     internal UiControl? TutorialOverlayAt(IReadOnlyList<UiControl> controls, Vector2 p) =>
         !ModalOpen && MyGuiPresentation.HitTest(controls, p.X, p.Y) is { } c && c.Name.StartsWith("tutorial-", StringComparison.Ordinal)
             ? c : null;
+
+    /// <summary>
+    /// The control of the classic HUD's open chat, notices and banners under <paramref name="p"/> when it is the topmost there and no modal dialog
+    /// is open; null otherwise. They are drawn over the open windows, so a press on them is theirs, not the window's under them.
+    /// </summary>
+    UiControl? NoticeAt(IReadOnlyList<UiControl> controls, Vector2 p)
+    {
+        if (ModalOpen || _noticesStart == _noticesEnd) return null;
+
+        int top = MyGuiPresentation.HitIndex(controls, p.X, p.Y);
+        return top >= _noticesStart && top < _noticesEnd ? controls[top] : null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="p"/> lies over the open chat, a notice or a banner of the classic HUD (<see cref="NoticeAt"/>).
+    /// </summary>
+    internal bool OverNotice(Vector2 p) => UiVisible && !NativeMeitouHud && NoticeAt(ArrangeUi(), p) is not null;
 
     /// <summary>
     /// Whether the native Meitou HUD composer may take pointer or wheel input at <paramref name="p"/>: always over an active native frontend modal
@@ -1919,6 +1982,11 @@ sealed partial class PlayerInterface
         if (InventoryWindows.Held is null && TutorialOverlayAt(controls, p) is { } tutorial)
         {
             PressHudControl(tutorial, p);
+            return true;
+        }
+        if (InventoryWindows.Held is null && NoticeAt(controls, p) is { } notice)
+        {
+            PressHudControl(notice, p);
             return true;
         }
         if (ModScreenPointerDown(p, MouseButton.Left)) return true;
@@ -2051,6 +2119,7 @@ sealed partial class PlayerInterface
         else if (action == JobModButtons.Action) OrdersPanel.ModButtons.Press(argument);
         else if (action.StartsWith("building-", StringComparison.Ordinal) || action.StartsWith("machine-", StringComparison.Ordinal))
             BuildingSelection.BuildingAction(action, argument);
+        else if (action == Multiplayer.HubWindow.OpenAction) HubWindow.Open();
         else if (action == "tutorial") TutorialWindow.TutorialAction(argument);
         else if (action == "job-remove") OrdersPanel.RemoveJob(argument);
         else if (action == "job-reach") OrdersPanel.CycleJobReach(argument);
@@ -2420,6 +2489,7 @@ sealed partial class PlayerInterface
         }
         if (!ModalOpen && !UiEditing && Build.BuildShortcutKey(key, ctrl, shift)) return true;
         if (!ModalOpen && !UiEditing && !FaithfulScreens.HasKeyboardFocus && LevelEditorPanel.ShortcutKey(key, ctrl, shift)) return true;
+        if (!ModalOpen && !UiEditing && !FaithfulScreens.HasKeyboardFocus && RelationsEditor.ShortcutKey(key, ctrl, shift)) return true;
         if (!EscapeForWindowsOnTop(key) && ModKeyInput(key, ctrl, shift)) return true;
         if (key == Key.Escape && (InventoryWindows.CancelInventoryDrag() || ItemsWindow.CancelDrag())) return true;
 
@@ -2430,6 +2500,7 @@ sealed partial class PlayerInterface
             return true;
         }
         if (key == Key.Escape && Build.CancelPlaceDrag()) return true;
+        if (key == Key.Escape && ContextMenuWindow.CloseContextMenu()) return true;
         if (key == Key.Escape && Chat.ClosePopup()) return true;
         if (key == Key.Escape && Build.Search.Escape()) return true;
         if (key == Key.Escape && (LevelEditorPanel.Records.Drop() || LevelEditorPanel.LevelEscape())) return true;

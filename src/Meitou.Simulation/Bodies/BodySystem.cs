@@ -29,7 +29,8 @@ namespace Meitou.Simulation.Bodies;
 public sealed class BodySystem(GameConstants constants, BodyOptions? options = null, float bodyTimeScale = 1, GameDatabase? db = null) : ITickSystem
 {
     /// <summary>
-    /// Game hours in one tick: 11/36000 h is 1/30 game s at the Verified 1200/11 s per game hour (<c>GameClock</c>).
+    /// Game hours in one tick of the default length: 11/36000 h is 1/30 game s at the Verified 1200/11 s per game hour (<c>GameClock</c>). It
+    /// converts a time kept in <see cref="World.ClockTick"/>, never one in <see cref="World.Tick"/>, whose length changes under Slowshift.
     /// </summary>
     public const float HoursPerTick = 11f / 36000;
 
@@ -49,9 +50,9 @@ public sealed class BodySystem(GameConstants constants, BodyOptions? options = n
     public const float HeldCorpseHours = 6;
 
     /// <summary>
-    /// The ticks 12 game hours take at this world's tick length (<see cref="World.SecondsPerGameHour"/>).
+    /// The steps of <see cref="World.ClockTick"/> 12 game hours take (<see cref="World.SecondsPerGameHour"/>).
     /// </summary>
-    public static long CorpseTicksOf(World world) => CorpseTicksAt(world.TickSeconds);
+    public static long CorpseTicksOf(World world) => CorpseTicksAt(world.Settings.TickSeconds);
 
     /// <summary>
     /// <see cref="CorpseHours"/> in ticks of <paramref name="tickSeconds"/> long (a replica's clock knows the tick length without a world).
@@ -347,7 +348,7 @@ public sealed class BodySystem(GameConstants constants, BodyOptions? options = n
         var cold = table.Cold(i)!;
         if (cold.Medical is not { } medical || cold.Race is not { } race || cold.Stats is not { } stats) return;
         ref var n = ref table.Next[i];
-        if (medical.Dead && cold.DiedTick < 0) cold.DiedTick = world.Tick;   // also when something outside the tick killed it (a hit)
+        if (medical.Dead && cold.DiedTick < 0) cold.DiedTick = world.ClockTick;   // also when something outside the tick killed it (a hit)
         StopIncapacitated(table, i, cold, medical, ref n);
         SheatheRagdolled(cold);
         if (medical.Dead) return;
@@ -369,7 +370,7 @@ public sealed class BodySystem(GameConstants constants, BodyOptions? options = n
         // The combat system's own context (hits) reads the encumbrance from the fighter, so it matches the one used here.
         if (cold.Fighter is { } fighter) fighter.EncumbranceFactor = encumbrance;
         if (world.BloodMarks is { } marks && medical.Bleeding > 0 && cold.WaterState == 0)
-            BloodTrail(world, marks, i, cold, medical.Bleeding, race, in n);
+            BloodTrail(world, marks, i, cold, medical.Bleeding, race, in n, dt + MathF.Max(0, ctx.BudgetSeconds));
         events ??= [];
         events.Clear();
         HealthObservers.Before(world, i);
@@ -490,6 +491,7 @@ public sealed class BodySystem(GameConstants constants, BodyOptions? options = n
             Resting = bed != BedKind.None,
             HungerFloor = HungerFloor(world, cold, medical),
             HoldHungerFloor = world.HungerFloorFix,
+            NoProstheticLegKo = world.ProstheticLegKoFix,
             HungerStopped = world.Departures.Unattended(cold),
             HealMult = cold.InSomething == Locks.HeldState.Imprisoned ? 2 : 1,
             PlayDead = i < _playDead.Length && _playDead[i],
@@ -575,25 +577,27 @@ public sealed class BodySystem(GameConstants constants, BodyOptions? options = n
     }
 
     /// <summary>
-    /// The blood a bleeding character out of the water leaves (<c>FUN_140652000</c>, docs/game/blood-decals.md): standing still (by its carrier's
-    /// speed when carried) its pool grows; walking, a smear every 4 units, as opaque as the bleeding (at most 1); carried, drops of min(0.5, bleeding
-    /// / 10) once a build-up of random × bleeding × dt × 10 passes 1, where it has moved more than a unit. Display only
-    /// (<see cref="World.BloodMarks"/>): the trail's state on the cold row is not hashed.
+    /// The blood a bleeding character out of the water leaves (<c>FUN_140652000</c>, docs/game/blood-decals.md). One that is down or low (posture
+    /// not 0) grows its pool while still (by its carrier's speed when carried) and crawls on a smear every 4 units, as opaque as the bleeding (at
+    /// most 1). Everyone else, upright or carried along, leaves drops of min(0.5, bleeding / 10) once a build-up of random × bleeding ×
+    /// <paramref name="dt"/> (the medical time) × 10 passes 1, where it has moved more than a unit. Display only (<see cref="World.BloodMarks"/>): the trail's state
+    /// on the cold row is not hashed.
     /// </summary>
     static void BloodTrail(
-        World world, ConcurrentQueue<BloodMark> marks, int slot, CharacterCold cold, float bleeding, RaceData race, in CharacterHot n)
+        World world, ConcurrentQueue<BloodMark> marks, int slot, CharacterCold cold, float bleeding, RaceData race, in CharacterHot n, float dt)
     {
         var table = world.Characters;
         var id = table.IdOf(slot);
         var velocity = table.IsAlive(cold.CarriedBy) ? table.Previous[cold.CarriedBy.Slot].Velocity : n.Velocity;
         var at = n.Position;
         float moved = Vector2.DistanceSquared(new Vector2(cold.BloodMark.X, cold.BloodMark.Z), new Vector2(at.X, at.Z));
-        if (velocity.X == 0 && velocity.Z == 0)
+        bool low = !CharacterFacts.PostureZero(cold);
+        if (low && velocity.X == 0 && velocity.Z == 0)
         {
             marks.Enqueue(new BloodMark(BloodMarkKind.Pool, id, at, default, bleeding, race.BloodColour));
             cold.BloodMark = at;
         }
-        else if (cold.CarriedBy.IsNone)
+        else if (low && cold.CarriedBy.IsNone)
         {
             if (moved <= 16) return;
             cold.BloodMark = at;
@@ -603,7 +607,7 @@ public sealed class BodySystem(GameConstants constants, BodyOptions? options = n
         else if (bleeding > 0.01f)
         {
             float roll = Rng.Float(Rng.Hash(world.Seed, Rng.Key(id), RngPurpose.BloodTrail, (ulong)world.Tick * 3));
-            cold.BloodDrip += roll * bleeding * world.TickSeconds * 10;
+            cold.BloodDrip += roll * bleeding * dt * 10;
             if (cold.BloodDrip <= 1) return;
             cold.BloodDrip = 0;
             if (moved <= 1) return;
@@ -994,10 +998,10 @@ public sealed class BodySystem(GameConstants constants, BodyOptions? options = n
     {
         if (cold.IsImprisoned && world.Settings.Server is { } server && server.PrisonerDecayFor(world.Players.Mode) is > 0 and float decayHours
             && Population.NpcRedress.IsNpc(world, cold))
-            return (long)(decayHours * World.SecondsPerGameHour / world.TickSeconds);
+            return (long)(decayHours * World.SecondsPerGameHour / world.Settings.TickSeconds);
 
         if (!cold.CarriedBy.IsNone || cold.InSomething != Locks.HeldState.None)
-            cold.KeepDeadAtMost(world.Tick, (long)(HeldCorpseHours * World.SecondsPerGameHour / world.TickSeconds));
+            cold.KeepDeadAtMost(world.ClockTick, (long)(HeldCorpseHours * World.SecondsPerGameHour / world.Settings.TickSeconds));
 
         return CorpseTicksOf(world);
     }
@@ -1020,7 +1024,7 @@ public sealed class BodySystem(GameConstants constants, BodyOptions? options = n
             bool unloaded = world.RequestedZones is { } requested
                 && WorldLayout.ZoneOf(table.Next[i].Position.X, table.Next[i].Position.Z) is { IsInsideGrid: true } zone
                 && !requested.Contains(zone);
-            if (!unloaded && cold.DeadTicks(world.Tick) <= lifetime)
+            if (!unloaded && cold.DeadTicks(world.ClockTick) <= lifetime)
             {
                 Flies(world, i, cold);
                 return;
@@ -1087,7 +1091,8 @@ public sealed class BodySystem(GameConstants constants, BodyOptions? options = n
         bool calm = cold.Race is { IsRobot: false } && world.Weather?.At(at.X, at.Z) is { } here
             && (here.Affect == Data.World.WeatherAffecting.None || world.Shelters.At(world, at) != Shelter.None);
         if (!calm) cold.HasFlies = false;
-        else if (!cold.HasFlies && cold.DeadTicks(world.Tick) * world.TickSeconds > FliesHours * World.SecondsPerGameHour) cold.HasFlies = true;
+        else if (!cold.HasFlies && cold.DeadTicks(world.ClockTick) * world.Settings.TickSeconds > FliesHours * World.SecondsPerGameHour)
+            cold.HasFlies = true;
     }
 
     /// <summary>

@@ -62,7 +62,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     internal const int ModsPageIndex = 8;
 
     /// <summary>
-    /// Dedicated destination for the main menu's Extras button.
+    /// The Extras page: seasonal decorations and optional character effects.
     /// </summary>
     internal const int ExtrasPageIndex = 9;
     /// <summary>
@@ -245,7 +245,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         get;
         set
         {
-            _highlightAlt = null;
+            _loneModifier = null;
             _replacingBinding = null;
             field = value;
         }
@@ -257,9 +257,10 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     Binding? _replacingBinding;
 
     /// <summary>
-    /// An Alt press while rebinding Highlight. Releasing it alone restores the original binding, another key makes a chord.
+    /// A press of a modifier the action being rebound takes on its own (<see cref="LoneModifierAction"/>). Releasing it alone binds it, another key
+    /// makes a chord.
     /// </summary>
-    Key? _highlightAlt;
+    Key? _loneModifier;
     /// <summary>
     /// The open drop-down; null when none.
     /// </summary>
@@ -448,16 +449,6 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// </summary>
     internal string PageName => Page == GraphicsPageIndex ? "graphics:" + GraphicsPages[GraphicsPage].ToLowerInvariant()
         : Page == ControlsPageIndex ? (KeybindOverview.Open ? "controls:overview" : "controls:bindings") : Pages[Page].ToLowerInvariant();
-
-    /// <summary>
-    /// Open Extras directly and keep the normal Options entry on a settings page.
-    /// </summary>
-    internal void OpenFromMenu(string widget)
-    {
-        Visible = true;
-        if (widget == "ExtrasButton") Navigate(ExtrasPageIndex);
-        else if (Page == ExtrasPageIndex) Navigate(0);
-    }
 
     /// <summary>
     /// Switches to a page by name (see <see cref="PageNames"/>); false when there is none.
@@ -940,7 +931,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         if (label is "VSync" or "Full screen" or MetalUseUpscalingSlider or MetalPresetSlider or MetalRenderScaleSlider or MetalRenderResolutionSlider
                 or MetalRetinaResolutionSlider or MetalUiResolutionSlider
             || WorldFrame.UpscalerSliders.Contains(label)
-            || label is WorldFrame.DlssPresetSlider or WorldFrame.FsrVersionSlider or WorldFrame.SmaaQualitySlider
+            || label is WorldFrame.DlssPresetSlider or WorldFrame.FsrVersionSlider or WorldFrame.Fsr4VariantSlider or WorldFrame.SmaaQualitySlider
             || label == WorldFrame.FilteringSlider
             || label is WorldFrame.TextureQualitySlider or WorldFrame.CharacterTextureQualitySlider
                 or WorldFrame.TerrainTextureQualitySlider or WorldFrame.ObjectTextureQualitySlider) return "Display";
@@ -1006,7 +997,8 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     {
         bool S(string prefix) => label.StartsWith(prefix, StringComparison.Ordinal);
 
-        if (label == WorldFrame.SunShadowsChoice || label == WorldFrame.SunSizeSlider || S("Shadow")) return "Lighting";
+        if (label == WorldFrame.SunShadowsChoice || label == WorldFrame.SunSizeSlider || label == WorldFrame.SunStrengthSlider || S("Shadow"))
+            return "Lighting";
         if (WorldFrame.ChoiceSliders.Contains(label) || S("Ambient") || S("Night ambient") || S("Light shafts") || S("Planetshine"))
             return "Lighting";
         if (S("Water") || S("Far water") || label == WorldFrame.ReflectionRangeSlider || label == WorldFrame.ReflectionSamplesSlider)
@@ -1018,7 +1010,9 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         if (S("Haze") || S("Volumetric haze") || label == WorldFrame.HazeDistanceSlider || label == WorldFrame.CloudHeightSlider
             || WorldFrame.HighCloudSliders.Contains(label) || WorldFrame.ParticleSliders.Contains(label))
             return "Sky & weather";
-        if (S("Tone map") || S("Hybrid") || S("Grading") || S("Night grading") || S("Adaptive exposure")) return "Colour";
+        if (label == WorldFrame.ExposureSlider || S("Tone map") || S("Hybrid") || S("Custom curve") || S("Grading") || S("Night grading")
+            || S("Adaptive exposure"))
+            return "Colour";
         if (S("Bloom") || S("Depth of field") || S("Heat haze") || S("Vignette") || S("Film grain") || S("Letterbox")) return "Post FX";
         if (label == WorldFrame.CharacterDistanceSlider) return "Characters";
 
@@ -1208,6 +1202,10 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
             WorldFrame.ToneMapSlider or WorldFrame.GradingSlider => SwitchOn("Tone map and grade"),
             WorldFrame.ToneMixSlider => SwitchOn("Tone map and grade")
                 && ChoiceAt(WorldFrame.ToneMapSlider) is -1 or (int)ToneMapOperator.Hybrid,
+            WorldFrame.ToneToeSlider or WorldFrame.ToneSlopeSlider or WorldFrame.ToneShoulderSlider => SwitchOn("Tone map and grade")
+                && ChoiceAt(WorldFrame.ToneMapSlider) is -1 or (int)ToneMapOperator.Custom,
+            WorldFrame.GradeSaturationSlider or WorldFrame.GradeContrastSlider or WorldFrame.GradeShadowsSlider
+                or WorldFrame.GradeHighlightsSlider => SwitchOn("Tone map and grade") && ChoiceAt(WorldFrame.GradingSlider) != 0,
             WorldFrame.NightGradeStrengthSlider => SwitchOn("Night grading"),
             WorldFrame.AdaptiveExposureSlider => SwitchOn("Adaptive exposure"),
             WorldFrame.BloomStrengthSlider => SwitchOn(WorldFrame.BloomSwitch),
@@ -2230,8 +2228,8 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// </summary>
     void RebindKey(InputAction action, Key key)
     {
-        bool altAlone = (_heldModifiers & ~KeyModifiers.Alt) == 0 && IsHighlightAlt(action, key);
-        _highlightAlt = altAlone ? key : null;
+        var own = key is Key.LeftAlt or Key.RightAlt ? KeyModifiers.Alt : KeyModifiers.Ctrl;
+        _loneModifier = LoneModifierAction(key) == action && (_heldModifiers & ~own) == 0 ? key : null;
 
         if (key == Key.Escape) Rebinding = null;
         else if (key == Key.Delete || key == Key.Backspace)
@@ -2245,17 +2243,22 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     }
 
     /// <summary>
-    /// The original Highlight binding can use either Alt key on its own.
+    /// The action that can take a modifier key on its own, the one it has by default: Highlight either Alt, Orbit the left Ctrl. Null for every
+    /// other key.
     /// </summary>
-    static bool IsHighlightAlt(InputAction action, Key key) =>
-        action == InputAction.Highlight && key is Key.LeftAlt or Key.RightAlt;
+    internal static InputAction? LoneModifierAction(Key key) => key switch
+    {
+        Key.LeftAlt or Key.RightAlt => InputAction.Highlight,
+        Key.LeftControl => InputAction.Orbit,
+        _ => null,
+    };
 
     /// <summary>
-    /// Complete a standalone Alt binding only if no chord key followed its press in this capture.
+    /// Complete a standalone modifier's binding only if no chord key followed its press in this capture.
     /// </summary>
     internal void KeyUp(Key key)
     {
-        if (Modal && Rebinding is { } action && _highlightAlt == key) SetBinding(action, key);
+        if (Modal && Rebinding is { } action && _loneModifier == key) SetBinding(action, key);
     }
 
     /// <summary>
@@ -2330,7 +2333,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         if (binding.IsMouse && InputBindings.IsBuildMap(action)) return "Build keys take a key, not a mouse button. Choose a key, or Esc to cancel.";
         if (binding.IsMouse) return null;
 
-        if (!binding.IsChord && IsHighlightAlt(action, binding.Key)) return null;
+        if (!binding.IsChord && LoneModifierAction(binding.Key) == action) return null;
 
         bool reserved = InputBindings.Reserved(binding)
             || (binding.IsChord && InputBindings.HostChord(binding))

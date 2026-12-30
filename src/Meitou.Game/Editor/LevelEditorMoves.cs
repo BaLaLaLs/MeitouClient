@@ -27,6 +27,11 @@ public sealed record LevelTransform(string Name, string BuildingId, Vector3 Posi
     /// The object's XYZ scale when scale editing is supported (map features); null otherwise.
     /// </summary>
     public Vector3? Scale { get; init; }
+
+    /// <summary>
+    /// The files that place the object in the world; null when no level file does (placed in this session, a layout's piece, a player's site).
+    /// </summary>
+    public LevelFileOrigin? Placement { get; init; }
 }
 
 /// <summary>
@@ -96,11 +101,12 @@ sealed class LevelEditorMoves(GameHost host, LevelEditorHost editor)
         if (edits.IsAdded(key))
             return new(name, placement.BuildingId, world, placement.Rotation, LevelObjectState.New, false) { ParentRotation = parentRotation };
 
-        var (state, modChanged, earlier) = Provenance(objects.Levels, placement);
+        var (state, modChanged, earlier, files) = Provenance(objects.Levels, placement);
         if (edits.IsMoved(key)) state = LevelObjectState.Changed;
         return new(name, placement.BuildingId, world, placement.Rotation, state, earlier && (modChanged || edits.IsMoved(key)))
         {
             ParentRotation = parentRotation,
+            Placement = files,
         };
     }
 
@@ -178,14 +184,14 @@ sealed class LevelEditorMoves(GameHost host, LevelEditorHost editor)
                 parts.Add(laid);
         }
 
-        AppendChildSitesPreview(objects.Database, placement, snapshot.Buildings, parentPos, invRot, parts);
+        AppendChildSitesPreview(objects.Database, host.PopData, placement, snapshot.Buildings, parentPos, invRot, parts);
     }
 
     /// <summary>
     /// Appends non-level sites parented to <paramref name="placement"/> (and transitively their children) in local building space.
     /// </summary>
-    static void AppendChildSitesPreview(Data.GameDatabase db, BuildingPlacement placement, IReadOnlyList<BuildingSnapshot> buildings,
-        Vector3 parentPos, Quaternion invRot, List<PlacedMesh> parts)
+    static void AppendChildSitesPreview(Data.GameDatabase db, Simulation.Population.PopulationData? data, BuildingPlacement placement,
+        IReadOnlyList<BuildingSnapshot> buildings, Vector3 parentPos, Quaternion invRot, List<PlacedMesh> parts)
     {
         var visited = new HashSet<string>(StringComparer.Ordinal);
         var frontier = new Queue<string>();
@@ -194,7 +200,7 @@ sealed class LevelEditorMoves(GameHost host, LevelEditorHost editor)
             if (site.LevelPlacement is not null || site.Hibernated || site.Stowed || site.Destroyed) continue;
             bool direct = string.Equals(site.Parent, placement.Key, StringComparison.Ordinal)
                 || (string.Equals(site.Parent, placement.InstanceId, StringComparison.Ordinal)
-                    && WorldLayout.ZoneOf(site.Position.X, site.Position.Z) == placement.Zone);
+                    && (data?.NearestBuilding(placement.InstanceId, site.Position)?.Building.Key ?? placement.Key) == placement.Key);
             if (!direct || !visited.Add(site.Id)) continue;
 
             if (db.Find(site.Record) is { } record)
@@ -273,16 +279,18 @@ sealed class LevelEditorMoves(GameHost host, LevelEditorHost editor)
 
     /// <summary>
     /// The state of a level building relative to the editor's mod (the original compares the layer that made it and the last one that changed it
-    /// with the active mod's): whether the editor's mod changed it, and whether an earlier layer made it. The editor's mod is the layer of
+    /// with the active mod's): whether the editor's mod changed it, whether an earlier layer made it, and the files of the layers that place it (null
+    /// when none lists it). The editor's mod is the layer of
     /// <see cref="LevelEditorMod.Name"/>, after every layer while it is not loaded.
     /// </summary>
-    (LevelObjectState State, bool ModChanged, bool Earlier) Provenance(WorldLevelData levels, BuildingPlacement placement)
+    (LevelObjectState State, bool ModChanged, bool Earlier, LevelFileOrigin? Files) Provenance(WorldLevelData levels,
+        BuildingPlacement placement)
     {
         int mod = levels.Layers.FindIndex(l => l.Name == editor.Mod.Name);
         if (mod < 0) mod = levels.Layers.Count;
 
         var entries = levels.LayerEntries(placement.Zone, placement.InstanceId);
-        if (entries.Count == 0) return (LevelObjectState.None, false, false);
+        if (entries.Count == 0) return (LevelObjectState.None, false, false, null);
 
         int made = entries[0].Layer, last = entries[^1].Layer;
         bool modChanged = entries.Any(e => e.Layer == mod);
@@ -290,7 +298,8 @@ sealed class LevelEditorMoves(GameHost host, LevelEditorHost editor)
             : made == mod ? LevelObjectState.Owned
             : modChanged ? LevelObjectState.Modified
             : LevelObjectState.None;
-        return (state, modChanged, made < mod);
+        var files = entries.ConvertAll(e => levels.Layers[e.Layer].FileName);
+        return (state, modChanged, made < mod, new LevelFileOrigin(files[0], files[1..]));
     }
 
     #endregion
@@ -438,6 +447,7 @@ sealed class LevelEditorMoves(GameHost host, LevelEditorHost editor)
     {
         var (interior, exterior) = Layouts(objects.Levels, before);
         editor.LevelClear(before.Key, town: false);
+        editor.Mod.CountUsedIds(objects.Levels, WorldLayout.ZoneOf(world.X, world.Z));
 
         var placement = editor.LevelEdits.Add(before.BuildingId, world, rotation, host.ActiveGround(world.X, world.Z), objects.Levels,
             interior, exterior, editor.BuildingIdTaken);

@@ -3,6 +3,39 @@
 Released with tags `launcher-v<version>` by `.github/workflows/launcher-release.yml`; each release needs its `## v<version>` section,
 grouping `- ` bullets under `### Category` subheadings (omit subheadings only for tiny single-topic releases).
 
+## v1.34.0
+
+### Servers
+
+- Followed listed servers' DNS names over a single compressed server-list connection, cancelled direct probes on gateway replies, and cleaned up stale gateway mappings (#4415).
+
+### Mods and launching
+
+- Warned when the **Continue** save uses a different mod list than the active load order, and noted on the **Continue** button that it uses the save's own load order (#4297).
+- Fixed macOS Steam Workshop mod discovery fallback when Steam's library path is unavailable.
+
+### Updates and settings
+
+- Added a manual **Check for updates** button on the Settings page.
+- Added an option to uninstall older installed game versions.
+- Guarded the high-budget memory clamp to macOS and reported why the launcher closes when a fatal error ends it.
+
+## v1.33.0
+
+### Servers
+
+- Showed a verified shield badge and tooltip for the official Meitou Community Server in the server browser.
+- Displayed verified server DNS names in the server browser and preserved favorites across IP changes.
+- Added a padlock icon for password-protected servers in the server browser.
+
+### Updates and compatibility
+
+- Sped up launcher update checks by reading only the newest release feed (#4138).
+- Dropped the macOS renderer selector and moved Apple Silicon Macs to ARM builds with Metal.
+- Defaulted FSR upscaling to Auto (FSR 4 on supported AMD GPUs) and enabled FSR 4 frame generation on first hardware detection.
+- Only linked a game log when the run wrote one, and explained Windows CET startup failures on older builds (#2928).
+- Stopped Steam Workshop sync on stall or parent exit so Steam releases Kenshi (#3814).
+
 ## v1.32.0
 
 - Sort the server browser by player count descending by default.

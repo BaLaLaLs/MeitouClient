@@ -4,6 +4,7 @@ using Meitou.Simulation.Construction;
 using Meitou.Simulation.Factions;
 using Meitou.Simulation.Player;
 using Meitou.Simulation.Population;
+using Meitou.Simulation.Progression;
 using Meitou.Simulation.Replication.Protocol;
 
 namespace Meitou.Simulation.Replication.Hub;
@@ -148,11 +149,17 @@ sealed class HubModeration(HubSettings settings, HubReplies replies)
     public const int MaxReason = 200;
 
     /// <summary>
+    /// Manages admin access for <see cref="HostRequestKind.GrantAdmin"/>, <see cref="HostRequestKind.RevokeAdmin"/> and the players list.
+    /// </summary>
+    public HubAdmins? Admins { get; set; }
+
+    /// <summary>
     /// Whether <paramref name="kind"/> is a moderation request, which an admin may make as well as the host.
     /// </summary>
     public static bool Moderates(HostRequestKind kind) =>
         kind is HostRequestKind.Kick or HostRequestKind.Ban or HostRequestKind.Unban or HostRequestKind.Mute or HostRequestKind.Unmute
-            or HostRequestKind.Warn;
+            or HostRequestKind.Warn or HostRequestKind.GrantTitle or HostRequestKind.RevokeTitle
+            or HostRequestKind.GrantAdmin or HostRequestKind.RevokeAdmin;
 
     /// <summary>
     /// Carries out the moderation request <paramref name="kind"/> of <paramref name="actor"/> (authorized by the caller) with <paramref name="text"/>.
@@ -165,8 +172,43 @@ sealed class HubModeration(HubSettings settings, HubReplies replies)
         HostRequestKind.Mute => Mute(world, clients, actor, text),
         HostRequestKind.Unmute => Unmute(actor, text),
         HostRequestKind.Warn => Warn(world, clients, actor, text),
+        HostRequestKind.GrantTitle => Award(world, clients, actor, text, true),
+        HostRequestKind.RevokeTitle => Award(world, clients, actor, text, false),
+        HostRequestKind.GrantAdmin => Admins?.Grant(world, clients, actor, text) ?? HostResult.Failed,
+        HostRequestKind.RevokeAdmin => RevokeAdmin(world, clients, actor, text),
         _ => HostResult.BadText,
     };
+
+    /// <summary>
+    /// Removes admin access from <paramref name="playerId"/> after protecting the host and the asking actor.
+    /// </summary>
+    HostResult RevokeAdmin(World world, IReadOnlyList<HubClient> clients, ModerationActor actor, string playerId)
+    {
+        if (Protects(clients, actor, playerId) is { } refused) return refused;
+
+        return Admins?.Revoke(world, clients, actor, playerId) ?? HostResult.Failed;
+    }
+
+    /// <summary>
+    /// Only resolve unambiguous connected names or an explicit player identity. Never persist an award under a display name.
+    /// </summary>
+    static HostResult Award(World world, IReadOnlyList<HubClient> clients, ModerationActor actor, string text, bool grant)
+    {
+        if (!world.Projects.TitlesEnabled(world)) return HostResult.BadText;
+        var parts = text.Split(' ', 2, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 2) return HostResult.BadText;
+
+        int badge = ChatBadge.ParseKey(parts[0]);
+        if (badge == 0) return HostResult.BadText;
+
+        string? identity = JoinProof.IsIdentity(parts[1]) ? parts[1] : HubChat.FindSeatedByName(clients, parts[1])?.PlayerId;
+        if (identity is null || !JoinProof.IsIdentity(identity)) return HostResult.NoSuchPlayer;
+
+        world.Projects.SetAward(identity, badge, grant);
+        string action = grant ? "granted" : "revoked";
+        Console.WriteLine($"hub       {actor.Name} {action} {parts[0]} for {JoinProof.Short(identity)}");
+        return HostResult.Ok;
+    }
 
     /// <summary>
     /// Disconnects every connection of the identity <paramref name="playerId"/> and refuses it for <see cref="KickFor"/>.
@@ -418,7 +460,7 @@ sealed class HubModeration(HubSettings settings, HubReplies replies)
     /// <summary>
     /// The name <paramref name="playerId"/> is known by: a connection's, else a seat's of <paramref name="world"/>; empty when neither has it.
     /// </summary>
-    static string NameOf(World? world, IReadOnlyList<HubClient> clients, string playerId)
+    internal static string NameOf(World? world, IReadOnlyList<HubClient> clients, string playerId)
     {
         if (clients.FirstOrDefault(c => c.PlayerId == playerId)?.PlayerName is { } connected) return connected;
 
@@ -507,6 +549,7 @@ sealed class HubModeration(HubSettings settings, HubReplies replies)
             {
                 Name = seat.Name,
                 Muted = _file.IsMuted(login),
+                IsAdmin = holder?.IsAdmin == true || (holder is null && Admins?.IsRemembered(login) == true),
             };
             players.Add(player);
         }

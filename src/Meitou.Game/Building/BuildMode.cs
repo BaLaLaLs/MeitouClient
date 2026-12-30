@@ -763,7 +763,7 @@ sealed class BuildMode(PlayerInterface player)
         var nextBoxes = Boxes(old.Building, position, rotation);
         int nextFloor = floor?.Floor ?? old.Floor;
         string? nextParent = floor?.Parent ?? old.Parent;
-        bool nextOutside = floor is not null ? !floor.Covered : old.Outside;
+        bool nextOutside = floor is not null ? floor.Outside : old.Outside;
         BuildQueue[index] = new QueuedGhost(old.Building, position, rotation, nextFloor, nextHull, nextParent, nextOutside)
         {
             Boxes = nextBoxes,
@@ -1475,7 +1475,8 @@ sealed class BuildMode(PlayerInterface player)
 
     /// <summary>
     /// The ghost on the snap node <paramref name="target"/> of <paramref name="hostBuilding"/>: the node's place and turn, a turret's turned
-    /// <see cref="TurretNodeTurn"/> about its own up, and its floor on <paramref name="hostBuilding"/> (<see cref="SnapNodeFloor"/>).
+    /// <see cref="TurretNodeTurn"/> about its own up, and the node's floor, whichever is viewed (<b>Verified</b>, <c>0x1404dd7a0</c>: the snapped
+    /// ghost takes the node's <c>getFloor</c>). A light on a house's outside wall is so on floor 0 and built from the ground under it (#4270).
     /// Walls do not block a turret on a wall's node (engine choice: the node stands on the walkway, so the next wall piece's footprint reaches it).
     /// </summary>
     PlacementQuery SnapToNode(BuildServices host, PlacementQuery q, SnapTarget target, SnapHost hostBuilding, bool needsSnap)
@@ -1487,7 +1488,7 @@ sealed class BuildMode(PlayerInterface player)
             Position = target.Position,
             Rotation = rotation,
             Yaw = PlacementCheck.YawOf(rotation),
-            Floor = SnapNodeFloor(host, target, hostBuilding),
+            Floor = target.Floor,
             On = null,
             Surface = null,
             StoodOn = null,
@@ -1497,16 +1498,6 @@ sealed class BuildMode(PlayerInterface player)
             NeedsSnap = needsSnap,
         };
     }
-
-    /// <summary>
-    /// The floor a building snapped to <paramref name="target"/> on <paramref name="hostBuilding"/> stores as its <c>floornum</c> (engine choice,
-    /// independent of the viewed floor and cursor): the host building's interior floor under the node when non-zero, else the node's holder part
-    /// <c>building floor</c>.
-    /// </summary>
-    static int SnapNodeFloor(BuildServices host, SnapTarget target, SnapHost hostBuilding) =>
-        host.Placement.SnapNodeFloorAt(hostBuilding.Id, target.Position) is { } floor && floor != 0
-            ? floor
-            : target.Floor;
 
     /// <summary>
     /// The <c>node type</c> of the snap nodes <paramref name="building"/> snaps to; null when it snaps to buildings (or not at all) (<b>Verified</b>,
@@ -1968,7 +1959,9 @@ sealed class BuildMode(PlayerInterface player)
                         ? WorldObjectRenderer.GhostState.Invalid
                         : WorldObjectRenderer.GhostState.QueuedSelected)
                     : WorldObjectRenderer.GhostState.Queued;
-                draws.Add(new(host.PreviewPartsAt(queued.Building.Id, queued.Position, ruined), World(queued.Position, queued.Rotation), state));
+                bool dragged = Gizmo.Dragging && Gizmo.SelectedQueuedIndex == i;
+                var parts = host.PreviewPartsAt(queued.Building.Id, dragged ? Vector3.Zero : queued.Position, ruined);
+                draws.Add(new(parts, World(queued.Position, queued.Rotation), state));
             }
 
             var sites = player.Session.CurrentSnapshot.Buildings;
@@ -1995,9 +1988,9 @@ sealed class BuildMode(PlayerInterface player)
     string? GhostParent => Ghost?.On?.Parent ?? _ghostSnappedOn?.Parent;
 
     /// <summary>
-    /// Whether the held building sits outside a covered interior (open roof or exterior snap attachment).
+    /// Whether the held building sits outside a covered interior (<see cref="GhostFloor.Outside"/>, or an exterior snap attachment).
     /// </summary>
-    bool GhostOutside => Ghost is { } g && (g.On is { Covered: false } || (g.On is null && _ghostSnappedOn is not null));
+    bool GhostOutside => Ghost is { } g && (g.On is { Outside: true } || (g.On is null && _ghostSnappedOn is not null));
 
     /// <summary>
     /// The preview at the cursor and any wall pieces along the current line.
@@ -2029,7 +2022,7 @@ sealed class BuildMode(PlayerInterface player)
     {
         bool ruined = player.LevelEditorPanel.LevelBuild && player.LevelEditorPanel.PlaceAsRuin;
         var state = failure == PlacementFailure.None ? WorldObjectRenderer.GhostState.Valid : WorldObjectRenderer.GhostState.Invalid;
-        draws.Add(new(host.PreviewPartsAt(held.Building.Id, held.Position, ruined), World(held.Position, held.Rotation), state));
+        draws.Add(new(host.PreviewPartsAt(held.Building.Id, Vector3.Zero, ruined), World(held.Position, held.Rotation), state));
 
         _useNodeMarkers.AddHeld(host, held, floor, offTerrain, passThrough, slot, BuildQueue, player.Session.CurrentSnapshot.Buildings, draws);
         AddFacingArrow(held.Building, held.Position, held.Rotation);
@@ -2777,12 +2770,13 @@ sealed class BuildMode(PlayerInterface player)
 
         // A tilted site's collision stands with its whole turn, as the original's shapes hang on the building's node: picked by it alone, the
         // upright prism around the footprint not holding it (#1334: a wall ramp placed at a slope).
-        if (bounds is not null && WorldPicking.Tilted(site.Rotation) && player.Picking.TiltedBuildingRayT(ray, site.Record, site.Position, site.Rotation) is { } t)
+        if (bounds is not null && WorldPicking.Tilted(site.Rotation)
+            && player.Picking.TiltedBuildingRayT(ray, site.Record, site.Position, site.Rotation, site.Destroyed) is { } t)
             return t;
 
         return bounds is { } footprint
             ? player.Picking.BuildingRayT(ray, footprint.Place(site.Position, yaw), footprint.YMin, footprint.YMax, site.Record, site.Position,
-                site.Position.Y, yaw)
+                site.Position.Y, yaw, site.Destroyed)
             : host.Placement.Plot(site.Record) is { } plot
                 ? WorldPicking.PlotT(ray, plot.Place(site.Position, yaw), terrain, site.Parent is null ? null : site.Position.Y)
                 : WorldPicking.RaySegment(ray.Origin, ray.Direction, site.Position, site.Position + new Vector3(0, 16, 0), 12);
@@ -2935,7 +2929,17 @@ sealed class BuildMode(PlayerInterface player)
     void AddMachineVerbs(List<(string, Action)> verbs, BuildingSnapshot site, IReadOnlyList<CharacterId> selection,
         Simulation.Production.MachineSnapshot machine, bool own)
     {
-        if (IsPlayerShopCounter(site)) verbs.Add(("Trade", () => OpenShopCounter(site)));
+        if (IsPlayerShopCounter(site))
+        {
+            verbs.Add(("Trade", () => OpenShopCounter(site)));
+            if (own && selection.Count > 0)
+            {
+                verbs.Add(("Man Counter", () => player.Say(player.SlowModifier
+                    ? (SimCommand)new Simulation.Production.AddJob(selection, Data.Gameplay.Ai.TaskType.OperateMachinery, site.Id)
+                        { Tick = player.Session.CommandTick }
+                    : new Simulation.Production.OperateOrder(selection, site.Id) { Tick = player.Session.CommandTick })));
+            }
+        }
 
         if (machine.IsStorageBuilding || machine.Furnace is not null)
             // Order 124: one haul trip, with Shift the Hauling to job (FUN_1407fa650; FurnaceBuilding inherits StorageBuilding so vfunc 0x2f8 holds).
@@ -3098,6 +3102,15 @@ sealed class BuildMode(PlayerInterface player)
         _sitePending = null;
         if (IsPlayerShopCounter(pending.Site))
         {
+            if (player.SlowModifier && pending.Site.Complete && pending.Site.Owner == player.Viewer.Faction && player.SelectedIds().Count > 0)
+            {
+                player.Say(new Simulation.Production.AddJob(player.SelectedIds(), Data.Gameplay.Ai.TaskType.OperateMachinery, pending.Site.Id)
+                {
+                    Tick = player.Session.CommandTick,
+                });
+                return;
+            }
+
             OpenShopCounter(pending.Site);
             return;
         }

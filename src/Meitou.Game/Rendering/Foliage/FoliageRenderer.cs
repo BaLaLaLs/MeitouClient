@@ -1398,7 +1398,7 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
         foreach (var w in _wanted) if (w.ForKept) keptWaiting++;
         foreach (var (zone, tier, _, forKept) in _wanted)
         {
-            if (_guard is { StreamsNear: false }) break;   // memory pressure past the guard's priority ceiling: no new layout is started
+            if (_guard is { LoadsNear: false }) break;   // memory pressure past the guard's priority ceiling: no new layout is started
             if (!StreamsAt(ZoneDistance(zone, eye))) continue;
 
             bool whole = tier != FoliageZoneTier.Far;   // a Meshes layout is a whole one whose far-away groups are left out (Accept)
@@ -1819,7 +1819,7 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
 
     /// <summary>
     /// What the last page walk was made from: the eye, the ground under it, the grass range, whether near streaming was allowed (<see
-    /// cref="VramGuard.StreamsNear"/>), and the store's version.
+    /// cref="VramGuard.LoadsNear"/>), and the store's version.
     /// </summary>
     (Vector3 Eye, float Ground, float Range, bool Streaming, int Version) _grassWalk;
     /// <summary>
@@ -1881,7 +1881,7 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
     bool GrassWalkCurrent(Vector3 eye, IReadOnlyList<Vector3> kept)
     {
         var w = _grassWalk;
-        if (w.Version != _grass.Version || w.Range != GrassRangeSetting * Scale || w.Streaming != _guard is not { StreamsNear: false })
+        if (w.Version != _grass.Version || w.Range != GrassRangeSetting * Scale || w.Streaming != _guard is not { LoadsNear: false })
             return false;
         if (Vector3.DistanceSquared(eye, w.Eye) > GrassWalkSlack * GrassWalkSlack) return false;
         if (GroundUnderEye != w.Ground && !(MathF.Abs(GroundUnderEye - w.Ground) <= GrassWalkSlack)) return false;
@@ -2180,7 +2180,7 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
     int StartGrassPages(int inFlight, int waitingPages)
     {
         _grassWaiting = _grassWanted.Count;
-        int free = _guard is { StreamsNear: false } ? 0 : Math.Max(0, (Covered ? CoveredGrassJobs : MaxGrassJobs) - inFlight), picked = 0;
+        int free = _guard is { LoadsNear: false } ? 0 : Math.Max(0, (Covered ? CoveredGrassJobs : MaxGrassJobs) - inFlight), picked = 0;
 
         // With a full store and pages of the eye's waiting, only a page nearer than they are is worth making: the others would only hold their
         // blades in memory.
@@ -2218,7 +2218,7 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
     /// </summary>
     void RememberGrassWalk(Vector3 eye, IReadOnlyList<Vector3> kept)
     {
-        _grassWalk = (eye, GroundUnderEye, GrassRangeSetting * Scale, _guard is not { StreamsNear: false }, _grass.Version);
+        _grassWalk = (eye, GroundUnderEye, GrassRangeSetting * Scale, _guard is not { LoadsNear: false }, _grass.Version);
         if (_grassWalkKept.Length != kept.Count) _grassWalkKept = new Vector3[kept.Count];
         for (int i = 0; i < kept.Count; i++) _grassWalkKept[i] = kept[i];
     }
@@ -2407,16 +2407,20 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
 
     /// <summary>
     /// A mesh's upload as steps of about 512 KB (per part: allocate and set up the vertex arrays, fill the buffers in slabs); the mesh becomes
-    /// resident with the last step.
+    /// resident with the last step. With the driver's figure past the budget the buffers are made now, in the room free in the memory held already
+    /// (<see cref="HeldBuffers"/>), or the mesh stays unloaded.
     /// </summary>
     void QueueMesh(FoliageMeshAsset a, Model main, Model? leaves)
     {
+        Queue<(DeviceBuffer Vertices, DeviceBuffer Indices)>? held = null;
+        if (_guard is { StreamsNear: false, Allocator: not null } full && (held = HeldBuffers(a, main, leaves, full)) is null) return;
+
         a.Uploading = true;
         var gpuMain = new FoliageGpuMesh();
         var gpuLeaves = leaves is null ? null : new FoliageGpuMesh();
         var bytesTotal = new long[1];
-        QueueModel(gpuMain, main, bytesTotal);
-        if (leaves is not null) QueueModel(gpuLeaves!, leaves, bytesTotal);
+        QueueModel(gpuMain, main, bytesTotal, held);
+        if (leaves is not null) QueueModel(gpuLeaves!, leaves, bytesTotal, held);
         _uploads.Enqueue(() =>
         {
             a.Main = gpuMain;
@@ -2431,10 +2435,73 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
     }
 
     /// <summary>
-    /// Queues the upload of a model's parts (vertices and the indices with the trimmed list after them) in slabs, counting their bytes into
-    /// <paramref name="tally"/>.
+    /// The buffers made early (<see cref="HeldBuffers"/>) whose upload has not begun: no GPU part owns them yet.
     /// </summary>
-    void QueueModel(FoliageGpuMesh mesh, Model model, long[] tally)
+    readonly HashSet<DeviceBuffer> _held = [];
+
+    /// <summary>
+    /// All buffers of a decoded mesh, part by part in <see cref="QueueModel"/>'s order, made in the room free in the memory held already
+    /// (<see cref="VramGuard.FitsHeld"/>), so that it takes nothing from the driver; null, with none of them kept, when one does not fit
+    /// (<see cref="FoliageMeshAsset.NoRoom"/>).
+    /// </summary>
+    Queue<(DeviceBuffer Vertices, DeviceBuffer Indices)>? HeldBuffers(FoliageMeshAsset a, Model main, Model? leaves, VramGuard guard)
+    {
+        var made = new Queue<(DeviceBuffer Vertices, DeviceBuffer Indices)>();
+        foreach (var part in leaves is null ? main.Parts : main.Parts.Concat(leaves.Parts))
+        {
+            if (part.Indices.Length == 0) continue;
+
+            ulong vertices = GpuVertex.ObjectBufferSize(part.Vertices.Length * GpuVertex.ObjectSize);
+            ulong indices = (ulong)(part.Indices.Length + (part.TrimmedIndices?.Length ?? 0)) * sizeof(uint);
+            var first = guard.FitsHeld(vertices) ? DeviceBuffer.Create(Gpu, vertices, BufferUse.Vertex | _rays.Input, MeshAllocationName) : null;
+            if (first is not null && guard.FitsHeld(indices))
+            {
+                _held.Add(first);
+                var second = DeviceBuffer.Create(Gpu, indices, BufferUse.Index | _rays.Input, MeshAllocationName);
+                _held.Add(second);
+                made.Enqueue((first, second));
+                continue;
+            }
+
+            a.NoRoom.TurnAway(first is null ? vertices : indices);
+            first?.Dispose();
+            foreach (var (v, i) in made)
+            {
+                DropHeld(v);
+                DropHeld(i);
+            }
+            return null;
+        }
+        return made;
+    }
+
+    /// <summary>
+    /// Whether a mesh turned away for want of room (<see cref="HeldBuffers"/>) may be decoded again: the figure is back under the budget, or the
+    /// memory held has room for it now (<see cref="HeldRoomWait.RoomNow"/>).
+    /// </summary>
+    bool RoomAgain(FoliageMeshAsset a)
+    {
+        if (!a.NoRoom.Waits) return true;
+        if (_guard is { StreamsNear: false } full) return a.NoRoom.RoomNow(full);
+
+        a.NoRoom = default;
+        return true;
+    }
+
+    /// <summary>
+    /// Frees a buffer made early that no GPU part took.
+    /// </summary>
+    void DropHeld(DeviceBuffer buffer)
+    {
+        _held.Remove(buffer);
+        buffer.Dispose();
+    }
+
+    /// <summary>
+    /// Queues the upload of a model's parts (vertices and the indices with the trimmed list after them) in slabs, counting their bytes into
+    /// <paramref name="tally"/>; the buffers are taken from <paramref name="held"/> when they were made early (<see cref="HeldBuffers"/>).
+    /// </summary>
+    void QueueModel(FoliageGpuMesh mesh, Model model, long[] tally, Queue<(DeviceBuffer Vertices, DeviceBuffer Indices)>? held)
     {
         foreach (var part in model.Parts)
         {
@@ -2447,12 +2514,19 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
             var packed = GpuVertex.PackObject(p.Vertices);
             int vertexBytes = packed.Length, indexBytes = allIndices.Length * sizeof(uint);
             tally[0] += vertexBytes + indexBytes;
+            (DeviceBuffer Vertices, DeviceBuffer Indices)? early = held?.Dequeue();
             _uploads.Enqueue(() =>
             {
+                if (early is { } taken)
+                {
+                    _held.Remove(taken.Vertices);
+                    _held.Remove(taken.Indices);
+                }
                 gp = new FoliageGpuPart
                 {
-                    Vertices = DeviceBuffer.Create(Gpu, GpuVertex.ObjectBufferSize(vertexBytes), BufferUse.Vertex | _rays.Input, MeshAllocationName),
-                    Indices = DeviceBuffer.Create(Gpu, (ulong)indexBytes, BufferUse.Index | _rays.Input, MeshAllocationName),
+                    Vertices = early?.Vertices
+                        ?? DeviceBuffer.Create(Gpu, GpuVertex.ObjectBufferSize(vertexBytes), BufferUse.Vertex | _rays.Input, MeshAllocationName),
+                    Indices = early?.Indices ?? DeviceBuffer.Create(Gpu, (ulong)indexBytes, BufferUse.Index | _rays.Input, MeshAllocationName),
                     Count = p.Indices.Length,
                     TrimCount = p.TrimmedIndices?.Length ?? 0,
                     HasTangents = p.HasTangents,
@@ -2661,7 +2735,7 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
     /// </summary>
     void Reload(FoliageMeshAsset a, float zoneDistance)
     {
-        if (a.Resident || a.Failed || a.Job is not null || a.Uploading || !StreamsAt(zoneDistance)) return;
+        if (a.Resident || a.Failed || a.Job is not null || a.Uploading || !StreamsAt(zoneDistance) || !RoomAgain(a)) return;
         string main = a.Mesh.MeshPath, leaves = a.Mesh.LeavesMesh ?? "";
         a.LastUsed = Environment.TickCount64;
         bool weld = a.Weld = MeshWeld.Enabled;
@@ -2673,10 +2747,10 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
 
     /// <summary>
     /// Whether work for a zone <paramref name="zoneDistance"/> from the eye may start: always without memory pressure, under it within <see
-    /// cref="VramGuard.NearReach"/> while the use stays under the guard's priority ceiling (<see cref="VramGuard.StreamsNear"/>), as for the objects'
+    /// cref="VramGuard.NearReach"/> while the use stays under the guard's priority ceiling (<see cref="VramGuard.LoadsNear"/>), as for the objects'
     /// zones and meshes. Holding the near ones back too left the vegetation round the camera unloaded for as long as the use stayed over 80% (#1424).
     /// </summary>
-    bool StreamsAt(float zoneDistance) => _guard is not { Streaming: false } || _guard.StreamsNear && zoneDistance <= VramGuard.NearReach;
+    bool StreamsAt(float zoneDistance) => _guard is not { Streaming: false } || _guard.LoadsNear && zoneDistance <= VramGuard.NearReach;
 
     /// <summary>
     /// The attributes at locations 0 to 4 (position, normal, texture coordinates, tangent, colour) of the object layout (<see cref="GpuVertex"/>).
@@ -2891,6 +2965,9 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
         bool reuseWork = gpu && _depthPass && _gpuWorkFrame == Gpu.Frame.Number && _gpuWorkEye == eye && _gpuWorkRange == maxRange
                          && _gpuWorkTexel == (_lodCoarse ? _lodTexel : 0)
                          && (zoneBox ? ReferenceEquals(_gpuWorkPlanes, frustum) : _gpuWorkPlanes is null);
+
+        // Before the work list: its chunks take this view's deviations, the ones ShowBatches leaves levels out by (LevelErrors).
+        _lodView = gpu ? CurrentLodView(eye.Y) : default;
         if (gpu)
         {
             if (!reuseWork)
@@ -2911,7 +2988,6 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
             (_gpuWorkFrame, _gpuWorkEye, _gpuWorkRange, _gpuWorkTexel, _gpuWorkPlanes) = _depthPass ? (Gpu.Frame.Number, eye, maxRange,
                     _lodCoarse ? _lodTexel : 0, zoneBox ? frustum : null) : (-1, default, 0, 0, null);
         }
-        _lodView = gpu ? CurrentLodView(eye.Y) : default;
         if (gpu) ShowBatches(eye);
         return cachedDepth;
     }
@@ -4414,6 +4490,9 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
         var draws = CollectionsMarshal.AsSpan(_meshDraws);
         BucketMeshDraws(draws, pass, indirect, colourPass, splitColour, PrepassMaxDistance * DistanceScale);
 
+        if (directDistant && _gpuResult.Split)
+            WarmDistantNoBlend(draws, noBlendMesh!, noBlendSegment, state, targets.Formats, label);
+
         // Pass 1 (splitColour only - DirectSolid & Colour): emit solid early-Z draws grouped by (program, cull) before fading/cut-out draws.
         if (splitColour)
         {
@@ -4456,6 +4535,26 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
             if (splitColour && d.Material.AlphaThreshold == 0f) _solidBuckets[bucket].Add(i);
             _mainBuckets[bucket].Add(i);
         }
+    }
+
+    /// <summary>
+    /// A near view can have only the solid draws of the non-blended meshes. Prepare their distant pipeline with the same part during warm-up
+    /// so the first zoom out does not compile it. DirectSolid filled the solid buckets from this draw list before the depth and equal passes.
+    /// </summary>
+    void WarmDistantNoBlend(ReadOnlySpan<MeshDraw> draws, ReflectedProgram program, int segment, DrawState state, AttachmentFormats formats,
+        string label)
+    {
+        if (_mainBuckets[2].Count != 0 || _mainBuckets[3].Count != 0) return;
+
+        var solid = _solidBuckets[2].Count > 0 ? _solidBuckets[2] : _solidBuckets[3];
+        if (solid.Count == 0) return;
+
+        var part = draws[solid[0]].Part;
+        ref var native = ref part.ColourNoBlendNative;
+        if (native.SegA == segment || native.SegB == segment) return;
+
+        Current(ref native, part, program);
+        PipelineFor(ref native, program, segment, state, formats, label);
     }
 
     /// <summary>
@@ -4633,13 +4732,14 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
             AddImpostorDraws(job, false, viewProjection, targets, state, coverage, indirect, _meshDraws.Count + _rockDraws.Count,
                     prepass ? ImpostorPass.Prepass : ImpostorPass.AfterPrepass);
         }
-        if (job.Count > 0) Gpu.Record(label, job);
-        else job.Release();
+        // Prepare the follow-up billboard job before submitting or releasing job: Gpu.Record releases the job (synchronously on Metal, on a worker
+        // on Vulkan), so reading job.Frame/Rows afterward would be a use-after-release.
+        MeshJob? billboards = null;
         if (equal && _impostorDraws.Count > 0 && (!billboardPrepass || _impostorDraws.Exists(static d => d.Asset.RockOf is not null)))
         {
             // The billboards are not in the prepass (their fragment stage has its own discard), or only the rocks' are not: their own segment, with
             // the scene's depth test and write.
-            var billboards = _meshJobs.Rent();
+            billboards = _meshJobs.Rent();
             (billboards.Owner, billboards.Targets, billboards.State, billboards.Program, billboards.Count) = (this, targets, sceneState, p, 0);
             billboards.PerProgramFrameBind = _nativeFrame.NeedsPerProgramBind;
             (billboards.FeedbackSet, billboards.FeedbackProgA, billboards.FeedbackProgB) = (default, -1, -1);
@@ -4647,7 +4747,15 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
             for (int a = 0; a < 4; a++) billboards.Rows[a] = job.Rows[a];
             AddImpostorDraws(billboards, false, viewProjection, targets, sceneState, coverage, indirect, _meshDraws.Count + _rockDraws.Count,
                 billboardPrepass ? ImpostorPass.RocksOnly : ImpostorPass.Scene);
-            Gpu.Record("foliage billboards", billboards);
+        }
+
+        if (job.Count > 0) Gpu.Record(label, job);
+        else job.Release();
+
+        if (billboards is not null)
+        {
+            if (billboards.Count > 0) Gpu.Record("foliage billboards", billboards);
+            else billboards.Release();
         }
     }
 
@@ -5312,17 +5420,9 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
     /// <summary>
     /// Last frame's unjittered relative view-projection seen from this frame's eye (the eye's move put back in, in double).
     /// </summary>
-    Matrix4x4 PreviousRelative(bool havePreviousCamera)
-    {
-        var move = havePreviousCamera
-            ? new Vector3((float)((double)_motionEye.X - _previousMotionEye.X), (float)((double)_motionEye.Y - _previousMotionEye.Y),
-                (float)((double)_motionEye.Z - _previousMotionEye.Z))
-            : Vector3.Zero;
-        var previous = Matrix4x4.CreateTranslation(move) * (havePreviousCamera ? _previousRelativeUnjittered : _motionRelativeUnjittered);
-
-        (_previousRelativeUnjittered, _previousMotionEye) = (_motionRelativeUnjittered, _motionEye);
-        return previous;
-    }
+    Matrix4x4 PreviousRelative(bool havePreviousCamera) =>
+        MotionCamera.Step(_motionRelative, _motionRelativeUnjittered, _motionEye, ref _previousRelativeUnjittered, ref _previousMotionEye,
+            ref havePreviousCamera).PreviousRelative;
 
     /// <summary>
     /// The swaying grass's own motion over the camera motion, for the upscalers (<see cref="IWorldPostChain.ObjectMotion"/> binds the motion target,
@@ -5921,6 +6021,8 @@ public sealed unsafe partial class FoliageRenderer : IDisposable
             foreach (var m in new[] { a.Main, a.Leaves })
                 if (m is not null) DeleteMesh(m);
         }
+        foreach (var buffer in _held) buffer.Dispose();
+        _held.Clear();
         lock (_allWorlds) foreach (var w in _allWorlds) w.Dispose();
         _textures.Dispose();
         _colour.Dispose();

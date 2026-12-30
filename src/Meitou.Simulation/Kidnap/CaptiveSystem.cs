@@ -1153,8 +1153,8 @@ public sealed partial class CaptiveSystem(PopulationData data, CombatSystem? com
 
     /// <summary>
     /// The town a cage's building belongs to (<c>FUN_1400f6c20</c>, <see cref="Construction.TownLookup.KeyOf"/>): a placed town's cage its town, a
-    /// nest camp's its nest, a player-built one its outpost or the placed town its key names (by handle, else the nearest town); none when Meitou
-    /// cannot name it (a level building's <see cref="Construction.TownLookup.LevelOwned"/>).
+    /// nest camp's its nest, a player-built one its outpost, the town of the house it stands in, or the nearest one
+    /// (<see cref="Construction.TownLookup.TownOf"/>); none when Meitou cannot name it.
     /// </summary>
     static CampaignTown CageTown(World world, Fixture f)
     {
@@ -1355,7 +1355,7 @@ public sealed partial class CaptiveSystem(PopulationData data, CombatSystem? com
                 if (!walking && Lost(j, IgnoreKey.Of(j.Captive))) return End(world, j, CaptiveEventKind.GaveUp);
                 if (!walking && ++j.Walks > Settings.Walks) return End(world, j, CaptiveEventKind.GaveUp);
 
-                TaskStart.Walk(world, w, to, SpeedMode.Walk, RowOf(j.Kind), TaskSource.Goal);
+                TaskStart.Walk(world, w, to, MoveStart.OwnOr(wc, SpeedMode.Walk), RowOf(j.Kind), TaskSource.Goal);
                 return true;
             }
 
@@ -1402,7 +1402,7 @@ public sealed partial class CaptiveSystem(PopulationData data, CombatSystem? com
             world.Fixtures.SetDoorsLocked(cage.Building, false);
 
         var at = FixtureRegistry.CageApproach(world, w, cage);
-        TaskStart.Walk(world, w, at, SpeedMode.Walk, RowOf(j.Kind), j.Source);
+        TaskStart.Walk(world, w, at, MoveStart.OwnOr(table.Cold(w)!, SpeedMode.Walk), RowOf(j.Kind), j.Source);
         return true;
     }
 
@@ -1644,19 +1644,6 @@ public sealed partial class CaptiveSystem(PopulationData data, CombatSystem? com
 
         ulong key = (ulong)Rng.Key(world.Characters.IdOf(slot)) ^ (ulong)world.Tick;
         return farms[Rng.Int(Rng.Hash(world.Seed, key, RngPurpose.Slow, CropSalt), farms.Count)];
-    }
-
-    /// <summary>
-    /// Whether a crop-eating job is at the farm <paramref name="site"/> already.
-    /// </summary>
-    internal bool IsFarmEaten(string site)
-    {
-        foreach (var job in _jobs)
-        {
-            if (job.Kind == CaptiveJobKind.EatCrops && job.Cage == site) return true;
-        }
-
-        return false;
     }
 
     /// <summary>

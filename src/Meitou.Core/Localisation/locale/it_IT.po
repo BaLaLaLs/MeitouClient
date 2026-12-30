@@ -3516,6 +3516,9 @@ msgstr "Prendi l'elenco delle mod e l'ordine di caricamento con cui è stato fat
 msgid "Take the mods and their load order from this save:"
 msgstr "Prendi le mod e il loro ordine di caricamento da questo salvataggio:"
 
+msgid "Starts with the mods and the load order stored in the save."
+msgstr "Si avvia con le mod e l'ordine di caricamento memorizzati nel salvataggio."
+
 msgid "Tech level:"
 msgstr "Livello tecnologico:"
 
@@ -3561,8 +3564,8 @@ msgstr "Quel tasto è riservato. Scegli un altro tasto, o Esc per annullare."
 msgid "The DLSS model. Default picks by render scale; L and M ghost less than K and cost more."
 msgstr "Il modello DLSS. Predefinito sceglie in base alla scala di rendering; L e M lasciano meno scie di K e costano di più."
 
-msgid "Which FSR runs. Auto picks FSR 4 on AMD graphics cards that run it, else FSR 3.1."
-msgstr "Quale FSR viene usato. Auto sceglie FSR 4 sulle schede video AMD che lo eseguono, altrimenti FSR 3.1."
+msgid "Which FSR runs. Auto picks FSR 4 on AMD graphics cards that run it, else FSR 3.1. On integrated graphics FSR can cost more than it saves: no anti-aliasing and a low render scale are faster there."
+msgstr "Quale FSR viene usato. Auto sceglie FSR 4 sulle schede video AMD che lo eseguono, altrimenti FSR 3.1. Con la grafica integrata FSR può costare più di quanto fa risparmiare: lì è più veloce senza antialiasing e con una scala di rendering bassa."
 
 msgid "Which FSR 4.1.2 network runs. Auto lets the library choose; forcing a network only works with the fsr4up-vk library on Linux."
 msgstr "Quale rete FSR 4.1.2 viene usata. Auto lascia la scelta alla libreria; forzare una rete funziona solo con la libreria fsr4up-vk su Linux."
@@ -8021,8 +8024,8 @@ msgstr "Nessun oggetto creabile. Acquista progetti o ricerca nuovi oggetti per c
 msgid "No research available"
 msgstr "Nessuna ricerca disponibile"
 
-msgid "No research queued. Click an available parchment node or use Queue Research."
-msgstr "Nessuna ricerca in coda. Fai clic su un nodo su pergamena disponibile o usa Accoda ricerca."
+msgid "No research queued. Double-click an available parchment node or use Queue Research."
+msgstr "Nessuna ricerca in coda. Fai doppio clic su un nodo su pergamena disponibile o usa Accoda ricerca."
 
 msgid "Queue"
 msgstr "Coda"
@@ -8350,6 +8353,15 @@ msgstr "Richiesto da {1}"
 
 msgid "Speed forced by admin {1}"
 msgstr "Velocità imposta dall'admin {1}"
+
+msgid "The server's owner has set the speed"
+msgstr "Il proprietario del server ha fissato la velocità"
+
+msgid "The slowest speed asked for counts"
+msgstr "Vale la velocità più lenta richiesta"
+
+msgid "The server is too busy to run faster than {1}x"
+msgstr "Il server è troppo carico per andare oltre {1}x"
 
 msgid "Shift+click: force it for everyone (again to release)"
 msgstr "Maiusc+clic: imporla a tutti (di nuovo per rilasciarla)"
@@ -8857,6 +8869,12 @@ msgstr "Solo i capi"
 
 msgid "Leave"
 msgstr "Lascia"
+
+msgid "Let yourself control this squad."
+msgstr "Permetti a te stesso di controllare questa squadra."
+
+msgid "You chose not to control this squad."
+msgstr "Hai scelto di non controllare questa squadra."
 
 msgid "Let {1} control this squad."
 msgstr "Lascia che {1} controlli questa squadra."
@@ -10428,6 +10446,9 @@ msgstr "Volume del ronzio e della macinatura dei macchinari in funzione: trivell
 msgid "Meitou needs a graphics card with Vulkan 1.3 and found none it can use. Update your graphics card's driver; some older cards cannot run Meitou. log.txt lists each graphics device and why it was skipped."
 msgstr "Meitou ha bisogno di una scheda grafica con Vulkan 1.3 e non ne ha trovata nessuna utilizzabile. Aggiorna il driver della scheda grafica; alcune schede più vecchie non possono eseguire Meitou. log.txt elenca ogni dispositivo grafico e il motivo per cui è stato scartato."
 
+msgid "On a laptop with two graphics chips, also update the driver of the one in the processor (AMD or Intel): an old one can keep the game from finding either."
+msgstr "Su un portatile con due chip grafici, aggiorna anche il driver di quello nel processore (AMD o Intel): con uno vecchio il gioco potrebbe non trovare nessuno dei due."
+
 msgid "Research town buildings"
 msgstr "Edifici di città ricercabili"
 
@@ -11253,8 +11274,8 @@ msgstr "Per quanto viene moltiplicato il bonus di guarigione di un sacco a pelo 
 msgid "Vendor respawn"
 msgstr "Ricomparsa dei venditori"
 
-msgid "A town shop whose vendor is dead, caged or carried off for a game day gets a new one."
-msgstr "Un negozio di città il cui venditore è morto, in gabbia o portato via da un giorno di gioco ne riceve uno nuovo."
+msgid "A town shop whose vendor is dead, caged or carried off for this many game hours gets a new one (0: never)."
+msgstr "Un negozio di città il cui venditore è morto, in gabbia o portato via da queste ore di gioco ne riceve uno nuovo (0: mai)."
 
 msgid "Daily restock"
 msgstr "Rifornimento giornaliero"
@@ -11732,6 +11753,9 @@ msgstr "Sfida in attesa"
 
 msgid "Spar until knockout"
 msgstr "Duello fino al KO"
+
+msgid "Sparring"
+msgstr "Duello amichevole"
 
 msgid "{1} vs. {2}"
 msgstr "{1} contro {2}"
@@ -13502,6 +13526,12 @@ msgstr "Bonus danno senz'armi delle protesi"
 msgid "Fitted prosthetics add their unarmed damage bonus to martial arts attacks. In the game the stat is shown on the item tooltip but never applied."
 msgstr "Le protesi installate aggiungono il loro bonus al danno senz'armi agli attacchi di arti marziali. Nel gioco il valore è mostrato nel tooltip dell'oggetto ma non viene mai applicato."
 
+msgid "Removing a prosthetic leg doesn't knock you out"
+msgstr "Togliere una protesi alla gamba non fa svenire"
+
+msgid "Taking off or swapping a prosthetic leg while standing drops the character straight into crawling instead of knocking them unconscious for 3 seconds. In the game the 3-second knockout triggers playing dead near enemies, allowing repeated Toughness XP without fighting."
+msgstr "Togliere o sostituire una protesi alla gamba da in piedi fa passare il personaggio direttamente a strisciare invece di renderlo incosciente per 3 secondi. Nel gioco lo svenimento di 3 secondi attiva il fingersi morto vicino ai nemici, permettendo di ottenere ESP resistenza ripetutamente senza combattere."
+
 msgid "Player dogs play near their squad and obey Hold"
 msgstr "I tuoi cani giocano vicino alla squadra e rispettano MANTIENI"
 
@@ -14726,6 +14756,26 @@ msgstr "Simulazione a 1×"
 msgctxt "admin"
 msgid "Share of the 1x budget used by simulation alone"
 msgstr "Quota del tempo disponibile a 1× usata dalla sola simulazione"
+
+msgctxt "admin"
+msgid "Loop work at 1x"
+msgstr "Ciclo a 1×"
+
+msgctxt "admin"
+msgid "Share of the 1x budget used by all main-thread loop work"
+msgstr "Quota del tempo disponibile a 1× usata da tutto il lavoro del thread principale"
+
+msgctxt "admin"
+msgid "1x headroom"
+msgstr "Margine a 1×"
+
+msgctxt "admin"
+msgid "Main-thread time left per tick before effective speed drops below 1x"
+msgstr "Tempo residuo sul thread principale per tick prima che la velocità effettiva scenda sotto 1×"
+
+msgctxt "admin"
+msgid "Loop work at 1x: {1}%"
+msgstr "Ciclo a 1×: {1}%"
 
 msgctxt "admin"
 msgid "Ticks a second"
@@ -16133,6 +16183,9 @@ msgstr "Posizione {1} di {2}"
 msgid "Server is full"
 msgstr "Il server è pieno"
 
+msgid "Login queue is full"
+msgstr "La coda di accesso è piena"
+
 msgid "The server is full. Waiting for a slot to open..."
 msgstr "Il server è pieno. In attesa di un posto libero..."
 
@@ -16571,3 +16624,797 @@ msgstr "Il tuo personaggio è inattivo mentre la navmesh viene creata. Attendi."
 
 msgid "Gizmo axis"
 msgstr "Asse del gizmo"
+
+msgid "The cats an outpost pays each day at tiers 0, 1, 2 and 3: four whole numbers separated by commas (0: none)."
+msgstr "I cat che un avamposto paga ogni giorno ai livelli 0, 1, 2 e 3: quattro numeri interi separati da virgole (0: nessuno)."
+
+msgid "Offline upkeep"
+msgstr "Manutenzione offline"
+
+msgid "A clan with no player online pays the daily upkeep of its houses and outposts too."
+msgstr "Anche un clan senza giocatori online paga la manutenzione giornaliera di case e avamposti."
+
+msgid "Placed by: {1}"
+msgstr "Posizionato da: {1}"
+
+msgid "Placed by: {1}, also in: {2}"
+msgstr "Posizionato da: {1}, anche in: {2}"
+
+msgid "Defined in: {1}"
+msgstr "Definito in: {1}"
+
+msgid "Defined in: {1}, changed by: {2}"
+msgstr "Definito in: {1}, modificato da: {2}"
+
+msgid "The file whose level data puts this object here."
+msgstr "Il file i cui dati di livello posizionano qui questo oggetto."
+
+msgid "The file that adds this type of object to the game."
+msgstr "Il file che aggiunge questo tipo di oggetto al gioco."
+
+msgid "This is the official Meitou Community Server"
+msgstr "Questo è il server ufficiale della comunità di Meitou."
+
+msgid "Check for updates"
+msgstr "Cerca aggiornamenti"
+
+msgid "Launcher is up to date."
+msgstr "Il launcher è aggiornato."
+
+msgid "Join faction"
+msgstr "Unisciti alla fazione"
+
+msgid "Join {1}? All your characters, cats, properties and research will be merged into this faction, and your current allies and coalition settings will be lost."
+msgstr "Unirti a {1}? Tutti i tuoi personaggi, cats, proprietà e ricerche saranno uniti a questa fazione, e i tuoi attuali alleati e le impostazioni di coalizione andranno persi."
+
+msgctxt "admin"
+msgid "Tickets"
+msgstr "Ticket"
+
+msgctxt "admin"
+msgid "Ticket status"
+msgstr "Stato del ticket"
+
+msgctxt "admin"
+msgid "Open"
+msgstr "Aperto"
+
+msgctxt "admin"
+msgid "Resolved"
+msgstr "Risolta"
+
+msgctxt "admin"
+msgid "All"
+msgstr "Tutti"
+
+msgctxt "admin"
+msgid "Filter tickets"
+msgstr "Filtra ticket"
+
+msgctxt "admin"
+msgid "Search tickets"
+msgstr "Cerca ticket"
+
+msgctxt "admin"
+msgid "{1} open"
+msgstr "{1} aperti"
+
+msgctxt "admin"
+msgid "Unread"
+msgstr "Non letto"
+
+msgctxt "admin"
+msgid "Loading tickets…"
+msgstr "Caricamento ticket…"
+
+msgctxt "admin"
+msgid "Tickets are not enabled on this server."
+msgstr "I ticket non sono abilitati su questo server."
+
+msgctxt "admin"
+msgid "Ticket history unavailable. Try again."
+msgstr "Cronologia ticket non disponibile. Riprova."
+
+msgctxt "admin"
+msgid "Select a ticket to view details."
+msgstr "Seleziona un ticket per visualizzare i dettagli."
+
+msgctxt "admin"
+msgid "No tickets found"
+msgstr "Nessun ticket trovato"
+
+msgctxt "admin"
+msgid "Ticket #{1}"
+msgstr "Ticket #{1}"
+
+msgctxt "admin"
+msgid "Request"
+msgstr "Richiesta"
+
+msgctxt "admin"
+msgid "Reply"
+msgstr "Risposta"
+
+msgctxt "admin"
+msgid "Answered by {1}"
+msgstr "Risposto da {1}"
+
+msgctxt "admin"
+msgid "Read by player"
+msgstr "Letto dal giocatore"
+
+msgctxt "admin"
+msgid "Unread by player"
+msgstr "Non letto dal giocatore"
+
+msgctxt "admin"
+msgid "Reply and resolve"
+msgstr "Rispondi e chiudi"
+
+msgctxt "admin"
+msgid "Write a reply to resolve this ticket"
+msgstr "Scrivi una risposta per chiudere questo ticket"
+
+msgctxt "admin"
+msgid "Replies close the ticket permanently. Line breaks are saved as spaces."
+msgstr "Le risposte chiudono definitivamente il ticket. Le interruzioni di riga vengono salvate come spazi."
+
+msgctxt "admin"
+msgid "Reply sent and ticket resolved."
+msgstr "Risposta inviata e ticket chiuso."
+
+msgctxt "admin"
+msgid "Invalid ticket number."
+msgstr "Numero ticket non valido."
+
+msgctxt "admin"
+msgid "Invalid reply payload."
+msgstr "Dati di risposta non validi."
+
+msgctxt "admin"
+msgid "Reply cannot be empty."
+msgstr "La risposta non può essere vuota."
+
+msgctxt "admin"
+msgid "Reply is too long."
+msgstr "La risposta è troppo lunga."
+
+msgctxt "admin"
+msgid "Server busy. Try again."
+msgstr "Server occupato. Riprova."
+
+msgctxt "admin"
+msgid "Ticket not found."
+msgstr "Ticket non trovato."
+
+msgctxt "admin"
+msgid "This ticket has already been resolved."
+msgstr "Questo ticket è già stato risolto."
+
+msgctxt "admin"
+msgid "Could not save reply."
+msgstr "Impossibile salvare la risposta."
+
+msgid "Uninstall older versions"
+msgstr "Disinstalla le versioni precedenti"
+
+msgid "Keep the latest installed version."
+msgstr "Mantieni l'ultima versione installata."
+
+msgid "• Keep: {1}"
+msgstr "• Mantieni: {1}"
+
+msgid "• Versions to uninstall: {1}"
+msgstr "• Versioni da disinstallare: {1}"
+
+msgid "• Saves and settings stay."
+msgstr "• I salvataggi e le impostazioni verranno conservati."
+
+msgid "Installed versions changed. Try again."
+msgstr "Le versioni installate sono cambiate. Riprova."
+
+msgid "Uninstalling older versions..."
+msgstr "Disinstallazione delle versioni precedenti..."
+
+msgid "Uninstalled versions: {1}."
+msgstr "Versioni disinstallate: {1}."
+
+
+msgid "Assets"
+msgstr "Beni"
+
+msgid "All technologies"
+msgstr "Tutte le tecnologie"
+
+msgid "{1} new"
+msgstr "{1} nuove"
+
+msgid "No offerable technologies."
+msgstr "Nessuna tecnologia da offrire."
+
+msgid "No technologies match your search."
+msgstr "Nessuna tecnologia corrisponde alla ricerca."
+
+msgid "{1} offers you {2}. Accept or decline on the Members tab."
+msgstr "{1} ti offre {2}. Accetta o rifiuta nella scheda Membri."
+
+msgid "The faction {1} is no more. What it owned lies abandoned for anyone to claim."
+msgstr "La fazione {1} non esiste più. Ciò che possedeva giace abbandonato per chiunque voglia reclamarlo."
+
+msgid "Separate player factions are only available in Clans mode."
+msgstr "Le fazioni giocatore separate sono disponibili solo in modalità Clan."
+
+msgid "Select characters of your faction to found a new faction with."
+msgstr "Seleziona personaggi della tua fazione per fondare una nuova fazione."
+
+msgid "{1} founded the faction {2}."
+msgstr "{1} ha fondato la fazione {2}."
+
+msgid "{1} left to found the faction {2}."
+msgstr "{1} ha lasciato la fazione per fondare {2}."
+
+msgid "Coalitions require Clans mode."
+msgstr "Le coalizioni richiedono la modalità Clan."
+
+msgid "N-to-N wars require Clans mode."
+msgstr "Le guerre multifazione richiedono la modalità Clan."
+
+msgid "Factions & Squads"
+msgstr "Fazioni e squadre"
+
+msgid "Each player leads their own faction ({1} characters per player on this server). Use the Members tab under Faction to invite players into your faction (sharing Cats, bases, research, and squads with per-squad control), promote leaders, or split off into a new faction."
+msgstr "Ogni giocatore guida la propria fazione ({1} personaggi per giocatore su questo server). Usa la scheda Membri sotto Fazione per invitare giocatori nella tua fazione (condividendo Cats, basi, ricerca e squadre con controllo per squadra), promuovere capi o separarti in una nuova fazione."
+
+msgid "Allies, Coalitions & PvP"
+msgstr "Alleati, coalizioni e PvP"
+
+msgid "Separate factions keep their own Cats, bases, and research. Offer a permanent Alliance in Relations for lasting cooperation, Ally-tier access, and allied map pins; or form a temporary Coalition for multi-faction groups with Coalition chat (/c), live map pips, Alt+drag world pings, Coalition-tier access, and shared boss loot claims. Both pull into wars together (Mutual War needs both sides; PvP zones allow open combat). Right-click a friendly player to spar or offer a consensual pick-up."
+msgstr "Le fazioni separate mantengono propri Cats, basi e ricerca. Offri un'Alleanza permanente in Relazioni per cooperazione duratura, accesso di livello Alleato e segnalini mappa alleati; oppure forma una Coalizione temporanea per gruppi di più fazioni con chat di Coalizione (/c), indicatori mappa dal vivo, ping del mondo con Alt+trascina, accesso di livello Coalizione e diritto condiviso al bottino dei boss. Entrambi vengono coinvolti insieme nelle guerre (Guerra reciproca richiede entrambi i lati; le zone PvP consentono combattimento aperto). Fai clic destro su un giocatore amichevole per fare sparring o offrire un sollevamento consensuale."
+
+msgid "Unstuck & Faction Restart"
+msgstr "Sblocco e riavvio fazione"
+
+msgid "Type /unstuck in chat to move selected characters out of terrain or another player's outpost to the nearest safe spot. If wiped out or starting over, use Restart in the pause menu to found a fresh faction."
+msgstr "Digita /unstuck in chat per spostare i personaggi selezionati fuori dal terreno o dall'avamposto di un altro giocatore verso il punto sicuro più vicino. Se vieni annientato o vuoi ricominciare, usa Riavvia nel menu di pausa per fondare una nuova fazione."
+
+msgid "Active player outposts pay daily upkeep by tier at midnight while online (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved faction ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
+msgstr "Gli avamposti attivi dei giocatori pagano un mantenimento giornaliero per livello a mezzanotte mentre sono online (nessun debito; controlla Lotti -> Registro contabile). Oggetti da campo isolati, mobili fuori da edifici o avamposti e progetti vuoti scadono dopo 72 ore di gioco senza uso, inclusi contenitori e contenuto. Le rovine di fazioni sciolte scadono dopo 72 ore reali se non reclamate, gli avamposti vuoti vengono rimossi e i server possono smantellare automaticamente gli edifici di fazioni solitarie inattive in una scorta reclamabile."
+
+msgid "Welcome to Clans mode. Each player leads their own faction in a shared world, with shared factions, permanent allies, temporary coalitions, player shops, a global market, and property renting."
+msgstr "Benvenuto nella modalità Clan. Ogni giocatore guida la propria fazione in un mondo condiviso, con fazioni condivise, alleati permanenti, coalizioni temporanee, negozi dei giocatori, mercato globale e affitto di proprietà."
+
+msgid "Each player leads their own faction; the game runs at the slowest speed anyone votes for."
+msgstr "Ogni giocatore guida la propria fazione; il gioco scorre alla velocità più bassa votata da qualsiasi giocatore."
+
+msgid "Group multiple separate factions temporarily without merging bases, cats, or research, and without permanent alliance treaties. Coalition mates share combat/medic aid, building repairs, Coalition chat (/c), live map pips, Alt+drag pings, Coalition-tier access, boss loot claims, and war call-ins, and can leave freely anytime."
+msgstr "Riunisci temporaneamente più fazioni separate senza fondere basi, Cats o ricerca e senza trattati di alleanza permanenti. I compagni di coalizione condividono supporto medico e in combattimento, riparazione edifici, chat di Coalizione (/c), indicatori mappa dal vivo, ping Alt+trascina, accesso di livello Coalizione, diritti sul bottino dei boss e chiamate alle armi, e possono uscire liberamente in qualsiasi momento."
+
+msgid "Members"
+msgstr "Membri"
+
+msgid "MEMBERS"
+msgstr "MEMBRI"
+
+msgid "---Faction members---"
+msgstr "---Membri della fazione---"
+
+msgid "Multiple player factions require Clans mode."
+msgstr "Più fazioni giocatore richiedono la modalità Clan."
+
+msgid "---Players---"
+msgstr "---Giocatori---"
+
+msgid "Remove this player from your faction into a new faction of their own."
+msgstr "Rimuove questo giocatore dalla tua fazione creando una sua nuova fazione."
+
+msgid "Leave this faction and choose which characters to take into a new faction of your own."
+msgstr "Lascia questa fazione e scegli quali personaggi portare nella tua nuova fazione."
+
+msgid "Merge into this faction, combining all your characters, cats, properties and research (replaces your own allies and coalition)."
+msgstr "Fonditi in questa fazione unendo tutti i tuoi personaggi, Cats, proprietà e ricerca (sostituisce i tuoi alleati e la tua coalizione)."
+
+msgid "Join {1}? All your characters, cats, properties and research will be merged into this faction, and your current allies and coalition settings will be lost. To keep your own faction, offer an alliance or form a coalition instead."
+msgstr "Unirti a {1}? Tutti i tuoi personaggi, Cats, proprietà e ricerca verranno fusi in questa fazione, e perderai gli attuali alleati e le impostazioni di coalizione. Per mantenere la tua fazione, offri invece un'alleanza o forma una coalizione."
+
+msgid "Invite this player to merge into your faction (shared cats, bases, research and squads). Use Allies or a Coalition to cooperate without merging."
+msgstr "Invita questo giocatore a fondersi nella tua fazione (Cats, basi, ricerca e squadre condivisi). Usa Alleati o una Coalizione per collaborare senza fondersi."
+
+msgid "New faction name"
+msgstr "Nome nuova fazione"
+
+msgid "Leave this faction with the picked characters and found your new faction."
+msgstr "Lascia questa fazione con i personaggi scelti e fonda la tua nuova fazione."
+
+msgid "Invite this faction to your temporary coalition: share combat, Coalition chat (/c), live map pips, pings, Coalition-tier access, and boss loot claims without merging."
+msgstr "Invita questa fazione nella tua coalizione temporanea: condividete combattimento, chat di Coalizione (/c), indicatori mappa dal vivo, ping, accesso di livello Coalizione e diritti sul bottino dei boss senza fondersi."
+
+msgid "End your permanent alliance with this faction and return to neutral."
+msgstr "Termina la tua alleanza permanente con questa fazione e torna neutrale."
+
+msgid "Accept this permanent alliance. Keeps factions separate while sharing combat/medic aid, building repairs, Ally-tier access, allied outpost visibility, and allied map pins."
+msgstr "Accetta questa alleanza permanente. Mantiene le fazioni separate condividendo supporto medico e in combattimento, riparazione edifici, accesso di livello Alleato, visibilità degli avamposti alleati e segnalini mappa alleati."
+
+msgid "Offer a permanent alliance to this faction (both sides must accept). Keeps factions separate while sharing combat/medic aid, repairs, Ally-tier access, and war call-ins."
+msgstr "Offri un'alleanza permanente a questa fazione (entrambi i lati devono accettare). Mantiene le fazioni separate condividendo supporto medico e in combattimento, riparazioni, accesso di livello Alleato e chiamate alle armi."
+
+msgid "Form a temporary multi-faction coalition without merging or permanent treaties: share combat, Coalition chat (/c), live map pips, pings, Coalition-tier access, and boss loot claims."
+msgstr "Forma una coalizione temporanea tra più fazioni senza fusione né trattati permanenti: condividete combattimento, chat di Coalizione (/c), indicatori mappa dal vivo, ping, accesso di livello Coalizione e diritti sul bottino dei boss."
+
+msgid "Abandoned by a faction nobody is left in. Claim it for your faction: a character of yours must be near it."
+msgstr "Abbandonato da una fazione rimasta senza membri. Reclamalo per la tua fazione: un tuo personaggio deve essere vicino."
+
+msgid "Hostile factions see this gear. In PvP zones all other factions see it."
+msgstr "Le fazioni ostili vedono questo equipaggiamento. Nelle zone PvP lo vedono tutte le altre fazioni."
+
+msgid "The character leaves for good with everything it carries and becomes an NPC. To take your characters out of this faction, use Leave faction on the Members tab instead."
+msgstr "Il personaggio se ne va definitivamente con tutto ciò che trasporta e diventa un PNG. Per portare via i tuoi personaggi da questa fazione, usa invece Lascia fazione nella scheda Membri."
+
+msgid "Start a new faction? All your characters will die and leave corpses. The main faction and shared factions are spared."
+msgstr "Iniziare una nuova fazione? Tutti i tuoi personaggi moriranno lasciando i cadaveri. La fazione principale e le fazioni condivise sono risparmiate."
+
+msgid "Are you really sure you want to restart your faction? This cannot be undone."
+msgstr "Sei davvero sicuro di voler riavviare la tua fazione? Non può essere annullato."
+
+msgid "Freeze offline factions"
+msgstr "Congela fazioni offline"
+
+msgid "A faction with no player online is suspended, its characters and buildings protected."
+msgstr "Una fazione senza giocatori online viene sospesa, con personaggi ed edifici protetti."
+
+msgid "No raids on offline factions"
+msgstr "Nessun assalto a fazioni offline"
+
+msgid "Hostile raids do not target a faction with no player online."
+msgstr "Gli assalti ostili non colpiscono una fazione senza giocatori online."
+
+msgid "NPCs do not bash doors, gates or walls, or pick locks, to enter an offline faction's base."
+msgstr "I PNG non sfondano porte, cancelli o mura né scassinano serrature per entrare nella base di una fazione offline."
+
+msgid "Raids seek 50% more fighters per extra outpost the faction owns or per tier of the target, up to triple strength."
+msgstr "Gli assalti schierano il 50% di combattenti in più per ogni avamposto extra della fazione o per livello del bersaglio, fino al triplo della forza."
+
+msgid "No war on offline factions"
+msgstr "Nessuna guerra a fazioni offline"
+
+msgid "Wars cannot be declared on a faction with no player online."
+msgstr "Non si può dichiarare guerra a una fazione senza giocatori online."
+
+msgid "An offline faction's locked cages do not hold other players' characters."
+msgstr "Le gabbie chiuse di una fazione offline non trattengono i personaggi di altri giocatori."
+
+msgid "The biome groups where factions fight without a war, separated by commas; empty: Bast, off: none."
+msgstr "Gruppi di biomi dove le fazioni combattono senza guerra, separati da virgole; vuoto: Bast, off: nessuno."
+
+msgid "Disable one-on-one sparring between factions."
+msgstr "Disattiva lo sparring uno contro uno tra fazioni."
+
+msgid "A faction joins a war under way with only its own side's war leader approving."
+msgstr "Una fazione si unisce a una guerra in corso con la sola approvazione del capo guerra del proprio schieramento."
+
+msgid "The most factions in one coalition (0: no limit)."
+msgstr "Numero massimo di fazioni in una coalizione (0: nessun limite)."
+
+msgid "Trader money per faction"
+msgstr "Denaro mercanti per fazione"
+
+msgid "Each faction trades with its own share of a trader's money."
+msgstr "Ogni fazione commercia con la propria quota del denaro del mercante."
+
+msgid "The most houses one faction may own or rent in a town (0: no limit)."
+msgstr "Numero massimo di case che una fazione può possedere o affittare in una città (0: nessun limite)."
+
+msgid "A faction with no player online pays the daily upkeep of its houses and outposts too."
+msgstr "Anche una fazione senza giocatori online paga il mantenimento giornaliero di case e avamposti."
+
+msgid "Hide gear for own faction only"
+msgstr "Nascondi equip. solo alla propria fazione"
+
+msgid "Other factions always see your gear. With both options off, they see it in PvP zones or when hostile."
+msgstr "Le altre fazioni vedono sempre il tuo equipaggiamento. Con entrambe le opzioni disattive, lo vedono nelle zone PvP o se ostili."
+
+msgid "Blueprints and maps are read where they lie and stay there for the next faction."
+msgstr "Progetti e mappe si leggono sul posto e restano lì per la fazione successiva."
+
+msgid "/hub opens the restoration board."
+msgstr "/hub apre la bacheca della ricostruzione."
+
+msgid "/titles opens chat badges."
+msgstr "/titles apre i distintivi della chat."
+
+msgid "Construction ends {1}"
+msgstr "Fine dei lavori il {1}"
+
+msgid "Choose a donation amount"
+msgstr "Scegli quanto donare"
+
+msgid "Hub contributions"
+msgstr "Contributi per l’Hub"
+
+msgid "+{1} Cats per vendor"
+msgstr "+{1} Cat per mercante"
+
+msgid "Select a carrier in The Hub. Only leaders can spend clan funds."
+msgstr "Seleziona un portatore a The Hub. Solo i capi possono spendere i fondi del clan."
+
+msgid "Contributing clans {1}"
+msgstr "Clan partecipanti {1}"
+
+msgid "Donate up to {1} × {2}?"
+msgstr "Donare fino a {1} × {2}?"
+
+msgid "Inquisitor"
+msgstr "Inquisitore"
+
+msgid "Noble"
+msgstr "Nobile"
+
+msgid "Unbroken"
+msgstr "Indomito"
+
+msgid "Name color"
+msgstr "Colore del nome"
+
+msgid "Hide badge"
+msgstr "Nascondi distintivo"
+
+msgid "Daily renewal"
+msgstr "Rinnovo giornaliero"
+
+msgid "Survive a victorious defense of your outpost."
+msgstr "Difendi con successo il tuo avamposto e sopravvivi."
+
+msgid "Holy Nation +50. No Skeletons or fitted prosthetics in the clan."
+msgstr "Nazione Sacra +50. Nessuno scheletro o protesi equipaggiata nel clan."
+
+msgid "Give {1} to the Slave Traders for free? Bring another recruit and stand near a slave trader."
+msgstr "Cedere {1} gratis agli schiavisti? Avvicinati a uno schiavista con un’altra recluta."
+
+msgid "The Hub has reached tier {1}."
+msgstr "The Hub ha raggiunto il livello {1}."
+
+msgid "The Hub received {1} × {2}."
+msgstr "The Hub ha ricevuto {1} × {2}."
+
+msgid "Tier {1} · Guards {2} · Homes {3} · Merchants {4}"
+msgstr "Livello {1} · Guardie {2} · Case {3} · Mercanti {4}"
+
+msgid "Veteran"
+msgstr "Veterano"
+
+msgid "Distinguished Veteran"
+msgstr "Veterano decorato"
+
+msgid "Awarded by a server admin."
+msgstr "Assegnato da un amministratore del server."
+
+msgid "Rented faction title."
+msgstr "Titolo di fazione a noleggio."
+
+msgid "This title sets the name color."
+msgstr "Il colore del nome dipende da questo titolo."
+
+msgid "The player chose this name color."
+msgstr "Il giocatore ha scelto questo colore per il nome."
+
+msgid "Title updated."
+msgstr "Titolo aggiornato."
+
+msgid "A new title is available in /titles."
+msgstr "Un nuovo titolo è disponibile in /titles."
+
+msgid "/granttitle or /revoketitle <veteran|distinguished-veteran> <player>"
+msgstr "/granttitle o /revoketitle <veteran|distinguished-veteran> <giocatore>"
+
+msgid "Town guards protect resident shops"
+msgstr "Le guardie proteggono i negozi residenti"
+
+msgid "Town guards defend non-hostile resident shops of another faction (such as Skeleton Doctors in Mongrel and United Cities), witness crimes against them, answer their alarms, and neighbouring shops treat goods stolen from them as local. In the game, guards ignore them and neighbouring shops fence their goods at 100% chance."
+msgstr "Le guardie cittadine difendono i negozi residenti non ostili di un'altra fazione (come i dottori scheletro a Mongrel e nelle Città Unite), testimoniano i crimini contro di loro, rispondono ai loro allarmi e i negozi vicini trattano gli oggetti rubati da loro come locali. Nel gioco le guardie li ignorano e i negozi vicini ricettano la loro merce con il 100% di probabilità."
+
+msgid "Permanent"
+msgstr "Permanente"
+
+msgid "Perm"
+msgstr "Perm."
+
+msgid "storage full"
+msgstr "deposito pieno"
+
+msgid "Cycle"
+msgstr "Cambia"
+
+msgid "Buy all"
+msgstr "Compra tutto"
+
+msgid "Buy x{1}"
+msgstr "Compra x{1}"
+
+msgid "Sell all"
+msgstr "Vendi tutto"
+
+msgid "Sell x{1}"
+msgstr "Vendi x{1}"
+
+msgid "Trade all available units per click."
+msgstr "Scambia tutte le unità disponibili per clic."
+
+msgid "Trade up to {1} units per click."
+msgstr "Scambia fino a {1} unità per clic."
+
+msgid "Use each item's default game value when setting sell prices or buy orders."
+msgstr "Usa il valore predefinito di gioco di ciascun oggetto quando imposti prezzi di vendita o ordini di acquisto."
+
+msgid "Keep this buy order open continuously until storage is full or funds run out."
+msgstr "Mantieni questo ordine di acquisto sempre aperto finché il deposito è pieno o i fondi terminano."
+
+msgid "Post a permanent buy order for {1} ({2}) at c.{3} each."
+msgstr "Pubblica un ordine di acquisto permanente per {1} ({2}) a c.{3} ciascuno."
+
+msgid "Post a permanent buy order for {1} at c.{2} each."
+msgstr "Pubblica un ordine di acquisto permanente per {1} a c.{2} ciascuno."
+
+msgid "Search items in storage..."
+msgstr "Cerca oggetti in deposito..."
+
+msgid "Count grade"
+msgstr "Conta grado"
+
+msgid "Man Counter"
+msgstr "Presidia bancone"
+
+msgid "Shop guard radius"
+msgstr "Raggio delle guardie del negozio"
+
+msgid "Combat and first aid range in metres. Vendors get 1/3, other staff 2/3. Always includes the shop. Set to 0 for unlimited range."
+msgstr "Raggio di combattimento e di primo soccorso in metri. I negozianti usano 1/3 del raggio e gli altri dipendenti 2/3. Il negozio è sempre incluso. 0 rimuove il limite."
+
+msgid "The launcher has to close because of an error: {1}"
+msgstr "Il launcher deve chiudersi per un errore: {1}"
+
+msgid "Windows blocked one of the launcher's files, so the launcher has to close. Smart App Control stops programs without a signature. To use the launcher, turn Smart App Control off in Windows Security, under App & browser control. On some Windows versions it cannot be turned back on without reinstalling Windows."
+msgstr "Windows ha bloccato un file del launcher, che quindi deve chiudersi. Controllo intelligente delle app ferma i programmi senza firma. Per usare il launcher, disattivalo in Sicurezza di Windows, sotto Controllo delle app e del browser. In alcune versioni di Windows non può essere riattivato senza reinstallare Windows."
+
+msgid "Sun light strength (1 = game)"
+msgstr "Intensità della luce solare (1 = gioco)"
+
+msgid "Sun light strength"
+msgstr "Intensità della luce solare"
+
+msgid "Scale direct sunlight brightness across terrain, buildings, characters and water."
+msgstr "Regola la luminosità della luce solare diretta su terreno, edifici, personaggi e acqua."
+
+msgid "Exposure (1 = game)"
+msgstr "Esposizione (1 = gioco)"
+
+msgid "Scale overall scene brightness before tone mapping, on top of auto-exposure."
+msgstr "Regola la luminosità complessiva della scena prima del tone mapping, oltre all'esposizione automatica."
+
+msgid "Custom curve"
+msgstr "Curva personalizzata"
+
+msgid "custom curve"
+msgstr "curva personalizzata"
+
+msgid "Custom curve: shadows (toe)"
+msgstr "Curva personalizzata: ombre (piede)"
+
+msgid "Custom curve: shadows"
+msgstr "Curva personalizzata: ombre"
+
+msgid "Deepen shadow contrast (toe) on the custom tone curve."
+msgstr "Aumenta il contrasto delle ombre (piede) nella curva tonale personalizzata."
+
+msgid "Custom curve: midtones (slope)"
+msgstr "Curva personalizzata: mezzitoni (pendenza)"
+
+msgid "Custom curve: midtones"
+msgstr "Curva personalizzata: mezzitoni"
+
+msgid "Adjust midtone brightness and steepness (slope) on the custom tone curve."
+msgstr "Regola luminosità e pendenza dei mezzitoni nella curva tonale personalizzata."
+
+msgid "Custom curve: highlights (shoulder)"
+msgstr "Curva personalizzata: alte luci (spalla)"
+
+msgid "Custom curve: highlights"
+msgstr "Curva personalizzata: alte luci"
+
+msgid "Control how softly bright highlights roll off (shoulder) on the custom tone curve."
+msgstr "Controlla quanto dolcemente si attenuano le alte luci (spalla) nella curva tonale personalizzata."
+
+msgid "Grading: saturation"
+msgstr "Color grading: saturazione"
+
+msgid "Scale colour vividness after tone mapping (1 = neutral)."
+msgstr "Regola la vividezza dei colori dopo il tone mapping (1 = neutro)."
+
+msgid "Grading: contrast"
+msgstr "Color grading: contrasto"
+
+msgid "Adjust S-curve contrast around mid-grey after tone mapping (1 = neutral)."
+msgstr "Regola il contrasto a curva S attorno al grigio medio dopo il tone mapping (1 = neutro)."
+
+msgid "Grading: shadows"
+msgstr "Color grading: ombre"
+
+msgid "Lift or darken shadow tones after tone mapping (0 = neutral)."
+msgstr "Schiarisce o scurisce le ombre dopo il tone mapping (0 = neutro)."
+
+msgid "Grading: highlights"
+msgstr "Color grading: alte luci"
+
+msgid "Lift or tame bright highlights after tone mapping (0 = neutral)."
+msgstr "Schiarisce o attenua le alte luci dopo il tone mapping (0 = neutro)."
+
+msgid "Titles"
+msgstr "Titoli"
+
+msgid "Requirements"
+msgstr "Requisiti"
+
+msgid "No titles available yet."
+msgstr "Nessun titolo ancora disponibile."
+
+msgid "Donate recruit"
+msgstr "Cedi recluta"
+
+msgid "Bring 1x {1}"
+msgstr "Porta 1x {1}"
+
+msgid "Give {1}/10 recruits to the Slave Traders."
+msgstr "Cedi {1}/10 reclute ai Mercanti di schiavi."
+
+msgid "One-time charter: {1} Cats"
+msgstr "Patente una tantum: {1} Cats"
+
+msgid "Create channel"
+msgstr "Crea canale"
+
+msgid "Channel name"
+msgstr "Nome canale"
+
+msgid "Password (optional)"
+msgstr "Password (opzionale)"
+
+msgid "Invite-only"
+msgstr "Solo su invito"
+
+msgid "Different mods"
+msgstr "Mod diverse"
+
+msgid "'{1}' was saved with different mods than your current mod list."
+msgstr "'{1}' è stato salvato con mod diverse dalla tua lista attuale."
+
+msgid "Not enabled now: {1}"
+msgstr "Non attive ora: {1}"
+
+msgid "Enabled since: {1}"
+msgstr "Attivate da allora: {1}"
+
+msgid "The load order has changed."
+msgstr "L'ordine di caricamento è cambiato."
+
+msgid "{1} (admin)"
+msgstr "{1} (admin)"
+
+msgid "Make admin"
+msgstr "Rendi admin"
+
+msgid "Remove admin"
+msgstr "Rimuovi admin"
+
+msgid "Make {1} an admin? They can use moderation tools and cheats."
+msgstr "Rendere {1} admin? Potrà usare gli strumenti di moderazione e i trucchi."
+
+msgid "Remove admin access from {1}?"
+msgstr "Rimuovere l'accesso admin da {1}?"
+
+msgid "The player is now an admin."
+msgstr "Il giocatore ora è admin."
+
+msgid "Admin access was removed."
+msgstr "L'accesso admin è stato rimosso."
+
+msgid "The host and you yourself keep your current admin access."
+msgstr "L'host e te stesso mantenete l'accesso admin attuale."
+
+msgid "That player must be connected to become an admin."
+msgstr "Quel giocatore deve essere connesso per diventare admin."
+
+msgid "That player is not an admin."
+msgstr "Quel giocatore non è admin."
+
+msgid "Could not save the admin change."
+msgstr "Impossibile salvare la modifica admin."
+
+msgctxt "admin"
+msgid "Host"
+msgstr "Host"
+
+msgctxt "admin"
+msgid "Make admin"
+msgstr "Rendi admin"
+
+msgctxt "admin"
+msgid "Remove admin"
+msgstr "Rimuovi admin"
+
+msgctxt "admin"
+msgid "Granted admin to {1}."
+msgstr "Accesso admin concesso a {1}."
+
+msgctxt "admin"
+msgid "Removed admin from {1}."
+msgstr "Accesso admin rimosso da {1}."
+
+msgid "Deliver"
+msgstr "Consegna"
+
+msgid "Delivered {1} to {2}."
+msgstr "Consegnato {1} a {2}."
+
+msgid "High Lord Phoenix"
+msgstr "Alto Signore Fenice"
+
+msgid "Emperor Tengu"
+msgstr "Imperatore Tengu"
+
+msgid "Esata the Stone Golem"
+msgstr "Esata il Golem di Pietra"
+
+msgid "High Lord Phoenix: Delivered"
+msgstr "Alto Signore Fenice: Consegnato"
+
+msgid "High Lord Phoenix: Pending"
+msgstr "Alto Signore Fenice: In attesa"
+
+msgid "Emperor Tengu: Delivered"
+msgstr "Imperatore Tengu: Consegnato"
+
+msgid "Emperor Tengu: Pending"
+msgstr "Imperatore Tengu: In attesa"
+
+msgid "Carry each leader alive near Esata the Stone Golem and click Deliver."
+msgstr "Porta ciascun leader vivo vicino a Esata il Golem di Pietra e clicca su Consegna."
+
+msgid "Holy Nation +50. Humans only, no fitted prosthetics in the clan."
+msgstr "Nazione Sacra +50. Solo umani, nessuna protesi installata nel clan."
+
+msgid "Every living humanoid clan member must be Greenlander or Scorchlander with no fitted robotic limbs."
+msgstr "Ogni membro umanoide vivo del clan deve essere Greenlander o Scorchlander senza arti robotici installati."
+
+msgid "Have 1x {1} in inventory when renting"
+msgstr "Avere 1x {1} nell'inventario al momento del noleggio"
+
+msgid "Keep 1x {1} unlocked in the selected character's main inventory or worn backpack (not inside a nested container) when confirming the rental. No NPC delivery needed."
+msgstr "Tieni 1x {1} sbloccato nell'inventario principale o nello zaino indossato del personaggio selezionato (non dentro un contenitore annidato) quando confermi il noleggio. Non serve consegnarlo a un PNG."
+
+msgid "Deliver a bounty over {1} Cats to High Lord Phoenix."
+msgstr "Consegna una taglia superiore a {1} Cats all'Alto Signore Fenice."
+
+msgid "Carry a captive with an unclaimed Holy Nation bounty paying over {1} Cats (dead bounties pay half) near High Lord Phoenix and click Deliver."
+msgstr "Porta un prigioniero con una taglia non riscossa della Nazione Sacra superiore a {1} Cats (da morto paga la metà) vicino all'Alto Signore Fenice e clicca su Consegna."
+
+msgid "Select a recruit standing near a Slave Trader with another free clan member present and click Donate recruit."
+msgstr "Seleziona una recluta vicino a un mercante di schiavi con un altro membro libero del clan presente e clicca su Dona recluta."
+
+msgid "Deliver a bounty over {1} Cats to Emperor Tengu."
+msgstr "Consegna una taglia superiore a {1} Cats all'Imperatore Tengu."
+
+msgid "Carry a captive with an unclaimed United Cities bounty paying over {1} Cats (dead bounties pay half) near Emperor Tengu and click Deliver."
+msgstr "Porta un prigioniero con una taglia non riscossa delle Città Unite superiore a {1} Cats (da morto paga la metà) vicino all'Imperatore Tengu e clicca su Consegna."
+
+msgid "A hostile raid targeting your outpost must reach it, fight players, and end in defeat while a living controlled character of yours is inside the outpost in combat or within 2 minutes of combat. Retreats and timeouts do not count."
+msgstr "Un'incursione ostile contro il tuo avamposto deve raggiungerlo, combattere i giocatori e finire in sconfitta mentre un tuo personaggio vivo controllato è all'interno in combattimento o entro 2 minuti dal combattimento. Ritirate e scadenze non contano."
+
+msgid "Deliver a bounty over {1} Cats to Esata the Stone Golem."
+msgstr "Consegna una taglia superiore a {1} Cats a Esata il Golem di Pietra."
+
+msgid "Carry a captive with an unclaimed Shek Kingdom bounty paying over {1} Cats (dead bounties pay half) near Esata the Stone Golem and click Deliver. Delivering High Lord Phoenix alive also counts."
+msgstr "Porta un prigioniero con una taglia non riscossa del Regno Shek superiore a {1} Cats (da morto paga la metà) vicino a Esata il Golem di Pietra e clicca su Consegna. Consegnare vivo l'Alto Signore Fenice vale anche."
+
+msgid "Bring High Lord Phoenix and Emperor Tengu alive to Esata."
+msgstr "Porta vivi l'Alto Signore Fenice e l'Imperatore Tengu a Esata."
+
+msgid "Hand over the captive carried by {1} to {2}?"
+msgstr "Consegnare il prigioniero trasportato da {1} a {2}?"

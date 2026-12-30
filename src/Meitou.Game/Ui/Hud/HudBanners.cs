@@ -761,6 +761,12 @@ internal sealed class HudBanners
             : canvas.Tokens.BrassLight;
         canvas.Renderer.Rect(innerRimR, Vector4.Zero, 3f * s, accentCol with { W = rimAlpha }, 1f);
 
+        if (player.Exchange.FlashIntensity() is float flash and > 0.01f)
+        {
+            var flashCol = ExchangeWindow.FlashColour;
+            canvas.Renderer.Rect(r, flashCol with { W = 0.14f * flash }, 4f * s, flashCol with { W = 0.92f * flash }, 2f * s);
+        }
+
         float padX = 12f * s;
         float btnW = 78f * s;
         float btnH = 28f * s;
@@ -896,7 +902,7 @@ internal sealed class HudBanners
 
         if (press == OfferPress.Close) _dismissedInvites.Add((invite.From, invite.Expires));
         else if (press == OfferPress.Decline) player.Say(new ClanDeclineCommand(invite.From) { Tick = player.Session.CommandTick });
-        else if (press == OfferPress.Accept) player.FactionWindow.Clans.AcceptInvite(snap, invite, player.Session.CommandTick);
+        else if (press == OfferPress.Accept) player.FactionWindow.Clans.AcceptInvite(snap, invite);
 
         return nextY;
     }
@@ -985,7 +991,7 @@ internal sealed class HudBanners
     {
         var snap = player.Session.CurrentSnapshot;
         if (_dismissedCarryOffers.Count > 0) _dismissedCarryOffers.RemoveWhere(k => k.Expires <= snap.Tick);
-        if (_announcedCarryOffers.Count > 0) _announcedCarryOffers.RemoveWhere(k => k.Expires <= snap.Tick);
+        CarryOfferBanner.PruneAnnounced(snap, _announcedCarryOffers);
 
         int shown = 0;
         foreach (var offer in player.CarryOffers.Visible(snap))
@@ -1010,7 +1016,7 @@ internal sealed class HudBanners
     {
         var (title, detail) = player.CarryOffers.Describe(snap, offer);
         var (action, canDecline) = CarryOfferBanner.Actions(snap, offer);
-        var banner = new OfferBanner(title, detail, action, canDecline, player.CarryOffers.Remaining(snap, offer));
+        var banner = new OfferBanner(title, detail, action, canDecline, player.CarryOffers.Remaining(snap, offer), Closeable: !offer.IsActiveSpar());
         var (press, nextY) = DrawOfferBanner(canvas, banner, CarryOfferScope, index, centerX, cursorY, viewportW, s, avoid);
 
         if (press == OfferPress.Close) _dismissedCarryOffers.Add((offer.Carrier, offer.Target, offer.Expires, offer.Sparring));

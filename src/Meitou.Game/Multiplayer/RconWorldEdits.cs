@@ -58,7 +58,7 @@ sealed class RconWorldEdits(Func<(World World, PopulationData Data)?> scope, Fun
             + "(also finishes pending town reclaims); --list only lists them"),
         ("ruin", "ruin <house id>", "make a town house no player holds a ruin again (reclaim it first)"),
         ("respawnvendor", "respawnvendor <town>|--all [--squads]",
-            "town shops without their vendor get the new one now instead of after a day (vendorRespawn); a wiped shop at the town's next load; "
+            "town shops without their vendor get the new one now instead of waiting (vendorRespawn); a wiped shop at the town's next load; "
             + "--all: every town; --squads: also rebuild missing NPC shop squads"),
         ("build", "build \"<building>\" <x> <z> --player <p> [--yaw <deg>]", "place a finished building owned by a player's faction"),
         ("dismantle", "dismantle <building id> | --all [--player <player|clan>] | <place> --radius <m> [--player <player|clan>]",
@@ -599,7 +599,7 @@ sealed class RconWorldEdits(Func<(World World, PopulationData Data)?> scope, Fun
         if (query.Owner is not null && site.Owner != query.Owner.Index) return false;
         if (!query.Children && (site.Container is not null || site.WallParent is not null)) return false;
 
-        if (query.Town is { Outpost: { } outpost } && site.Town != outpost.Number) return false;
+        if (query.Town is { Outpost: { } outpost } && TownLookup.MemberKey(world.Buildings, site) != outpost.Number) return false;
         if (query.Town is { Placed: { } placed })
         {
             bool inPlaced = site.TownSiteIndex == placed.Index
@@ -652,7 +652,7 @@ sealed class RconWorldEdits(Func<(World World, PopulationData Data)?> scope, Fun
     /// </summary>
     static string SiteTownName(World world, PopulationData data, BuildSite site)
     {
-        if (site.Town != 0 && world.Buildings.FindTown(site.Town) is { } outpost) return outpost.Name;
+        if (TownLookup.MemberTown(world, site) is { } outpost) return outpost.Name;
         if (site.LevelTown is { } levelTown) return levelTown.Name;
         if (site.TownSiteIndex >= 0 && site.TownSiteIndex < data.Sites.Count) return data.Sites[site.TownSiteIndex].Town.Name;
         if (world.Fixtures.TownSiteOf(world, site.Id) is { } idx && idx >= 0 && idx < data.Sites.Count) return data.Sites[idx].Town.Name;

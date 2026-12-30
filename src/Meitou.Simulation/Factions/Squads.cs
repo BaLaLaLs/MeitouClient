@@ -68,6 +68,12 @@ public sealed class Squad
     int _faction = -1;
 
     /// <summary>
+    /// The tick until which a sighting asks no squad mate to think again (<see cref="Aggro.AggroSystem"/>): they were asked within the look's turn.
+    /// Hashed once set; not saved.
+    /// </summary>
+    internal long SightingQuietUntil { get; set; }
+
+    /// <summary>
     /// Moves the squad to another faction (<see cref="SquadRegistry.SetFaction"/>, the one caller).
     /// </summary>
     internal void SetFaction(int faction) => _faction = faction;
@@ -511,6 +517,11 @@ public sealed class SquadRegistry
     int _removals;
 
     /// <summary>
+    /// Recently removed ids for readers with independent cursors. A reader that missed a burst falls back to checking its own keys.
+    /// </summary>
+    readonly int[] _recentRemovals = new int[256];
+
+    /// <summary>
     /// Whether any squad has had its own squad AI options this session (<see cref="Squad.OwnOptions"/>; set by <see cref="SquadManagement"/> and
     /// the save reader, never cleared): until then <see cref="AnyOwnOptions"/> answers without a pass. Derived, not saved or hashed.
     /// </summary>
@@ -525,6 +536,18 @@ public sealed class SquadRegistry
     /// Monotonic counter bumped whenever a squad is removed.
     /// </summary>
     internal int Removals => _removals;
+
+    /// <summary>
+    /// Adds the ids removed since <paramref name="cursor"/> to the caller's candidates. False if the ring no longer covers the interval.
+    /// </summary>
+    internal bool TryRemovedSince(int cursor, HashSet<int> candidates)
+    {
+        if ((uint)(_removals - cursor) > _recentRemovals.Length) return false;
+
+        for (; cursor != _removals; cursor++) candidates.Add(_recentRemovals[(uint)cursor % _recentRemovals.Length]);
+
+        return true;
+    }
 
     /// <summary>
     /// Dense array of all squads in id order, published with release semantics for safe parallel reads.
@@ -737,6 +760,7 @@ public sealed class SquadRegistry
         if (!_byId.Remove(id, out var squad)) return false;
 
         _squads.Remove(id);
+        _recentRemovals[(uint)_removals % _recentRemovals.Length] = id;
         _removals++;
         FactionChanged(squad.Faction, null);
         SquadsChanged();
@@ -902,6 +926,7 @@ public sealed class SquadRegistry
                 hasher.Add(Rng.StableHash(tag));
             }
             if (s.OwnPurse) hasher.Add(0x50757273);
+            if (s.SightingQuietUntil != 0) hasher.Add(s.SightingQuietUntil);   // nothing for a squad that sighted no enemy
             if (s.PurseOwner is { } purseOwner) hasher.Add(Rng.StableHash(purseOwner));
             if (s.Dormant) hasher.Add(0x446F726D);
             if (s.DormantOwner is { } dormantOwner) hasher.Add(Rng.StableHash(dormantOwner));

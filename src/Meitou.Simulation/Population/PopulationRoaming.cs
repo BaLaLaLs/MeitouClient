@@ -37,9 +37,9 @@ public sealed partial class PopulationSystem
     /// </summary>
     readonly ConcurrentQueue<BuiltRoamer> _builtRoamers = new();
     /// <summary>
-    /// The registry's platoons copied for <see cref="StepPlatoons"/> (a step may remove a platoon).
+    /// A server's roster by id slice, rebuilt on additions and removals.
     /// </summary>
-    readonly List<Platoon> _platoonBuffer = [];
+    readonly PlatoonSlices _slices = new();
     /// <summary>
     /// The player characters' places (XZ) for <see cref="FillPools"/>, listed once per look.
     /// </summary>
@@ -157,7 +157,7 @@ public sealed partial class PopulationSystem
     void StepSquads(World world)
     {
         MoveStandIns(world);
-        StepPlatoons(world, slice: 0, slices: 1);
+        StepPlatoons(world, world.Platoons.All);
     }
 
     /// <summary>
@@ -171,7 +171,7 @@ public sealed partial class PopulationSystem
             if (!world.Beat(_settings.CheckEveryTicks, TickPhases.ServerSquads + slice * TickPhases.ServerSquadGap)) continue;
 
             if (slice == 0) MoveStandIns(world);
-            StepPlatoons(world, slice, TickPhases.ServerSquadSlices);
+            StepPlatoons(world, _slices.Of(world.Platoons, slice));
         }
     }
 
@@ -181,14 +181,13 @@ public sealed partial class PopulationSystem
     void MoveStandIns(World world)
     {
         float dt = _settings.CheckEveryTicks * world.TickSeconds;
-        _platoonBuffer.Clear();
-        _platoonBuffer.AddRange(world.Platoons.All);
+        var platoons = world.Platoons.All;
 
         // The off-screen step (docs/simulation.md "Off-screen tier"): every travelling stand-in moves on, in parallel; each changes only its own
         // platoon and reads nothing another one changes, so the result does not depend on the order. What changes the registry or the world follows,
         // serially, in id order.
         _movers.Clear();
-        foreach (var p in _platoonBuffer)
+        foreach (var p in platoons)
         {
             // a campaign's are moved by it (they follow their leader, StandIn); its orphan timer counts here; a town's own moves only when hired
             if (p.State == PlatoonState.Unloaded && (!p.Pinned || PlatoonContracts.ContractOf(world, p) is not null)) _movers.Add(p);
@@ -198,25 +197,21 @@ public sealed partial class PopulationSystem
         {
             for (int i = job * MoversPerJob, end = Math.Min(_movers.Count, i + MoversPerJob); i < end; i++) StepOffscreen(world, _movers[i], dt);
         });
-        FollowMasters(world, dt);
-        foreach (var p in _platoonBuffer)
+        FollowMasters(world, platoons, dt);
+        foreach (var p in platoons)
         {
             if (p.Held) StepModHold(world, p);
         }
     }
 
     /// <summary>
-    /// The registry's part of the roaming step, in id order, for the platoons of <paramref name="slice"/> (id modulo <paramref name="slices"/>):
-    /// arrivals, loading and unloading.
+    /// Processes arrivals, loading and unloading in id order over a stable roster. A step can change the registry.
     /// </summary>
-    void StepPlatoons(World world, int slice, int slices)
+    void StepPlatoons(World world, IEnumerable<Platoon> platoons)
     {
         float dt = _settings.CheckEveryTicks * world.TickSeconds;
-        _platoonBuffer.Clear();
-        foreach (var p in world.Platoons.All)
-            if (p.Id % slices == slice) _platoonBuffer.Add(p);
 
-        foreach (var p in _platoonBuffer)
+        foreach (var p in platoons)
         {
             if (RaidRetirement.Due(world, p) && RetireRaidSquad(world, p, world.Grid, false)) continue;
 
@@ -380,7 +375,8 @@ public sealed partial class PopulationSystem
         // One that has not moved has not left, wherever in the town it stood: at a gate or in a house past the reach, which a stand-in cannot test
         // with the town out of the world. Slaves are moved in the serial pass (FollowMasters).
         bool moved = p.Position != from || p.MasterPlatoon >= 0;
-        if (moved && p.Stay is { } stay && !p.Wild && LeftTown(world, stay.Town, p.Position)) p.Stay = stay.OnTheRoad;
+        if (moved && p.Stay is { } stay && (!p.Wild || p.ModDrafted) && LeftTown(world, stay.Town, p.Position))
+            p.Stay = stay.OnTheRoad;
     }
 
     /// <summary>
@@ -458,9 +454,10 @@ public sealed partial class PopulationSystem
     /// </summary>
     void StandIn(World world, Platoon p, float dt)
     {
-        // a wild one stays where it was; a campaign moves its own; a hired squad follows its employer; a town's own saved squad stays where it was
-        if (p.Wild || p.Campaign is not null) return;
-        if (FollowEmployer(world, p, dt) || p.Pinned || p.MasterPlatoon >= 0) return;
+        // a wild one stays where it was; a campaign moves its own; a hired squad follows its employer; a town's own saved squad stays where it was,
+        // and so does one a code mod drafted and holds no more
+        if (p.Wild && !p.ModDrafted || p.Campaign is not null) return;
+        if (FollowEmployer(world, p, dt) || p.Pinned || p.ModDrafted || p.MasterPlatoon >= 0) return;
 
         // GOHOME only issues a goto (FUN_1407ee790, Verified): the mover's speed is reset to 0 each step and only the platoon-handle branch (meaning
         // Unknown, none in Meitou) sets 55, so it stands still.
@@ -518,9 +515,9 @@ public sealed partial class PopulationSystem
     /// activated again (serial: reads the master platoon's updated position). Clears <see cref="Platoon.MasterPlatoon"/> once the master is gone or
     /// no living slave in the platoon still obeys it.
     /// </summary>
-    void FollowMasters(World world, float dt)
+    void FollowMasters(World world, IEnumerable<Platoon> platoons, float dt)
     {
-        foreach (var sp in _platoonBuffer)
+        foreach (var sp in platoons)
         {
             if (sp.MasterPlatoon < 0 || world.Platoons.Find(sp.Id) is null) continue;
 
@@ -630,6 +627,9 @@ public sealed partial class PopulationSystem
     /// </summary>
     void Travel(Platoon p, Vector2 goal, float step)
     {
+        // A road the squad's leader was on as it unloaded is kept on a short trip, which looks for no new one (0x14065fbf0 leaves the follower).
+        bool handed = p.RouteGoal is null && p.Route is not null && Vector2.Distance(p.Position, goal) <= RoadNetwork.MinTrip;
+        if (handed) p.RouteGoal = goal;
         if (p.RouteGoal != goal)
         {
             p.RouteGoal = goal;
@@ -1148,14 +1148,34 @@ public sealed partial class PopulationSystem
             return;
         }
 
+        var road = LeaderRoad(world, squad);
         KeepCharacters(world, p, squad);
 
         foreach (var m in squad.Members) { world.Uniques.Left(m); RemoveMember(world, m); }
         BecomeStandIn(world, p, squad);
+        p.Route = road;
     }
 
     /// <summary>
-    /// The platoon's squad, its characters gone, is released and the platoon goes on as a stand-in.
+    /// The rest of the road the squad's leader walks, which its stand-in goes on along (<c>FUN_1407ef4b0</c>, <b>Verified</b>: the leader's road
+    /// follower is handed to the new mover); null when he follows none.
+    /// </summary>
+    List<Vector2>? LeaderRoad(World world, Squad squad)
+    {
+        var table = world.Characters;
+        if (!table.TryResolveNext(EffectiveLeader(world, squad), out int slot) || table.Cold(slot) is not { } cold) return null;
+        if (MovementSystem.NextRoadWaypoints(in table.Next[slot], cold, out int start) is not { } road) return null;
+
+        // The last point is the walk's own goal, not the road's.
+        var rest = new List<Vector2>();
+        for (int i = start; i < road.Length - 1; i++) rest.Add(new Vector2(road[i].Position.X, road[i].Position.Z));
+
+        return rest.Count > 0 ? rest : null;
+    }
+
+    /// <summary>
+    /// The platoon's squad, its characters gone, is released and the platoon goes on as a stand-in from where the squad stood: the route it had
+    /// before it was loaded lies behind it, so it is dropped (<c>FUN_1407ef4b0</c>, <b>Verified</b>: each unload makes a new mover there).
     /// </summary>
     void BecomeStandIn(World world, Platoon p, Squad squad)
     {
@@ -1165,6 +1185,7 @@ public sealed partial class PopulationSystem
         p.DwellLeft = 5;
         p.SquadId = -1;
         p.UnloadAtTick = -1;
+        p.DropRoute();
     }
 
     /// <summary>
@@ -1565,7 +1586,8 @@ public sealed partial class PopulationSystem
         // keeps its characters' places.
         var anchor = p.Stored?.Anchor ?? p.Saved?.Anchor;
         bool travelled = anchor is not { } a || Vector2.DistanceSquared(a, p.Position) > 1;
-        if (travelled && !TownBound(world, p) && !p.Wild) p.Position = ActivationSpot(world.Walkability, p.Position);
+        if (travelled && !TownBound(world, p) && (!p.Wild || p.ModDrafted))
+            p.Position = ActivationSpot(world.Walkability, p.Position);
 
         ulong seed = world.Seed;
         var position = p.Position;
@@ -1771,11 +1793,12 @@ public sealed partial class PopulationSystem
     /// <summary>
     /// A save's platoon that came in with only its dead is declared dead as it comes in (<c>Platoon::declareDead</c> <c>FUN_140797090</c>,
     /// <b>Verified</b>): one whose template <c>regenerates</c> and whose town or nest lives is only marked (+0x118) and stays, its dead lying, to be
-    /// made afresh when it next comes in (<see cref="Platoon.AwaitsLeave"/>); true then.
+    /// made afresh when it next comes in (<see cref="Platoon.AwaitsLeave"/>); true then. Never one a code mod drafted
+    /// (<see cref="Platoon.ModDrafted"/>), which would come back as other people.
     /// </summary>
     bool HoldsDead(Platoon p)
     {
-        if (p.Saved is not { Members.Count: > 0 } saved) return false;
+        if (p.ModDrafted || p.Saved is not { Members.Count: > 0 } saved) return false;
 
         bool regenerates = p.Origin >= 0 ? KeptWiped(p.TemplateId, p.Origin) : saved.WildSite >= 0 && NestRegenerates(p.TemplateId, saved.WildSite);
         if (!regenerates) return false;
@@ -1806,13 +1829,14 @@ public sealed partial class PopulationSystem
     /// whose place is in a player town but in the open (gate code 0 there) has each member that is alive, up, not in a bed or cage and inside walls
     /// (its own code above 0) moved to the place, with a red message "Character &lt;name&gt; of &lt;squad&gt; tried to spawn inside walls!" (the
     /// message is not coloured here), told only to the town's player (the original's one player). Nothing where the codes are unknown.
+    /// <paramref name="last"/> is the platoon's own place, which counts for a squad made in its home (<see cref="AtHome"/>).
     /// </summary>
-    void MoveOutOfPlayerWalls(World world, Squad squad)
+    void MoveOutOfPlayerWalls(World world, Squad squad, Vector2? last = null)
     {
         if (_data.PlayerFactionOf(world) < 0 || _data.IsPlayerFaction(world, squad.Faction)) return;
         if (world.SystemOf<Locks.LockSystem>()?.Regions is not { } regions) return;
 
-        var place = squad.Position;
+        var place = last is { } at ? new Vector3(at.X, world.Walkability.GroundHeight(at.X, at.Y), at.Y) : squad.Position;
         if (AiSystem.TownAt(_data, world, place) is not { IsNone: false } town) return;
 
         int owner = town.Owner(world, _data);

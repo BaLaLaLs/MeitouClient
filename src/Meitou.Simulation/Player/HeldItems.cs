@@ -246,6 +246,7 @@ sealed class HeldItems(PopulationData? data)
     {
         var t = lift.Item;
         if (CharacterWindow(world, seat, lift.From.Character, lift.Actor, out var cold) is not { } root) return;
+        if (Factions.ClanShield.KeepsGoods(world, lift.Actor, lift.From)) return;
         var item = Find(root.All(), t);
         if (item is null || !(InventoryCommands.IsMovableSection(item.Section) || InventoryCommands.IsLimbSection(item.Section))
                 || HolderOf(root, item) is not { } holder)
@@ -293,14 +294,15 @@ sealed class HeldItems(PopulationData? data)
     {
         var t = lift.Item;
         string site = lift.From.Site;
+        bool shielded = Factions.ClanShield.KeepsGoods(world, lift.Actor, lift.From);
         if (ContainerSections.Find(world, site, t.Section) is { } spot)
         {
-            LiftFromSection(world, seat, lift, spot);
+            if (!shielded) LiftFromSection(world, seat, lift, spot);
             return;
         }
         if (ContainerAccess.ContainerFor(world, site, lift.Actor, out var opener) is { } container)
         {
-            if (opener is null || seat.OpenContainer != site) return;
+            if (opener is null || shielded || seat.OpenContainer != site) return;
             var grid = container.Contents!;
             var item = Find(grid.Items, t, section: false);
             if (item is null || ContainerSections.Find(world, site, item.Section) is not null) return;
@@ -318,11 +320,11 @@ sealed class HeldItems(PopulationData? data)
         }
 
         if (world.SystemOf<Production.ProductionSystem>() is not { } production) return;
-        if (production.Reach(world, lift.Actor, site, fromSite: true, out _, quiet: true) is { } near)
+        if (!shielded && production.Reach(world, lift.Actor, site, fromSite: true, out _, quiet: true) is { } near)
             LiftFromMachine(world, seat, lift, near, forTrade: false);
         else if (world.SystemOf<Trading.TradeSystem>()?.TradesAt(world, seat, site, quiet: true) is { } trading)
             LiftFromMachine(world, seat, lift, trading, forTrade: true);
-        else production.Reach(world, lift.Actor, site, fromSite: true, out _);   // says why
+        else if (!shielded) production.Reach(world, lift.Actor, site, fromSite: true, out _);   // says why
     }
 
     /// <summary>
@@ -504,7 +506,7 @@ sealed class HeldItems(PopulationData? data)
         }
         if (into != held.From && HeldItemTheft.Caught(world, seat, held, Crime.CrimeSystem.TakeKind.Drag))
         {
-            ReturnHeldItem(world, seat);
+            ReturnHeldItem(world, seat, caught: true);
             return;
         }
 
@@ -669,11 +671,12 @@ sealed class HeldItems(PopulationData? data)
         into.Holder == ItemHolder.Site && target.Section == ContainerSections.MainGrid ? target.Container : null;
 
     /// <summary>
-    /// Why <paramref name="kept"/>, the item under a placement that a swap would take out, stays in: its mod container's rule for its section
-    /// or its main grid; null when it may come out.
+    /// Why <paramref name="kept"/>, the item under a placement that a swap would take out, stays in: the rules between human factions
+    /// (<see cref="Factions.ClanShield.KeepsGoods"/>), or its mod container's rule for its section or its main grid; null when it may come out.
     /// </summary>
     static string? SwapRefusal(World world, HeldItem held, Target target, ItemOwner into, ItemInstance kept)
     {
+        if (!held.ForTrade && Factions.ClanShield.KeepsGoods(world, held.Actor, into)) return "";
         if (target.Mod is { } spot) return ContainerSections.TakeRefusal(world, spot, kept, held.Actor);
 
         return ModGrid(target, into) is { } box ? ContainerSections.GridRefusal(world, into.Site, box, kept, held.Actor, StorageUse.Take) : null;
@@ -991,14 +994,16 @@ sealed class HeldItems(PopulationData? data)
         if (seat.Held is not { } held) return;
         var table = world.Characters;
         if (held.From.Holder == ItemHolder.Stock || held.From == ItemOwner.Of(give.Target) || !table.TryResolveNext(give.Target, out int s)
-                || table.Cold(s) is not { Inventory: { } into } taker || !MayLeave(world, held) || !Reaches(world, seat, held, s))
+                || table.Cold(s) is not { Inventory: { } into } taker
+                || (held.From.Holder != ItemHolder.Nowhere && (!taker.IsPlayer || !seat.Faction.Includes(taker)))
+                || !MayLeave(world, held) || !Reaches(world, seat, held, s))
         {
             ReturnHeldItem(world, seat);
             return;
         }
         if (HeldItemTheft.Caught(world, seat, held, Crime.CrimeSystem.TakeKind.Give))
         {
-            ReturnHeldItem(world, seat);
+            ReturnHeldItem(world, seat, caught: true);
             return;
         }
         var item = held.Item;
@@ -1081,10 +1086,19 @@ sealed class HeldItems(PopulationData? data)
     {
         if (HeldItemTheft.Caught(world, seat, held, Crime.CrimeSystem.TakeKind.Drag))
         {
-            ReturnHeldItem(world, seat);
+            ReturnHeldItem(world, seat, caught: true);
             return;
         }
 
+        TakeToGround(world, seat, held, at, slot, caught: false);
+    }
+
+    /// <summary>
+    /// The held item leaves another's window for the ground: the theft mark, the death-item flag cleared and a downed body butchered for it, and the
+    /// goods-taken report (one that <paramref name="caught"/> the thief was made with the roll).
+    /// </summary>
+    static void TakeToGround(World world, PlayerSeat seat, HeldItem held, Vector3 at, int slot, bool caught)
+    {
         var item = held.Item;
         bool death = item.Death;
         int units = item.Quantity;
@@ -1092,8 +1106,27 @@ sealed class HeldItems(PopulationData? data)
         seat.Held = null;
         Ground(world, item, at, slot);
 
-        HeldItemTheft.LeftLoot(world, seat, held, death);
-        HeldItemTheft.ReportTake(world, seat, held, units, caught: false);
+        HeldItemTheft.LeftLoot(world, seat, held, death, fell: true);
+        if (!caught) HeldItemTheft.ReportTake(world, seat, held, units, caught: false);
+    }
+
+    /// <summary>
+    /// The held item falls to the ground because its window has no room left to take it back (something swapped in lies in its place). Out of
+    /// another's window it is a take with <see cref="World.DropFromLoot"/> (Meitou), or a swap would rob a full inventory unseen: rolled, marked and
+    /// reported as <see cref="DropLoot"/>, but it falls even when the thief is caught, for nothing holds it. One already <paramref name="caught"/>
+    /// with it is not rolled and reported again. Off, it just falls, as in the original.
+    /// </summary>
+    static void FallOut(World world, PlayerSeat seat, HeldItem held, bool caught)
+    {
+        if (DropSpot(world, held) is not var (at, slot)) return;
+
+        if (!world.DropFromLoot || HeldItemTheft.FromPlayerWindow(world, seat, held))
+        {
+            Ground(world, held.Item, at, slot);
+            return;
+        }
+
+        TakeToGround(world, seat, held, at, slot, caught || HeldItemTheft.Caught(world, seat, held, Crime.CrimeSystem.TakeKind.Drag));
     }
 
     /// <summary>
@@ -1190,9 +1223,9 @@ sealed class HeldItems(PopulationData? data)
     /// Puts the held item back (<c>FUN_14070d860</c>, <b>Observed</b>): into its old place when that is still free (a prosthetic refitted on its
     /// stump), else wherever its window's inventory takes it (<see cref="Inventory.Add"/>; a live animal's worn bag only), else after arranging that
     /// inventory (<see cref="InventoryCommands.Arrange"/>), else onto the ground. A machine slot's units go back into the slot. An item from
-    /// <see cref="ItemOwner.Nowhere"/> is deleted.
+    /// <see cref="ItemOwner.Nowhere"/> is deleted. <paramref name="caught"/>: it goes back because its thief was caught taking it.
     /// </summary>
-    internal void ReturnHeldItem(World world, PlayerSeat seat)
+    internal void ReturnHeldItem(World world, PlayerSeat seat, bool caught = false)
     {
         if (seat.Held is not { } held) return;
         seat.Held = null;
@@ -1230,7 +1263,7 @@ sealed class HeldItems(PopulationData? data)
                 || InventoryCommands.ArrangeSection(world, root, "backpack_content", held.From, InventoryArrangeReason.MakeRoom)
                 && root.AddTo("backpack_content", item))
                 return;
-            if (DropSpot(world, held) is var (spot, slot)) Ground(world, item, spot, slot);
+            FallOut(world, seat, held, caught);
             return;
         }
 
@@ -1240,7 +1273,7 @@ sealed class HeldItems(PopulationData? data)
         bool canAdd = !shut || item.Contents is not { Items.Count: > 0 };
         if (canAdd && root.Add(item, shut)) return;
         if (canAdd && MakeRoom(world, root, held.From, shut) && root.Add(item, shut)) return;
-        if (DropSpot(world, held) is var (at, from)) Ground(world, item, at, from);
+        FallOut(world, seat, held, caught);
     }
 
     /// <summary>

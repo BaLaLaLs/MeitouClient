@@ -159,9 +159,7 @@ public sealed partial class ProductionSystem
         }
 
         bool door = world.Fixtures.DoorsByBuilding[site.Id].Any(), inside = SiteReach.InBuilding(site);
-        bool onFloor = (SiteReach.OutdoorGround(site) && world.Sight.Outdoors(slot))
-            || SiteReach.AtHeight(n, site, spot.At.Y, door);
-        if (!onFloor) return false;
+        if (!SiteReach.SameFloorOutdoors(world, slot, n, site) && !SiteReach.AtHeight(n, site, spot.At.Y, door)) return false;
         if (inside && !InWorkRoom(world, site, n.Position, spot.At)) return false;
 
         float gap = Gap(n.Position, spot.At);
@@ -180,9 +178,9 @@ public sealed partial class ProductionSystem
     /// </summary>
     static bool InWorkRoom(World world, BuildSite site, Vector3 worker, Vector3 spot)
     {
-        string? spotInterior = world.Walkability.InteriorNear(spot, RoomFaceReach);
+        string? spotInterior = world.Walkability.InteriorNear(spot, SiteReach.RoomFaceReach);
         if (spotInterior is not null)
-            return string.Equals(world.Walkability.InteriorNear(worker, RoomFaceReach), spotInterior, StringComparison.Ordinal);
+            return string.Equals(world.Walkability.InteriorNear(worker, SiteReach.RoomFaceReach), spotInterior, StringComparison.Ordinal);
 
         return world.Sight.InRoomOfSite(site, world.Sight.PlaceAt(worker));
     }

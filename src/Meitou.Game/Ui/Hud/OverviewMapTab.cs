@@ -144,12 +144,13 @@ internal sealed class OverviewMapTab
         bool multiplayer = map.IsMultiplayer(snapshot);
         bool clans = map.IsClans(snapshot);
         bool hasPvpZone = clans && !string.IsNullOrWhiteSpace(snapshot.Rules.PvpZone);
+        bool outpostTiers = map.OffersOutpostTiers(snapshot);
         map.BuildNativeFrame(viewport, out var imageBounds, _nativeIcons, _nativeLabels);
 
         var pinnedMarkets = map.PinnedMarketEntries(snapshot);
         UiRect? drawerR = _pinsDrawerOpen ? ResolveDrawerRect(viewport, s) : null;
         UiRect? editorR = _draft is not null ? ResolveEditorRect(viewport, multiplayer, s) : null;
-        UiRect? filtersR = _filtersOpen ? ResolveFiltersRect(viewport, clans, hasPvpZone, s) : null;
+        UiRect? filtersR = _filtersOpen ? ResolveFiltersRect(viewport, clans, hasPvpZone, outpostTiers, s) : null;
         UiRect? marketsR = !_pinsDrawerOpen && pinnedMarkets.Count > 0
             ? ResolvePinnedMarketsRect(viewport, pinnedMarkets.Count, s)
             : null;
@@ -171,11 +172,12 @@ internal sealed class OverviewMapTab
 
         canvas.Renderer.Rect(imageBounds, Vector4.Zero, 0f, canvas.Tokens.PlateRim with { W = 0.35f }, 1f);
         DrawMarkers(canvas, player, map, snapshot, viewport, overOverlay, s);
+        DrawHubMapBadge(canvas, map, snapshot, imageBounds, viewport, overOverlay, s);
         if (map.ShowPings) DrawMapPingPulses(canvas, map, snapshot, imageBounds, s);
         DrawCursorCoordsBadge(canvas, map, viewport, drawerR, editorR, filtersR, marketsR, s);
         if (_placingPin) DrawPlacingBanner(canvas, viewport, s);
         if (showPlacingCursor) MeitouPanelHelpers.DrawCursorHintPill(canvas, Loc.Tr("+ Pin"), ptr, viewport, s);
-        if (filtersR is { } fr) DrawFiltersCard(canvas, player, map, clans, hasPvpZone, fr, s);
+        if (filtersR is { } fr) DrawFiltersCard(canvas, player, map, clans, hasPvpZone, outpostTiers, fr, s);
         if (marketsR is { } mr) DrawPinnedMarketsCard(canvas, map, pinnedMarkets, mr, s);
         if (drawerR is { } dr) DrawPinsDrawer(canvas, player, map, snapshot, pinnedMarkets, multiplayer, dr, s);
         if (editorR is { } er && _draft is not null) DrawPinEditorCard(canvas, player, multiplayer, clans, er, s);
@@ -303,6 +305,43 @@ internal sealed class OverviewMapTab
     }
 
     /// <summary>
+    /// Draws the special clickable Hub restoration medallion beside The Hub on the world map; hovering previews progress and clicking opens the
+    /// contributor leaderboard from anywhere.
+    /// </summary>
+    static void DrawHubMapBadge(KitCanvas canvas, WorldMap map, WorldSnapshot snapshot, UiRect imageBounds, UiRect viewport, bool overOverlay, float s)
+    {
+        if (!map.TryGetHubMapBadge(imageBounds, snapshot, out var badgeR, out var projects) || projects is null) return;
+        if (badgeR.X + badgeR.Width < viewport.X || badgeR.X > viewport.X + viewport.Width
+            || badgeR.Y + badgeR.Height < viewport.Y || badgeR.Y > viewport.Y + viewport.Height)
+            return;
+
+        var t = canvas.Tokens;
+        var ptr = canvas.Input.Pointer;
+        bool hovered = !canvas.Input.BlockedByWindow && !overOverlay && viewport.Contains(ptr.X, ptr.Y) && badgeR.Contains(ptr.X, ptr.Y);
+
+        float pulse = 0.35f + 0.25f * canvas.Motion.Pulse(0.55f);
+        float haloPad = (hovered ? 4.5f : 3f) * s;
+        var haloR = new UiRect(badgeR.X - haloPad, badgeR.Y - haloPad, badgeR.Width + haloPad * 2f, badgeR.Height + haloPad * 2f);
+        canvas.Renderer.Rect(haloR, t.BrassLight with { W = hovered ? 0.28f : 0.12f }, haloR.Width * 0.5f,
+            t.BrassLight with { W = hovered ? 0.85f : pulse }, 1.2f * s);
+
+        var coreFill = hovered ? new Vector4(0.24f, 0.18f, 0.11f, 0.96f) : new Vector4(0.14f, 0.10f, 0.07f, 0.94f);
+        var coreRim = projects.Tier >= 5 ? t.Good : hovered ? t.PaperLight : t.BrassLight;
+        canvas.Renderer.Rect(badgeR, coreFill, badgeR.Width * 0.5f, coreRim, 1.8f * s);
+
+        string badgeText = projects.Tier >= 5 ? "★" : "T" + projects.Tier;
+        canvas.DrawCenteredText(badgeText, badgeR, 11.5f * s, projects.Tier >= 5 ? t.Good : t.PaperLight);
+
+        if (!hovered) return;
+
+        string tip = TooltipRuntime.TitleTag + Loc.Tr("Hub contributions")
+            + "\n" + TooltipRuntime.MainTag + Loc.Tr("Tier {1}", projects.Tier) + " (" + projects.Tier + "/5)"
+            + "\n" + TooltipRuntime.MainTag + Loc.Tr("Contributing clans {1}", projects.Contributors);
+        canvas.Input.HoveredTooltip = tip;
+        canvas.Input.HoveredRect = badgeR;
+    }
+
+    /// <summary>
     /// Renders one map marker sprite (from <c>Kenshi_MapMarkers</c> or a mod image file) with its colour tint and optional rotation angle.
     /// </summary>
     static void DrawMarkerIcon(KitCanvas canvas, PlayerInterface player, Rendering.Ui.UiTextureStore? textures, in WorldMap.NativeMapIcon icon)
@@ -421,7 +460,7 @@ internal sealed class OverviewMapTab
             else
             {
                 if (_leftStart is { } start && Vector2.Distance(start, ptr) <= 4f * MathF.Max(1f, s) && inside)
-                    HandleMapClick(input, map, ptr);
+                    HandleMapClick(input, player, map, ptr);
                 _panLast = null;
                 _leftStart = null;
             }
@@ -455,11 +494,17 @@ internal sealed class OverviewMapTab
     }
 
     /// <summary>
-    /// Handles a short left click on the map: places a new pin (when armed or Shift-clicked), opens an existing custom pin, offers a place shared in
-    /// chat as a new pin, or runs debug pick.
+    /// Handles a short left click on the map: opens the Hub contributor leaderboard from The Hub's map emblem, places a new pin (when armed or
+    /// Shift-clicked), opens an existing custom pin, offers a place shared in chat as a new pin, or runs debug pick.
     /// </summary>
-    void HandleMapClick(KitInput input, WorldMap map, Vector2 ptr)
+    void HandleMapClick(KitInput input, PlayerInterface player, WorldMap map, Vector2 ptr)
     {
+        if (!_placingPin && !input.ShiftHeld && map.HitTestHubBadge(ptr))
+        {
+            player.HubWindow.Open(leaderboard: true);
+            return;
+        }
+
         if (_placingPin || input.ShiftHeld)
         {
             if (map.WorldAt(ptr) is { } world)
@@ -976,20 +1021,23 @@ internal sealed class OverviewMapTab
     }
 
     /// <summary>
-    /// Computes the top-left Map Pin Filters card bounds inside <paramref name="viewport"/>.
+    /// Computes the top-left Map Pin Filters card bounds inside <paramref name="viewport"/>, with the outposts section when
+    /// <paramref name="outpostTiers"/> is set.
     /// </summary>
-    static UiRect ResolveFiltersRect(UiRect viewport, bool clans, bool hasPvpZone, float s)
+    static UiRect ResolveFiltersRect(UiRect viewport, bool clans, bool hasPvpZone, bool outpostTiers, float s)
     {
-        int rows = (clans ? 8 : 5) + (hasPvpZone ? 1 : 0) + WorldMap.OutpostTiers.Length;
+        int rows = (clans ? 8 : 5) + (hasPvpZone ? 1 : 0) + (outpostTiers ? WorldMap.OutpostTiers.Length : 0);
         float w = 186f * s;
-        float h = 34f * s + 24f * s + rows * 25f * s + 10f * s;
+        float h = 34f * s + (outpostTiers ? 24f * s : 0f) + rows * 25f * s + 10f * s;
         return new(viewport.X + 10f * s, viewport.Y + 10f * s, w, h);
     }
 
     /// <summary>
-    /// Draws the collapsible Map Pin Filters checkbox card inside the map viewport.
+    /// Draws the collapsible Map Pin Filters checkbox card inside the map viewport, with the outposts section when
+    /// <paramref name="outpostTiers"/> is set (<see cref="WorldMap.OffersOutpostTiers"/>).
     /// </summary>
-    void DrawFiltersCard(KitCanvas canvas, PlayerInterface player, WorldMap map, bool clans, bool hasPvpZone, UiRect r, float s)
+    void DrawFiltersCard(KitCanvas canvas, PlayerInterface player, WorldMap map, bool clans, bool hasPvpZone, bool outpostTiers, UiRect r,
+        float s)
     {
         canvas.Plate(r, 5f, dropShadow: true);
         float pad = 10f * s;
@@ -1036,6 +1084,8 @@ internal sealed class OverviewMapTab
                 cfg.Save();
             }
         }
+
+        if (!outpostTiers) return;
 
         y += 6f * s;
         MeitouPanelHelpers.DrawSectionHeader(canvas, Loc.Tr("Outposts"), new UiRect(x, y, w, 16f * s), s);

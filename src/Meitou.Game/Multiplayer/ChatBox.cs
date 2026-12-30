@@ -33,6 +33,11 @@ sealed class ChatBox(PlayerInterface player)
     readonly StringBuilder _draft = new();
 
     /// <summary>
+    /// Last server award flags, for notifying a player about a new title.
+    /// </summary>
+    int _awards;
+
+    /// <summary>
     /// Where the caret is in the draft (a UTF-16 index, never inside a surrogate pair).
     /// </summary>
     int _caret;
@@ -197,6 +202,16 @@ sealed class ChatBox(PlayerInterface player)
     public bool AllowGlobalOptOut => _roster.ServerFlags.HasFlag(ChatServerFlags.AllowGlobalOptOut);
 
     /// <summary>
+    /// Whether the server allows non-admin players to create custom chat channels.
+    /// </summary>
+    public bool AllowPlayerChannels => _roster.ServerFlags.HasFlag(ChatServerFlags.AllowPlayerChannels);
+
+    /// <summary>
+    /// Whether this player may create custom chat channels on the current server.
+    /// </summary>
+    public bool CanCreateChannels => Connection is { } conn && (conn.IsAdmin || AllowPlayerChannels);
+
+    /// <summary>
     /// Entries arrived in the current <see cref="ViewTopic"/> view (used to keep the scrollback steady when new lines arrive).
     /// </summary>
     internal int VisibleReceived { get; private set; }
@@ -308,6 +323,7 @@ sealed class ChatBox(PlayerInterface player)
         if (ViewTopic is { } view && !IsTopicAvailable(view)) SetViewTopic(null);
 
         Log.Poll(connection);
+        ShowAwards(player.Viewer.Projects?.Awards ?? 0);
         int arrived = Log.Received - before;
         if (arrived > 0)
         {
@@ -335,12 +351,24 @@ sealed class ChatBox(PlayerInterface player)
     }
 
     /// <summary>
+    /// Tell the recipient how to equip an award. The selected badge stays their choice.
+    /// </summary>
+    void ShowAwards(int awards)
+    {
+        if (_awards == awards) return;
+
+        if ((awards & ~_awards) != 0) Log.Notice(Loc.Tr("A new title is available in /titles."));
+        _awards = awards;
+    }
+
+    /// <summary>
     /// Resets cached custom channel state when disconnecting or switching servers.
     /// </summary>
     void ResetChannels()
     {
         _roster = new(ChatServerFlags.GlobalJoined, []);
         _optOutsSyncedConnection = null;
+        _awards = 0;
         _joinedCustom.Clear();
         _globalWasJoined = true;
         _sawHiddenCustom = false;
@@ -919,6 +947,23 @@ sealed class ChatBox(PlayerInterface player)
     }
 
     /// <summary>
+    /// Requests creating a custom channel from the channels popup without setting <see cref="ChatChannelFlags.DefaultJoined"/> so public channels
+    /// never auto-join other players.
+    /// </summary>
+    public bool CreateChannel(string name, string password = "", bool inviteOnly = false)
+    {
+        if (!CanCreateChannels || Connection is not { } conn) return false;
+
+        string trimmed = name.Trim();
+        if (trimmed.Length == 0) return false;
+
+        var flags = ChatChannelFlags.AllowOptOut;
+        if (inviteOnly) flags |= ChatChannelFlags.InviteOnly;
+        conn.SendChatChannelAction(ChatChannelActionKind.Create, trimmed, password.Trim(), (byte)flags);
+        return true;
+    }
+
+    /// <summary>
     /// The next available topic (the one before with <paramref name="backwards"/>), cycling built-in and joined custom channels.
     /// </summary>
     void Cycle(bool backwards)
@@ -1225,6 +1270,23 @@ sealed class ChatBox(PlayerInterface player)
         string rest = parts.Length > 1 ? parts[1] : "";
         switch (cmd)
         {
+            case "/granttitle" or "/revoketitle":
+                if (Connection is not { IsAdmin: true } admin) Log.Notice(Loc.Tr("Only the server's host and its admins can do this."));
+                else if (player.Viewer.Projects is not { Titles: true }) Log.Notice(Loc.Tr("Disabled"));
+                else
+                {
+                    var kind = cmd == "/granttitle" ? HostRequestKind.GrantTitle : HostRequestKind.RevokeTitle;
+                    if (!admin.SendHostRequest(kind, rest)) Log.Notice(Loc.Tr("Disabled"));
+                }
+                return true;
+            case "/hub":
+                if (player.Viewer.Projects is { Hub: true }) player.HubWindow.Open();
+                else Log.Notice(Loc.Tr("Disabled"));
+                return true;
+            case "/titles":
+            case "/title":
+                player.TitlesWindow.Open();
+                return true;
             case "/players":
                 player.Players.Open();
                 return true;
@@ -1238,6 +1300,9 @@ sealed class ChatBox(PlayerInterface player)
                 player.Frontend.RequestUnstuck();
                 return true;
             case "/help":
+                if (player.Viewer.Projects is { Hub: true }) Log.Guide(Loc.Tr("/hub opens the restoration board."));
+                if (player.Viewer.Projects is { Titles: true }) Log.Guide(Loc.Tr("/titles opens chat badges."));
+                if (player.Viewer.Projects is { Titles: true } && Connection?.IsAdmin == true) Log.Guide(ChatLog.TitleUsage);
                 foreach (string line in ChatHelp.Lines(Connection?.IsAdmin == true)) Log.Guide(line);
                 return true;
             case "/ignore" when rest.Length > 0:

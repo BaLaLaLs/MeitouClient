@@ -5,6 +5,273 @@ notes and refuses to release a version without one: add a `## vX.Y.Z` section be
 `### Category` subheadings (as in `v0.37.0`, e.g. `### Multiplayer`, `### Gameplay and controls`, `### Graphics and loading`) rather
 than inline `Category:` prefixes.
 
+## v0.59.2
+
+### Clans progression and Titles
+
+- Added client-side prediction for free title toggles in `/titles` while keeping server `ProgressionView` refreshes once per UTC second.
+- Added `(i)` info tooltips explaining CPU Unit inventory checks, raid defense rules, bounty turn-ins, and live leader delivery progress in `/titles`.
+- Restricted Inquisitor to Humans only (Greenlander or Scorchlander) with no fitted prosthetics in the living clan.
+- Added >50,000 Cats bounty deliveries to each faction leader for Inquisitor, Noble, and Unbroken via the new Deliver button.
+- Required delivering both High Lord Phoenix and Emperor Tengu alive to Esata the Stone Golem for Unbroken, tracked individually.
+
+### Gameplay and controls
+
+- Matched multi-attacker combat parity with original Kenshi (#4462).
+
+### Multiplayer and dedicated servers
+
+- Added `grantadmin` and `revokeadmin` commands, RCON/control support, database persistence, and players-window controls with `[admin]` badges.
+- Widened the `#` column in the in-game admin ticket browser so ticket numbers fit.
+
+## v0.59.1
+
+### Interface
+
+- Fixed Hub contributions, Titles, the character import dialog, and the join queue ignoring mouse, scroll, and keyboard input in the native Meitou UI.
+
+## v0.59.0
+
+### Clans progression and Hub
+
+- Added a native Meitou Hub restoration window and a Hub world map badge.
+- Added chat channel creation UI, a top-bar titles button, a cancellable `/titles` dialog, and Close/Esc support in the admin `/titles` menu.
+
+### Multiplayer and dedicated servers
+
+- Masked characters carried by sneaking characters from zone replication while keeping carried player characters visible to their own side.
+- Synced traded character gear changes live and flashed the trade window on updates.
+- Added a ticket browser to the in-game admin ticket menu.
+- Raised the host character list cap to 8192 and sent connected players first.
+- Followed listed servers' DNS names over a single compressed server-list connection, cancelled direct probes on gateway replies, and cleaned up stale gateway mappings (#4415).
+- Named the crossbow in crossbow shot sounds played on multiplayer clients (#4408).
+- Kept corpse, bounty, shop stock, and stored squad ages accurate when the tick length changes.
+
+### Gameplay and controls
+
+- Laid sleeping animals down in beds, kept them lying after loading or streaming into view, and let them leave any bed immediately (#4419).
+- Made fighters wait after a swing that was cut short, matching the original (#4438).
+- Made caravans and raids jog to outposts (#4424) and reach outposts without a gate (#4414), matching the original.
+- Made captors and guards jog to a cage or pole with their prisoner (#4253, #4391).
+- Made raiders with free hands bandage captives carried home (#4238).
+- Kept bleeding characters with negative blood on their feet after loading, matching the original (#4363).
+- Let a new squad's last created member decide its starting money, matching the original (#4364).
+- Measured whether a squad is intact against its template's starting size (#4392).
+- Cleared a travelling squad's stale route on unload and handed on its leader's road (#4395).
+- Fixed walking to, opening, and lockpicking stacked, obstructed, or node-less containers on their own floor (#4383, #4406, #4416).
+- Prevented X11 window managers from taking Alt-clicks on world objects (#4417).
+- Preserved crafting bill groups when rock claims leave counted stock in place.
+
+### Interface, graphics, and performance
+
+- Fixed PBR normal space, AO, cloth sheen, and standalone DLAA motion vectors, and added native tone curve and colour grading controls (#4428).
+- Turned turret lamps with their guns (#4396).
+- Loaded towns and plants within held video memory when VRAM is full and left the loading screen after five seconds.
+- Hung Christmas lights only on drawn buildings and built foliage culling work lists from the view's own LODs.
+- Noted in the FSR hint that it can cost more than it saves on integrated graphics (#4375).
+- Loaded the shipped GLFW library before a system one on Linux (#4269).
+- Reduced navigation, replication snapshot, dialogue, save, and shop stock check overhead.
+
+### Modding
+
+- Added status effect change observers for code mods, with safe status effect changes during observer callbacks and parallel phases (#4446, #4452).
+
+## v0.58.0
+
+### Clans progression and Hub
+
+- Added travel, weapon, armour, and ranger shops to Hub restoration tiers and showed merchant totals by tier.
+- Opened one large bar per Hub tier with a resident bartender, beds, and a dedicated menu.
+
+### Multiplayer and dedicated servers
+
+- Added `--start-stats` (`startStats`) server option to set or roll starting character stats for new players (#4330).
+- Added `--combat-data` (`combatData`) dedicated server option to record anonymous player combat and loot events to CSV (#4320).
+- Kept a faction owner's own squad in the world while the owner plays (#4339).
+- Closed chests rented to a tenant to their landlord (#4263).
+- Left offline allies who are out of the world off the map (#4237).
+- Showed current town ownership on clients' world maps (#4358).
+- Stopped dead bodies from continuing to bleed on multiplayer clients (#4281).
+- Made squad control row captions readable in the Overview Squads tab.
+
+### Gameplay and controls
+
+- Counted goods carried by bench workers toward crafting stock bills (#4316).
+- Allowed carried, knocked-out, and imprisoned characters to take items from open containers again (#4377).
+- Stopped rescuers from picking up an ally who attacked their squad when no bed will take them.
+- Spawned recreated town squads inside their home instead of on its roof, and placed residents of node-less houses inside (#4334).
+- Allowed allies through locked doors and gates open to them (#4252, #4332), and stopped work from resuming behind another's locked door (#4290).
+- Let bought slaves leave their pen (#4344) and moved player slaves to work and cages at their own speed setting (#4356).
+- Kept expired bar recruits while a player is nearby, and kept mercenaries permanently (#4258).
+- Left townspeople working in far buildings of their town (#4336).
+- Gave loaded saves fresh rolls for retryable chances (#4307).
+- Saved level editor edits over prior mod state and restored them in the next world (#4341).
+- Kept cleared stolen marks cleared after loading (#4331) and made stolen marks follow the robbed character's faction (#4310).
+- Let builders construct unreachable wall-top sites from the wall's foot (#4352) and gave snapped buildings their mount's floor (#4270).
+- Let workers operate outdoor machines from the ground regardless of height (#4289) and fetch wall-side items from their own room (#4272).
+- Let one-legged characters get out of bed on orders (#4313) and stopped training away from training dummies (#4293).
+- Made formation dragging follow the Command mouse binding and kept toggle-highlight active while its key is held (#4357).
+- Named the missing cost on locked technology buttons (#4256).
+
+### Interface, graphics, and performance
+
+- Showed the FSR 4 variant alongside the other upscaler options on the Display settings page.
+- Showed map outpost filters only when another faction can own outposts (#4277) and initialized newly shown skill bars at their current value (#4276).
+- Lit the ground inside the open Metal Warehouse as outdoors (#4221) and left blood drops instead of smears behind bleeding walkers (#4244).
+- Showed the actual parts of placed building ghosts (#4284) and clipped ghost outlines at the ground and water surface (#4295).
+- Let small building parts draw further with higher draw distances (#4308) and excluded landmark distance from Faithful draw distances (#4287).
+- Pre-built terrain and distant foliage pipelines before wide battle views, parallelized ragdoll physics and traced object gathering, and reduced tick and rendering overhead.
+
+### Modding
+
+- Added `ConstructionSystem.PlacePublicSites` for placing unowned public buildings inside NPC towns (#4324).
+- Exposed read-only `KenshiDataDir` on `ModContext` and `ModHostOptions` (#4326).
+- Added read-only `ModContext.AddTelemetryProvider` and bounded `ModHost.CollectTelemetryJson` aggregator (#4325).
+
+## v0.57.0
+
+### Clans progression and Hub
+
+- Added configurable Clans Hub restoration (`clanProgression`, `hubRestoration`, `hubCosts`) with 5 tiers and a `/hub` dialog on both HUDs.
+- Expanded Hub restoration to 200 sale homes, 300 guards, 60 civilian walkers, cliff-bounded valley streets, tier IV hill paths, and extra vendor cash.
+- Added optional `adminHubTier` server switch (default off) for cycling Hub tiers in F10.
+- Added daily faction chat badges (`/titles`) with SVG emblems, Veteran / Distinguished Veteran awards, hover descriptions, and F10 title controls.
+
+### Multiplayer
+
+- Kept resident shop squads near home for combat and first aid by default in Clans.
+- Added player shop QoL, craft-to grade filter, tech barter, and persistent sparring.
+- Added optional Cats wagers for sparring with fixed proposal baselines and refund handling (#4228).
+- Allowed faction owners to exclude themselves from controlling a squad, sorting the viewer first with an explanation (#4249).
+- Added a confirmation prompt before a solo player accepts a faction invitation.
+- Unified player faction terminology and clarified Allies vs Coalitions.
+- Explained slowest-vote counting and server overload in speed button tooltips (#4234).
+- Updated newly selected characters' bars immediately on servers (#4227).
+- Re-checked clan war rules when reaching goods, not only when the order is given (#4215).
+- Held server gear and prosthetic updates for NPCs away from their squad until they return.
+- Synced stuck job reasons, bed and cage floors, and mod town building changes to clients (#4233).
+- Allowed admins to bypass the login queue and player limit.
+- Made `vendorRespawn` configurable in game hours (default 12h).
+- Added a Tickets tab to the web admin dashboard for viewing and replying to player tickets.
+- Included player names and ticket text in Discord ticket alerts.
+- Added 1x slowdown headroom and budget lines to the admin load dashboard.
+- Added dedicated-server logging for Meitou-grade weapon holders.
+
+### Dedicated servers and performance
+
+- Added fixed 15 Hz dedicated server cadence (`slowshift: "always"`), up to 500 seats, loop profiling, and navigation budgets.
+- Reserved a physical tick core on AMD Linux dedicated servers with `--pin-cores`.
+- Skipped navmesh pre-bake on servers started from the Host game window (#4298).
+- Preserved spawn town offers in seat snapshots.
+- Improved server scaling via incremental building edits, parallel stock counts, indexed searches, budgeted sends, and memory aging (#4233, #4304).
+
+### Gameplay and controls
+
+- Added optional fix for town guards protecting resident shops.
+- Added optional fix skipping the 3 s KO when removing a prosthetic leg.
+- Made town guards without a free guard post patrol instead of going home (#4126).
+- Made fogmen take prisoners to free poles and skip captives while the nest is full (#4202).
+- Kept engineers working on their current site instead of switching mid-walk (#4217).
+- Made raiders pick houses to ransack one by one until one has a way in.
+- Resolved indoor furniture and turret outpost membership from the root house (#4306).
+- Made workers, haulers, and townspeople walk through doors instead of working through walls (#4282, #4306).
+- Hauled filled backpacks and item-listed storage as in the original (#4306).
+- Picked shut doors and ruins by whichever collision the click hits first (#4306).
+- Fixed pieces placed in town ruins: outside flag, repaired ruin standing state, and saving (#4306).
+- Preserved repaired house prices, rebuild site city links, and residents' new homes across save/load (#4282).
+- Kept all delivered materials when downgrading an upgrade site (#4212).
+- Put stolen bags into jail chests whole with their contents (#4282).
+- Stopped animals from passing through shut doors, locked or not (#4207).
+- Gathered raids near outposts outside their walls (#4209).
+- Focused the camera on the bed a character lies in instead of the nearest one (#4208).
+- Gave guard-released prisoners an hour's pass and cleared their arrest grudge (#4233).
+- Removed Alt + right-click take-all on downed characters (#4087).
+- Selected research on single click and queued on double click or `+`.
+- Added multi-faction selection (Shift-click, Ctrl-click, Ctrl+A) to the Faction Relations editor.
+
+### Interface and graphics
+
+- Added unified ORM sidecar and packed-mask PBR material pipeline with generalized channels, multi-suffix sidecars, and streaming (#4214, #4239).
+- Hardened GI cache, resolve, and à-trous denoise against NaN/Inf propagation and eviction races, and fixed empty shadow cascades (#4220).
+- Kept exterior parts (such as Storm House roofs) of interior buildings visible past the small-part draw distance cutoff.
+- Freed the 48 MB item icon target when no icons are waiting.
+- Routed clicks on Faithful UI notices to the notice instead of windows behind it (#4233).
+- Applied town, power, shop sign, and furnace toggles while paused (#4233).
+- Matched keybind overview styling to native settings and fixed translation and hover layout (#4241).
+- Redrew the Contributors panel and fixed Ukrainian quotation marks for the game's fonts.
+
+### macOS and Metal
+
+- Fixed flipped impostor atlas rows when baking on Metal (#4242).
+- Fixed Metal blit alignment, Rgba16 texel size, legacy fragment bindings, 2DArray dummies, RecordJob lifetime, and selective strict math (#4260).
+- Fixed MetalGameLoop solo, multiplayer, photo mode, and save parity bugs (#4264).
+- Fixed macOS Workshop fallback, Metal thumbnail cleanup, macOS high-budget memory guard, and snapshot disposal (#4268).
+
+### Modding
+
+- Added `PopulationSystem.DraftSquad` so code mods can draft wild squads as their own platoons (#4259).
+
+## v0.56.0
+
+### Multiplayer
+
+- Added a verified shield badge and tooltip for the official Meitou Community Server in the server browser.
+- Advertised verified DNS names in the server browser and kept favorites across server IP changes.
+- Remembered dedicated server F10 admin logins across reconnects and restarts, and added a persistent F10 switch for blue admin chat names.
+- Applied server squad caps in Clans mode and aligned the Host dialog squad cap row (#4041, #4200).
+- Added outpost upkeep and offline upkeep options to the Server rules page (#3938).
+- Fixed joining from the title screen sometimes being refused due to mismatched type ordering (#4189).
+- Ignored names and translated texts when comparing code-mod data changes on join so players in different languages can play together (#4080).
+- Showed a login queue full message when only the queue is full (#4102).
+- Enforced max squad size on squad swaps, required clan leadership to list or unlist rentals, and kept shared clan treasury while offline members remain (#4204).
+- Respected offline freeze on forced lock orders and cancelled queued or active dismantles when building ownership or lease changes (#4204).
+- Restricted standing player inventory access and held-character handoffs to your own faction, blocked machine transfers on locked containers, and fixed trade/inventory overflow (#4199).
+- Respawned missing police chiefs on dedicated servers instead of treating police stations as shops (#4180).
+- Formatted new admin ticket Discord webhook alerts as embeds with in-game reply instructions.
+
+### Gameplay and controls
+
+- Kept Attack All orders active instead of dropping them on combat start (#4097).
+- Allowed characters with Sit when idle enabled to use any free seat in their outpost, not only nearby ones (#4182).
+- Made characters stop walking before picking their own shackles (#4160).
+- Stood sneaking animals back up on recovery so they follow again (#4093).
+- Stopped expiring escort contracts from restarting on their closing line (#4054).
+- Kept paid plastic surgeon changes when either character walks away (#4155).
+- Counted roaming town squads as town law enforcement while inside their town (#4184).
+- Planned clan raid campaigns using the target clan's world states so raids spawn reliably (#4140).
+- Gathered raids starting beside a player outpost clear of nearby towns (#4192).
+- Aligned leaning turret aim and visuals along the same line (#4162).
+- Continued hauling remaining items to the next matching machine or storage (#4040).
+- Restricted town storage deposits and ruin finds to items on that storage's allowed list (#4169).
+- Listed all usable allied benches in the crafting tab, accepted their orders, and counted indoor benches toward outpost crafting stock (#4024, #4163).
+- Matched furniture in zone-border houses to the right house so it builds properly (#4175).
+- Kept bought town houses standing after reload when an earlier town state had them ruined (#4088).
+- Restored pre-v0.54.0 tier V wall and gate scale on load so existing walls leave no gaps (#4113).
+- Allowed exterior building doors to lead inside even when their record names the wrong axis (#4099).
+- Brought characters down onto a building's floor when hills protrude inside it (#4187).
+- Allowed binding Alt to Highlight and Left Ctrl to Orbit on both Controls views (#4193).
+- Played sounds, messages and floating text immediately while paused when instant replay is on (#4120).
+
+### Level editor
+
+- Added multiplayer map feature and fog volume support, axis modes, undo/redo, feature scaling, smooth GI-free ghosts, and nest-camp moves (#4130).
+- Showed which `.mod` file defines or places a building in level editor tooltips (#4201).
+- Showed accurate town range rings for edited towns (#4179).
+
+### Interface and graphics
+
+- Improved hybrid GI stability, soft lamp shadows and SSAO grazing-wall normals, and fixed Vulkan GI clear ordering and shutdown cleanup (#4198).
+- Removed black model artifacts from tier V walls, gates and ramps (#4188).
+- Filled portrait frames with original post-processing in dialogue, character editor and squad panels (#4109).
+- Removed the unused Extras button from the main menu.
+- Hid the menu bar and title bar in macOS native full screen and synced window state (#4185).
+- Fell back to the install folder instead of crashing when saving screenshots to Pictures is blocked (#4086).
+- Reported startup failures cleanly without crashing on exit, and prompted to update graphics drivers when no Vulkan GPU or driver is found (#4174).
+
+## v0.55.1
+
+- Fixed a Vulkan GPU device-lost crash on NVIDIA graphics cards when zooming out in terrain shading (#4114, #4123, #4142, #4151).
+
 ## v0.55.0
 
 ### Multiplayer

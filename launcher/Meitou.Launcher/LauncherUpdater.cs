@@ -75,10 +75,12 @@ public sealed class LauncherUpdater(Releases releases, bool prereleases)
     /// <summary>
     /// The newer launcher version in the repository, or null (none, or not installed).
     /// </summary>
-    public async Task<string?> CheckAsync()
+    public async Task<string?> CheckAsync(CancellationToken ct)
     {
         if (!_manager.IsInstalled) return null;
-        _pending = await _manager.CheckForUpdatesAsync();
+        var pending = await _manager.CheckForUpdatesAsync();
+        ct.ThrowIfCancellationRequested();
+        _pending = pending;
         return _pending?.TargetFullRelease.Version.ToString();
     }
 

@@ -3509,6 +3509,9 @@ msgstr "Узяти список модів і порядок завантаже�
 msgid "Take the mods and their load order from this save:"
 msgstr "Узяти моди та їхній порядок завантаження з цього збереження:"
 
+msgid "Starts with the mods and the load order stored in the save."
+msgstr "Запускає гру з модами та порядком завантаження, записаними у збереженні."
+
 msgid "Tech level:"
 msgstr "Технологічний рівень:"
 
@@ -3554,8 +3557,8 @@ msgstr "Цю клавішу зарезервовано. Виберіть інш�
 msgid "The DLSS model. Default picks by render scale; L and M ghost less than K and cost more."
 msgstr "Модель DLSS. Типово вибирається за масштабом рендерингу; L і M дають менше привидів, ніж K, і коштують більше."
 
-msgid "Which FSR runs. Auto picks FSR 4 on AMD graphics cards that run it, else FSR 3.1."
-msgstr "Яка версія FSR працює. Авто вибирає FSR 4 на відеокартах AMD, що його підтримують, інакше FSR 3.1."
+msgid "Which FSR runs. Auto picks FSR 4 on AMD graphics cards that run it, else FSR 3.1. On integrated graphics FSR can cost more than it saves: no anti-aliasing and a low render scale are faster there."
+msgstr "Яка версія FSR працює. Авто вибирає FSR 4 на відеокартах AMD, що його підтримують, інакше FSR 3.1. На вбудованій графіці FSR може забирати більше, ніж заощаджує: там швидше без згладжування та з низьким масштабом рендерингу."
 
 msgid "The FEEDBACK button at the top right during play. Off, it still shows on the title screen and in the Esc menu."
 msgstr "Кнопка ВІДГУК угорі праворуч під час гри. Вимкнено: вона все одно показується на титульному екрані й у меню Esc."
@@ -8005,8 +8008,8 @@ msgstr "Немає предметів для виготовлення. Треб�
 msgid "No research available"
 msgstr "Немає доступних досліджень"
 
-msgid "No research queued. Click an available parchment node or use Queue Research."
-msgstr "Черга досліджень порожня. Клацніть доступний вузол пергаменту або скористайтеся \"Поставити дослідження в чергу\"."
+msgid "No research queued. Double-click an available parchment node or use Queue Research."
+msgstr "Черга досліджень порожня. Двічі клацніть доступний вузол пергаменту або скористайтеся \"Поставити дослідження в чергу\"."
 
 msgid "Queue"
 msgstr "Черга"
@@ -8334,6 +8337,15 @@ msgstr "Запит від {1}"
 
 msgid "Speed forced by admin {1}"
 msgstr "Швидкість примусово задав адміністратор {1}"
+
+msgid "The server's owner has set the speed"
+msgstr "Швидкість задав власник сервера"
+
+msgid "The slowest speed asked for counts"
+msgstr "Враховується найповільніша з обраних швидкостей"
+
+msgid "The server is too busy to run faster than {1}x"
+msgstr "Сервер надто завантажений, щоб іти швидше за {1}x"
 
 msgid "Shift+click: force it for everyone (again to release)"
 msgstr "Shift+клік: примусово для всіх (ще раз, щоб відпустити)"
@@ -8841,6 +8853,12 @@ msgstr "Лише лідери"
 
 msgid "Leave"
 msgstr "Вийти"
+
+msgid "Let yourself control this squad."
+msgstr "Дозволити собі керувати цим загоном."
+
+msgid "You chose not to control this squad."
+msgstr "Ви вирішили не керувати цим загоном."
 
 msgid "Let {1} control this squad."
 msgstr "Дозволити {1} керувати цим загоном."
@@ -10393,6 +10411,9 @@ msgstr "Гучність гудіння й скреготу працюючих �
 msgid "Meitou needs a graphics card with Vulkan 1.3 and found none it can use. Update your graphics card's driver; some older cards cannot run Meitou. log.txt lists each graphics device and why it was skipped."
 msgstr "Meitou потребує відеокарти з Vulkan 1.3 і не знайшов жодної придатної. Оновіть драйвер відеокарти; деякі старіші карти не можуть запускати Meitou. log.txt перелічує кожен графічний пристрій і причину, чому його пропущено."
 
+msgid "On a laptop with two graphics chips, also update the driver of the one in the processor (AMD or Intel): an old one can keep the game from finding either."
+msgstr "На ноутбуці з двома графічними чипами оновіть і драйвер того, що вбудований у процесор (AMD або Intel): через старий драйвер гра може не знайти жодного з них."
+
 msgid "Research town buildings"
 msgstr "Дослідження міських будівель"
 
@@ -11218,8 +11239,8 @@ msgstr "На що множиться бонус загоєння спальни�
 msgid "Vendor respawn"
 msgstr "Відродження торговців"
 
-msgid "A town shop whose vendor is dead, caged or carried off for a game day gets a new one."
-msgstr "Міська крамниця, чий торговець мертвий, ув'язнений чи викрадений протягом ігрового дня, отримує нового."
+msgid "A town shop whose vendor is dead, caged or carried off for this many game hours gets a new one (0: never)."
+msgstr "Міська крамниця, чий торговець мертвий, ув'язнений чи викрадений стільки ігрових годин, отримує нового (0: ніколи)."
 
 msgid "Daily restock"
 msgstr "Щоденне поповнення"
@@ -11700,6 +11721,9 @@ msgstr "Запит на спаринг очікує"
 
 msgid "Spar until knockout"
 msgstr "Спаринг до непритомності"
+
+msgid "Sparring"
+msgstr "Спаринг"
 
 msgid "{1} vs. {2}"
 msgstr "{1} проти {2}"
@@ -13505,6 +13529,12 @@ msgstr "Бонус беззбройної шкоди протезів"
 msgid "Fitted prosthetics add their unarmed damage bonus to martial arts attacks. In the game the stat is shown on the item tooltip but never applied."
 msgstr "Встановлені протези додають свій бонус беззбройної шкоди до атак бойовими мистецтвами. У грі ця характеристика показується у підказці предмета, але ніколи не застосовується."
 
+msgid "Removing a prosthetic leg doesn't knock you out"
+msgstr "Зняття протеза ноги не позбавляє свідомості"
+
+msgid "Taking off or swapping a prosthetic leg while standing drops the character straight into crawling instead of knocking them unconscious for 3 seconds. In the game the 3-second knockout triggers playing dead near enemies, allowing repeated Toughness XP without fighting."
+msgstr "Зняття або заміна протеза ноги стоячи одразу переводить персонажа в повзання замість втрати свідомості на 3 секунди. У грі ця 3-секундна втрата свідомості запускає прикидання мертвим поруч із ворогами, дозволяючи багаторазово отримувати досвід витривалості без бою."
+
 msgid "Player dogs play near their squad and obey Hold"
 msgstr "Собаки гравця граються біля загону й слухаються ТРИМАТИ"
 
@@ -14729,6 +14759,26 @@ msgstr "Симуляція за 1×"
 msgctxt "admin"
 msgid "Share of the 1x budget used by simulation alone"
 msgstr "Частка бюджету часу за 1×, витрачена лише на симуляцію"
+
+msgctxt "admin"
+msgid "Loop work at 1x"
+msgstr "Цикл за 1×"
+
+msgctxt "admin"
+msgid "Share of the 1x budget used by all main-thread loop work"
+msgstr "Частка бюджету часу за 1×, витрачена на всю роботу головного потоку"
+
+msgctxt "admin"
+msgid "1x headroom"
+msgstr "Запас за 1×"
+
+msgctxt "admin"
+msgid "Main-thread time left per tick before effective speed drops below 1x"
+msgstr "Залишок часу головного потоку за такт до падіння ефективної швидкості нижче 1×"
+
+msgctxt "admin"
+msgid "Loop work at 1x: {1}%"
+msgstr "Цикл за 1×: {1}%"
 
 msgctxt "admin"
 msgid "Ticks a second"
@@ -16135,6 +16185,9 @@ msgstr "Позиція {1} з {2}"
 msgid "Server is full"
 msgstr "Сервер переповнений"
 
+msgid "Login queue is full"
+msgstr "Черга входу переповнена"
+
 msgid "The server is full. Waiting for a slot to open..."
 msgstr "Сервер переповнений. Очікування вільного місця..."
 
@@ -16573,3 +16626,797 @@ msgstr "Ваш персонаж призупинений, поки будуєт�
 
 msgid "Gizmo axis"
 msgstr "Вісь маніпулятора"
+
+msgid "The cats an outpost pays each day at tiers 0, 1, 2 and 3: four whole numbers separated by commas (0: none)."
+msgstr "Скільки котів форпост сплачує щодня на рівнях 0, 1, 2 і 3: чотири цілі числа через кому (0: нічого)."
+
+msgid "Offline upkeep"
+msgstr "Утримання не в мережі"
+
+msgid "A clan with no player online pays the daily upkeep of its houses and outposts too."
+msgstr "Клан без жодного гравця в мережі теж сплачує щоденне утримання будинків і форпостів."
+
+msgid "Placed by: {1}"
+msgstr "Розміщено файлом: {1}"
+
+msgid "Placed by: {1}, also in: {2}"
+msgstr "Розміщено файлом: {1}, також у: {2}"
+
+msgid "Defined in: {1}"
+msgstr "Визначено в: {1}"
+
+msgid "Defined in: {1}, changed by: {2}"
+msgstr "Визначено в: {1}, змінено: {2}"
+
+msgid "The file whose level data puts this object here."
+msgstr "Файл, дані рівня якого розміщують тут цей об’єкт."
+
+msgid "The file that adds this type of object to the game."
+msgstr "Файл, який додає до гри цей тип об’єкта."
+
+msgid "This is the official Meitou Community Server"
+msgstr "Це офіційний сервер спільноти Meitou."
+
+msgid "Check for updates"
+msgstr "Перевірити оновлення"
+
+msgid "Launcher is up to date."
+msgstr "Лаунчер оновлено до останньої версії."
+
+msgid "Join faction"
+msgstr "Приєднатися до фракції"
+
+msgid "Join {1}? All your characters, cats, properties and research will be merged into this faction, and your current allies and coalition settings will be lost."
+msgstr "Приєднатися до {1}? Усі ваші персонажі, коти, власність і дослідження будуть об'єднані з цією фракцією, а поточні союзники та налаштування коаліції буде втрачено."
+
+msgctxt "admin"
+msgid "Tickets"
+msgstr "Звернення"
+
+msgctxt "admin"
+msgid "Ticket status"
+msgstr "Статус звернення"
+
+msgctxt "admin"
+msgid "Open"
+msgstr "Відкриті"
+
+msgctxt "admin"
+msgid "Resolved"
+msgstr "Вирішено"
+
+msgctxt "admin"
+msgid "All"
+msgstr "Усі"
+
+msgctxt "admin"
+msgid "Filter tickets"
+msgstr "Фільтр звернень"
+
+msgctxt "admin"
+msgid "Search tickets"
+msgstr "Пошук звернень"
+
+msgctxt "admin"
+msgid "{1} open"
+msgstr "Відкрито: {1}"
+
+msgctxt "admin"
+msgid "Unread"
+msgstr "Не прочитано"
+
+msgctxt "admin"
+msgid "Loading tickets…"
+msgstr "Завантаження звернень…"
+
+msgctxt "admin"
+msgid "Tickets are not enabled on this server."
+msgstr "Звернення не ввімкнені на цьому сервері."
+
+msgctxt "admin"
+msgid "Ticket history unavailable. Try again."
+msgstr "Історія звернень недоступна. Спробуйте ще раз."
+
+msgctxt "admin"
+msgid "Select a ticket to view details."
+msgstr "Виберіть звернення, щоб переглянути деталі."
+
+msgctxt "admin"
+msgid "No tickets found"
+msgstr "Звернень не знайдено"
+
+msgctxt "admin"
+msgid "Ticket #{1}"
+msgstr "Звернення #{1}"
+
+msgctxt "admin"
+msgid "Request"
+msgstr "Запит"
+
+msgctxt "admin"
+msgid "Reply"
+msgstr "Відповідь"
+
+msgctxt "admin"
+msgid "Answered by {1}"
+msgstr "Відповів: {1}"
+
+msgctxt "admin"
+msgid "Read by player"
+msgstr "Прочитано гравцем"
+
+msgctxt "admin"
+msgid "Unread by player"
+msgstr "Не прочитано гравцем"
+
+msgctxt "admin"
+msgid "Reply and resolve"
+msgstr "Відповісти й закрити"
+
+msgctxt "admin"
+msgid "Write a reply to resolve this ticket"
+msgstr "Напишіть відповідь, щоб закрити це звернення"
+
+msgctxt "admin"
+msgid "Replies close the ticket permanently. Line breaks are saved as spaces."
+msgstr "Відповідь назавжди закриває звернення. Переноси рядків зберігаються як пробіли."
+
+msgctxt "admin"
+msgid "Reply sent and ticket resolved."
+msgstr "Відповідь надіслано, звернення закрито."
+
+msgctxt "admin"
+msgid "Invalid ticket number."
+msgstr "Неправильний номер звернення."
+
+msgctxt "admin"
+msgid "Invalid reply payload."
+msgstr "Неправильний формат відповіді."
+
+msgctxt "admin"
+msgid "Reply cannot be empty."
+msgstr "Відповідь не може бути порожньою."
+
+msgctxt "admin"
+msgid "Reply is too long."
+msgstr "Відповідь занадто довга."
+
+msgctxt "admin"
+msgid "Server busy. Try again."
+msgstr "Сервер зайнятий. Спробуйте ще раз."
+
+msgctxt "admin"
+msgid "Ticket not found."
+msgstr "Звернення не знайдено."
+
+msgctxt "admin"
+msgid "This ticket has already been resolved."
+msgstr "Це звернення вже вирішено."
+
+msgctxt "admin"
+msgid "Could not save reply."
+msgstr "Не вдалося зберегти відповідь."
+
+msgid "Uninstall older versions"
+msgstr "Видалити старі версії"
+
+msgid "Keep the latest installed version."
+msgstr "Залишити найновішу встановлену версію."
+
+msgid "• Keep: {1}"
+msgstr "• Залишити: {1}"
+
+msgid "• Versions to uninstall: {1}"
+msgstr "• Кількість версій для видалення: {1}"
+
+msgid "• Saves and settings stay."
+msgstr "• Збереження й налаштування залишаться."
+
+msgid "Installed versions changed. Try again."
+msgstr "Список встановлених версій змінився. Спробуйте ще раз."
+
+msgid "Uninstalling older versions..."
+msgstr "Видалення старих версій..."
+
+msgid "Uninstalled versions: {1}."
+msgstr "Видалено версій: {1}."
+
+
+msgid "Assets"
+msgstr "Активи"
+
+msgid "All technologies"
+msgstr "Усі технології"
+
+msgid "{1} new"
+msgstr "{1} нових"
+
+msgid "No offerable technologies."
+msgstr "Немає технологій для пропозиції."
+
+msgid "No technologies match your search."
+msgstr "Жодна технологія не відповідає пошуку."
+
+msgid "Town guards protect resident shops"
+msgstr "Міська варта захищає місцеві крамниці"
+
+msgid "Town guards defend non-hostile resident shops of another faction (such as Skeleton Doctors in Mongrel and United Cities), witness crimes against them, answer their alarms, and neighbouring shops treat goods stolen from them as local. In the game, guards ignore them and neighbouring shops fence their goods at 100% chance."
+msgstr "Міська варта захищає неворожі постійні крамниці інших фракцій (як-от лікарів-скелетів у Монгрелі та Об'єднаних містах), фіксує злочини проти них і реагує на їхні тривоги, а сусідні крамниці вважають викрадені в них товари місцевими. У грі варта їх ігнорує, а сусідні крамниці скуповують їхні крадені товари зі 100% шансом."
+
+msgid "{1} offers you {2}. Accept or decline on the Members tab."
+msgstr "{1} пропонує вам {2}. Прийміть або відхиліть на вкладці \"Учасники\"."
+
+msgid "The faction {1} is no more. What it owned lies abandoned for anyone to claim."
+msgstr "Фракція {1} припинила існування. Її майно залишилося покинутим і доступним кожному."
+
+msgid "Separate player factions are only available in Clans mode."
+msgstr "Окремі фракції гравців доступні лише в режимі \"Клани\"."
+
+msgid "Select characters of your faction to found a new faction with."
+msgstr "Виберіть персонажів своєї фракції, щоб заснувати нову фракцію."
+
+msgid "{1} founded the faction {2}."
+msgstr "{1} заснував(ла) фракцію {2}."
+
+msgid "{1} left to found the faction {2}."
+msgstr "{1} пішов(ла), щоб заснувати фракцію {2}."
+
+msgid "Coalitions require Clans mode."
+msgstr "Коаліції потребують режиму \"Клани\"."
+
+msgid "N-to-N wars require Clans mode."
+msgstr "Багатосторонні війни потребують режиму \"Клани\"."
+
+msgid "Factions & Squads"
+msgstr "Фракції та загони"
+
+msgid "Each player leads their own faction ({1} characters per player on this server). Use the Members tab under Faction to invite players into your faction (sharing Cats, bases, research, and squads with per-squad control), promote leaders, or split off into a new faction."
+msgstr "Кожен гравець очолює власну фракцію ({1} персонажів на гравця на цьому сервері). На вкладці \"Учасники\" в розділі \"Фракція\" можна запрошувати гравців у свою фракцію (спільні коти, бази, дослідження й загони з контролем по загонах), призначати лідерів або відокремитися в нову фракцію."
+
+msgid "Allies, Coalitions & PvP"
+msgstr "Союзники, коаліції та PvP"
+
+msgid "Separate factions keep their own Cats, bases, and research. Offer a permanent Alliance in Relations for lasting cooperation, Ally-tier access, and allied map pins; or form a temporary Coalition for multi-faction groups with Coalition chat (/c), live map pips, Alt+drag world pings, Coalition-tier access, and shared boss loot claims. Both pull into wars together (Mutual War needs both sides; PvP zones allow open combat). Right-click a friendly player to spar or offer a consensual pick-up."
+msgstr "Окремі фракції зберігають власних котів, бази й дослідження. Запропонуйте постійний союз у \"Відносинах\" для тривалої співпраці, доступу рівня союзника та союзних позначок на мапі; або створіть тимчасову коаліцію для об'єднання кількох фракцій із чатом коаліції (/c), живими позначками на мапі, пінгами через Alt+перетягування, доступом рівня коаліції та спільним правом на здобич босів. Обидва варіанти разом вступають у війни (для \"Взаємної війни\" потрібна згода обох сторін; у зонах PvP бій вільний). ПКМ по дружньому гравцю: спаринг або пропозиція підняти."
+
+msgid "Unstuck & Faction Restart"
+msgstr "Вихід із застрягання та перезапуск фракції"
+
+msgid "Type /unstuck in chat to move selected characters out of terrain or another player's outpost to the nearest safe spot. If wiped out or starting over, use Restart in the pause menu to found a fresh faction."
+msgstr "Введіть /unstuck у чаті, щоб перемістити вибраних персонажів із рельєфу або чужого аванпосту до найближчого безпечного місця. Якщо вас знищили або ви хочете почати заново, виберіть \"Перезапуск\" у меню паузи, щоб заснувати нову фракцію."
+
+msgid "Active player outposts pay daily upkeep by tier at midnight while online (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved faction ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
+msgstr "Активні аванпости гравців сплачують щоденне утримання за рівнем опівночі, доки хтось у мережі (без боргів; див. \"Ділянки\" -> \"Журнал платежів\"). Окремі таборові предмети, меблі поза будівлями й аванпостами та порожні будівельні плани зникають через 72 ігрові години простою разом із контейнерами та вмістом. Руїни розпущених фракцій зникають через 72 реальні години, якщо їх не забрати, порожні аванпости видаляються, а сервер може автоматично розбирати споруди неактивних одиночних фракцій у схованку, яку можна забрати."
+
+msgid "Welcome to Clans mode. Each player leads their own faction in a shared world, with shared factions, permanent allies, temporary coalitions, player shops, a global market, and property renting."
+msgstr "Ласкаво просимо до режиму \"Клани\". Кожен гравець очолює власну фракцію у спільному світі зі спільними фракціями, постійними союзниками, тимчасовими коаліціями, крамницями гравців, спільним ринком та орендою нерухомості."
+
+msgid "Each player leads their own faction; the game runs at the slowest speed anyone votes for."
+msgstr "Кожен гравець очолює власну фракцію; гра триває на найнижчій швидкості, за яку хтось проголосував."
+
+msgid "Group multiple separate factions temporarily without merging bases, cats, or research, and without permanent alliance treaties. Coalition mates share combat/medic aid, building repairs, Coalition chat (/c), live map pips, Alt+drag pings, Coalition-tier access, boss loot claims, and war call-ins, and can leave freely anytime."
+msgstr "Тимчасово об'єднайте кілька окремих фракцій без злиття баз, котів і досліджень та без постійних союзних договорів. Учасники коаліції ділять бойову й медичну допомогу, ремонт будівель, чат коаліції (/c), живі позначки на мапі, пінги Alt+перетягуванням, доступ рівня коаліції, права на здобич босів і залучення до воєн, і можуть вільно вийти будь-коли."
+
+msgid "Members"
+msgstr "Учасники"
+
+msgid "MEMBERS"
+msgstr "УЧАСНИКИ"
+
+msgid "---Faction members---"
+msgstr "---Учасники фракції---"
+
+msgid "Multiple player factions require Clans mode."
+msgstr "Кілька фракцій гравців потребують режиму \"Клани\"."
+
+msgid "---Players---"
+msgstr "---Гравці---"
+
+msgid "Remove this player from your faction into a new faction of their own."
+msgstr "Вилучити цього гравця з вашої фракції до його власної нової фракції."
+
+msgid "Leave this faction and choose which characters to take into a new faction of your own."
+msgstr "Покиньте цю фракцію та виберіть персонажів, яких заберете у свою нову фракцію."
+
+msgid "Merge into this faction, combining all your characters, cats, properties and research (replaces your own allies and coalition)."
+msgstr "Об'єднатися з цією фракцією, передавши всіх персонажів, котів, нерухомість і дослідження (замінює ваших союзників і коаліцію)."
+
+msgid "Join {1}? All your characters, cats, properties and research will be merged into this faction, and your current allies and coalition settings will be lost. To keep your own faction, offer an alliance or form a coalition instead."
+msgstr "Приєднатися до {1}? Усі ваші персонажі, коти, нерухомість і дослідження зіллються з цією фракцією, а поточні союзники й налаштування коаліції будуть втрачені. Щоб зберегти власну фракцію, запропонуйте союз або створіть коаліцію."
+
+msgid "Invite this player to merge into your faction (shared cats, bases, research and squads). Use Allies or a Coalition to cooperate without merging."
+msgstr "Запросіть цього гравця об'єднатися з вашою фракцією (спільні коти, бази, дослідження та загони). Використовуйте союзників або коаліцію для співпраці без злиття."
+
+msgid "New faction name"
+msgstr "Назва нової фракції"
+
+msgid "Leave this faction with the picked characters and found your new faction."
+msgstr "Покиньте цю фракцію з вибраними персонажами та заснуйте нову фракцію."
+
+msgid "Invite this faction to your temporary coalition: share combat, Coalition chat (/c), live map pips, pings, Coalition-tier access, and boss loot claims without merging."
+msgstr "Запросіть цю фракцію до тимчасової коаліції: спільний бій, чат коаліції (/c), живі позначки на мапі, пінги, доступ рівня коаліції та здобич босів без злиття."
+
+msgid "End your permanent alliance with this faction and return to neutral."
+msgstr "Розірвати постійний союз із цією фракцією та повернутися до нейтралітету."
+
+msgid "Accept this permanent alliance. Keeps factions separate while sharing combat/medic aid, building repairs, Ally-tier access, allied outpost visibility, and allied map pins."
+msgstr "Прийняти цей постійний союз. Фракції лишаються окремими, але ділять бойову й медичну допомогу, ремонт будівель, доступ рівня союзника, видимість союзних аванпостів і союзні позначки на мапі."
+
+msgid "Offer a permanent alliance to this faction (both sides must accept). Keeps factions separate while sharing combat/medic aid, repairs, Ally-tier access, and war call-ins."
+msgstr "Запропонувати постійний союз цій фракції (потрібна згода обох сторін). Фракції лишаються окремими, але ділять бойову й медичну допомогу, ремонт, доступ рівня союзника та вступ у війни."
+
+msgid "Form a temporary multi-faction coalition without merging or permanent treaties: share combat, Coalition chat (/c), live map pips, pings, Coalition-tier access, and boss loot claims."
+msgstr "Створити тимчасову коаліцію кількох фракцій без злиття й постійних договорів: спільний бій, чат коаліції (/c), живі позначки на мапі, пінги, доступ рівня коаліції та права на здобич босів."
+
+msgid "Abandoned by a faction nobody is left in. Claim it for your faction: a character of yours must be near it."
+msgstr "Покинуто фракцією, в якій нікого не лишилося. Заберіть для своєї фракції: ваш персонаж має бути поруч."
+
+msgid "Hostile factions see this gear. In PvP zones all other factions see it."
+msgstr "Ворожі фракції бачать це спорядження. У зонах PvP його бачать усі інші фракції."
+
+msgid "The character leaves for good with everything it carries and becomes an NPC. To take your characters out of this faction, use Leave faction on the Members tab instead."
+msgstr "Персонаж іде назавжди з усім, що несе, і стає НІП. Щоб забрати своїх персонажів із цієї фракції, скористайтеся \"Покинути фракцію\" на вкладці \"Учасники\"."
+
+msgid "Start a new faction? All your characters will die and leave corpses. The main faction and shared factions are spared."
+msgstr "Почати нову фракцію? Усі ваші персонажі загинуть і залишать тіла. Основна та спільні фракції не постраждають."
+
+msgid "Are you really sure you want to restart your faction? This cannot be undone."
+msgstr "Ви справді впевнені, що хочете перезапустити свою фракцію? Це не можна скасувати."
+
+msgid "Freeze offline factions"
+msgstr "Заморожувати офлайн-фракції"
+
+msgid "A faction with no player online is suspended, its characters and buildings protected."
+msgstr "Фракція без гравців у мережі призупиняється, її персонажі та споруди захищені."
+
+msgid "No raids on offline factions"
+msgstr "Без рейдів на офлайн-фракції"
+
+msgid "Hostile raids do not target a faction with no player online."
+msgstr "Ворожі рейди не нападають на фракцію без гравців у мережі."
+
+msgid "NPCs do not bash doors, gates or walls, or pick locks, to enter an offline faction's base."
+msgstr "НІП не ламають двері, брами й стіни та не зламують замки, щоб потрапити на базу офлайн-фракції."
+
+msgid "Raids seek 50% more fighters per extra outpost the faction owns or per tier of the target, up to triple strength."
+msgstr "Рейди збирають на 50% більше бійців за кожен додатковий аванпост фракції або за рівень цілі, аж до потрійної сили."
+
+msgid "No war on offline factions"
+msgstr "Без воєн проти офлайн-фракцій"
+
+msgid "Wars cannot be declared on a faction with no player online."
+msgstr "Не можна оголосити війну фракції без гравців у мережі."
+
+msgid "An offline faction's locked cages do not hold other players' characters."
+msgstr "Замкнені клітки офлайн-фракції не утримують персонажів інших гравців."
+
+msgid "The biome groups where factions fight without a war, separated by commas; empty: Bast, off: none."
+msgstr "Групи біомів, де фракції б'ються без війни, через кому; порожньо: Bast, off: немає."
+
+msgid "Disable one-on-one sparring between factions."
+msgstr "Вимикає спаринг сам на сам між фракціями."
+
+msgid "A faction joins a war under way with only its own side's war leader approving."
+msgstr "Фракція приєднується до поточної війни лише зі схвалення лідера своєї сторони."
+
+msgid "The most factions in one coalition (0: no limit)."
+msgstr "Найбільше фракцій в одній коаліції (0: без обмежень)."
+
+msgid "Trader money per faction"
+msgstr "Гроші торговців на фракцію"
+
+msgid "Each faction trades with its own share of a trader's money."
+msgstr "Кожна фракція торгує власною часткою грошей торговця."
+
+msgid "The most houses one faction may own or rent in a town (0: no limit)."
+msgstr "Найбільше будинків, якими одна фракція може володіти або орендувати в місті (0: без обмежень)."
+
+msgid "A faction with no player online pays the daily upkeep of its houses and outposts too."
+msgstr "Фракція без гравців у мережі також сплачує щоденне утримання будинків і аванпостів."
+
+msgid "Hide gear for own faction only"
+msgstr "Ховати спорядження лише для своєї фракції"
+
+msgid "Other factions always see your gear. With both options off, they see it in PvP zones or when hostile."
+msgstr "Інші фракції завжди бачать ваше спорядження. Якщо обидві опції вимкнено, вони бачать його в зонах PvP або при ворожості."
+
+msgid "Blueprints and maps are read where they lie and stay there for the next faction."
+msgstr "Креслення та карти читаються на місці й залишаються там для наступної фракції."
+
+msgid "/hub opens the restoration board."
+msgstr "/hub відкриває дошку відбудови."
+
+msgid "/titles opens chat badges."
+msgstr "/titles відкриває значки чату."
+
+msgid "Construction ends {1}"
+msgstr "Завершення будівництва {1}"
+
+msgid "Choose a donation amount"
+msgstr "Виберіть розмір внеску"
+
+msgid "Hub contributions"
+msgstr "Внески на розвиток Хабу"
+
+msgid "+{1} Cats per vendor"
+msgstr "+{1} катів у кожного торговця"
+
+msgid "Select a carrier in The Hub. Only leaders can spend clan funds."
+msgstr "Виберіть носія в Хабі. Лише лідери можуть витрачати кошти клану."
+
+msgid "Contributing clans {1}"
+msgstr "Клани-учасники {1}"
+
+msgid "Donate up to {1} × {2}?"
+msgstr "Пожертвувати до {1} × {2}?"
+
+msgid "Inquisitor"
+msgstr "Інквізитор"
+
+msgid "Noble"
+msgstr "Шляхтич"
+
+msgid "Unbroken"
+msgstr "Незламний"
+
+msgid "Name color"
+msgstr "Колір імені"
+
+msgid "Hide badge"
+msgstr "Сховати значок"
+
+msgid "Daily renewal"
+msgstr "Щоденне поновлення"
+
+msgid "Survive a victorious defense of your outpost."
+msgstr "Відбийте напад на свій форпост і виживіть."
+
+msgid "Holy Nation +50. No Skeletons or fitted prosthetics in the clan."
+msgstr "Свята Нація +50. У клані не має бути скелетів і персонажів із протезами."
+
+msgid "Give {1} to the Slave Traders for free? Bring another recruit and stand near a slave trader."
+msgstr "Безкоштовно віддати {1} работорговцям? Підійдіть до работорговця з іншим бійцем."
+
+msgid "The Hub has reached tier {1}."
+msgstr "Хаб досяг рівня {1}."
+
+msgid "The Hub received {1} × {2}."
+msgstr "Хаб отримав {1} × {2}."
+
+msgid "Tier {1} · Guards {2} · Homes {3} · Merchants {4}"
+msgstr "Рівень {1} · Вартові {2} · Будинки {3} · Торговці {4}"
+
+msgid "Veteran"
+msgstr "Ветеран"
+
+msgid "Distinguished Veteran"
+msgstr "Заслужений ветеран"
+
+msgid "Awarded by a server admin."
+msgstr "Присвоєно адміністратором сервера."
+
+msgid "Rented faction title."
+msgstr "Орендований титул фракції."
+
+msgid "This title sets the name color."
+msgstr "Цей титул визначає колір імені."
+
+msgid "The player chose this name color."
+msgstr "Гравець сам обрав колір імені."
+
+msgid "Title updated."
+msgstr "Титул оновлено."
+
+msgid "A new title is available in /titles."
+msgstr "У меню /titles доступний новий титул."
+
+msgid "/granttitle or /revoketitle <veteran|distinguished-veteran> <player>"
+msgstr "/granttitle або /revoketitle <veteran|distinguished-veteran> <гравець>"
+
+msgid "Permanent"
+msgstr "Постійно"
+
+msgid "Perm"
+msgstr "Пост."
+
+msgid "storage full"
+msgstr "склад повний"
+
+msgid "Cycle"
+msgstr "Змінити"
+
+msgid "Buy all"
+msgstr "Купити все"
+
+msgid "Buy x{1}"
+msgstr "Купити x{1}"
+
+msgid "Sell all"
+msgstr "Продати все"
+
+msgid "Sell x{1}"
+msgstr "Продати x{1}"
+
+msgid "Trade all available units per click."
+msgstr "Торгувати всіма доступними одиницями за один клік."
+
+msgid "Trade up to {1} units per click."
+msgstr "Торгувати до {1} од. за один клік."
+
+msgid "Use each item's default game value when setting sell prices or buy orders."
+msgstr "Використовувати стандартну ігрову вартість кожного предмета під час встановлення цін продажу чи замовлень на купівлю."
+
+msgid "Keep this buy order open continuously until storage is full or funds run out."
+msgstr "Тримати це замовлення на купівлю постійно відкритим, доки склад не заповниться або не закінчаться кошти."
+
+msgid "Post a permanent buy order for {1} ({2}) at c.{3} each."
+msgstr "Розмістити постійне замовлення на купівлю {1} ({2}) по c.{3} за шт."
+
+msgid "Post a permanent buy order for {1} at c.{2} each."
+msgstr "Розмістити постійне замовлення на купівлю {1} по c.{2} за шт."
+
+msgid "Search items in storage..."
+msgstr "Пошук предметів на складі..."
+
+msgid "Count grade"
+msgstr "Враховувати клас"
+
+msgid "Man Counter"
+msgstr "Стати за прилавок"
+
+msgid "Shop guard radius"
+msgstr "Радіус дії охорони крамниці"
+
+msgid "Combat and first aid range in metres. Vendors get 1/3, other staff 2/3. Always includes the shop. Set to 0 for unlimited range."
+msgstr "Радіус бою та надання першої допомоги в метрах. Для продавців він становить 1/3 від заданого, для решти працівників 2/3. Крамниця завжди входить до зони. 0 знімає обмеження."
+
+msgid "The launcher has to close because of an error: {1}"
+msgstr "Лаунчер закривається через помилку: {1}"
+
+msgid "Windows blocked one of the launcher's files, so the launcher has to close. Smart App Control stops programs without a signature. To use the launcher, turn Smart App Control off in Windows Security, under App & browser control. On some Windows versions it cannot be turned back on without reinstalling Windows."
+msgstr "Windows заблокувала файл лаунчера, тому він закривається. Інтелектуальне керування програмами зупиняє програми без підпису. Щоб користуватися лаунчером, вимкніть його в розділі «Керування програмами та браузером» програми «Безпека у Windows». У деяких версіях Windows його не можна знову увімкнути без перевстановлення Windows."
+
+msgid "Sun light strength (1 = game)"
+msgstr "Сила сонячного світла (1 = гра)"
+
+msgid "Sun light strength"
+msgstr "Сила сонячного світла"
+
+msgid "Scale direct sunlight brightness across terrain, buildings, characters and water."
+msgstr "Масштабує яскравість прямого сонячного світла на ландшафті, будівлях, персонажах і воді."
+
+msgid "Exposure (1 = game)"
+msgstr "Експозиція (1 = гра)"
+
+msgid "Scale overall scene brightness before tone mapping, on top of auto-exposure."
+msgstr "Масштабує загальну яскравість сцени перед тональною компресією поверх автоекспозиції."
+
+msgid "Custom curve"
+msgstr "Власна крива"
+
+msgid "custom curve"
+msgstr "власна крива"
+
+msgid "Custom curve: shadows (toe)"
+msgstr "Власна крива: тіні (нижня ділянка)"
+
+msgid "Custom curve: shadows"
+msgstr "Власна крива: тіні"
+
+msgid "Deepen shadow contrast (toe) on the custom tone curve."
+msgstr "Поглиблює контраст тіней (нижня ділянка) на власній тоновій кривій."
+
+msgid "Custom curve: midtones (slope)"
+msgstr "Власна крива: півтони (нахил)"
+
+msgid "Custom curve: midtones"
+msgstr "Власна крива: півтони"
+
+msgid "Adjust midtone brightness and steepness (slope) on the custom tone curve."
+msgstr "Налаштовує яскравість і нахил півтонів на власній тоновій кривій."
+
+msgid "Custom curve: highlights (shoulder)"
+msgstr "Власна крива: світлі ділянки (плече)"
+
+msgid "Custom curve: highlights"
+msgstr "Власна крива: світлі ділянки"
+
+msgid "Control how softly bright highlights roll off (shoulder) on the custom tone curve."
+msgstr "Керує тим, наскільки м'яко стискаються яскраві відблиски (плече) на власній тоновій кривій."
+
+msgid "Grading: saturation"
+msgstr "Корекція: насиченість"
+
+msgid "Scale colour vividness after tone mapping (1 = neutral)."
+msgstr "Масштабує насиченість кольорів після тональної компресії (1 = нейтрально)."
+
+msgid "Grading: contrast"
+msgstr "Корекція: контраст"
+
+msgid "Adjust S-curve contrast around mid-grey after tone mapping (1 = neutral)."
+msgstr "Налаштовує S-подібний контраст навколо середньо-сірого після тональної компресії (1 = нейтрально)."
+
+msgid "Grading: shadows"
+msgstr "Корекція: тіні"
+
+msgid "Lift or darken shadow tones after tone mapping (0 = neutral)."
+msgstr "Висвітлює або затемнює тіні після тональної компресії (0 = нейтрально)."
+
+msgid "Grading: highlights"
+msgstr "Корекція: світлі ділянки"
+
+msgid "Lift or tame bright highlights after tone mapping (0 = neutral)."
+msgstr "Підсилює або приглушує яскраві світлі ділянки після тональної компресії (0 = нейтрально)."
+
+msgid "Titles"
+msgstr "Ð¢Ð¸Ñ‚ÑƒÐ»Ð¸"
+
+msgid "Requirements"
+msgstr "Ð’Ð¸Ð¼Ð¾Ð³Ð¸"
+
+msgid "No titles available yet."
+msgstr "ÐŸÐ¾ÐºÐ¸ Ñ‰Ð¾ Ð½ÐµÐ¼Ð°Ñ” Ð´Ð¾ÑÑ‚ÑƒÐ¿Ð½Ð¸Ñ… Ñ‚Ð¸Ñ‚ÑƒÐ»Ñ–Ð²."
+
+msgid "Donate recruit"
+msgstr "ÐŸÐµÑ€ÐµÐ´Ð°Ñ‚Ð¸ Ñ€ÐµÐºÑ€ÑƒÑ‚Ð°"
+
+msgid "Bring 1x {1}"
+msgstr "ÐŸÑ€Ð¸Ð½ÐµÑÑ‚Ð¸ 1x {1}"
+
+msgid "Give {1}/10 recruits to the Slave Traders."
+msgstr "ÐŸÐµÑ€ÐµÐ´Ð°Ñ‚Ð¸ {1}/10 Ñ€ÐµÐºÑ€ÑƒÑ‚Ñ–Ð² Ñ€Ð°Ð±Ð¾Ñ‚Ð¾Ñ€Ð³Ð¾Ð²Ñ†ÑÐ¼."
+
+msgid "One-time charter: {1} Cats"
+msgstr "Ð Ð°Ð·Ð¾Ð²Ð° Ð³Ñ€Ð°Ð¼Ð¾Ñ‚Ð°: {1} ÐºÐ°Ñ‚."
+
+msgid "Create channel"
+msgstr "Створити канал"
+
+msgid "Channel name"
+msgstr "Назва каналу"
+
+msgid "Password (optional)"
+msgstr "Пароль (необов'язково)"
+
+msgid "Invite-only"
+msgstr "Лише за запрошенням"
+
+msgid "Different mods"
+msgstr "Інші моди"
+
+msgid "'{1}' was saved with different mods than your current mod list."
+msgstr "Збереження «{1}» було зроблено з іншими модами, відмінними від поточного списку."
+
+msgid "Not enabled now: {1}"
+msgstr "Зараз не увімкнені: {1}"
+
+msgid "Enabled since: {1}"
+msgstr "Увімкнені пізніше: {1}"
+
+msgid "The load order has changed."
+msgstr "Порядок завантаження змінився."
+
+msgid "{1} (admin)"
+msgstr "{1} (адмін)"
+
+msgid "Make admin"
+msgstr "Зробити адміном"
+
+msgid "Remove admin"
+msgstr "Зняти адміна"
+
+msgid "Make {1} an admin? They can use moderation tools and cheats."
+msgstr "Зробити {1} адміном? Гравець зможе користуватися інструментами модерації та читами."
+
+msgid "Remove admin access from {1}?"
+msgstr "Забрати права адміна в {1}?"
+
+msgid "The player is now an admin."
+msgstr "Гравець тепер адмін."
+
+msgid "Admin access was removed."
+msgstr "Права адміна знято."
+
+msgid "The host and you yourself keep your current admin access."
+msgstr "Хост і ви самі зберігаєте поточні права адміна."
+
+msgid "That player must be connected to become an admin."
+msgstr "Гравець має бути підключений, щоб стати адміном."
+
+msgid "That player is not an admin."
+msgstr "Цей гравець не є адміном."
+
+msgid "Could not save the admin change."
+msgstr "Не вдалося зберегти зміну прав адміна."
+
+msgctxt "admin"
+msgid "Host"
+msgstr "Хост"
+
+msgctxt "admin"
+msgid "Make admin"
+msgstr "Зробити адміном"
+
+msgctxt "admin"
+msgid "Remove admin"
+msgstr "Зняти адміна"
+
+msgctxt "admin"
+msgid "Granted admin to {1}."
+msgstr "Права адміна надано: {1}."
+
+msgctxt "admin"
+msgid "Removed admin from {1}."
+msgstr "Права адміна знято: {1}."
+
+msgid "Deliver"
+msgstr "Передати"
+
+msgid "Delivered {1} to {2}."
+msgstr "{1} передано персонажу {2}."
+
+msgid "High Lord Phoenix"
+msgstr "Верховний лорд Фенікс"
+
+msgid "Emperor Tengu"
+msgstr "Імператор Тенгу"
+
+msgid "Esata the Stone Golem"
+msgstr "Есата Кам'яний Голем"
+
+msgid "High Lord Phoenix: Delivered"
+msgstr "Верховний лорд Фенікс: Передано"
+
+msgid "High Lord Phoenix: Pending"
+msgstr "Верховний лорд Фенікс: Очікується"
+
+msgid "Emperor Tengu: Delivered"
+msgstr "Імператор Тенгу: Передано"
+
+msgid "Emperor Tengu: Pending"
+msgstr "Імператор Тенгу: Очікується"
+
+msgid "Carry each leader alive near Esata the Stone Golem and click Deliver."
+msgstr "Принесіть кожного лідера живим до Есати Кам'яного Голема й натисніть «Передати»."
+
+msgid "Holy Nation +50. Humans only, no fitted prosthetics in the clan."
+msgstr "Священна Нація +50. Лише люди, без одягнених протезів у клані."
+
+msgid "Every living humanoid clan member must be Greenlander or Scorchlander with no fitted robotic limbs."
+msgstr "Кожен живий гуманоїдний член клану має бути зеленоземцем або паленоземцем без встановлених роботизованих протезів."
+
+msgid "Have 1x {1} in inventory when renting"
+msgstr "Мати 1x {1} в інвентарі під час оренди"
+
+msgid "Keep 1x {1} unlocked in the selected character's main inventory or worn backpack (not inside a nested container) when confirming the rental. No NPC delivery needed."
+msgstr "Тримайте 1x {1} без блокування в основному інвентарі або одягненому рюкзаку вибраного персонажа (не у вкладеному контейнері) під час підтвердження оренди. Передавати предмет НІП не потрібно."
+
+msgid "Deliver a bounty over {1} Cats to High Lord Phoenix."
+msgstr "Здайте винагороду понад {1} катів Верховному лорду Феніксу."
+
+msgid "Carry a captive with an unclaimed Holy Nation bounty paying over {1} Cats (dead bounties pay half) near High Lord Phoenix and click Deliver."
+msgstr "Принесіть полоненого з неотриманою винагородою Священної Нації понад {1} катів (за мертвого платять половину) до Верховного лорда Фенікса й натисніть «Передати»."
+
+msgid "Select a recruit standing near a Slave Trader with another free clan member present and click Donate recruit."
+msgstr "Виберіть рекрута поруч із работорговцем за присутності іншого вільного члена клану й натисніть «Передати рекрута»."
+
+msgid "Deliver a bounty over {1} Cats to Emperor Tengu."
+msgstr "Здайте винагороду понад {1} катів Імператору Тенгу."
+
+msgid "Carry a captive with an unclaimed United Cities bounty paying over {1} Cats (dead bounties pay half) near Emperor Tengu and click Deliver."
+msgstr "Принесіть полоненого з неотриманою винагородою Об'єднаних Міст понад {1} катів (за мертвого платять половину) до Імператора Тенгу й натисніть «Передати»."
+
+msgid "A hostile raid targeting your outpost must reach it, fight players, and end in defeat while a living controlled character of yours is inside the outpost in combat or within 2 minutes of combat. Retreats and timeouts do not count."
+msgstr "Ворожий рейд на ваш аванпост має дістатися його, вступити в бій із гравцями й зазнати поразки, поки ваш живий підконтрольний персонаж перебуває всередині в бою або впродовж 2 хвилин після бою. Відступи й закінчення часу не зараховуються."
+
+msgid "Deliver a bounty over {1} Cats to Esata the Stone Golem."
+msgstr "Здайте винагороду понад {1} катів Есаті Кам'яному Голему."
+
+msgid "Carry a captive with an unclaimed Shek Kingdom bounty paying over {1} Cats (dead bounties pay half) near Esata the Stone Golem and click Deliver. Delivering High Lord Phoenix alive also counts."
+msgstr "Принесіть полоненого з неотриманою винагородою Королівства Шеків понад {1} катів (за мертвого платять половину) до Есати Кам'яного Голема й натисніть «Передати». Передача живого Верховного лорда Фенікса також зараховується."
+
+msgid "Bring High Lord Phoenix and Emperor Tengu alive to Esata."
+msgstr "Принесіть Верховного лорда Фенікса та Імператора Тенгу живими до Есати."
+
+msgid "Hand over the captive carried by {1} to {2}?"
+msgstr "Передати полоненого, якого несе {1}, персонажу {2}?"

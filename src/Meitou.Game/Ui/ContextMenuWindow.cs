@@ -88,6 +88,11 @@ sealed class ContextMenuWindow(PlayerInterface player)
         /// caged character's own rows beside its cage's (<see cref="CharacterMenu"/>); null for none.
         /// </summary>
         public ContextMenu? Beside { get; init; }
+
+        /// <summary>
+        /// Width requested by rows with prices and progress counters.
+        /// </summary>
+        internal float MinimumWidth { get; init; } = 200;
     }
 
     /// <summary>
@@ -694,6 +699,8 @@ sealed class ContextMenuWindow(PlayerInterface player)
             || !fighter.CarriedBy.IsNone)
             return null;
 
+        if (CarryOfferBanner.IsSparring(snapshot, fighter.Id) || CarryOfferBanner.IsSparring(snapshot, target.Id)) return null;
+
         if (player.CarryOffers.OutgoingFor(snapshot, target.Id, sparring: true) is { } open && open.Carrier == fighter.Id)
             return (Loc.Mark("Withdraw offer"), () => player.CarryOffers.Decline(open));
 
@@ -987,7 +994,7 @@ sealed class ContextMenuWindow(PlayerInterface player)
         if (hostile)
         {
             // Fighting back at someone attacking the squad is defence, not an assault on its faction (as the quick order).
-            verbs.Add(("Attack All", () => AttackAll(selection, target)));
+            verbs.Add(("Attack All", () => player.Say(new AttackOrder(selection, id) { Tick = player.Session.CommandTick, All = true })));
             verbs.Add(("Attack Target",
                 () => player.Say(new AttackOrder(selection, id) { Tick = player.Session.CommandTick, Picked = true, Defensive = target.FightsPlayer })));
             return;
@@ -1012,44 +1019,6 @@ sealed class ContextMenuWindow(PlayerInterface player)
         {
             // A plain 225 here: never Kidnap (FUN_1407a6bc0).
             verbs.Add(("Pick Up", () => player.Say(new PickUpOrder([], id) { Tick = player.Session.CommandTick })));
-        }
-    }
-
-    /// <summary>
-    /// How far from the clicked enemy Attack All looks for the others (an engine choice: the original's order 16 is "Attacking enemies", whose reach
-    /// is <b>Unknown</b>).
-    /// </summary>
-    const float AttackAllRadius = 800;
-
-    /// <summary>
-    /// Attack All (16, "Attacking enemies"; <b>engine</b> reading): every standing hostile character within <see cref="AttackAllRadius"/> of the
-    /// clicked one is a target, and each selected character attacks the nearest of them to itself.
-    /// </summary>
-    void AttackAll(IReadOnlyList<CharacterId> selection, CharacterSnapshot clicked)
-    {
-        var snapshot = player.Session.CurrentSnapshot;
-        var foes = snapshot.Characters
-            .Where(c => c.Id == clicked.Id
-                || player.PointerPanel.StandingHostile(c) && Vector3.Distance(c.Position, clicked.Position) <= AttackAllRadius)
-            .ToList();
-        if (foes.Count == 0) return;
-
-        var groups = new Dictionary<CharacterId, List<CharacterId>>();
-
-        foreach (var id in selection)
-        {
-            if (snapshot.Characters.FirstOrDefault(c => c.Id == id) is not { } mine) continue;
-            if (foes.MinBy(f => Vector3.DistanceSquared(f.Position, mine.Position)) is not { } foe) continue;
-
-            if (!groups.TryGetValue(foe.Id, out var list)) groups[foe.Id] = list = [];
-
-            list.Add(id);
-        }
-
-        foreach (var (foeId, attackers) in groups)
-        {
-            bool defensive = foes.First(f => f.Id == foeId).FightsPlayer;
-            player.Say(new AttackOrder(attackers, foeId) { Tick = player.Session.CommandTick, Defensive = defensive });
         }
     }
 
@@ -1137,7 +1106,7 @@ sealed class ContextMenuWindow(PlayerInterface player)
 
     /// <summary>
     /// A door (the original's door branch): unlocked, the player's own gets Lock (77), every one Open (72) or Close (73); locked, the player's Unlock
-    /// (140), another faction's Pick Lock (76). Lock and Unlock are task orders on this one door
+    /// (140), another faction's Pick Lock (76), and first Open when it lets the viewer in (<see cref="FurnitureUse.DoorLetsIn"/>, engine). Lock and Unlock are task orders on this one door
     /// (<see cref="Meitou.Simulation.Locks.DoorLockOrder"/>: the nearest selected character walks there and works 3.3 s); the panel's buttons toggle
     /// the building. A locked one also has Use Tools, Use Strength and Smash (285, 286, 226: <see cref="Meitou.Simulation.Locks.ForceLockOrder"/>).
     /// The player's broken door has Repair (95) alone; a damaged one Repair first, then the rest.
@@ -1182,6 +1151,9 @@ sealed class ContextMenuWindow(PlayerInterface player)
                 verbs.Add(("Unlock", () => player.Say(new DoorLockOrder([], door.Id, false) { Tick = player.Session.CommandTick })));
             else
             {
+                if (player.Furniture.DoorLetsIn(door))
+                    verbs.Add(("Open", () => player.Say(new DoorOrder([], door.Id) { Tick = player.Session.CommandTick })));
+
                 int level = player.Session.CurrentSnapshot.Doors.GetValueOrDefault((door.Building, door.Door)).Level;
                 verbs.Add((PickLockCaption(door.Position, level, true),
                     () => player.Say(new DoorOrder([], door.Id, true) { Tick = player.Session.CommandTick })));
@@ -1325,7 +1297,7 @@ sealed class ContextMenuWindow(PlayerInterface player)
     {
         if (OpenMenu is not { } menu) return;
 
-        float w = MathF.Max(200, player.Width * 0.125f);
+        float w = MathF.Min(player.Width, MathF.Max(menu.MinimumWidth, player.Width * 0.125f));
         float x = Math.Clamp(menu.At.X + 12, 0, Math.Max(0, player.Width - w));
         if (menu.Verbs.Count > 0) AddMenuPanel(controls, menu, x, w, "context-", "");
         if (menu.Beside is { Verbs.Count: > 0 } beside) AddMenuPanel(controls, beside, x - w, w, "context-beside-", BesideRow);

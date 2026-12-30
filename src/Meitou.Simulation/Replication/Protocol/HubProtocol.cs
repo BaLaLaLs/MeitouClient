@@ -142,6 +142,11 @@ public enum ClientMessage : byte
     /// (<see cref="JoinProof.PasswordAnswer"/>; a length, then its bytes), never the password itself.
     /// </summary>
     PasswordAuth = 37,
+
+    /// <summary>
+    /// Toggle the authenticated sender's blue name on new chat lines.
+    /// </summary>
+    ToggleAdminColour = 38,
 }
 
 /// <summary>
@@ -178,7 +183,8 @@ public enum AdminAnswer : byte
 
 /// <summary>
 /// What the host's connection may ask of the server (<see cref="ClientMessage.HostRequest"/>); the moderation kinds (<see cref="Kick"/>,
-/// <see cref="Ban"/>, <see cref="Unban"/>, <see cref="Mute"/>, <see cref="Unmute"/>, <see cref="Warn"/>) an admin's connection may ask too
+/// <see cref="Ban"/>, <see cref="Unban"/>, <see cref="Mute"/>, <see cref="Unmute"/>, <see cref="Warn"/>, <see cref="GrantTitle"/>,
+/// <see cref="RevokeTitle"/>, <see cref="GrantAdmin"/>, <see cref="RevokeAdmin"/>) an admin's connection may ask too
 /// (docs/replication.md "Moderation"), as <see cref="WorldSettings"/>, and <see cref="FeedbackSave"/> any seated player's. Keys are append-only.
 /// </summary>
 public enum HostRequestKind : byte
@@ -267,6 +273,26 @@ public enum HostRequestKind : byte
     /// the new settings (<see cref="ServerMessage.WorldSettings"/>).
     /// </summary>
     WorldSettings = 16,
+
+    /// <summary>
+    /// Add a permanent cosmetic award. The text is the title key and a player name or identity.
+    /// </summary>
+    GrantTitle = 17,
+
+    /// <summary>
+    /// Remove one award with the same arguments as GrantTitle.
+    /// </summary>
+    RevokeTitle = 18,
+
+    /// <summary>
+    /// Grants admin access to a player without entering the admin password: the text is the player's identity.
+    /// </summary>
+    GrantAdmin = 19,
+
+    /// <summary>
+    /// Removes admin access from a player: the text is the player's identity. Never removes the host's or the asker's own access.
+    /// </summary>
+    RevokeAdmin = 20,
 }
 
 /// <summary>
@@ -505,6 +531,11 @@ public enum ServerMessage : byte
     /// The answer to a <see cref="ClientMessage.AdminAuth"/> or <see cref="ClientMessage.AdminLogout"/>: an <see cref="AdminAnswer"/>.
     /// </summary>
     AdminGrant = 35,
+
+    /// <summary>
+    /// Current admin name colour, one byte, nonzero for blue.
+    /// </summary>
+    AdminColour = 36,
 }
 
 /// <summary>
@@ -742,6 +773,16 @@ public sealed record ChatLine(ChatChannel Channel, string Sender, string SenderT
     /// Whether the sender's connection is an admin's (the host's is) when the hub delivered the line; the chat shows the name in blue.
     /// </summary>
     public bool IsAdmin { get; init; }
+
+    /// <summary>
+    /// Suppress only the blue name, preserving admin mentions and permissions.
+    /// </summary>
+    public bool PlainAdminName { get; init; }
+
+    /// <summary>
+    /// Server-selected badge in the low three bits and palette index above.
+    /// </summary>
+    public byte BadgeStyle { get; init; }
 
     /// <summary>
     /// Whether the sender had a Meitou-grade weapon in any of their characters' inventories when the hub delivered the line (when the server's
@@ -1042,13 +1083,43 @@ public static class HubProtocol
     /// Version 147 adds <see cref="Construction.DebugMoveBuilding"/>, <see cref="Ground.DebugSetMapFeatureZones"/>,
     /// <see cref="Ground.DebugSetFogVolumes"/>, <see cref="WorldSnapshot.MapFeatureEdits"/> and <see cref="WorldSnapshot.FogVolumeEdits"/> for
     /// multiplayer level editor building moves, terrain features and terrain fog.
+    /// Version 148: which strings in lists and tuples may be null is as their members say, not as the first codec built had it.
+    /// Version 149 adds the admin chat colour switch and chat flag.
+    /// Version 150 sends <see cref="CharacterSnapshot.JobsStuck"/>, <see cref="CharacterSnapshot.HeldFloor"/> and
+    /// <see cref="WorldSnapshot.TownBuildingConditions"/>, which had no bucket and so never reached a client.
+    /// Version 151 adds <see cref="CharacterSnapshot.BedPosition"/>.
+    /// Version 152 adds the Clans progression seat view, command 309 and one server-selected chat style byte.
+    /// Version 153 adds permanent title awards, two moderation requests and a third badge ID bit.
+    /// Version 154 sends the active town radius multiplier in each published site.
+    /// Version 155 adds the admin Hub tier command and its server permission in the progression view.
+    /// Version 156 adds technology trading to multiplayer barter (<see cref="Trading.ExchangeRowKind.OfferTech"/>,
+    /// <see cref="Trading.ExchangeRowKind.RemoveTech"/>) and shop QoL / craft-to grade fields (<see cref="Trading.ExchangeRow.DefaultPrice"/>,
+    /// <see cref="Trading.ExchangeCommand.Permanent"/>, <see cref="Trading.ShopOrderCommand.Permanent"/>,
+    /// <see cref="Trading.MarketOrderEntry.ShopName"/>, <see cref="Trading.MarketOrderEntry.Permanent"/>,
+    /// <see cref="Production.CraftBillSettings.StockGrade"/>, <see cref="Production.CraftBillSettings.ExactGrade"/>,
+    /// <see cref="Production.CraftView.GradedStock"/>).
+    /// Version 157 adds the squads a faction's owner chose not to control (<see cref="SquadView.OwnerSteppedBack"/>).
+    /// Version 158 adds <see cref="Session.ClockMode.Hold"/>.
+    /// Version 159 adds the squads that stay while the faction's owner plays (<see cref="SquadView.OwnersOwn"/>).
+    /// Version 160 adds whom a locked door's owner lets in (<see cref="Locks.DoorView.Entry"/>).
+    /// Version 161 adds per-resource Hub contributor leaderboards (<see cref="Progression.ProgressionView.Leaderboard"/>).
+    /// Version 162 adds the admin ticket browser list (<see cref="TicketPage.Items"/>).
+    /// Version 163 adds in-game and console admin promotion/demotion (<see cref="HostRequestKind.GrantAdmin"/>, <see cref="HostRequestKind.RevokeAdmin"/>)
+    /// and the admin flag on <see cref="HostPlayer"/>.
+    /// Version 164 adds title bounty and faction-leader delivery proofs (<see cref="Progression.ProgressionView.Proofs"/>,
+    /// <see cref="Progression.ProjectAction.Deliver"/>).
     /// </summary>
-    public const int Version = 147;
+    public const int Version = 164;
 
     /// <summary>
-    /// Refusal reason when the server has reached <see cref="Hub.HubSettings.MaxPlayers"/> or its login queue is full.
+    /// Refusal reason when the server has reached <see cref="Hub.HubSettings.MaxPlayers"/>.
     /// </summary>
     public const string ServerFullRefusal = "the server is full";
+
+    /// <summary>
+    /// Refusal reason when too many players are logging in at once, on a server with or without a player limit.
+    /// </summary>
+    public const string LoginQueueFullRefusal = "the login queue is full";
 
     /// <summary>
     /// Refusal reason when a server requires a join password and the client sent none.
@@ -1509,7 +1580,9 @@ public static class HubProtocol
         writer.WriteString(line.Sender);
         writer.WriteString(line.SenderTag);
         writer.WriteString(line.Text);
-        writer.WriteByte((byte)((line.IsAdmin ? 1 : 0) | (line.HasMeitou ? 2 : 0) | (line.IsAnnouncement ? 4 : 0) | (line.MayTranslate ? 8 : 0)));
+        int flags = (line.IsAdmin ? 1 : 0) | (line.HasMeitou ? 2 : 0) | (line.IsAnnouncement ? 4 : 0) | (line.MayTranslate ? 8 : 0);
+        writer.WriteByte((byte)(flags | (line.PlainAdminName ? 16 : 0)));
+        writer.WriteByte(line.BadgeStyle);
         writer.WriteCharacterId(line.Speaker);
         if (line.Channel == ChatChannel.Custom)
         {
@@ -1536,6 +1609,8 @@ public static class HubProtocol
         line = line with
         {
             IsAdmin = (flags & 1) != 0,
+            PlainAdminName = (flags & 16) != 0,
+            BadgeStyle = reader.ReadByte(),
             HasMeitou = (flags & 2) != 0,
             IsAnnouncement = (flags & 4) != 0,
             MayTranslate = (flags & 8) != 0,

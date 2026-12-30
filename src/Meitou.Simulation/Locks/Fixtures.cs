@@ -217,8 +217,8 @@ public enum DoorMotion : byte
 }
 
 /// <summary>
-/// What becomes of a door opened for somebody who only passes it, a visitor leaving a frozen base or an inn tenant, once they are through
-/// (<see cref="CloseBehindDoors"/>). Engine choice, not in the original.
+/// What becomes of a door opened for somebody who only passes it, a visitor leaving a frozen base, an inn tenant or an ally the owner lets in, once
+/// they are through (<see cref="CloseBehindDoors"/>). Engine choice, not in the original.
 /// </summary>
 public enum ShutBehind : byte
 {
@@ -370,6 +370,12 @@ public sealed class Fixture
     /// The town site it was registered with, and the owner faction (a position in the data's factions; -1 none).
     /// </summary>
     public int Site { get; init; } = -1;
+
+    /// <summary>
+    /// The registration order of this fixture's building, stable when earlier buildings leave the registry.
+    /// </summary>
+    internal long BuildingOrder { get; set; }
+
     /// <summary>
     /// The owner faction (a position in the data's factions; -1 none; see <see cref="Site"/>).
     /// </summary>
@@ -383,6 +389,10 @@ public sealed class Fixture
     /// camp piece as the nest that made it (the building factory's town argument, <c>FUN_140930120</c> -> <c>FUN_14057cc70</c>).
     /// </summary>
     public int Wild { get; set; } = -1;
+    /// <summary>
+    /// A camp's piece that stands on its residents' building (<see cref="NestPiece.OnHome"/>), so inside another building.
+    /// </summary>
+    internal bool OnHome { get; set; }
     /// <summary>
     /// Backing fields for <see cref="Position"/>, <see cref="Yaw"/> and <see cref="Rotation"/> so a moved player building updates its fixtures in
     /// place (<see cref="MoveTo"/>).
@@ -733,6 +743,12 @@ public sealed class Fixture
 public readonly record struct DoorView(float Open, DoorMotion Motion, bool Locked, bool WantsLock, bool Broken = false, Vector3 Position = default,
         string Record = "", int Level = 0, bool Damaged = false)
 {
+    /// <summary>
+    /// For a locked door of a played faction, whom the owner lets into its building (<see cref="Player.PlayerRoster.EntryTierOf"/>): the menu of
+    /// one it names has Open beside Pick Lock. Null for any other door.
+    /// </summary>
+    public Data.Gameplay.AccessTier? Entry { get; init; }
+
     /// <summary>
     /// The signature before <c>Damaged</c>, kept for code mods built against it (docs/modding.md "API compatibility").
     /// </summary>

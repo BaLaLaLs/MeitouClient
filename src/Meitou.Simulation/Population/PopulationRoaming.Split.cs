@@ -91,8 +91,8 @@ public sealed partial class PopulationSystem
     /// loses its zone by its own test), with the captured NPC package (the slave-only one for a slave); persistent when the old platoon is or the
     /// member is unique. A persistent platoon left with just that member keeps it (reused). With <paramref name="unloading"/> false (at caging, and
     /// before a platoon out of the zones is thinned or kept in view), read the current positions, skip slaves with a loaded master and leave downed
-    /// members alone unless they are also captives. Those left knocked out by a squad with no home town go together into one squad that goes on as
-    /// theirs did (<see cref="SplitDowned"/>). Serial.
+    /// members alone unless they are also captives; an unload skips the slaves of a pen (<see cref="InOwnPen"/>). Those left knocked out by a squad
+    /// with no home town go together into one squad that goes on as theirs did (<see cref="SplitDowned"/>). Serial.
     /// </summary>
     void SplitCaptives(World world, Squad squad, SplitFrom from, bool unloading = true)
     {
@@ -101,7 +101,8 @@ public sealed partial class PopulationSystem
         foreach (var id in squad.Members.ToArray())
         {
             if (!table.TryResolveNext(id, out int slot) || table.Cold(slot) is not { } cold) continue;
-            if (!unloading && cold.SlaveState == 1 && Kidnap.ObedientSlave.OwnerOf(world, cold) is not null) continue;
+            if (cold.SlaveState == 1 && (unloading ? InOwnPen(world, squad, cold) : Kidnap.ObedientSlave.OwnerOf(world, cold) is not null))
+                continue;
 
             var at = unloading ? table.Previous[slot].Position : table.Next[slot].Position;
             bool captive = IsCaptive(world, cold);
@@ -111,6 +112,44 @@ public sealed partial class PopulationSystem
             if (captive || squad.Town >= 0 || cold.SlaveState == 1) SplitOff(world, squad, from, id, cold, at);
             else downed = SplitDowned(world, squad, from, id, cold, at, downed);
         }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="cold"/>, a slave of <paramref name="squad"/>, sits caged in its squad's own town and has an owner, so its town's
+    /// unload leaves it in its squad (#4344). The original skips every slave whose owner's platoon is active (<c>FUN_14079c1c0</c>, <b>Verified</b>)
+    /// and its saves hold the pens whole after their town was left (<b>Observed</b>). Engine choices: an owner stored a moment earlier, or one of a
+    /// save not made yet, still counts, as here the squads of a town leave one after another; and a slave carried off or caged elsewhere is split
+    /// off, so it stays where the player has it when its town leaves.
+    /// </summary>
+    static bool InOwnPen(World world, Squad squad, CharacterCold cold)
+    {
+        if (squad.Town < 0 || !cold.IsImprisoned || !cold.CarriedBy.IsNone) return false;
+        if (cold.InWhat is not { } cage || world.Fixtures.Find(cage)?.Site != squad.Town) return false;
+        if (Kidnap.ObedientSlave.OwnerOf(world, cold) is not null || Crime.ArrestSystem.SavedOwnerPlatoon(world, cold) is not null) return true;
+
+        return cold.SlaveMaster >= 0 && EveryStored(world).Any(s => s.SquadId == cold.SlaveMaster && s.Members.Count > 0);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="squad"/> is one slave of a pen that was taken apart: alone in the platoon it was split off into as a slave (it has the
+    /// slave-only package, and once free it would go back to its pen's squad, <see cref="RejoinSeparated"/>), or left alone in the pen's own while
+    /// others split off it live.
+    /// </summary>
+    internal bool OfSplitPen(World world, Squad squad)
+    {
+        if (squad.Members.Count != 1 || !world.Characters.TryResolveNext(squad.Members[0], out int slot)) return false;
+        if (world.Characters.Cold(slot) is not { SlaveState: 1 } || world.Platoons.Find(squad.PlatoonId) is not { } p) return false;
+        if (SplitOff(p)) return p.Package == SlaveOnlyPackage || squad.Ai?.Current?.Id == SlaveOnlyPackage;
+
+        return p.SlaveCreated && world.Platoons.All.Any(q => SeparatedPlatoon(world, q) == p.Id && RunsHeld(q) && LivingOf(world, q) > 0);
+    }
+
+    /// <summary>
+    /// Removes <paramref name="squad"/> and its platoon after its last member left it for a squad of its own (<see cref="OfSplitPen"/>).
+    /// </summary>
+    internal void RemoveEmptied(World world, Squad squad)
+    {
+        if (squad.Members.Count == 0 && world.Platoons.Find(squad.PlatoonId) is { } p) Despawn(world, p, release: false, why: PlatoonGone.NoMembers);
     }
 
     /// <summary>
@@ -201,6 +240,38 @@ public sealed partial class PopulationSystem
     /// slave-only one a slave got.
     /// </summary>
     bool RunsHeld(Platoon p) => RunsCaptured(p) || p.Package == SlaveOnlyPackage && SplitOff(p);
+
+    /// <summary>
+    /// Whether <paramref name="squad"/> has the captured NPC package or the slave-only one as its current package. The platoon of a loaded save
+    /// notes one of its template's until it unloads.
+    /// </summary>
+    bool RunsHeldNow(Squad squad) =>
+        squad.Ai?.Current is { } running && (running.Id == SlaveOnlyPackage || running.Id == PackageNamed(CapturedPackage));
+
+    /// <summary>
+    /// Whether <paramref name="cold"/> is away from its squad: still in the one a captive or slave was split off into (<see cref="RunsHeld"/>), held
+    /// or not, or with most of its living squad mates in the world farther off than <see cref="RejoinDistanceSquared"/> (two taken together are
+    /// both away), or without any, or in a squad split off another, and outside its home town (engine choice). The server's rules that refit NPCs
+    /// wait until it is back.
+    /// </summary>
+    internal bool AwayFromSquad(World world, CharacterCold cold)
+    {
+        var table = world.Characters;
+        if (world.Squads.Find(cold.SquadId) is not { } squad || !table.TryResolveNext(cold.Id, out int slot)) return false;
+        var platoon = world.Platoons.Find(squad.PlatoonId);
+        if (platoon is not null && SplitOff(platoon))
+            return RunsHeld(platoon) || RunsHeldNow(squad) || !Crime.CrimeSystem.StandsInHomeTown(world, cold);
+
+        int near = 0, far = 0;
+        foreach (var id in squad.Members)
+        {
+            if (id == cold.Id || !table.TryResolveNext(id, out int mate) || table.Cold(mate) is not { Medical.Dead: false }) continue;
+            if (Vector3.DistanceSquared(table.Next[slot].Position, table.Next[mate].Position) < RejoinDistanceSquared) near++;
+            else far++;
+        }
+
+        return near + far > 0 ? far > near : !Crime.CrimeSystem.StandsInHomeTown(world, cold);
+    }
 
     /// <summary>
     /// Takes member <paramref name="id"/> off the squad it is split from, which gets a new leader when it was the leader.

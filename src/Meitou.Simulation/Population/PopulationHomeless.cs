@@ -118,8 +118,9 @@ public sealed partial class PopulationSystem
             if (site.Kind != WildKind.Sector || _wildStates[i].Status != SiteStatus.Loaded) continue;
             foreach (int id in _wildStates[i].Squads)
             {
-                if (world.Squads.Find(id) is not { } squad || !TryPatrolLeader(world, table, squad, out int slot))
-                    continue;
+                if (world.Squads.Find(id) is not { } squad) continue;
+                if (!_homelessHomes.ContainsKey(id)) _ = HomeSite(world, squad, site.Zone);
+                if (!TryPatrolLeader(world, table, squad, out int slot)) continue;
 
                 _sectorSeen.Add(id);
                 var zone = StandingZone(world, slot);
@@ -276,7 +277,11 @@ public sealed partial class PopulationSystem
     /// </summary>
     void KeepSectorSquads(World world, int site, SiteState state)
     {
-        state.Squads.RemoveAll(id => world.Squads.Find(id) is null);
+        for (int i = state.Squads.Count - 1; i >= 0; i--)
+        {
+            if (world.Squads.Find(state.Squads[i]) is null) state.Squads.RemoveAt(i);
+        }
+
         foreach (int id in state.Squads.ToArray())
         {
             // A slave squad whose master is filed here goes with him, in his turn.
@@ -874,10 +879,11 @@ public sealed partial class PopulationSystem
     }
 
     /// <summary>
-    /// A town's patrol waypoint (<c>Town::getPositionOutsideTownGates(200)</c>): the first of its gate set (<c>is gateway</c>), in list order, that
-    /// is a gate with a door (not a ruin) outside the town walls (gate code 0, or unknown) or another wall with <c>interior</c> references, moved
-    /// <see cref="TownExit.Offset"/> on as <see cref="TownExit"/> moves it; the town's position when there is none (<see cref="TownExit.Of(World,
-    /// PopulationData, IGateRegions?, CampaignTown, Dictionary{string, Meitou.Data.GameRecord?})"/>: a placed town's or one a player built).
+    /// A town's patrol waypoint (Town vfunc <c>0x38</c>): the first of its gate set (<c>is gateway</c>), in list order, that is a gate with a door
+    /// (not a ruin) outside the town walls (gate code 0, or unknown) or another wall with <c>interior</c> references, moved
+    /// <see cref="TownExit.Offset"/> on as <see cref="TownExit"/> moves it; the town's position when none is; without gates past the door at the
+    /// town's centre (<see cref="TownExit.Of(World, PopulationData, IGateRegions?, CampaignTown, Dictionary{string, Meitou.Data.GameRecord?})"/>: a
+    /// placed town's or one a player built).
     /// </summary>
     Vector2 OutsideTown(World world, CampaignTown town)
     {
@@ -931,8 +937,8 @@ public sealed partial class PopulationSystem
 
     /// <summary>
     /// A homeless squad's home, worked out once and kept (<see cref="_homelessHomes"/>): none for a save's homeless platoon, else
-    /// <see cref="HomeOf"/> from <paramref name="zone"/> and <paramref name="at"/>. Engine choice: decided when first asked (its first patrol, or a
-    /// campaign's draft) rather than as it is made, so saved and kept squads get one too.
+    /// <see cref="HomeOf"/> from <paramref name="zone"/> and <paramref name="at"/>. Engine choice: decided in the first patrol pass that finds it in
+    /// its sector (<see cref="PatrolHomeless"/>) rather than as it is made, so saved and kept squads get one too. A squad a campaign drafts keeps it.
     /// </summary>
     HomelessHome HomeFor(World world, Squad squad, ZoneCoordinate zone, Vector2 at)
     {
@@ -960,7 +966,7 @@ public sealed partial class PopulationSystem
     }
 
     /// <summary>
-    /// The site of a homeless squad's home town for a campaign's draft (<see cref="HomeFor"/> from its leader's place): -1 for none, -2 for a nest.
+    /// The site of a homeless squad's home town (<see cref="HomeFor"/> from its leader's place): -1 for none, -2 for a nest.
     /// </summary>
     int HomeSite(World world, Squad squad, ZoneCoordinate zone) =>
         HomeFor(world, squad, zone, PlatoonPosition(world, squad, new Vector2(squad.Position.X, squad.Position.Z))).Site;

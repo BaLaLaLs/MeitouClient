@@ -802,6 +802,11 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     const ulong SpreadSalt = 0x5EEDB0C5UL;
 
     /// <summary>
+    /// Storage rules for the serial stock and trade passes. Each pass still resolves the current fixture and its inventory.
+    /// </summary>
+    readonly Construction.StorageRecords _storageRecords = new();
+
+    /// <summary>
     /// The squad templates by id, as homes read them (null: no such template).
     /// </summary>
     readonly Dictionary<string, SquadTemplate?> _homeTemplates = new(StringComparer.Ordinal);
@@ -901,8 +906,15 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// The cats <paramref name="shop"/> of <paramref name="squad"/> has for the trades of <paramref name="purse"/>: with the server's per-player
     /// vendor cats its share (<see cref="Shop.PurseFor"/>), else the squad's <see cref="Squad.Money"/>.
     /// </summary>
-    long ShopMoney(World world, Squad squad, Shop shop, PlayerFaction purse) =>
-        PerPlayerPurse(world, squad) ? shop.PurseFor(purse.Index, squad.Money) : squad.Money;
+    long ShopMoney(World world, Squad squad, Shop shop, PlayerFaction purse)
+    {
+        // The saved purse excludes the tier allowance. Trades can spend either part, including a player's private share.
+        int bonus = squad.TownOwn && !PlayersSquad(world, squad) ? world.Projects.VendorBonus(world, squad.Town) : 0;
+        long balance = squad.Money + bonus;
+        if (PerPlayerPurse(world, squad)) return shop.PurseFor(purse.Index, balance);
+
+        return Math.Max(0, balance);
+    }
 
     /// <summary>
     /// Pays <paramref name="amount"/> cats of a trade of <paramref name="purse"/> into <paramref name="shop"/> of <paramref name="squad"/>
@@ -1373,7 +1385,8 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     StockBox BoxOf(Locks.Fixture box)
     {
         var record = _data.Db.Find(box.RecordId);
-        return new StockBox(box, record is null ? null : Data.Gameplay.Construction.MachineData.From(_data.Db, record));
+
+        return new StockBox(box, record is null ? null : _storageRecords.Data(_data.Db, record));
     }
 
     /// <summary>
@@ -1474,6 +1487,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
         // (only an open container window in the building still waits, so looted containers are not cleared under an open window).
         if (shop.Fills > 0 && (world.DailyRestock ? ContainerOpenIn(world, squad.HomeBuilding.Key) : squad.HomeInteriorShown)) return false;
 
+        template = world.Projects.Stock(world, squad.Town, template);
         var usable = OpenBoxes(world, boxes, template, shop.Terms.Faction);
         bool clearAll = world.ShopRestockClearFix && shop.Fills > 0;
         if (clearAll) ClearBoxes(world, boxes);
@@ -2711,6 +2725,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
         var table = world.Characters;
         int from = item.StolenFrom;
         CampaignTown? home = null;
+        Squad? ownerSquad = null;
 
         if (item.Mark.KnowsOwner)
         {
@@ -2718,33 +2733,30 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
             if (item.OwnerSquad == table.Cold(seller)!.SquadId) return 1;
 
             from = owner.Faction;
-            home = OwnersHome(world, owner.SquadId);
+            ownerSquad = world.Squads.Find(owner.SquadId);
+            home = ownerSquad is not null ? SquadTown.OwnedHome(world, ownerSquad) : CampaignTown.None;
         }
 
         int shopFaction = shopSquad.Faction;
 
         if (from != shopFaction && from >= 0)
         {
-            if (!Fences(item, shopSquad, terms)
-                || _data.Relations.Record(from).FundamentalType is FundamentalType.Bandit or FundamentalType.Adventurer)
+            if (!Fences(item, shopSquad, terms)) return 1;
+
+            var traderTown = AiSystem.HeldStatusTown(_data, world, trader);
+            if (ownerSquad is not null
+                && Crime.CrimeSystem.IsProtectedTownShop(world, _data.Relations, _data, ownerSquad, traderTown, shopFaction))
+            {
+                return FenceChance(thievery, stolenFromShopFaction: true);
+            }
+
+            if (_data.Relations.Record(from).FundamentalType is FundamentalType.Bandit or FundamentalType.Adventurer)
                 return 1;
-            if (!Allied(shopFaction, from) && home != AiSystem.HeldStatusTown(_data, world, trader))
+            if (!Allied(shopFaction, from) && home != traderTown)
                 return NeverCaught;
         }
 
         return FenceChance(thievery, from == shopFaction, item.OwnerSquad >= 0 && item.OwnerSquad == shopSquad.Id);
-    }
-
-    /// <summary>
-    /// The home town of a robbed character's squad (<c>Ownerships::_homeTown</c>): its town, else what the population knows of a homeless squad's
-    /// (<see cref="PopulationSystem.KeptHomeTown"/>); null for a place that is no trader's town.
-    /// </summary>
-    static CampaignTown? OwnersHome(World world, int squadId)
-    {
-        if (world.Squads.Find(squadId) is not { } squad) return CampaignTown.None;
-        if (squad.Town >= 0) return CampaignTown.OfSite(squad.Town);
-
-        return world.SystemOf<PopulationSystem>() is { } population ? population.KeptHomeTown(squad.Id) : CampaignTown.None;
     }
 
     /// <summary>
@@ -2756,7 +2768,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
         var cold = world.Characters.Cold(seller)!;
         float p = FenceOdds(world, cold.Stats?[StatsEnumerated.Thieving] ?? 0, item, seller, trader, shopSquad, terms);
         ulong counter = Crimes?.DrawCounter(world) ?? (ulong)world.Tick;
-        bool caught = p < 1 && Rng.Float(Rng.Hash(world.Seed, Rng.Key(world.Characters.IdOf(seller)), RngPurpose.Trade, counter)) >= p;
+        bool caught = p < 1 && Rng.Float(Rng.Hash(world.RollSeed, Rng.Key(world.Characters.IdOf(seller)), RngPurpose.Trade, counter)) >= p;
 
         // The seller trains thievery whenever the odds are below 0.98 (<c>FUN_140793770</c>): 5 x 2 for a fence that works, 20 x 2 for one that is
         // caught.
@@ -2892,7 +2904,8 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
             : section == "backpack_content" ? root.Backpack?.Contents
             : null;
 
-        if (grid is not null && x >= 0 && y >= 0 && x + copy.Width <= grid.Width && y + copy.Height <= grid.Height && units <= grid.LimitOf(copy)
+        if (grid is not null && copy.Width > 0 && copy.Height > 0 && x >= 0 && y >= 0
+            && x <= grid.Width - copy.Width && y <= grid.Height - copy.Height && units <= grid.LimitOf(copy)
             && grid.IsFree(section, x, y, copy.Width, copy.Height))
         {
             copy.Section = section;

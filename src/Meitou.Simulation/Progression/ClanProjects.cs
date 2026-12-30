@@ -1,0 +1,250 @@
+using System.Text.Json;
+using Meitou.Simulation.Player;
+using Meitou.Simulation.Population;
+
+namespace Meitou.Simulation.Progression;
+
+/// <summary>
+/// Server-side Clans state, shared across the town, player commands and chat.
+/// </summary>
+sealed class ClanProjects
+{
+    /// <summary>
+    /// Dormant servers do not allocate or save a ledger.
+    /// </summary>
+    ProjectLedger? _state;
+
+    /// <summary>
+    /// Town operations resolved against the live population.
+    /// </summary>
+    readonly HubWorks _works = new();
+
+    /// <summary>
+    /// Time of the previous live maintenance pass. Never bill elapsed downtime or missed days.
+    /// </summary>
+    long _previous;
+
+    /// <summary>
+    /// Active server policy. Saved mode always wins.
+    /// </summary>
+    static ProgressionRules? Rules(World world) =>
+        world.Players.Mode == PlayerMode.FreeClans && world.Settings.Server?.Progression is { Enabled: true } rules ? rules : null;
+
+    /// <summary>
+    /// Whether a raid can grant a badge.
+    /// </summary>
+    internal bool TitlesEnabled(World world) => Rules(world)?.Titles == true;
+
+    /// <summary>
+    /// Called only by the authorized moderation route. Removing a badge blocks its use even before the next menu update.
+    /// </summary>
+    internal void SetAward(string identity, int badge, bool grant)
+    {
+        var state = _state ??= new();
+        int flags = state.Awards.GetValueOrDefault(identity);
+        int bit = ChatBadge.AwardBit(badge);
+        int next = grant ? flags | bit : flags & ~bit;
+        if (next == 0) state.Awards.Remove(identity);
+        else state.Awards[identity] = next;
+
+        if (!grant) ClearMemberBadge(state, identity, badge);
+    }
+
+    /// <summary>
+    /// Clears any active lease or selection of <paramref name="badge"/> for <paramref name="identity"/> when revoked.
+    /// </summary>
+    static void ClearMemberBadge(ProjectLedger state, string identity, int badge)
+    {
+        string suffix = "/" + identity;
+        foreach (var (key, member) in state.Members)
+        {
+            if (!key.EndsWith(suffix, StringComparison.Ordinal)) continue;
+
+            member.Terms = member.Terms.Paid(badge, 0);
+            if (member.Badge != badge) continue;
+
+            member.Badge = 0;
+            member.Renew = false;
+        }
+    }
+
+    /// <summary>
+    /// Current rights, checked on the server for every chat line including whispers.
+    /// </summary>
+    internal byte Style(World world, PlayerSeat seat)
+    {
+        if (!TitlesEnabled(world) || seat.Projects is not { Titles: true, Badge: > 0 } view) return 0;
+        bool active = ChatBadge.HasAward(_state!.Awards.GetValueOrDefault(seat.MemberKey), view.Badge)
+            || (!ChatBadge.IsAward(view.Badge) && view.Until > DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        return active ? view.Style : (byte)0;
+    }
+
+    /// <summary>
+    /// Capture an immutable copy on the game thread.
+    /// </summary>
+    internal string? Capture() => _state is null ? null : JsonSerializer.Serialize(_state);
+
+    /// <summary>
+    /// Preserve disabled projects across subsequent saves.
+    /// </summary>
+    internal void Load(string? json) => _state = json is null ? null : JsonSerializer.Deserialize<ProjectLedger>(json);
+
+    /// <summary>
+    /// Recreate the district after town overrides have loaded and before restoring its people.
+    /// </summary>
+    internal void RestoreDistrict(World world, PopulationData data)
+    {
+        if (_state is { Tier: > 0 } state && Rules(world)?.Hub == true) _works.Restore(world, data, state);
+        if (_works.Available) return;
+
+        foreach (var path in HubRoad.Descents) path.Close(world);
+        foreach (var (_, road) in HubRoad.Streets) road.Close(world);
+    }
+
+    /// <summary>
+    /// Only a player present for an actual defense of their own outpost qualifies.
+    /// </summary>
+    internal void RaidEnded(World world, RaidEnd raid)
+    {
+        if (!TitlesEnabled(world) || !raid.Reached || !raid.FoughtPlayer || raid.Outcome != RaidOutcome.Defeated) return;
+        if (world.Buildings.FindTown(raid.Town.PlayerTown) is not { } town) return;
+
+        foreach (var seat in world.Players.Seats)
+        {
+            if (seat.Away || seat.Faction.Index != town.Owner) continue;
+            if (BadgeRentals.HasDefender(world, seat, town)) Member(seat).Defended = true;
+        }
+    }
+
+    /// <summary>
+    /// Clan ordinals and account keys survive reconnects and faction renames.
+    /// </summary>
+    Charter Member(PlayerSeat seat)
+    {
+        var state = _state ??= new();
+        string key = seat.Faction.Ordinal.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/" + seat.MemberKey;
+        if (!state.Members.TryGetValue(key, out var member)) state.Members.Add(key, member = new());
+
+        return member;
+    }
+
+    /// <summary>
+    /// The debug command gate checks the admin connection. Recheck server policy and the current tier here.
+    /// </summary>
+    internal void SetTier(World world, PopulationSystem population, DebugHubTier order)
+    {
+        if (Rules(world) is not { Hub: true, AdminHubTier: true } || _state is not { } state) return;
+        if (order.To is < 0 or > 5 || order.From != state.Tier || order.To == state.Tier) return;
+
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        if (_works.SetTier(world, population, state, order.To, now)) Maintain(world, now);
+    }
+
+    /// <summary>
+    /// Commands are executed serially in the population input phase. Seat views stay on the once-per-second <see cref="Maintain"/> pass for server
+    /// performance; clients predict free title toggles locally.
+    /// </summary>
+    internal void Apply(World world, PopulationSystem population, ProjectOrder order)
+    {
+        if (Rules(world) is not { } rules || world.Players.SeatOf(order) is not { Away: false, Faction.Exists: true } seat) return;
+        if (seat.Projects is null || _state is null) return;
+
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        if (order.Action == ProjectAction.Give)
+        {
+            if (rules.Hub) _works.Give(world, population, _state, seat, order, now);
+            return;
+        }
+
+        if (rules.Titles) BadgeRentals.Apply(world, population.Data, _state, seat, Member(seat), order, now);
+    }
+
+    /// <summary>
+    /// Refresh private menus and advance real-time construction once a second.
+    /// </summary>
+    internal void Maintain(World world, long now)
+    {
+        var rules = Rules(world);
+        if (rules is null && _state is null) return;
+        if (world.SystemOf<PopulationSystem>() is not { } population) return;
+
+        var state = _state ??= new();
+        bool hub = rules?.Hub == true;
+        bool titles = rules?.Titles == true;
+        Pause(state, hub, titles, now);
+
+        if (hub) _works.Step(world, population, state, rules!, now);
+
+        foreach (var seat in world.Players.Seats)
+            RefreshSeat(world, population.Data, state, seat, hub, titles, now);
+
+        _previous = now;
+    }
+
+    /// <summary>
+    /// Recomputes one seat's private <see cref="ProgressionView"/> snapshot.
+    /// </summary>
+    void RefreshSeat(World world, PopulationData data, ProjectLedger state, PlayerSeat seat, bool hub, bool titles, long now)
+    {
+        if ((!hub && !titles) || seat.Away || !seat.Faction.Exists)
+        {
+            seat.Projects = null;
+            return;
+        }
+
+        var member = titles ? Member(seat) : null;
+        int awards = titles ? state.Awards.GetValueOrDefault(seat.MemberKey) : 0;
+        bool pure = member is not null && BadgeRentals.Check(world, data, seat, member, awards, now, _previous);
+        bool granted = member is { Badge: > 0 } && ChatBadge.HasAward(awards, member.Badge);
+        bool shown = member is { Hidden: false, Badge: > 0 } && (granted || member.Badge != ChatBadge.Inquisitor || pure);
+        bool adminHub = hub && Rules(world)?.AdminHubTier == true && _works.Available;
+        seat.Projects = new(hub && _works.Available, titles, state.Tier, state.Due, hub ? _works.Costs : [],
+            shown ? member!.Badge : 0, member?.Badge ?? 0, member?.Ink ?? 0, member?.Terms ?? default, member?.Renew ?? false, pure, member?.Cpu ?? false,
+            member?.Donations ?? 0, member?.Noble ?? false, member?.Defended ?? false, state.Contributors.Count)
+        {
+            Awards = awards,
+            Proofs = member?.Proofs ?? 0,
+            AdminHubTier = adminHub,
+            Leaderboard = hub ? _works.Leaderboard : [],
+        };
+    }
+
+    /// <summary>
+    /// Operator suspension freezes unfinished work and paid time. Offline downtime with the module enabled still counts.
+    /// </summary>
+    static void Pause(ProjectLedger state, bool hub, bool titles, long now)
+    {
+        if (!hub && state.HubPause == 0) state.HubPause = now;
+        if (hub && state.HubPause > 0)
+        {
+            if (state.Due > 0) state.Due += Math.Max(0, now - state.HubPause);
+            state.HubPause = 0;
+        }
+
+        if (!titles && state.TitlePause == 0)
+        {
+            state.TitlePause = now;
+            foreach (var member in state.Members.Values) member.Renew = false;
+        }
+
+        if (titles && state.TitlePause > 0)
+        {
+            foreach (var member in state.Members.Values)
+                member.Terms = member.Terms.Advance(state.TitlePause, Math.Max(0, now - state.TitlePause));
+
+            state.TitlePause = 0;
+        }
+    }
+
+    /// <summary>
+    /// A fixed addition to the vendor's trading balance. Never compounded by saves, tier changes or stock refreshes.
+    /// </summary>
+    internal int VendorBonus(World world, int site) =>
+        _state is { Tier: > 0 } state && Rules(world)?.Hub == true && _works.Serves(site) ? ProgressionView.VendorBonus(state.Tier) : 0;
+
+    /// <summary>
+    /// Extra Hub inventory enters the ordinary restock, never a second fill of the same shop.
+    /// </summary>
+    internal Data.Gameplay.SquadTemplate Stock(World world, int site, Data.Gameplay.SquadTemplate template) =>
+        Rules(world)?.Hub == true && _state is { Tier: >= 3 } state ? _works.Stock(world, site, template, state.Tier) : template;
+}

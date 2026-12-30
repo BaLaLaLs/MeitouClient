@@ -607,6 +607,11 @@ public sealed partial class PopulationSystem : IStateHashed
     bool Exists(World world, CampaignTown t) => t.Site >= 0 ? t.Site < _data.Sites.Count : world.Buildings.FindTown(t.PlayerTown) is not null;
 
     /// <summary>
+    /// Whether a campaign's town no longer is (its base was taken down). A nest's marker (<see cref="CampaignTown.Nest"/>) is not looked up.
+    /// </summary>
+    bool Gone(World world, CampaignTown t) => t.Nest <= 0 && !Exists(world, t);
+
+    /// <summary>
     /// Whether the town is of the player's faction: an outpost of it, or a placed town whose faction it is (the original's "player town" tests read
     /// the town's faction, Faction +0x250, not its kind).
     /// </summary>
@@ -1250,7 +1255,8 @@ public sealed partial class PopulationSystem : IStateHashed
     /// <summary>
     /// The <c>special leader</c>'s platoon, joined whatever it is doing; or the first template naming one leader, made near the faction's town
     /// nearest the target. With <see cref="World.CaptiveLeaderFix"/> (Meitou) a leader who is a prisoner is passed over; without, he leads from his
-    /// cage and the new squads are made round it, as in the original, which reads no state here (<c>FUN_1409c5040</c>, <b>Observed</b>).
+    /// cage and the new squads are made round it, as in the original, which reads no state here (<c>FUN_1409c5040</c>, <b>Observed</b>). One in a
+    /// squad a code mod drafted (<see cref="Platoon.ModDrafted"/>) is passed over too.
     /// </summary>
     void GatherLeader(World world, WarManager m, CampaignData c, CampaignInstance inst, Vector2 targetAt)
     {
@@ -1260,6 +1266,8 @@ public sealed partial class PopulationSystem : IStateHashed
 
             if (FindUniquePlatoon(world, leader) is { } p)
             {
+                if (p.ModDrafted) continue;   // the mod's, not the faction's
+
                 // Concurrent campaigns against different clans must not take each other's leader.
                 if (p.Campaign is { } other && WarManager.Scope(world, other.Enemy) != WarManager.Scope(world, inst.Enemy))
                     continue;
@@ -1350,7 +1358,7 @@ public sealed partial class PopulationSystem : IStateHashed
     /// <summary>
     /// A loaded platoon for a drafted homeless squad (<see cref="SquadPlatoon"/>), not yet linked or registered: homed at <paramref name="home"/>,
     /// its home town, or for a home-less one the campaign's (engine stand-in: ours needs a home should it leave the world, and is written with it,
-    /// <see cref="Saving.SaveCapture"/>), its package the one it runs.
+    /// <see cref="Saving.SaveCapture"/>), or none (-1) for a code mod's (<see cref="DraftSquad"/>); its package the one it runs.
     /// </summary>
     Platoon DraftedPlatoon(World world, Squad squad, int home)
     {
@@ -1371,18 +1379,120 @@ public sealed partial class PopulationSystem : IStateHashed
     {
         foreach (var p in _drafting)
         {
-            if (world.Squads.Find(p.SquadId) is not { } squad) continue;
-
-            ForgetSquad(squad.Id);
-            _outsideSince.Remove(squad.Id);
-            _homelessPatrols.Remove(squad.Id);
-            _homelessHomes.Remove(squad.Id);
-            squad.PatrolPoint = null;
-            squad.PlatoonId = p.Id;
-            world.Platoons.Add(p);
+            if (world.Squads.Find(p.SquadId) is { } squad) Enlist(world, squad, p);
         }
 
         _drafting.Clear();
+    }
+
+    /// <summary>
+    /// A homeless squad leaves its sector and is linked to the platoon drafted for it (<see cref="DraftedPlatoon"/>), which is registered.
+    /// </summary>
+    void Enlist(World world, Squad squad, Platoon p)
+    {
+        ForgetSquad(squad.Id);
+        _outsideSince.Remove(squad.Id);
+        _homelessPatrols.Remove(squad.Id);
+        squad.PatrolPoint = null;
+        squad.PlatoonId = p.Id;
+        world.Platoons.Add(p);
+    }
+
+    /// <summary>
+    /// A code mod drafts the homeless squad <paramref name="member"/> is in (engine API, not in the original): it leaves its sector for a platoon
+    /// with no home, as a save's homeless squad has, its characters untouched; from then on it is kept off screen as a mod's spawn is
+    /// (<see cref="Platoon.ModSpawned"/>) and never put back in a sector. A save's homeless squad has its platoon already, which becomes the mod's.
+    /// Returns the platoon's id, again for a squad drafted before. Else -1, with nothing changed: a character not in the world, a squad that is not
+    /// a loaded sector's homeless one (a town's, a nest's, a roaming or campaign's platoon, members split off another squad) or is still being made,
+    /// one a mod may not take (<see cref="Draftable"/>), the parallel phase, and while the off-screen fights are settled. Serial phases only.
+    /// </summary>
+    public int DraftSquad(World world, CharacterId member)
+    {
+        if (_fighting || world.Characters.Phase == TablePhase.Parallel) return -1;
+        if (!world.Characters.TryResolveNext(member, out int slot) || world.Characters.Cold(slot) is not { } cold) return -1;
+        if (world.Squads.Find(cold.SquadId) is not { } squad) return -1;
+
+        var own = world.Platoons.Find(squad.PlatoonId);
+        if (own is { ModDrafted: true }) return own.Id;
+        if (!Draftable(world, squad, own)) return -1;
+
+        if (own is not null)
+        {
+            if (own is not { State: PlatoonState.Loaded, Saved.Wild: WildKind.Sector, Campaign: null, Origin: < 0, Pinned: false, Dead: false }
+                || SplitOff(own))
+                return -1;
+
+            own.ModSpawned = true;
+            return own.Id;
+        }
+
+        if (squad.PlatoonId >= 0 || !InSector(squad)) return -1;
+
+        own = DraftedPlatoon(world, squad, home: -1);
+        own.ModSpawned = true;
+        Enlist(world, squad, own);
+        return own.Id;
+    }
+
+    /// <summary>
+    /// Whether a code mod may draft the squad, whatever holds it: of a faction (one of none is never saved) that is not a player's, with someone
+    /// alive who is no captive, occupying no town, and neither a slave squad nor one with slaves, who would be left behind.
+    /// </summary>
+    bool Draftable(World world, Squad squad, Platoon? own)
+    {
+        if (squad.SlaveCreated || own is { SlaveCreated: true }) return false;   // a load marks the platoon only
+        if ((uint)squad.Faction >= (uint)_data.Factions.Count || _data.IsPlayerFaction(world, squad.Faction) || Occupying(squad))
+            return false;
+        if (!squad.Members.Any(m => Living(world, m) && world.Characters.Cold(m.Slot) is { } c && !IsCaptive(world, c)))
+            return false;
+
+        return !squad.Members.Any(m => Living(world, m) && world.Characters.Cold(m.Slot) is { SlaveState: 1 }) && !HasSlaves(world, squad, own);
+    }
+
+    /// <summary>
+    /// Whether anyone living obeys the squad, of platoon <paramref name="own"/>, as a slave: in the world, kept out of it, or in a save's platoon.
+    /// One not made since the load, or still waiting for the owner its save names, goes by that owner's platoon
+    /// (<see cref="Crime.ArrestSystem.SavedOwnerPlatoon"/>).
+    /// </summary>
+    bool HasSlaves(World world, Squad squad, Platoon? own)
+    {
+        foreach (var other in world.Squads.All)
+        {
+            if (other.Id != squad.Id && other.Members.Any(m => Living(world, m) && Obeys(world.Characters.Cold(m.Slot))))
+                return true;
+        }
+
+        foreach (var stored in StoredSquads(world))
+            if (stored.Members.Any(m => Obeys(m.Cold))) return true;
+
+        foreach (var p in world.Platoons.All)
+        {
+            if (p is { State: not PlatoonState.Loaded, Stored: null, Saved: { } sp } && sp.Members.Any(ObeysInSave))
+                return true;
+        }
+
+        return false;
+
+        bool ObeysInSave(Saving.SavedMember m)
+        {
+            if (m.IsDead || m.Gone) return false;
+            if (m.Cold is { } made) return Obeys(made);
+            return own is not null && m.Source.GameState?.Ints.GetValueOrDefault(Saving.SlaveSave.StateKey) == 1
+                && Saving.SlaveSave.OwnerPlatoon(world, m) == own;
+        }
+
+        bool Obeys(CharacterCold? c) => c is { SlaveState: 1 } && (c.SlaveMaster == squad.Id
+            || c.SlaveMaster < 0 && own is not null && Crime.ArrestSystem.SavedOwnerPlatoon(world, c) == own);
+    }
+
+    /// <summary>
+    /// Whether a loaded sector holds the squad (not a nest).
+    /// </summary>
+    bool InSector(Squad squad)
+    {
+        foreach (int i in _wildLoaded)
+            if (_wildSites![i].Kind == WildKind.Sector && _wildStates[i].Squads.Contains(squad.Id)) return true;
+        return false;
     }
 
     /// <summary>
@@ -1910,8 +2020,7 @@ public sealed partial class PopulationSystem : IStateHashed
     {
         var centre = CentreOf(world, raid.Target);
         var approach = CentreOf(world, raid.Home) - centre;
-        float radius = RadiusOf(world, raid.Target) + CampaignSpawnRadius;
-        var rally = RaidRally(world.Walkability, centre, approach, radius);
+        var rally = RaidRally(world, raid.Target, centre, approach);
 
         foreach (int id in raid.Platoons)
         {
@@ -1919,29 +2028,113 @@ public sealed partial class PopulationSystem : IStateHashed
 
             var point = Rng.PointInDisc(Rng.Mix(p.Key), rally, CampaignSpawnRadius / 2);
             p.Position = WalkableSpots.GroundLevel(world.Walkability, point) is null ? rally : point;
-            p.RouteGoal = null;
-            p.Route = null;
-            p.RouteStep = 0;
+            p.DropRoute();
             if (p.State == PlatoonState.Loaded && world.Squads.Find(p.SquadId) is { } squad)
                 PlaceRaiders(world, squad, p.Position);
         }
     }
 
     /// <summary>
-    /// Prefer the side facing home, then search around the perimeter for walkable ground.
+    /// Prefer the side facing home, then search around the perimeter for walkable ground. The spot lies outside the outpost's walls, which may stand
+    /// far beyond its radius (<see cref="WallReach"/>). A spot where the force would stand in another town is taken only when the whole perimeter
+    /// has nothing else.
     /// </summary>
-    static Vector2 RaidRally(IWalkability walk, Vector2 centre, Vector2 approach, float radius)
+    Vector2 RaidRally(World world, CampaignTown target, Vector2 centre, Vector2 approach)
     {
+        var walk = world.Walkability;
+        var walls = OutpostWalls(world);
+        float radius = RadiusOf(world, target);
         var direction = approach == Vector2.Zero ? Vector2.UnitX : Vector2.Normalize(approach);
+        Vector2? inTown = null;
         for (int i = 0; i < 16; i++)
         {
             float angle = i * MathF.PI / 8;
-            var offset = direction * StrictMathF.Cos(angle) + new Vector2(-direction.Y, direction.X) * StrictMathF.Sin(angle);
-            var point = centre + offset * radius;
-            if (WalkableSpots.Nearest(walk, point, out var spot) && WalkableSpots.GroundLevel(walk, spot) is not null) return spot;
+            var side = direction * StrictMathF.Cos(angle) + new Vector2(-direction.Y, direction.X) * StrictMathF.Sin(angle);
+            var point = Outside(side);
+            if (!WalkableSpots.Nearest(walk, point, out var spot) || WalkableSpots.GroundLevel(walk, spot) is null) continue;
+            if (!RaidReachesTown(world, target, spot, walls)) return spot;
+
+            inTown ??= spot;
         }
 
-        return ActivationSpot(walk, centre + direction * radius);
+        return inTown ?? ActivationSpot(walk, Outside(direction));
+
+        Vector2 Outside(Vector2 side) =>
+            centre + side * (MathF.Max(radius, WallReach(walls, target.PlayerTown, centre, side)) + CampaignSpawnRadius);
+    }
+
+    /// <summary>
+    /// The finished walls of the player outposts, each by its outpost's number and its two ends (XZ).
+    /// </summary>
+    static List<(int Town, Vector2 Start, Vector2 End)> OutpostWalls(World world)
+    {
+        var walls = new List<(int Town, Vector2 Start, Vector2 End)>();
+        if (world.SystemOf<Construction.ConstructionSystem>() is not { } construction) return walls;
+
+        foreach (var site in world.Buildings.All)
+        {
+            if (!site.Complete || construction.Data(site.Record) is not { LinksTogether: true } wall) continue;
+            if (Construction.TownLookup.KeyOf(world, site) is not (> 0 and var town)) continue;
+
+            var (start, end) = Construction.ConstructionSystem.LinkEnds(wall, site);
+            walls.Add((town, new Vector2(start.X, start.Z), new Vector2(end.X, end.Z)));
+        }
+
+        return walls;
+    }
+
+    /// <summary>
+    /// How far from <paramref name="centre"/> the walls of outpost <paramref name="town"/> reach toward <paramref name="side"/> (a unit vector),
+    /// over the width a raid's squads spread to (<see cref="DeployRaid"/>); 0 with none there. An outpost's radius leaves its walls out
+    /// (<see cref="Construction.TownRefit"/>), so a wide ring stands outside it.
+    /// </summary>
+    static float WallReach(List<(int Town, Vector2 Start, Vector2 End)> walls, int town, Vector2 centre, Vector2 side)
+    {
+        const float halfWidth = CampaignSpawnRadius / 2;
+        var across = new Vector2(-side.Y, side.X);
+        float reach = 0;
+        foreach (var wall in walls)
+        {
+            if (wall.Town != town) continue;
+
+            Vector2 start = wall.Start - centre, end = wall.End - centre;
+            float a = Vector2.Dot(start, across), b = Vector2.Dot(end, across);
+            if (MathF.Min(a, b) > halfWidth || MathF.Max(a, b) < -halfWidth) continue;
+
+            reach = MathF.Max(reach, MathF.Max(Vector2.Dot(start, side), Vector2.Dot(end, side)));
+        }
+
+        return reach;
+    }
+
+    /// <summary>
+    /// Whether a raid gathered at <paramref name="rally"/> would stand partly in a town other than its target: a placed one or any outpost, with
+    /// the <paramref name="walls"/> round it. Its squads spread over half of <see cref="CampaignSpawnRadius"/> (<see cref="DeployRaid"/>).
+    /// </summary>
+    bool RaidReachesTown(World world, CampaignTown target, Vector2 rally, List<(int Town, Vector2 Start, Vector2 End)> walls)
+    {
+        foreach (var site in _data.Sites)
+        {
+            if (site.Town.Type is TownType.NestMarker or TownType.Null || site.Town.Radius <= 0) continue;
+            if (Reaches(SiteCentre(site.Index), site.Town.Radius)) return true;
+        }
+
+        foreach (var town in world.Buildings.Towns)
+        {
+            if (town.Number == target.PlayerTown || !Construction.TownLookup.IsActiveOutpost(world, town)) continue;
+
+            var at = new Vector2(town.Position.X, town.Position.Z);
+            if (Reaches(at, town.Radius)) return true;
+            if (at != rally && Reaches(at, WallReach(walls, town.Number, at, Vector2.Normalize(rally - at)))) return true;
+        }
+
+        return false;
+
+        bool Reaches(Vector2 at, float radius)
+        {
+            float reach = radius + CampaignSpawnRadius / 2;
+            return Vector2.DistanceSquared(at, rally) < reach * reach;
+        }
     }
 
     /// <summary>
@@ -1974,15 +2167,17 @@ public sealed partial class PopulationSystem : IStateHashed
     /// The redirect (<c>FUN_1409d62f0</c>, docs/game/factions-squads-towns.md "Campaigns"): a running campaign whose target town is gone, or is a
     /// town of the player's faction that is not active (<see cref="TownActive"/>, Town slot 70: the player has left it), looks for another every 0.2
     /// game hours (the timer starts when it is first found so, and restarts after each look, the original's +0xf0); a different target found
-    /// replaces it with "{1} has redirected to {2}". The home stays. None found keeps the old target.
+    /// replaces it with "{1} has redirected to {2}". The home stays. None found keeps the old target. True when the target is gone and there is no
+    /// other to go to.
     /// </summary>
-    void Redirect(World world, CampaignData c, CampaignInstance inst, double now)
+    bool Redirect(World world, CampaignData c, CampaignInstance inst, double now)
     {
         bool lost = inst.Target.IsNone || !Exists(world, inst.Target) || OfPlayerFaction(world, inst.Target) && !TownActive(world, inst.Target);
-        if (!lost || inst.Enemy < 0) return;   // engine choice: with no target faction there is nothing to look in
+        if (!lost) return false;
+        if (inst.Enemy < 0) return Gone(world, inst.Target);   // engine choice: with no target faction there is nothing to look in
 
         if (inst.RedirectStart < 0) inst.RedirectStart = now;
-        if (now - inst.RedirectStart < RedirectHours) return;
+        if (now - inst.RedirectStart < RedirectHours) return false;
 
         if (FindTarget(world, inst.Faction, c, inst.Enemy, out var target, out _) && target != inst.Target)
         {
@@ -1991,6 +2186,7 @@ public sealed partial class PopulationSystem : IStateHashed
         }
 
         inst.RedirectStart = now;
+        return Gone(world, inst.Target);
     }
 
     /// <summary>
@@ -2023,7 +2219,14 @@ public sealed partial class PopulationSystem : IStateHashed
             return false;
         }
 
-        Redirect(world, c, inst, now);
+        // Engine choice: a campaign on its way to a town that is gone ends once the redirect found no other. The original counts such a target as
+        // reached and starts the assault at no town (FUN_1409c70f0, Verified).
+        if (Redirect(world, c, inst, now) && inst.Phase == 0)
+        {
+            EndRaid(world, c, inst, now, RaidOutcome.NoAssault);
+            return false;
+        }
+
         var leader = inst.Leader >= 0 ? world.Platoons.Find(inst.Leader) : null;
 
         // Engine choice: a campaign with no platoon left is defeated (the original keeps it waiting for a leader that cannot come).
@@ -2122,10 +2325,12 @@ public sealed partial class PopulationSystem : IStateHashed
 
     /// <summary>
     /// The phase-0 arrival (<c>FUN_1409c70f0</c>): the lead platoon strictly inside 0.8 × the target's radius (<c>FUN_140926d50</c>); a nest marker,
-    /// whose radius is 0, is never inside.
+    /// whose radius is 0, is never inside, nor is a target that is gone (<see cref="Redirect"/>).
     /// </summary>
     bool Arrived(World world, CampaignInstance inst, Platoon leader)
     {
+        if (Gone(world, inst.Target)) return false;
+
         float arrival = 0.8f * RadiusOf(world, inst.Target);
         return Vector2.DistanceSquared(leader.Position, CentreOf(world, inst.Target)) < arrival * arrival;
     }
@@ -2475,7 +2680,8 @@ public sealed partial class PopulationSystem : IStateHashed
             if (table.Cold(s) is { } c && Ai.SquadIntact.Able(world, c, false)) up++;
         }
 
-        return Ai.SquadIntact.Decide(up, squad.Members.Count, !squad.Leader.IsNone, Ai.SquadIntact.Down(table, squad.Leader), persistentHome: false);
+        return Ai.SquadIntact.Decide(up, squad.Ai?.Size ?? squad.Members.Count, !squad.Leader.IsNone, Ai.SquadIntact.Down(table, squad.Leader),
+            persistentHome: false, squad.Ai is { AnimalsOnly: true });
     }
 
     /// <summary>
@@ -2605,7 +2811,8 @@ public sealed partial class PopulationSystem : IStateHashed
             {
                 if (CampaignOf(inst.CampaignId) is not { } c || world.Platoons.Find(inst.Leader) is not { } leader) continue;
 
-                var target = inst.Phase == 2 ? CentreOf(world, inst.Home) : CentreOf(world, inst.Target);
+                var goalTown = inst.Phase == 2 ? inst.Home : inst.Target;
+                var target = Gone(world, goalTown) ? leader.Position : CentreOf(world, goalTown);
                 int count = inst.Platoons.Count, slots = count > TrailSlots ? count + 1 : TrailSlots, follower = 0;
                 LayTrail(world, inst, leader.Position, slots, count);
                 foreach (int id in inst.Platoons)
@@ -2614,8 +2821,8 @@ public sealed partial class PopulationSystem : IStateHashed
 
                     bool leads = p == leader;
 
-                    // Follower i keeps i × slots × 150 / N back along the leader's trail
-                    // (engine choice for the Unknown: the trail point, not the leader platoon).
+                    // A leader whose target is gone stays where it is (engine choice). Follower i keeps i × slots × 150 / N back along the leader's
+                    // trail (engine choice for the Unknown: the trail point, not the leader platoon).
                     var goal = leads ? target : TrailPoint(inst, ++follower * slots * TrailStep / count);
                     p.CampaignGoal = goal;
 
@@ -2687,7 +2894,7 @@ public sealed partial class PopulationSystem : IStateHashed
         if (!table.TryResolveNext(speaker, out int s) || table.Cold(s)?.Ai?.Squad is not { PlatoonId: >= 0 } squad) return false;
         if (world.Platoons.Find(squad.PlatoonId) is not { Campaign: { } inst } || CampaignOf(inst.CampaignId) is not { } c) return false;
 
-        if (arrival && inst.Target is { IsNone: false, Nest: 0 })
+        if (arrival && Exists(world, inst.Target))
             PostCampaign(world, inst, Loc.Tr("{1} has arrived at {2}", Shown(c), ShownNameOf(world, inst.Target)));
 
         return TryAnnounce(world, inst, c, speaker, table.Next[s].Position);

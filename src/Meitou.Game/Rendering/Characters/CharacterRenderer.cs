@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using Meitou.Content;
 using Meitou.Data;
 using Meitou.Data.Characters;
@@ -444,12 +445,16 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
         !Deferred(c) && (LoadingFocus is not null || _portraitKeys.Contains(c.Key) || WantsAsset(c, eye, reach));
 
     /// <summary>
-    /// Current appearances still being prepared/uploaded, or textures still being loaded. Failed assets count as finished. Only looks an update
-    /// builds (<see cref="BuildsLook"/>) count: one out of the eye's reach on the title, never built, held its screen up for good.
+    /// Current appearances still being prepared/uploaded (<see cref="LooksPending"/>), or textures still being loaded.
     /// </summary>
-    public bool ContentPending => Draws.Items.Any(c => !_assets.ContainsKey(c.Appearance) && BuildsLook(c, _buildEye, _buildReach))
-        || Draws.Distant.Any(c => !_assets.ContainsKey(c.Appearance) && BuildsLook(c, _buildEye, _buildReach))
-        || _content.Textures.AwaitedCount > 0 || _content.Textures.UnresidentUsedCount > 0;
+    public bool ContentPending => LooksPending || _content.Textures.AwaitedCount > 0 || _content.Textures.UnresidentUsedCount > 0;
+
+    /// <summary>
+    /// Current appearances still being prepared/uploaded. Failed assets count as finished. Only looks an update builds (<see cref="BuildsLook"/>)
+    /// count: one out of the eye's reach on the title, never built, held its screen up for good.
+    /// </summary>
+    public bool LooksPending => Draws.Items.Any(c => !_assets.ContainsKey(c.Appearance) && BuildsLook(c, _buildEye, _buildReach))
+        || Draws.Distant.Any(c => !_assets.ContainsKey(c.Appearance) && BuildsLook(c, _buildEye, _buildReach));
 
     /// <summary>
     /// Whether the last draw list holds a character under <paramref name="key"/> (its own instance, not a hidden one listed beside it). With
@@ -821,6 +826,10 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
         /// See <see cref="MaterialWalk"/>.
         /// </summary>
         public ShownParts MaterialParts;
+        /// <summary>
+        /// The textures the parts in <see cref="MaterialParts"/> can read, by bucket (<see cref="PartMaterial.TextureBit"/>).
+        /// </summary>
+        public Vector256<ulong> MaterialTextures;
         /// <summary>
         /// The water's mark (<see cref="Soaked"/>): how high it reaches up the body's own mesh, its strength (1 down to 0) and the seconds left
         /// before it fades.
@@ -1204,7 +1213,7 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
     /// </summary>
     readonly ConcurrentQueue<WorldTexture> _unloaded = new();
     /// <summary>
-    /// The count of whole walks over the live characters' parts, which marks the characters whose materials the last one saw
+    /// The count of walks over the live characters, which marks the characters whose materials the last one checked
     /// (<see cref="CharState.MaterialWalk"/>).
     /// </summary>
     int _materialWalk;
@@ -1269,10 +1278,14 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
     uint _textureStandIn;
 
     /// <summary>
-    /// What every material record depends on besides its material: the texture cache's version, the bias, the stand-in, the samplers and whether the
-    /// visibility buffer is on (its hair entry). A change (or a skin setting's) starts a new epoch, and each record is written again when next used.
+    /// What every material record depends on besides its material: the bias, the stand-in, the samplers and whether the visibility buffer is on
+    /// (its hair entry). A change (or a skin setting's) starts a new epoch, and each record is written again when next used.
     /// </summary>
-    (int, float, uint, int, bool) _materialInputs;
+    (float, uint, int, bool) _materialInputs;
+    /// <summary>
+    /// The last texture cache version checked for changed material bindings (<see cref="ChangedTextures"/>).
+    /// </summary>
+    int _textureVersion;
     /// <summary>
     /// The material records' epoch (see <see cref="_materialInputs"/>); a record written in an older one is written again.
     /// </summary>
@@ -2120,7 +2133,7 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
     void Mark(int n, in Live l)
     {
         var state = l.State;
-        if (state.MaterialWalk != _materialWalk || state.MaterialParts != PartsShown(in l)) _partsChanged.Add(n);
+        if (NeedsParts(in l, _materialWalk)) _partsChanged.Add(n);
         if (HasMeshes(in l, state)) _withMeshes.Add(n);
         if (l.Asset.Lamps.Count > 0 && !l.PortraitOnly) _withLamps.Add(n);
     }
@@ -2426,8 +2439,8 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
 
     /// <summary>
     /// The materials of the parts shown in range: their texture needs offered when they are due (<see cref="OfferTextureNeeds"/>), then each record
-    /// written again only when something it reads changed (materialEpoch, or the material's own fields), and uploaded into the material table
-    /// (CharacterMaterialTable) only when it came out different or the material has no slot. With nothing changed since the last whole walk, only the
+    /// written again only when something it reads changed (material epoch, texture images or the material's own fields), and uploaded into the
+    /// table only when it came out different or the material has no slot. With nothing changed since the last whole walk, only the
     /// characters that show other parts than then are looked at (every part of thousands of characters was over 10 ms a frame).
     /// </summary>
     void WriteMaterials(Vector3 eye)
@@ -2441,7 +2454,7 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
 
         AdvanceMaterialEpoch();
         bool whole = WalkIsOld();
-        CollectSlotParts(whole);
+        CollectSlotParts(whole, ChangedTextures(whole));
         if (whole) _materialWalked = (_updateStamp, _materialEpoch, PartMaterial.StaleMarks);
 
         var table = _content.Materials;
@@ -2473,19 +2486,35 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
             _materialEpoch++;
         }
 
-        var inputs = (_content.Textures.Version, textureBias: _textureBias, textureStandIn: _textureStandIn, Gpu.Samplers.Generation,
-            VisibilityOn);
+        var inputs = (_textureBias, _textureStandIn, Gpu.Samplers.Generation, VisibilityOn);
         if (inputs != _materialInputs) (_materialInputs, _materialEpoch) = (inputs, _materialEpoch + 1);
     }
 
     /// <summary>
-    /// Writes <paramref name="m"/>'s record when it is of an older epoch, and places it in the table when it came out different or has no slot.
+    /// Textures with a changed image or a load to retry. A whole walk already checks every shown part.
+    /// </summary>
+    Vector256<ulong> ChangedTextures(bool whole)
+    {
+        int previous = _textureVersion;
+        _textureVersion = _content.Textures.Version;
+        if (whole || previous == _textureVersion) return default;
+        if (previous > _textureVersion) return Vector256<ulong>.AllBitsSet;
+
+        Vector256<ulong> changed = default;
+        foreach (var t in _content.Textures.Textures)
+            if (PartMaterial.NeedsBinding(t, previous)) changed |= PartMaterial.TextureBit(t);
+
+        return changed;
+    }
+
+    /// <summary>
+    /// Writes <paramref name="m"/>'s record when its epoch or textures changed, placing it in the table when it came out different or has no slot.
     /// <paramref name="record"/> is scratch.
     /// </summary>
     void WriteMaterial(CharacterMaterialTable table, PartMaterial m, ref CharacterMaterialRecord record)
     {
         m.SlotUsed = _updateStamp;
-        if (m.RecordEpoch == _materialEpoch)
+        if (!m.NeedsRecord(_materialEpoch, _textureVersion))
         {
             if (m.Slot < 0) table.Place(m);
             return;
@@ -2513,17 +2542,28 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
         _portraitKeys.Contains(l.Key), l.IsPlayer, PreviewStudio.DrawnWeapon);
 
     /// <summary>
-    /// The parts this update draws of the live characters into <see cref="_slotParts"/>, each once: of all the characters when
-    /// <paramref name="whole"/>, else of those that show other parts than at the last whole walk or were not in it (<see cref="Mark"/>); the icons'
-    /// always.
+    /// The character missed the last check or now shows different parts.
     /// </summary>
-    void CollectSlotParts(bool whole)
+    bool NeedsParts(in Live l, int walk) => l.State.MaterialWalk != walk || l.State.MaterialParts != PartsShown(in l);
+
+    /// <summary>
+    /// The parts this update draws of the live characters into <see cref="_slotParts"/>, each once: of all the characters when
+    /// <paramref name="whole"/>, else of those with different parts (<see cref="Mark"/>) or possibly changed texture bindings. Icons always.
+    /// </summary>
+    void CollectSlotParts(bool whole, Vector256<ulong> changed)
     {
         _slotParts.Clear();
-        if (whole)
+        if (whole || changed != Vector256<ulong>.Zero)
         {
-            _materialWalk++;
-            for (int n = 0; n < _characterCount; n++) CollectParts(ref _live[n]);
+            // Advance even on a texture change alone. Characters absent now must recheck their bindings when they return.
+            int previous = _materialWalk++;
+            for (int n = 0; n < _characterCount; n++)
+            {
+                ref var l = ref _live[n];
+                bool affected = (l.State.MaterialTextures & changed) != Vector256<ulong>.Zero;
+                if (whole || affected || NeedsParts(in l, previous)) CollectParts(ref l);
+                else l.State.MaterialWalk = _materialWalk;
+            }
         }
         else
         {
@@ -2539,7 +2579,7 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
     void CollectParts(ref Live l)
     {
         var shows = PartsShown(in l);
-        if (l.State is { } state) (state.MaterialWalk, state.MaterialParts) = (_materialWalk, shows);   // an icon has none
+        Vector256<ulong> textures = default;
 
         foreach (var part in l.Asset.Parts)
         {
@@ -2551,11 +2591,15 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
                 part.Material.MarkStale();
             }
 
+            textures |= part.Material.TextureMask();
             if (part.MaterialFrame == _updateStamp) continue;
 
             part.MaterialFrame = _updateStamp;
             _slotParts.Add(part);
         }
+
+        // An icon has no state.
+        if (l.State is { } state) (state.MaterialWalk, state.MaterialParts, state.MaterialTextures) = (_materialWalk, shows, textures);
     }
 
     /// <summary>
@@ -2804,20 +2848,12 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
         Span<bool> has = stackalloc bool[CharacterShaders.Slots];
         for (int i = 0; i < CharacterShaders.Slots; i++) r.Tex[i] = Index(m.Tex[i], out has[i]);
         for (int i = CharacterShaders.Slots; i < CharacterShaders.TextureSlotCount; i++) r.Tex[i] = _textureStandIn;
-        bool colouriseAll = _colouriseAll && m.IsPlayer;
-        uint flags = MaterialFlags(m, has, colouriseAll);
-        uint vests = 0;
-        for (int i = 0; i < 3; i++)
-        {
-            int s = CharacterShaders.SlotVest + 3 * i;
-            if (has[s] && has[s + 1]) vests |= 1u << i;
-            if (m.VestColoured[i] && (!m.VestExempt[i] || colouriseAll) && has[s + 2]) flags |= CharacterShaders.Vest0Coloured << i;
-        }
 
-        r.Shading = m.Shading;
-        r.Flags = flags;
+        bool colouriseAll = _colouriseAll && m.IsPlayer;
         uint hook = (uint)Math.Clamp(m.SurfaceHook, 0, (int)CharacterSurfaceHooks.HookMask) << (int)CharacterSurfaceHooks.HookShift;
-        r.VestCount = vests | hook | (m.Overlay ? CharacterSurfaceHooks.Overlay : 0);
+        r.Shading = m.Shading;
+        r.Flags = MaterialFlags(m, has, colouriseAll);
+        r.VestCount = hook | (m.Overlay ? CharacterSurfaceHooks.Overlay : 0);
         r.AlphaThreshold = m.AlphaThreshold;
         r.ShirtColour = new Vector4(colouriseAll ? m.AllShirtColour : m.ShirtColour, m.GlossMult);
         r.SkinTone = new Vector4(m.SkinTone, has[CharacterShaders.SlotBlendNormal] ? m.MuscleBlend : 0);
@@ -2830,6 +2866,9 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
         r.Colour1 = m.Colour1;
         r.Colour2 = m.Colour2;
 
+        if (m.Shading != CharacterShaders.ShadeHair) WritePbr(m, has, ref r);
+        if (m.Shading == CharacterShaders.ShadeBody) WriteBody(m, has, colouriseAll, ref r);
+
         if (m.GearBlood)
         {
             // An item has no hair: the gear blood's values ride in its hair fields (CharacterShaders, "Blood on gear").
@@ -2837,6 +2876,80 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
             r.HairAlpha = m.Worn ? new Vector4(m.GearScale, 0, 0) : new Vector4(m.BladeAxis, 0);
             r.HairMult = new Vector4(m.BladeLow, m.BladeScale, m.SplatScale, 0);
         }
+    }
+
+    /// <summary>
+    /// The item or body's channel word is an exact integer in a float. Legacy MEWA flips only an unswizzled body normal.
+    /// </summary>
+    static void WritePbr(PartMaterial m, ReadOnlySpan<bool> has, ref CharacterMaterialRecord r)
+    {
+        r.AlphaChannel.W = m.PbrChannels.Packed;
+        r.VestCount |= PbrMaterialMode.PackEmissiveMult7(m.EmissiveMult) << CharacterShaders.EmissiveMultShift;
+        if (has[CharacterShaders.SlotOrm]) r.VestCount |= CharacterShaders.HasOrmBit;
+        if (has[CharacterShaders.SlotEmissive]) r.VestCount |= CharacterShaders.HasEmissiveMapBit;
+
+        bool swizzled = (r.Flags & CharacterShaders.NormalSwizzled) != 0;
+        bool body = m.Shading == CharacterShaders.ShadeBody;
+        if (m.Pbr.ShouldFlipNormalGreen(bodyOrHead: body, swizzled: swizzled))
+            r.VestCount |= CharacterShaders.PbrFlipNormalGreenBit;
+    }
+
+    /// <summary>
+    /// The head has its own mask, normal packing and emission. The body uses neither the hair cut-out threshold nor the dye channels
+    /// beyond the blood colour and blood UV scales. The look tint slot occupies AlphaChannel.X.
+    /// </summary>
+    static void WriteBody(PartMaterial m, ReadOnlySpan<bool> has, bool colouriseAll, ref CharacterMaterialRecord r)
+    {
+        var head = m.HeadPbr ?? m.Pbr;
+        bool swizzled = !head.IsPbr || m.Tex[CharacterShaders.SlotHeadNormal] is { Swizzled: true };
+
+        r.AlphaChannel.Y = head.Channels.Packed;
+        r.AlphaThreshold = PbrMaterialMode.PackEmissiveMult7(head.EmissiveMult) * 0.125f;
+        if (swizzled) r.VestCount |= CharacterShaders.HeadSwizzledBit;
+        if (head.ShouldFlipNormalGreen(bodyOrHead: true, swizzled: swizzled))
+            r.VestCount |= CharacterShaders.HeadFlipNormalGreenBit;
+        if (has[CharacterShaders.SlotHeadOrm]) r.VestCount |= CharacterShaders.HasHeadOrmBit;
+        if (has[CharacterShaders.SlotHeadEmissive]) r.VestCount |= CharacterShaders.HasHeadEmissiveBit;
+
+        // A wildcard without a sidecar reads the race's own mask. Never interpret a vanilla mask as PBR while a sidecar streams in.
+        if (m.PbrChannels.HasWildcard && m.Tex[CharacterShaders.SlotOrm] is null && has[CharacterShaders.SlotBodyMask])
+        {
+            r.Tex[CharacterShaders.SlotOrm] = r.Tex[CharacterShaders.SlotBodyMask];
+            r.VestCount |= CharacterShaders.HasOrmBit;
+        }
+
+        if (head.Channels.HasWildcard && m.Tex[CharacterShaders.SlotHeadOrm] is null && has[CharacterShaders.SlotHeadMask])
+        {
+            r.Tex[CharacterShaders.SlotHeadOrm] = r.Tex[CharacterShaders.SlotHeadMask];
+            r.VestCount |= CharacterShaders.HasHeadOrmBit;
+        }
+
+        WriteVests(m, has, colouriseAll, ref r);
+    }
+
+    /// <summary>
+    /// Each vest uses its own wildcard layout. The body reserves Colour2.XY for blood scales and can reuse the hair mip bias for three 7-bit intensities.
+    /// </summary>
+    static void WriteVests(PartMaterial m, ReadOnlySpan<bool> has, bool colouriseAll, ref CharacterMaterialRecord r)
+    {
+        r.AlphaChannel.Z = m.VestPbr[0].Channels.Packed;
+        r.Colour2.Z = m.VestPbr[1].Channels.Packed;
+        r.Colour2.W = m.VestPbr[2].Channels.Packed;
+        uint intensities = 0;
+
+        for (int i = 0; i < 3; i++)
+        {
+            int s = CharacterShaders.SlotVest + 3 * i;
+            if (has[s] && has[s + 1]) r.VestCount |= 1u << i;
+
+            bool wildcard = m.VestPbr[i].Channels.HasWildcard;
+            if (wildcard) intensities |= PbrMaterialMode.PackEmissiveMult7(m.VestPbr[i].EmissiveMult) << (7 * i);
+            if (has[s + 2] && wildcard) r.VestCount |= 1u << (CharacterShaders.PbrVestMaskShift + i);
+            if (m.VestColoured[i] && (!m.VestExempt[i] || colouriseAll) && (has[s + 2] || wildcard))
+                r.Flags |= CharacterShaders.Vest0Coloured << i;
+        }
+
+        r.HairColour.W = intensities;
     }
 
     /// <summary>
@@ -2858,7 +2971,8 @@ internal sealed unsafe partial class CharacterRenderer : IDisposable
         if (has[CharacterShaders.SlotBeardOverlay]) flags |= CharacterShaders.HasBeard;
         if (m.Tints.Count > 0) flags |= CharacterLookTints.Flag;
         if (m.ClipOnNormalAlpha && has[CharacterShaders.SlotNormal]) flags |= CharacterShaders.ClipNormalAlpha;
-        if (m.Dyed && (!m.DyeExempt || colouriseAll) && has[CharacterShaders.SlotColourMap]) flags |= CharacterShaders.Dyed;
+        if (m.Dyed && (!m.DyeExempt || colouriseAll) && (has[CharacterShaders.SlotColourMap] || m.PbrChannels.HasWildcard))
+            flags |= CharacterShaders.Dyed;
         if (m.Worn) flags |= CharacterShaders.Worn;
         if (m.Skin && SkinFor(m)) flags |= CharacterShaders.Skin;
         if (m.VertexColoured) flags |= CharacterShaders.VertexColoured;

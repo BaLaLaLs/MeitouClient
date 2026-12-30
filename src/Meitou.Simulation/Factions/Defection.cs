@@ -110,6 +110,7 @@ public static class Defection
         var id = table.IdOf(slot);
 
         cold.Faction = faction;
+        world.GroundItems.OwnerMoved(cold);
         cold.RoadPreference = data.RoadPreferenceOf(faction);
         cold.SquadId = squad.Id;
         cold.Role = (int)(squad.Leader.IsNone ? SquadRole.Leader : SquadRole.Squad1);
@@ -164,10 +165,10 @@ public static class Defection
 
     /// <summary>
     /// Whether a loaded squad's platoon may change faction: loaded, in no campaign (its war manager holds it), not declared dead, not imprisoned and
-    /// not a nest's (it counts against its wild site).
+    /// not a save's wild one (it counts against its wild site) unless a code mod drafted it.
     /// </summary>
     static bool Movable(Platoon? platoon) =>
-        platoon is { State: PlatoonState.Loaded, Campaign: null, Dead: false, Captive: false, Wild: false };
+        platoon is { State: PlatoonState.Loaded, Campaign: null, Dead: false, Captive: false } && (!platoon.Wild || platoon.ModDrafted);
 
     /// <summary>
     /// One member of a squad moving from <paramref name="old"/> to <paramref name="faction"/>: one of the old faction changes with it, keeping its
@@ -183,6 +184,7 @@ public static class Defection
         Release(world, slot, cold);
 
         cold.Faction = faction;
+        world.GroundItems.OwnerMoved(cold);
         cold.RoadPreference = data.RoadPreferenceOf(faction);
         if (cold.Inventory is not { } kit) return;
 

@@ -575,7 +575,7 @@ public sealed partial class World
             EmptiedHousesRevision = Fixtures.EmptiedRevision,
             GroundItems = GroundItems.Published(),
             GroundItemsRevision = GroundItems.Revision,
-            Doors = Fixtures.PublishedDoors(),
+            Doors = Fixtures.PublishedDoors(this),
             Containers = _slowContainers.Of(this, () => Fixtures.ContainerSpots),
             TheftContainers = _theftContainers.Of(this),
             Beds = Fixtures.BedSpots,
@@ -623,7 +623,7 @@ public sealed partial class World
             CameraCut = _dialogues?.PublishCut(faction),
             Towns = faction.Towns,
             Camps = faction.Camps,
-            KnownFactions = FactionViews.KnownOf(faction, census.Dissolved),
+            KnownFactions = FactionViews.KnownOf(faction),
             SquadAi = faction.SquadAi,
             FactionColour = faction.FactionColour,
             FactionHeads = census.Heads,
@@ -691,7 +691,8 @@ public sealed partial class World
         };
 
     /// <summary>
-    /// Live world map character pins of all living characters belonging to <paramref name="faction"/>'s coalition mates or permanent allies.
+    /// Live world map character pins of all living characters belonging to <paramref name="faction"/>'s coalition mates or permanent allies, but
+    /// not of those out of the world with their player offline (<see cref="Shown"/>).
     /// Runs on a worker in a send's capture (<see cref="ScanFaction"/>): reads only, no cache, no mod, no
     /// <see cref="ParallelFor(int, Action{int})"/>.
     /// </summary>
@@ -714,7 +715,7 @@ public sealed partial class World
                 for (int k = 0; k < slots.Count; k++)
                 {
                     int s = slots[k];
-                    if (!current[s].Alive || table.Cold(s) is not { IsPlayer: true } cold) continue;
+                    if (!Shown(current, s) || table.Cold(s) is not { IsPlayer: true } cold) continue;
 
                     pips ??= [];
                     var pos = current[s].Position;
@@ -730,7 +731,7 @@ public sealed partial class World
 
         foreach (int s in table.Slots(ColdColumn.Player))
         {
-            if (!current[s].Alive || table.Cold(s) is not { IsPlayer: true } cold) continue;
+            if (!Shown(current, s) || table.Cold(s) is not { IsPlayer: true } cold) continue;
             if (cold.Faction == faction.Index) continue;
 
             bool isCoal = relations.IsCoalitionMate(faction.Index, cold.Faction);
@@ -1054,6 +1055,8 @@ public sealed partial class World
             Leader = squad.Leader,
             Controllers = ControllersOf(squad, faction),
             OfflineControllers = OfflineControllersOf(squad, faction),
+            OwnerSteppedBack = faction.Roles.OwnerSteppedBack(squad.Id),
+            OwnersOwn = faction.Roles.ControllersOf(squad.Id) is not null && Factions.ClanMembership.IsOwnersOwn(this, faction, squad.Id),
             JoinedWithSeats = joined,
         };
     }
@@ -1334,6 +1337,7 @@ public sealed partial class World
         s.WorkingShackles = cold?.Shackles is { Work: Locks.ShackleWork.Pick or Locks.ShackleWork.Cut };
         s.Engineering = cold is { SkillInUse: StatsEnumerated.Engineering } && cold.SkillInUseTick >= Tick - 1;
         s.InBed = cold is { InSomething: Locks.HeldState.Bed };
+        s.BedPosition = s.InBed && cold!.InWhat is { } bed ? Fixtures.Find(bed)?.Position : null;
         s.Imprisoned = cold is { InSomething: Locks.HeldState.Imprisoned };
         s.HeldFloor = Fixtures.HeldFloor(cold);
         s.CageOpen = cold is { InSomething: Locks.HeldState.Imprisoned, InWhat: { } heldIn }
@@ -1590,13 +1594,15 @@ public sealed partial class World
         s.ModSkills = detailed && Bodies.ModSkills.All.Count > 0 && cold!.Stats is { } modStats
             ? Array.AsReadOnly(Bodies.ModSkills.Levels(modStats))
             : [];
-        s.Effects = detailed && cold!.Stats is { EffectsOrNull.Count: > 0 } effectStats ? Bodies.StatusEffects.Shown(effectStats, TickSeconds) : [];
+        s.Effects = detailed && cold!.Stats is { EffectsOrNull.Count: > 0 } effectStats
+            ? Bodies.StatusEffects.Shown(effectStats, Settings.TickSeconds)
+            : [];
         var dismemberment = (SystemOf<BodySystem>()?.Options ?? BodyOptions.Default).Dismemberment;
         s.HealthParts = detailed && cold!.Medical is { } health && cold.Race is { } anatomy
             ? HealthPartsOf(cold, health, anatomy, dismemberment, cold.Stats is not null, cold.Fighter)
             : [];
         s.Bounties = detailed && cold!.Bounties is not null
-            ? Crime.CrimeSystem.Lines(cold, Tick, TickSeconds, Crime.CrimeSystem.LocalKey(this, i, state[i].Position))
+            ? Crime.CrimeSystem.Lines(cold, ClockTick, Settings.TickSeconds, Crime.CrimeSystem.LocalKey(this, i, state[i].Position))
             : [];
         s.Disguise = detailed && cold!.Faction == viewerFaction && (cold.DisguiseLevel > 0 || cold.RecentlyWanted > 0)
             ? DisguiseOf(cold, state[i].Position, population)
@@ -1824,26 +1830,30 @@ public sealed partial class World
         int i = source.Id.Slot;
         var v = Viewed(i, f);
         var common = new Dictionary<(int Faction, ViewedCharacter Seen), CharacterSnapshot>();
-        ViewedCharacter previous = default;
+        Span<ViewedCharacter> views = viewers.Length <= 128 ? stackalloc ViewedCharacter[viewers.Length] : new ViewedCharacter[viewers.Length];
 
+        // The first viewer of a group can keep its shared snapshot. Make every copy before adding any seat-private values.
         for (int k = 0; k < viewers.Length; k++)
         {
-            var seen = ViewedBy(in v, in viewers[k]);
-
-            if (k > 0 && seen == previous && CanShareFill(v.Id, in seen, in viewers[k - 1], in viewers[k]))
+            var seen = views[k] = ViewedBy(in v, in viewers[k]);
+            if (k > 0 && seen == views[k - 1] && CanShareFill(v.Id, in seen, in viewers[k - 1], in viewers[k]))
             {
                 filled[k] = filled[k - 1];
                 continue;
             }
 
-            previous = seen;
             var key = (viewers[k].Viewer.Faction, seen);
+            if (common.TryGetValue(key, out var shared))
+                filled[k] = shared.Copy();
+            else
+                filled[k] = common[key] = SharedFor(source, in v, in seen, in f, viewers[k].Viewer.Seat.Faction);
+        }
 
-            if (!common.TryGetValue(key, out var shared))
-                common[key] = shared = SharedFor(source, in v, in seen, in f, viewers[k].Viewer.Seat.Faction);
+        for (int k = 0; k < viewers.Length; k++)
+        {
+            if (k > 0 && ReferenceEquals(filled[k - 1], filled[k])) continue;
 
-            filled[k] = shared.Copy();
-            FillOwn(filled[k], i, in v, in seen, in f, in viewers[k]);
+            FillOwn(filled[k], i, in v, in views[k], in f, in viewers[k]);
         }
     }
 
@@ -2476,7 +2486,7 @@ public sealed partial class World
             cold.MedicJob, cold.RescueJob,
             med.NeedsSplint(race, 50), med.KoTimer, med.PlayingDead, med is { StayingLow: true, Prone: true, Crawling: false }, robot)
         { NeedsOrganicAid = organic, NeedsRepairs = robotNeed, BeingEaten = med.EatenCountdown > 0, Coma = med.Coma, Crawling = med.Crawling,
-            RightArmDisabled = summary.Aggregates.RightArmDisabled, Bleeding = cold.WaterState == 0 ? med.Bleeding : 0 };
+            RightArmDisabled = summary.Aggregates.RightArmDisabled, Bleeding = cold.WaterState == 0 && !med.Dead ? med.Bleeding : 0 };
     }
 
     #endregion

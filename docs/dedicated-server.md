@@ -46,7 +46,15 @@ docker run -d --name meitou --restart unless-stopped -p 27015:27015/udp \
 names it there. The list service asks the server on its UDP port from the internet before it lists it, so the port must be published
 (`-p 27015:27015/udp`) and open in the host's firewall. When the published port is not 27015, name it: `-p 28000:27015/udp` needs
 `--public-port 28000`. The log says `listing   listed as <address>` or why not (`listing   not listed: ...`), once per change. The server's
-address is public while it is listed; `docker stop` leaves it listed for up to 3 minutes.
+IPv4 stays public even with `--public-host play.example.com` (`"publicHost": "play.example.com"`). Use a DNS-only A record
+pointing to the announcing server. A missing or mismatched name falls back to IP.
+
+The name may lead players of some regions to a gateway that forwards the UDP port (DNS that answers by region), as long as the list service
+is given the announcing server's own address. The gateway must be public and use the same port; the browsers fall back to the server's IP when
+it does not answer ([gateways](replication.md#server-list)). A gateway that does not keep the players' source addresses makes them one
+address to the server: five wrong passwords lock all of them out for five minutes, browser questions share eight a second, and a ban by IP
+covers everyone behind it (use `ban ... --no-ip`).
+`docker stop` leaves the listing visible for up to 3 minutes.
 
 ## Log
 
@@ -65,6 +73,15 @@ and two per parallel job. The line's form:
 <HH:mm:ss> tickprof  <ticks> ticks, <ms> ms a tick; phases: <phase> <ms>, ...; systems: <system> <ms>, ...; slow world: <system> <ms>, ...; parts: <part> <ms>, ...
 ```
 
+**Observed** in `ServerLoopProfile`. A dedicated server also logs `loopprof` for windows with steps. Work in ms per step includes intervening
+control frames and excludes limiter sleep. Gaps measure time between completed batches including sleep. Only work is divided by the step count.
+`pausedMs` is total GC pause time in the window, `allocatedMB` process-wide allocation and `at` the matching load sample's Unix second.
+`gcprof` reports the latest blocking and background full collections when their indices change. The monitor logs its own collection requests separately.
+
+Dedicated servers (without `--stop-with-host`) also write `meitou` lines (`MeitouHolderLog`) with UTC ISO-8601 timestamps whenever a player
+gains or loses a Meitou-grade weapon (`gained` / `lost`, checked every minute) plus an hourly `held` snapshot of all current holders, naming the
+player identity, display name, faction, source (`carried`, `held` on cursor, or `storage` in a player-owned container), weapon and holder.
+
 A port the server cannot open (the hub's, `--rcon-port` or `--admin-port`: taken by another server or program, reserved, or refused by Steam) is
 logged as one line, `hub       cannot listen:`, `rcon      cannot listen:` or `admin     cannot listen:` and the reason, and the run ends with exit
 code 8.
@@ -80,6 +97,9 @@ gives is skipped, so the command line wins. A switch set in the file cannot be t
 a file that is not JSON (comments and trailing commas are allowed) ends the start with exit code 2. A server the Host game window starts
 (`--stop-with-host`) does not read it. In the image, `--listen 27015` is always given, so the file's `listen` is skipped.
 
+**Player limit** (`maxPlayers`, `--max-players`) defaults to 0 for unlimited seats. Dedicated UDP and TCP servers accept limits
+up to 500. Steam and menu-hosted games clamp explicit limits to 200. [Queue and handshake slots](replication.md#transport-and-fan-out) are extra.
+
 **Adaptive patrol spawns** default on in Clans and Co-op. When no sampled spot meets the normal player clearance, wild patrols can
 [spawn closer](simulation.md#off-screen-tier) away from cameras. Set `"adaptivePatrolSpawns": false` or pass `--adaptive-patrol-spawns off`
 to restore the fixed player distance and original camera rules.
@@ -94,13 +114,19 @@ In Clans, `raidScaling` selects `"outposts"` (default), `"tier"` or `"off"` inde
 **Admin pause shortcut** defaults off on dedicated servers. Set `"adminPauseKey": true` or pass `--admin-pause-key on` to enable the pause binding
 (Space by default) for logged-in admins. They can still click the HUD pause button or Shift+click to force a pause.
 
+**CPU pinning** defaults on for dedicated Linux servers. Set `"pinCores": false` or pass `--pin-cores off` to disable it.
+On AMD with at least two allowed physical cores, the tick thread runs on the first logical CPU of the last core in Linux sibling order.
+Other server threads share the remaining cores, excluding the tick core's SMT siblings. The automatic simulation thread count stays unchanged.
+On hybrid CPUs the tick gets a P-core, workers and send threads share the other P-cores, and background work uses E-cores.
+
 **Slowshift** defaults on. Set `"slowshift": false` or pass `--slowshift off` to keep 30 simulation steps per game second under load.
-The dedicated host targets 15 after three seconds above 33.3 ms of smoothed work per tick and tries 30 again after three seconds below 26.7 ms.
+Set `"slowshift": "always"` or pass `--slowshift always` to keep 15 steps per game second. Admission still slows under measured overload.
+In automatic mode the dedicated host targets 15 after three seconds above 33.3 ms of smoothed work per tick and tries 30 again after three seconds below 26.7 ms.
 Both marks are divided by the speed (16.7 and 13.3 ms at 2x), as twice the steps fall due there.
 Each 15 Hz step advances 1/15 game second. A standing 2x vote is reconsidered immediately and can run at up to 30 steps per real second.
 See [server scaling](simulation.md#server-scaling) for recovery after a failed attempt.
 
-**Adaptive send rate** defaults on, independent of slowshift. Below 15 simulation ticks per real second the server sends two updates every
+**Adaptive send rate** defaults on. Under [pressure on the 15 TPS budget](replication.md#transport-and-fan-out) the server sends two updates every
 three ticks, about 10 updates per second near 15 TPS and 8 at 12 TPS. A lower `sendRate` still limits sends. Set `"adaptiveSendRate": false`
 or pass `--adaptive-send-rate off` to use only the usual send deadlines. This leaves simulation speed and pause controls unchanged.
 
@@ -109,9 +135,13 @@ On first load, a readable mesh must match the file format, zone coordinates and 
 Changes to the builder, settings or shared game data trigger a background refresh. Paths may follow outdated collision geometry until it finishes.
 Set it to `false` to require a current mesh on first load.
 
-Keys: `listen`, `listenBind`, `transport`, `playerMode`, `maxPlayers`, `joinRate`, `maxQueue`, `public`, `serverName`, `publicPort`, `pauseWhenEmpty`, `adminPauseKey`, `releaseNormalSpeed`, `slowshift`, `sendRate`, `adaptiveSendRate`, `motd`, `freezeOffline`,
-`allowNonLatinNames`, `noOfflineRaids`, `adaptivePatrolSpawns`, `raidBudget`, `noOfflineBreakIns`, `localRaidSpawns`, `raidScaling`, `noOfflineWar`, `offlineCagesOpen`, `forceCameraLeash`, `noCameraLeash`, `freeBuildingMoves`, `localHiddenSlots`, `sharedHiddenSlots`, `dyeAllGear`, `mutualWar`, `pvpZone`, `learnInPlace`,
-`interactionTime`, `navPrebake`, `navPrebakeRadius`, `navBackgroundRebuild`, `ragdollProxy`, `animationProxy`, `simThreads`, `pinCores`, `hugePages`, `vendorRespawn`, `dailyRestock`,
+Set `"navZoneBudget": 3072` or `--nav-zone-budget 3072` to hold the [navmesh eviction threshold](simulation.md#server-scaling) at 3,072 zones
+across heap sizes. Omit it for automatic sizing. Zones still needed by players or routes stay loaded even above the threshold.
+
+Keys: [`clanProgression`, `hubRestoration`, `adminHubTier`, `chatTitles`, `hubCosts`](#clans-progression), `listen`, `listenBind`, `transport`, `playerMode`, `maxPlayers`, `joinRate`, `maxQueue`, `public`, `serverName`, `publicPort`, `publicHost`,
+`pauseWhenEmpty`, `adminPauseKey`, `releaseNormalSpeed`, `slowshift`, `sendRate`, `adaptiveSendRate`, `motd`, `freezeOffline`,
+`allowNonLatinNames`, `combatData`, `noOfflineRaids`, `adaptivePatrolSpawns`, `raidBudget`, `noOfflineBreakIns`, `localRaidSpawns`, `raidScaling`, `noOfflineWar`, `offlineCagesOpen`, `forceCameraLeash`, `noCameraLeash`, `freeBuildingMoves`, `localHiddenSlots`, `sharedHiddenSlots`, `dyeAllGear`, `mutualWar`, `pvpZone`, `learnInPlace`,
+`interactionTime`, `navPrebake`, `navPrebakeRadius`, `navZoneBudget`, `navBackgroundRebuild`, `ragdollProxy`, `animationProxy`, `simThreads`, `pinCores`, `hugePages`, `vendorRespawn`, `vendorLeash`, `dailyRestock`,
 `dailyNpcWages`, `npcShoppingAllowance`, `npcConsumePurchases`, `npcPriceCeiling` ([NPC shopping](simulation.md#npc-shopping)),
 `marketOrderExpiry`, `hideUnfundedBuyOrders`, `suspendAbandonedShops` ([player market cleanup](simulation.md#player-market-cleanup)),
 `outpostUpkeep` (a string of four daily prices in tier order, e.g. `"250,500,1000,2000"`, or `0` to disable),
@@ -131,6 +161,10 @@ The comma-separated list adds to the game start's town. Use names or TOWN record
 placements are skipped. Forced positions and starts without a town stay unchanged. In either multiplayer mode, choose a town
 from the alphabetical dropdown in character creation before confirming the squad. Reconnecting to an existing squad keeps its position.
 
+`"startStats": "15"` starts every stat of a new player's characters at 15; `"10-20"` rolls each stat from 10 to 20 (levels 1 to 100). The race
+and look chosen in character creation keep them. Animals, recruits, characters already in the game and the levels a custom start sets itself
+are unchanged. Omit it for the game start's own stats.
+
 New clans inherit the starting faction?s bandit looting setting. Saved clans keep their own value.
 
 ```json
@@ -140,6 +174,83 @@ New clans inherit the starting faction?s bandit looting setting. Saved clans kee
 **Verified** (2026-12-13, a `--server --no-gpu` start in an empty working directory): the file's options applied (its `listen` and `maxPlayers` opened the
 hub's port with that limit); `--listen` and `--interaction-time` on the command line replaced the file's keys, an out-of-range file value among them; an unknown key
 and a string for a switch ended the start with exit code 2; with `--stop-with-host` the file was not read.
+
+### Clans progression
+
+**Engine** (Meitou only, `Simulation/Progression`). The running world must be Clans. Set `clanProgression` to true to opt in.
+`hubRestoration` and `chatTitles` default on behind that switch and can be disabled independently. Restart to apply changes.
+
+```json
+{
+  "playerMode": "clans",
+  "clanProgression": true,
+  "hubRestoration": true,
+  "adminHubTier": false,
+  "chatTitles": true,
+  "hubCosts": {
+    "1": { "cats": 5000000, "580-gamedata.base": 12000, "42159-gamedata.base": 4000, "584-gamedata.base": 800, "579-gamedata.base": 250, "42160-gamedata.base": 150, "42164-gamedata.base": 100, "1514-gamedata.base": 250 },
+    "2": { "cats": 12500000, "580-gamedata.base": 24000, "42159-gamedata.base": 8000, "584-gamedata.base": 1200, "579-gamedata.base": 450, "42160-gamedata.base": 300, "42164-gamedata.base": 200, "1514-gamedata.base": 400 },
+    "3": { "cats": 22500000, "580-gamedata.base": 36000, "42159-gamedata.base": 16000, "584-gamedata.base": 1600, "579-gamedata.base": 700, "42160-gamedata.base": 500, "42164-gamedata.base": 350, "1514-gamedata.base": 600 },
+    "4": { "cats": 37500000, "580-gamedata.base": 54000, "42159-gamedata.base": 28000, "584-gamedata.base": 2100, "579-gamedata.base": 1000, "42160-gamedata.base": 750, "42164-gamedata.base": 550, "1514-gamedata.base": 850 },
+    "5": { "cats": 72500000, "580-gamedata.base": 74000, "42159-gamedata.base": 44000, "584-gamedata.base": 2800, "579-gamedata.base": 1400, "42160-gamedata.base": 1100, "42164-gamedata.base": 800, "1514-gamedata.base": 1200 }
+  }
+}
+```
+
+The example shows the defaults. Omit `hubCosts` to use them. Each supplied tier **replaces its whole bill**. Keys are `cats` or
+inventory record IDs from the active load order, including mods. Use up to 64 nonnegative integer quantities with at least one positive.
+For example, `"hubCosts": {"2":{"42159-gamedata.base":500}}` charges just 500 Iron Plates at tier II.
+Unfinished quotas keep delivered counts by ID. Funded construction keeps its deadline. Completed tiers stay complete.
+
+**Verified** by looking up the records in the base game load order (`gamedata.base` and `rebirth.mod`). Building Materials use
+`580-gamedata.base`, Iron Plates use `42159-gamedata.base`, Fabrics use `584-gamedata.base`, Steel Bars use `579-gamedata.base`,
+Copper Alloy Plates use `42160-gamedata.base`, Electrical Components use `42164-gamedata.base`, Fuel uses `1514-gamedata.base`,
+CPU Unit uses `43394-changes_otto.mod` and The Hub uses `18919-Newwworld.mod`.
+
+- F10 → Tools → `/hub` lets an admin cycle tiers 0–5 with Left and Right. Changes affect the shared town and persist in saves.
+  Each tier keeps its own contributions and remaining construction time. Lowering a tier preserves purchased homes.
+  Default off; set `adminHubTier` to true or pass `--admin-hub-tier on` to show the control and allow admin tier changes.
+- Both HUDs show **Hub contributions** above the bottom-right controls when the camera and a living character you control
+  are in town. `/hub` opens the same dialog from anywhere. Select a local carrier, choose an amount and confirm.
+  The server takes materials from that character's inventory and bags. Only leaders can spend clan funds.
+  Each delivery is capped at the outstanding balance. A full bill starts 24 real hours of construction.
+- Each tier expands the build exclusion radius by 10% of its original size and adds 40 sale plots on clear ground.
+  Graded lanes connect the ridge courts. The outer gates move with the town, with cliffs and the Stationhouse closing the perimeter.
+  The project repairs vacant sale ruins where available. Clan ownership and the normal house cap still apply.
+  Public buildings stay off the market. From tier I, the town reserves surplus Small Shacks to keep them within 4%
+  of project housing, preserving existing deeds.
+- **Verified** by counting plots on a Clans server at each tier and loading a tier V save with 105 project homes.
+  The 200 plots include 113 Storm Houses, 33 Watchtowers, 24 L-Houses, 12 Bughouses, 8 Stephouses, 3 Longhouses,
+  3 Snailhouses, 3 Y-Houses and a Stationhouse. The earlier plot numbers stay reserved, even after demolition.
+- **Verified** by reading the base game's squad and AI records and tracking 60 characters on a Clans server.
+  Each tier adds four street lanterns with three independent walkers each. The server draws from the mixed civilian
+  roster (`42067-rebirth.mod`) and uses the [town patrol](game/ai-tasks.md#town-goals) in `3382-gamedata.base`
+  around each lantern. The walkers occupy no sale plots.
+- **Verified** on a local Clans server by walking both routes in both directions and switching tiers with F10.
+  At tier III the valley market uses the hillside as its eastern boundary. Tiers IV and V open two hilltop gates
+  for torch-lined paths to the market and the lower street. Dropping below IV restores the old wall and removes
+  the paths' [terrain](game/terrain-patches.md) and [road paint](game/map-patches.md) patches.
+- Each completed tier adds 10,000 Cats to resident vendors' trading balances, including per-player purses.
+  Tiers III–V also broaden the next shop restock.
+- **Verified** against the game’s squad records and `interiors.level`, then by trading and checking stock across
+  midnight on a Clans server with daily restocks. The travel and ranger shops use Storm Houses with distinct signs.
+  The weapon and armour traders use their own furnished L-Houses. All four shops are outside the housing ledger.
+- **Verified** by walking into all five [large bars](game/factions-squads-towns.md#town-residents) and trading on a Clans server.
+  Each tier adds one bar alongside the original Storm House bar. Each new bartender counts as a project merchant
+  and uses the bar's own menu for extra stock from tier III.
+
+| Tier | Project guards | Civilian walkers | Project homes | Project merchants | Cats per vendor (extra) | New public buildings |
+|---|---:|---:|---:|---:|---:|---|
+| I | 48 | 12 | 40 | 2 | 10,000 | Watchtower, northern travel shop, west gate L-House bar |
+| II | 96 | 24 | 80 | 4 | 20,000 | Barracks, old gate weapon shop, northern Stephouse bar |
+| III | 156 | 36 | 120 | 6 | 30,000 | Materials shop, valley entrance L-House bar |
+| IV | 228 | 48 | 160 | 9 | 40,000 | Hospital, ridge armour shop, basin market Snailhouse bar |
+| V | 300 | 60 | 200 | 12 | 50,000 | Mechanical shop, lower basin ranger shop, eastern Snailhouse bar |
+
+- `/titles` opens [chat badges](replication.md#chat-badges). Disabling a module freezes its timers and cancels automatic rental renewal
+  for disabled titles. Completed homes and spawned NPCs stay in the world. The server stops new deliveries and staffing while restoration is off.
+  The save keeps the ledger in `meitou-house-market.json` under `projects`. The server rebuilds public buildings from the tier
+  before restoring squads. The platoon's `meitou project home` links staff and pedestrians to their building or lantern across restarts.
 
 ### Server database
 
@@ -153,6 +264,12 @@ and receive no further updates. Keep them private and archive them after checkin
 Stop the server before copying or restoring the database. Keep backups private. Restore the database if lost, since starting
 without it can import stale JSON. Server settings, `rules.txt`, the optional bot outbox and the existing history databases stay separate.
 
+### Remembered admin access
+
+**Observed** in `HubAdmins` and `ServerTables`. After a successful F10 login, the server remembers the player login and key across reconnects and
+restarts. Protect `multiplayer/player.key`. On shared machines use **F10 → Tools → Log out of admin** before leaving. Changing or removing the
+admin password and restarting revokes all remembered logins. **Blue admin name in chat** below logout defaults on and persists independently.
+
 ### Admin tickets and Discord
 
 **Observed** in `FeedbackPanel.AddShortcuts`. On multiplayer servers offering tickets, **Admin help** (**Tickets** for admins)
@@ -160,13 +277,15 @@ appears beside **Feedback** during play, taking its place if Feedback is hidden.
 Both default to on. The Esc menu entry remains available.
 
 **Verified** on a local hub with three logins and the Faithful UI. On a dedicated server, **Esc → Admin help** opens a private request.
-Log in as an admin with F10 for **Esc → Tickets**. Use Previous and Next to browse open tickets, then **Reply and resolve**. Players
+Log in as an admin with F10 for **Esc → Tickets**, or open **Tickets** in [web administration](#web-administration).
+Use Previous and Next in game to browse open tickets, then **Reply and resolve**. Players
 can read answers after reconnecting. The server keeps the latest ten tickets per login in the [server database](#server-database). [Protocol and access](replication.md#admin-tickets).
 
 **Observed** in `DiscordAlerts`. Both destinations are optional and independent. Give each a Discord incoming webhook URL for a
 staff-only text channel in `meitou.server.json`. Treat URLs as secrets. Prefer the file because launch arguments can appear in process lists.
 
-- `ticketWebhook` (`--ticket-webhook`) sends the server name, UTC time and new ticket number. The request and answer stay on the server.
+- `ticketWebhook` (`--ticket-webhook`) sends a Discord embed with the ticket number, player name, sanitized request text, server name,
+  timestamp and in-game reply instructions. Replies stay on the server. Mentions are disabled.
 - `moderationWebhook` (`--moderation-webhook`) sends successful bans and warnings with the player, actor, reason and ban length.
   Web administration and RCON actions show the server as actor. Mentions and link previews are disabled.
 
@@ -195,7 +314,7 @@ Open `http://127.0.0.1:8080/` and sign in as `admin` with that password. HTTP Ba
 Keep the default loopback binding and use an SSH tunnel for remote access. In Docker use `--admin-bind 0.0.0.0`
 with `-p 127.0.0.1:8080:8080` on a trusted container network. Framework-dependent builds require the ASP.NET Core 11 runtime.
 
-The dashboard has seven tabs (Overview, Economy, Map, Chat, Players, History and Server). Use the arrow keys on a tab to switch views.
+The dashboard has eight tabs (Overview, Economy, Map, Chat, Players, Tickets, History and Server). Use the arrow keys on a tab to switch views.
 The dashboard starts in the first browser language the client supports, falling back to English. The language menu remembers
 your choice in this browser and reloads the current tab. It does not change the server language, chat text or console commands.
 Server holds saves and the console. Save archives can be downloaded (`GET /api/saves/download?name=<slot>`) or uploaded as `.zip` files
@@ -228,6 +347,10 @@ second), each with when, by whom, the reason and when the player confirmed it. A
 alone (the row filled, its name brighter); a click anywhere else but in a dialog or on selected text shows everyone's again.
 The page posts each line as a JSON string to `/api/rcon` with `X-Meitou: admin` and reads `/api/chat`.
 Both use the same HTTP login. Commands share the RCON dispatcher without opening a TCP RCON listener. Dedicated servers ignore the local TCP playtest channel. Host-game sessions and client playtests retain it.
+
+Tickets shows open tickets oldest first and resolved tickets newest first, with status filtering, search and an open-count badge on the tab.
+`GET /api/tickets?version=<n>` returns 204 while the inbox is unchanged. `POST /api/tickets/{id}/reply` (`{"reply": "..."}` with `X-Meitou: admin`,
+up to 300 characters, line breaks saved as spaces) resolves an open ticket as the server (`by`: `server`) and refreshes online in-game admins and the ticket's owner.
 
 Server load keeps up to 24 hours of completed hub log windows (about 10 seconds each) in memory.
 **Loop work / tick** shows the [cadence controller](simulation.md#server-scaling)'s smoothed main-thread time per step, including replication
@@ -326,6 +449,32 @@ even with web administration disabled. History spans restarts and saves with no 
 The server copies positions between ticks and skips missed intervals. A background writer drains up to 12 pending snapshots
 on graceful shutdown. A full queue or storage error drops samples and logs a warning.
 
+## Combat data
+
+`"combatData": true` in `meitou.server.json` (or `--combat-data`) records what happens between players' characters, for balancing and heatmaps
+of an event. Off by default. Each run writes a CSV file, `combat-data/combat-0001.csv` and up, in the server data folder.
+
+| Column | Holds |
+|---|---|
+| `seconds` | Real seconds since the server started recording |
+| `event` | `fight_start`, `fight_end`, `knockout`, `up`, `death` or `goods_taken` |
+| `attacker`, `attacker_clan` | Numbers in order of appearance; `0` an NPC or animal, empty when nobody is known. The taker for `goods_taken` |
+| `victim`, `victim_clan` | The player's character it happened to; the clan alone for goods out of a container or machine |
+| `x`, `z` | World position |
+| `attacker_group`, `victim_group` | Conscious characters of that clan within 100 m (`fight_start`, `knockout`, `death`) |
+| `item`, `units` | Item record and count of `goods_taken` |
+
+- The file holds no names, player or save identities, addresses, chat or dates. Numbers last for one run; a character
+  gets a new one after a load.
+- A fight is two characters of different clans. It starts at the first landed blow and ends after 30 game seconds without one. `fight_end`
+  carries the time and place of the last blow, so sort by `seconds`. A load or shutdown leaves open fights without an end.
+- A knockout names who last hit the character within 30 game seconds. A death without a killer (bleeding out) names that person, else whoever
+  knocked the character out.
+- Goods come from `IGoodsTakenObserver` ([modding](modding.md)): items taken by hand, not the take-all loot or money.
+
+Writes queue off the simulation thread. All files together stay under 64 MiB: at the limit, or on a storage error, recording stops with a line
+in the log.
+
 ## RCON
 
 **Engine** (not in the original). Code: `src/Meitou.Game/Multiplayer/RconServer.cs`, `RconCommands.cs`, `RconCheats.cs`, `RconWorldEdits.cs`,
@@ -345,6 +494,9 @@ frame thread. The web console runs the same commands:
 - `say <text...>`: announces to every player in chat and on screen (admins in game can also type `/announce <text>` or `/say <text>`)
 - `tell <player|identity> <text...>` (alias `whisper`): sends a private server message to one online player in chat and on screen (not published to the dashboard chat transcript)
 - `channels [--json] | add <name> [--default] [--no-opt-out] [--invite-only] [--password <pw>] | set <name> [--default on|off] [--opt-out on|off] [--invite-only on|off] [--password <pw>|off] | delete <name> | allow-players <on|off> | global-opt-out <on|off> | reload`: lists or manages persistent custom chat channels and Global chat opt-out in the [server database](#server-database)
+- `granttitle <veteran|distinguished-veteran> <player|identity>` and `revoketitle` with the same arguments manage permanent
+  [chat awards](replication.md#chat-badges) when Clans titles are enabled. In-game admins use the same commands with a leading slash.
+- `grantadmin <player|identity>` and `revokeadmin <player|identity>`: grant or remove admin access without entering the admin password (the host and asking admin are protected from removal). On dedicated servers with an admin password configured, grants are remembered in the server database and cleared if the password changes or is removed on restart.
 - `kick <player|identity>`, `ban <player|identity> <minutes|0> [reason...] [--no-ip | --ip <address>]`, `unban <player|identity|ip>`, `mute <player|identity>`, `unmute <player|identity>`, `warn <player|identity> <reason...>`: accepts `key_...`/`steam_...` or an unambiguous player name (quote names with spaces); `ban` bans by both identity and IP by default (`--no-ip` for identity only, `--ip <address>` for an explicit IP) and `unban` also accepts a banned IP; a warning is shown to the player at once, or when they next join, until they type "I understand" ([moderation](replication.md#moderation))
 - `unstuck <player|identity> [character|--all] [--release]`: immediately relocates a player's selected, named or all living characters to the nearest safe walkable spot outside foreign player towns (`--release` also frees imprisoned characters, including orphaned holds whose cage is gone)
 - `save [name]`: saves (default: `quicksave`) and waits until written to disk before replying

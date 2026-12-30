@@ -316,6 +316,11 @@ public sealed record TownSite(int Index, TownData Record, Vector3 Position, Zone
     public TownData Town { get; private set; } = Record;
 
     /// <summary>
+    /// Set a project's absolute radius multiplier from the original record. Reused population data must start the next world at the original size.
+    /// </summary>
+    internal void SetRadiusMultiplier(float multiplier) => Town = Town with { TownRadiusMult = multiplier };
+
+    /// <summary>
     /// The <c>override town</c> that took the town's place (docs/game/factions-squads-towns.md "Town overrides"; saved as <c>replacementTown</c>);
     /// null: none.
     /// </summary>
@@ -348,31 +353,26 @@ public sealed record TownSite(int Index, TownData Record, Vector3 Position, Zone
     /// <paramref name="replacement"/> as the town from its own <see cref="Record"/> without changing <see cref="Town"/> (for read-only save
     /// inspection before a load replaces the world).
     /// </summary>
-    internal TownData WithReplacement(TownData replacement) => replacement with
+    internal TownData WithReplacement(TownData replacement) => WithReplacement(Record, replacement);
+
+    /// <summary>
+    /// <paramref name="replacement"/> as the town whose own record is <paramref name="record"/>: the record's id and names (the replacement's name
+    /// when it sets <c>town name override</c>) and, when the replacement names no faction, the record's.
+    /// </summary>
+    internal static TownData WithReplacement(TownData record, TownData replacement) => replacement with
     {
-        Id = Record.Id,
-        Name = replacement.NameOverride ? replacement.Name : Record.Name,
-        NameRecord = replacement.NameOverride ? replacement.Id : Record.NameRecord,
-        UnexploredName = Record.UnexploredName,
-        Faction = replacement.Faction ?? Record.Faction,
+        Id = record.Id,
+        Name = replacement.NameOverride ? replacement.Name : record.Name,
+        NameRecord = replacement.NameOverride ? replacement.Id : record.NameRecord,
+        UnexploredName = record.UnexploredName,
+        Faction = replacement.Faction ?? record.Faction,
     };
 
     /// <summary>
     /// <paramref name="replacement"/> as the town: the placement's id and names (the replacement's name when it sets <c>town name override</c>)
     /// and, when it names no faction, the faction the town had.
     /// </summary>
-    TownData TakenOver(TownData replacement)
-    {
-        bool renamed = replacement.NameOverride;
-        return replacement with
-        {
-            Id = Record.Id,
-            Name = renamed ? replacement.Name : Record.Name,
-            NameRecord = renamed ? replacement.Id : Record.NameRecord,
-            UnexploredName = Record.UnexploredName,
-            Faction = replacement.Faction ?? Town.Faction,
-        };
-    }
+    TownData TakenOver(TownData replacement) => WithReplacement(Record with { Faction = Town.Faction }, replacement);
 
     /// <summary>
     /// The placement's instance id in the level data (<c>9-rebirth-INGAME</c>), which the save's town state names.
@@ -460,6 +460,11 @@ public sealed record TownSite(int Index, TownData Record, Vector3 Position, Zone
     internal IReadOnlyDictionary<string, TownBuilding>? SwappedOut => _swapped?.Gone;
 
     /// <summary>
+    /// Level pieces temporarily displaced by municipal works. Keep these out of the save's permanent faction swaps.
+    /// </summary>
+    internal IReadOnlyList<TownBuilding> UnderWorks { get; set; } = [];
+
+    /// <summary>
     /// The town as its building swaps see it.
     /// </summary>
     internal SwappedTown ForSwaps => new(InstanceId, Position, Zone, Town, Record.Faction);
@@ -491,7 +496,7 @@ public sealed record TownSite(int Index, TownData Record, Vector3 Position, Zone
 
         var now = _buildings.ToDictionary(b => b.Key, StringComparer.Ordinal);
         var before = swapped.Before
-            .Where(b => now.ContainsKey(b.Key) || swapped.Gone.ContainsKey(b.Key))
+            .Where(b => now.ContainsKey(b.Key) || swapped.Gone.ContainsKey(b.Key) || UnderWorks.Contains(b))
             .Select(b => now.GetValueOrDefault(b.Key, b));
         var levels = swapped.Before.Select(b => b.Key).ToHashSet(StringComparer.Ordinal);
         var placed = _buildings.Where(b => !levels.Contains(b.Key) && !swapped.Made.Contains(b.Key));
@@ -522,6 +527,7 @@ public sealed record TownSite(int Index, TownData Record, Vector3 Position, Zone
         if (_booted.Count == 0 && _swapped is null) return false;
 
         SetBuildings(BootedBuildings());
+        UnderWorks = [];
         _booted.Clear();
         _swapped = null;
         return true;
@@ -584,6 +590,24 @@ public sealed class PopulationData
         }
 
         return index.Entries[instance];
+    }
+
+    /// <summary>
+    /// The one way to find which level building a bare instance id means: of the buildings with instance id or key <paramref name="instance"/>
+    /// (instance ids are unique only within a zone), the one nearest <paramref name="near"/> (X/Z) with its town's centre; null when no town has one.
+    /// Never qualify the id with the zone <paramref name="near"/> lies in, as a house on a zone border can be the next zone's.
+    /// </summary>
+    internal (TownBuilding Building, Vector3 Town)? NearestBuilding(string instance, Vector3 near)
+    {
+        (TownBuilding, Vector3)? nearest = null;
+        float best = float.MaxValue;
+        foreach (var (building, town) in BuildingsNamed(instance))
+        {
+            float d = Vector2.DistanceSquared(new(building.Position.X, building.Position.Z), new(near.X, near.Z));
+            if (d < best) (best, nearest) = (d, (building, town));
+        }
+
+        return nearest;
     }
 
     /// <summary>
@@ -670,6 +694,12 @@ public sealed class PopulationData
     /// The world event states the squads' conditions read (<see cref="IWorldStates.None"/>: none answered).
     /// </summary>
     public IWorldStates States { get; init; } = IWorldStates.None;
+
+    /// <summary>
+    /// Whether the host gave the towns' buildings (<see cref="Create"/>). Never tell it from a town's empty <see cref="TownSite.Buildings"/>: a camp
+    /// in the open has none either.
+    /// </summary>
+    internal bool HasTownBuildings { get; init; }
 
     /// <summary>
     /// The player's faction (FACTION <see cref="FactionData.PlayerId"/>, Nameless), a position in <see cref="Factions"/>; -1 when there is none.
@@ -787,24 +817,39 @@ public sealed class PopulationData
     internal int SitesVersion => _siteFactionsVersion;
 
     /// <summary>
-    /// The placed towns in a grid for the nearest-town question (<see cref="TownSiteIndex"/>), made again when a site's town was replaced. The parallel
-    /// phases may ask: two threads at worst make it twice.
+    /// The placed towns but the nest markers and the null ones in a grid for the nearest-town question (<see cref="TownSiteIndex"/>), made again when
+    /// a site's town was replaced. The parallel phases may ask: two threads at worst make it twice.
     /// </summary>
-    internal TownSiteIndex TownIndex
-    {
-        get
-        {
-            var made = _townIndex;
-            if (made is not null && made.Version == _siteFactionsVersion) return made;
+    internal TownSiteIndex TownIndex =>
+        IndexOf(ref _townIndex, static type => type is not (TownType.NestMarker or TownType.Null));
 
-            return _townIndex = new TownSiteIndex(Sites, _siteFactionsVersion);
-        }
+    /// <summary>
+    /// <see cref="TownIndex"/> over the placed towns that are no nest, the null ones among them: the towns a building may belong to
+    /// (<see cref="Construction.TownLookup.NearestKey"/>).
+    /// </summary>
+    internal TownSiteIndex NonNestIndex =>
+        IndexOf(ref _nonNestIndex, static type => type is not (TownType.Nest or TownType.NestMarker));
+
+    /// <summary>
+    /// The index kept in <paramref name="kept"/>, made again when a site's town was replaced since.
+    /// </summary>
+    TownSiteIndex IndexOf(ref TownSiteIndex? kept, Predicate<TownType> counts)
+    {
+        var made = kept;
+        if (made is not null && made.Version == _siteFactionsVersion) return made;
+
+        return kept = new TownSiteIndex(Sites, _siteFactionsVersion, counts);
     }
 
     /// <summary>
     /// The last <see cref="TownIndex"/>.
     /// </summary>
     TownSiteIndex? _townIndex;
+
+    /// <summary>
+    /// The last <see cref="NonNestIndex"/>.
+    /// </summary>
+    TownSiteIndex? _nonNestIndex;
 
     /// <summary>
     /// The last answer of <see cref="PlacedSitesOwnedBy"/>.
@@ -842,7 +887,8 @@ public sealed class PopulationData
     {
         foreach (var s in Sites)
         {
-            if (s.Replacement is not null || s.UnknownReplacement is not null) SetReplacement(s.Index, null);
+            if (s.Replacement is not null || s.UnknownReplacement is not null || s.Town.TownRadiusMult != s.Record.TownRadiusMult)
+                SetReplacement(s.Index, null);
         }
 
         Guests.Clear();
@@ -934,6 +980,15 @@ public sealed class PopulationData
             if (!targets.TryGetValue(zone, out var ofZone)) targets[zone] = ofZone = new(StringComparer.Ordinal);
             return ofZone;
         }
+    }
+
+    /// <summary>
+    /// Refresh the published town limits even if all the building plots were blocked.
+    /// </summary>
+    internal void ResizeTown(TownSite site, float multiplier)
+    {
+        site.SetRadiusMultiplier(multiplier);
+        Interlocked.Increment(ref _buildingsRevision);
     }
 
     /// <summary>
@@ -1580,6 +1635,7 @@ public sealed class PopulationData
             Roads = roads is null ? null : new RoadNetwork(roads),
             BodyOptions = bodyOptions ?? BodyOptions.Default,
             PlayerFaction = player,
+            HasTownBuildings = buildings is not null,
             Relations = relations,
             SiteFactions = [.. sites.Select(s => s.Town.Faction is { } fid ? byId.GetValueOrDefault(fid, -1) : -1)],
             _levelKnown = LevelKnownOf(level, factions, player, byId),

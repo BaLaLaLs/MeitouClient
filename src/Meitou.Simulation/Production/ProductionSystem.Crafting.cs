@@ -173,6 +173,7 @@ public sealed partial class ProductionSystem
         {
             var craft = machine.Craft!;
             craft.BillStock = stock.Totals;
+            craft.GradedBillStock = stock.GradedTotals;
 
             var before = craft.NextCraft;
             bool latchChanged = false;
@@ -180,7 +181,9 @@ public sealed partial class ProductionSystem
             {
                 if (job.Bill is not { } bill) continue;
 
-                var updated = bill.WithStock(craft.BillStock.GetValueOrDefault(job.Option.Item));
+                int current = CraftBillSettings.CountStock(craft.BillStock, craft.GradedBillStock, job.Option.Kind, job.Option.Item,
+                    job.Option.Level, bill.Settings);
+                var updated = bill.WithStock(current);
                 if (updated == bill) continue;
 
                 job.Bill = updated;
@@ -190,6 +193,42 @@ public sealed partial class ProductionSystem
             if (craft.NextCraft is { } next && next != before) Bind(world, machine, craft, next);
             if (latchChanged) world.Machines.Touch();
         }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="cold"/> keeps <paramref name="item"/>, which a stock bill of its <paramref name="bench"/> makes, because no storage
+    /// in the <paramref name="reach"/> of its job there takes it (<see cref="TakeToPack"/> put it in the bag for good).
+    /// </summary>
+    internal bool KeepsMade(World world, CharacterCold cold, Machine bench, ItemInstance item, Player.HaulReach? reach) =>
+        bench.Craft is { } craft && StocksItem(craft, item.Record) && Site(world, bench.Site) is { } site
+            && StorageFor(world, site, item, cold, reach: reach) is null;
+
+    /// <summary>
+    /// Whether <paramref name="m"/> works with <paramref name="record"/> now: an input of it, at a crafting bench of the craft it is on.
+    /// </summary>
+    internal static bool UsesUp(Machine m, string record)
+    {
+        if (m.Craft is { NextCraft: null }) return false;
+
+        foreach (var input in m.Inputs)
+        {
+            if (input.Takes(record)) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether a bill of <paramref name="craft"/> keeps a stock of <paramref name="record"/>.
+    /// </summary>
+    static bool StocksItem(CraftState craft, string record)
+    {
+        foreach (var job in craft.Queue)
+        {
+            if (job.Option.Item == record && job.Bill?.Settings.StockTarget is not null) return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -441,7 +480,7 @@ public sealed partial class ProductionSystem
         if (job.Critical == 2)
         {
             float chance = CraftBench.CriticalChance(Math.Max(0, skill), m.Data.Stat, job.Option.Level);
-            float roll = Rng.Float(Rng.Hash(world.Seed, Rng.StableHash(m.Site), RngPurpose.Craft, (ulong)(uint)state.Rolls++));
+            float roll = Rng.Float(Rng.Hash(world.RollSeed, Rng.StableHash(m.Site), RngPurpose.Craft, (ulong)(uint)state.Rolls++));
             job.Critical = (byte)(roll < chance ? 1 : 0);
         }
 
@@ -570,10 +609,7 @@ public sealed partial class ProductionSystem
     {
         foreach (var machine in world.Machines.CraftStations)
         {
-            foreach (var job in machine.Craft!.Queue)
-            {
-                if (job.Option.Item == item && job.Bill?.Settings.StockTarget is not null) return true;
-            }
+            if (StocksItem(machine.Craft!, item)) return true;
         }
 
         return false;
@@ -864,10 +900,11 @@ public sealed partial class ProductionSystem
 
     /// <summary>
     /// The finished item <paramref name="take"/> names (at most its count, 0: all) taken from a bench's output into a character's inventory, its bag
-    /// first with <paramref name="bagFirst"/> (what does not fit stays, <see cref="PostNoRoom"/> when nothing fits). The units taken get
+    /// first with <paramref name="bagFirst"/>, or on its back when it is a weapon too wide for the grids (<see cref="PutOnBack"/>; what does not fit
+    /// stays, <see cref="PostNoRoom"/> when nothing fits). The units taken get
     /// <paramref name="mark"/> when it is a theft (<see cref="CaughtTaking"/>).
     /// </summary>
-    static void TakeCrafted(World world, CraftState state, CharacterCold cold, TakeFromMachine take, StolenMark mark, bool bagFirst)
+    void TakeCrafted(World world, CraftState state, CharacterCold cold, TakeFromMachine take, StolenMark mark, bool bagFirst)
     {
         var root = cold.Inventory!;
         bool mainShut = InventoryCommands.MainClosed(cold);
@@ -882,6 +919,7 @@ public sealed partial class ProductionSystem
             var unit = item.WithQuantity(take.Count);
             unit.Mark = taken;
             int placed = Placed(root, unit, bagFirst, mainShut);
+            if (placed == 0 && PutOnBack(cold, root, unit)) placed = 1;
             item.Quantity -= placed;
             if (placed == 0) PostNoRoom(world, cold, item);
             world.Machines.Touch();
@@ -892,6 +930,7 @@ public sealed partial class ProductionSystem
         state.Done.RemoveAt(index);
         item.Mark = taken;
         int moved = Placed(root, item, bagFirst, mainShut);
+        if (moved == 0 && PutOnBack(cold, root, item)) moved = units;
         if (moved == 0) PostNoRoom(world, cold, item);
         if (moved < units && item.Quantity > 0)
         {

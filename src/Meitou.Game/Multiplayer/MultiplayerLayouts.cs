@@ -67,7 +67,7 @@ static class MultiplayerLayouts
     /// </summary>
     public static readonly string[] ModerationWidgets =
     [
-        PlayersWindow.Backdrop, "lbPlayers", "PlayersList", "KickButton", "MuteButton", "lbReason", PlayersWindow.ReasonBox,
+        PlayersWindow.Backdrop, "lbPlayers", "PlayersList", "KickButton", "MuteButton", "AdminButton", "lbReason", PlayersWindow.ReasonBox,
         "WarnButton", "lbDuration", "DurationPrev", "DurationName", "DurationNext", "BanButton", "lbGive", "GivePrev", "GiveName", "GiveNext",
         "GiveButton", "OwnerButton", "lbBans", "lbSearch", PlayersWindow.SearchBox, "BansList", "UnbanButton", "lbWarnings", "WarningsList",
         "StatusText",
@@ -116,11 +116,11 @@ static class MultiplayerLayouts
     }
 
     /// <summary>
-    /// A label: left aligned, wrapped standard text in the light ink, since it sits straight on the window's dark panel.
+    /// Light text on a dark panel. Leave short status lines unwrapped for horizontal alignment in both painters.
     /// </summary>
-    static string Label(string name, double x, double y, double w, double h, string align = "Left VCenter") =>
+    static string Label(string name, double x, double y, double w, double h, string align = "Left VCenter", bool wrap = true) =>
         Widget("TextBox", "Kenshi_TextboxStandardText", name, x, y, w, h,
-            "TextAlign", align, "WordWrap", "true", "TextColour", MyGuiColours.PanelInk);
+            "TextAlign", align, "WordWrap", wrap ? "true" : "false", "TextColour", MyGuiColours.PanelInk);
 
     /// <summary>
     /// A button of the game's own skin.
@@ -159,9 +159,71 @@ static class MultiplayerLayouts
     #region Windows
 
     /// <summary>
-    /// Shared support form. The request and answer use the space occupied by the editor in compose mode.
+    /// A page of the live restoration bill, with donation limits on the same row as each resource.
+    /// </summary>
+    public static MyGuiLayout Hub()
+    {
+        var controls = new System.Text.StringBuilder();
+        controls.Append(Label("HubTarget", 0.035, 0.09, 0.93, 0.06, "Center", wrap: false));
+        controls.Append(Label("HubBonus", 0.035, 0.15, 0.93, 0.06, "Center", wrap: false));
+        controls.Append(Label("HubCarrier", 0.035, 0.22, 0.93, 0.07, "Center", wrap: false));
+        controls.Append(Label("HubQuantities", 0.55, 0.285, 0.414, 0.055, "Center", wrap: false));
+
+        for (int row = 0; row < HubWindow.PageSize; row++)
+        {
+            double top = 0.35 + row * 0.10;
+            controls.Append(Label("Milestone" + row, 0.04, top, 0.92, 0.085, "Center", wrap: false));
+            controls.Append(Label("Resource" + row, 0.035, top, 0.255, 0.06));
+            controls.Append(Label("Balance" + row, 0.29, top, 0.245, 0.06, "Right", wrap: false));
+            controls.Append(Widget("Widget", "Kenshi_ProgressBarEmptySkin", "Track" + row, 0.035, top + 0.063, 0.50, 0.015));
+            controls.Append(Widget("Widget", "Kenshi_ProgressBarFilledSkin", "Paid" + row, 0.035, top + 0.063, 0.50, 0.015));
+            for (int i = 0; i < HubWindow.Choices; i++)
+                controls.Append(Button(HubWindow.Button(row, i), 0.55 + i * 0.105, top, 0.099, 0.085));
+        }
+
+        controls.Append(Label("HubHint", 0.035, 0.735, 0.93, 0.10, "Center", wrap: false));
+        controls.Append(Button("PreviousPage", 0.035, 0.865, 0.2, 0.09));
+        controls.Append(Button("NextPage", 0.245, 0.865, 0.2, 0.09));
+        controls.Append(Button("CloseButton", 0.755, 0.865, 0.21, 0.09));
+        return MyGuiReader.ParseLayout(Window(0.65, 0.62, controls.ToString()));
+    }
+
+    /// <summary>
+    /// Chat titles modal dialog: available titles and active-badge controls above the unlock requirements.
+    /// </summary>
+    public static MyGuiLayout Titles()
+    {
+        var controls = new System.Text.StringBuilder();
+        controls.Append(Label("TitlesAvailableHeading", 0.04, 0.085, 0.92, 0.045));
+        controls.Append(Label("TitlesEmpty", 0.04, 0.14, 0.92, 0.06, "Center", wrap: false));
+        for (int i = 0; i < TitlesWindow.MaxOptions; i++)
+            controls.Append(Button(TitlesWindow.OptionButton(i), 0.04, 0.135 + i * 0.062, 0.92, 0.056));
+
+        controls.Append(Label("TitlesColorLabel", 0.04, 0.455, 0.22, 0.05));
+        for (int i = 0; i < TitlesWindow.ColorCount; i++)
+            controls.Append(Button(TitlesWindow.ColorButton(i), 0.27 + i * 0.115, 0.452, 0.105, 0.052));
+
+        controls.Append(Button("TitleRenew", 0.04, 0.515, 0.48, 0.055));
+        controls.Append(Button("TitleHide", 0.54, 0.515, 0.42, 0.055));
+
+        controls.Append(Label("TitlesReqHeading", 0.04, 0.585, 0.92, 0.045));
+        controls.Append(Label("TitlesRequirements", 0.04, 0.635, 0.92, 0.195, "Left Top"));
+        controls.Append(Button(TitlesWindow.DeliverButton(1), 0.04, 0.835, 0.295, 0.05));
+        controls.Append(Button(TitlesWindow.DeliverButton(2), 0.352, 0.835, 0.295, 0.05));
+        controls.Append(Button(TitlesWindow.DeliverButton(3), 0.665, 0.835, 0.295, 0.05));
+        controls.Append(Button("TitleDonate", 0.04, 0.895, 0.34, 0.07));
+        controls.Append(Button("CloseButton", 0.74, 0.895, 0.22, 0.07));
+        return MyGuiReader.ParseLayout(Window(0.50, 0.72, controls.ToString()));
+    }
+
+    /// <summary>
+    /// Shared support form. Players see a single-pane form; admins get a ticket browser on the left and the selected ticket on the right.
     /// </summary>
     public static MyGuiLayout Tickets() => MyGuiReader.ParseLayout(Window(0.60, 0.68, string.Concat(
+        Button(TicketWindow.FilterAllButton, 0.03, 0.095, 0.135, 0.052),
+        Button(TicketWindow.FilterOpenButton, 0.175, 0.095, 0.135, 0.052),
+        Button(TicketWindow.FilterResolvedButton, 0.32, 0.095, 0.14, 0.052),
+        List(TicketWindow.ListName, 0.03, 0.16, 0.43, 0.68),
         Label("TicketStatus", 0.04, 0.09, 0.92, 0.065, "Center"),
         Label("TicketText", 0.04, 0.17, 0.92, 0.29, "Left Top"),
         Label("TicketLabel", 0.04, 0.46, 0.92, 0.055),
@@ -196,15 +258,17 @@ static class MultiplayerLayouts
         Label("lbMaxPlayers", 0.74, 0.22, 0.13, 0.05, "Right VCenter"), Edit(MultiplayerDialog.MaxPlayersBox, 0.88, 0.218, 0.09, 0.052, 3),
         Label("lbMode", 0.50, 0.285, 0.12, 0.05), Button("ModeCoop", 0.64, 0.282, 0.15, 0.055), Button("ModeClans", 0.81, 0.282, 0.16, 0.055),
         Label("lbCharsPerPlayer", 0.50, 0.35, 0.28, 0.05), Edit(MultiplayerDialog.CharsPerPlayerBox, 0.80, 0.348, 0.10, 0.052, 4),
-        Label("lbCoopFactionSize", 0.50, 0.35, 0.10, 0.05), Edit(MultiplayerDialog.CoopFactionSizeBox, 0.60, 0.348, 0.055, 0.052, 4),
-        Label("lbCoopSquadSize", 0.66, 0.35, 0.10, 0.05, "Right VCenter"), Edit(MultiplayerDialog.CoopSquadSizeBox, 0.765, 0.348, 0.055, 0.052, 4),
-        Label("lbCoopMaxSquads", 0.825, 0.35, 0.085, 0.05, "Right VCenter"), Edit(MultiplayerDialog.CoopMaxSquadsBox, 0.915, 0.348, 0.055, 0.052, 4),
-        Label("lbTransport", 0.50, 0.415, 0.15, 0.05), Button("TransportButton", 0.66, 0.412, 0.31, 0.055),
-        Button(MultiplayerDialog.PublicButton, 0.50, 0.48, 0.17, 0.055),
-        Label("lbServerName", 0.68, 0.482, 0.10, 0.05, "Right VCenter"),
-        Edit(MultiplayerDialog.ServerNameBox, 0.79, 0.48, 0.18, 0.052, Online.ServerText.MaxNameLength),
-        Label("lbAdminPassword", 0.50, 0.548, 0.18, 0.05), Edit(MultiplayerDialog.AdminPasswordBox, 0.69, 0.546, 0.28, 0.052, 128, "Password", "true"),
-        Label("lbServerPassword", 0.50, 0.614, 0.18, 0.05), Edit(MultiplayerDialog.ServerPasswordBox, 0.69, 0.612, 0.28, 0.052, 128, "Password", "true"),
+        Label("lbCoopFactionSize", 0.50, 0.35, 0.28, 0.05), Edit(MultiplayerDialog.CoopFactionSizeBox, 0.80, 0.348, 0.10, 0.052, 4),
+        Label("lbCoopSquadSize", 0.50, 0.415, 0.15, 0.05), Edit(MultiplayerDialog.CoopSquadSizeBox, 0.66, 0.413, 0.075, 0.052, 4),
+        Label("lbCoopMaxSquads", 0.745, 0.415, 0.14, 0.05, "Right VCenter"), Edit(MultiplayerDialog.CoopMaxSquadsBox, 0.895, 0.413, 0.075, 0.052, 4),
+        Label("lbTransport", 0.50, 0.48, 0.15, 0.05), Button("TransportButton", 0.66, 0.477, 0.31, 0.055),
+        Button(MultiplayerDialog.PublicButton, 0.50, 0.545, 0.17, 0.055),
+        Label("lbServerName", 0.68, 0.547, 0.10, 0.05, "Right VCenter"),
+        Edit(MultiplayerDialog.ServerNameBox, 0.79, 0.545, 0.18, 0.052, Online.ServerText.MaxNameLength),
+        Label("lbAdminPassword", 0.50, 0.613, 0.18, 0.05),
+        Edit(MultiplayerDialog.AdminPasswordBox, 0.69, 0.611, 0.28, 0.052, 128, "Password", "true"),
+        Label("lbServerPassword", 0.50, 0.679, 0.18, 0.05),
+        Edit(MultiplayerDialog.ServerPasswordBox, 0.69, 0.677, 0.28, 0.052, 128, "Password", "true"),
         Label("lbName", 0.03, 0.795, 0.12, 0.05), Edit(MultiplayerDialog.NameBox, 0.16, 0.793, 0.32, 0.052, 64),
         Button(MultiplayerDialog.AdvancedOptionsButton, 0.50, 0.793, 0.24, 0.055),
         Label("StatusText", 0.03, 0.855, 0.94, 0.05),
@@ -244,6 +308,7 @@ static class MultiplayerLayouts
         Label("lbPlayerSearch", 0.02, 0.135, 0.1, 0.05), Edit(PlayersWindow.PlayerSearchBox, 0.13, 0.135, 0.36, 0.05, 64),
         List("PlayersList", 0.02, 0.195, 0.47, 0.19), List("PublicPlayers", 0.02, 0.195, 0.96, 0.655),
         Button("KickButton", 0.02, 0.395, 0.153, 0.055), Button("MuteButton", 0.183, 0.395, 0.112, 0.055),
+        Button("AdminButton", 0.305, 0.395, 0.185, 0.055),
         Label("lbReason", 0.02, 0.465, 0.105, 0.055), Edit(PlayersWindow.ReasonBox, 0.132, 0.465, 0.25, 0.055, 200),
         Button("WarnButton", 0.388, 0.465, 0.102, 0.055),
         Label("lbDuration", 0.02, 0.535, 0.105, 0.055), Button("DurationPrev", 0.132, 0.535, 0.031, 0.055),
@@ -323,6 +388,7 @@ static class MultiplayerLayouts
             Button(FaithfulChatPanel.CustomTabPrefix + "4", 0.02, 0.03, 0.12, 0.14),
             Button(FaithfulChatPanel.CustomTabPrefix + "5", 0.02, 0.03, 0.12, 0.14),
             Button(FaithfulChatPanel.ChannelsButton, 0.65, 0.03, 0.08, 0.14),
+            Button(FaithfulChatPanel.TitlesButton, 0.65, 0.03, 0.08, 0.14),
             Button(FaithfulChatPanel.MuteVoiceToggle, 0.74, 0.03, 0.17, 0.14),
             Button(FaithfulChatPanel.ToggleButton, 0.92, 0.03, 0.06, 0.14));
         string lines = Widget("TextBox", text, FaithfulChatPanel.LinesBox, 0.03, 0.19, 0.94, 0.61, "TextAlign", "Left Bottom", "WordWrap", "true");
@@ -359,6 +425,7 @@ static class MultiplayerLayouts
             popupItems.Append(Button(FaithfulChatPanel.PopupActPrefix + i, 0.72, y, 0.24, 0.082));
         }
         popupItems.Append(Button(FaithfulChatPanel.PopupPrev, 0.04, 0.89, 0.24, 0.08));
+        popupItems.Append(Button(FaithfulChatPanel.PopupCreate, 0.30, 0.89, 0.40, 0.08));
         popupItems.Append(Button(FaithfulChatPanel.PopupNext, 0.72, 0.89, 0.24, 0.08));
         return MyGuiReader.ParseLayout($"""
             <MyGUI type="Layout">
@@ -557,9 +624,8 @@ static class MultiplayerLayouts
         var import = background.Children.First(w => w.Name == "ImportGameButton");
         var added = import with { Name = TitleButton, Properties = new Dictionary<string, string>(import.Properties) { ["Caption"] = "MULTIPLAYER (EXPERIMENTAL)" } };
         var replays = import with { Name = "ReplaysButton", Properties = new Dictionary<string, string>(import.Properties) { ["Caption"] = "REPLAYS" } };
-        var extras = import with { Name = "ExtrasButton", Properties = new Dictionary<string, string>(import.Properties) { ["Caption"] = "EXTRAS" } };
-        var order = new[] { "ContinueButton", "NewGameButton", "LoadGameButton", "ImportGameButton", TitleButton, "ReplaysButton", "OptionsButton", "ExtrasButton", "CreditsButton", "ExitButton" };
-        var buttons = background.Children.Append(added).Append(replays).Append(extras).Where(w => order.Contains(w.Name)).ToDictionary(w => w.Name);
+        var order = new[] { "ContinueButton", "NewGameButton", "LoadGameButton", "ImportGameButton", TitleButton, "ReplaysButton", "OptionsButton", "CreditsButton", "ExitButton" };
+        var buttons = background.Children.Append(added).Append(replays).Where(w => order.Contains(w.Name)).ToDictionary(w => w.Name);
         const double top = 0.1, bottom = 0.9;
         double height = buttons["ExitButton"].Position.Height, pitch = (bottom - top - height) / (order.Length - 1);
         var spaced = order.Select((name, i) => buttons[name] with { Position = buttons[name].Position with { Y = (float)(top + i * pitch) } }).ToList();

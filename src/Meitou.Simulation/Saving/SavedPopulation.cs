@@ -109,14 +109,21 @@ public sealed class SavedPlatoon
     /// Set on platoons Meitou writes with the town they belong to now as <c>basetown</c> (replacement-aware, as the original's).
     /// </summary>
     public const string BaseTownKey = "meitou basetown";
+
+    /// <summary>
+    /// Stable key of a civic building created at runtime, which has no original level handle.
+    /// </summary>
+    internal const string ProjectHomeKey = "meitou project home";
+
     /// <summary>
     /// Set on a platoon a code mod moved to its town as a guest (<see cref="Platoon.Guest"/>); its <c>basetown</c> and <c>hometown</c> name the host
     /// town, so the game reads it as one of that town's.
     /// </summary>
     public const string GuestKey = "meitou guest";
     /// <summary>
-    /// On an unloaded guest (<see cref="GuestKey"/>): the platoon place, x and z, its members' saved places belong to (their old town); read back as
-    /// <see cref="Anchor"/>, so they come to the host with the platoon.
+    /// On an unloaded guest (<see cref="GuestKey"/>), and on a squad a code mod drafted (<see cref="Platoon.ModDrafted"/>) while it is out of the
+    /// world: the platoon place, x and z, its members' saved places belong to (a guest's old town, where a drafted one was last seen); read back
+    /// as <see cref="Anchor"/>, so they come along with the platoon.
     /// </summary>
     public const string GuestAnchorKey = "meitou guest anchor";
     /// <summary>
@@ -180,7 +187,7 @@ public sealed class SavedPlatoon
     /// </summary>
     public Vector2 Anchor { get; set; }
     /// <summary>
-    /// The tick its characters last left the world (-1: never in it).
+    /// The <see cref="World.ClockTick"/> its characters last left the world (-1: never in it).
     /// </summary>
     public long StoredTick { get; set; } = -1;
     /// <summary>
@@ -504,6 +511,10 @@ public sealed class SavedPopulation
     /// (<see cref="ResolveOwners"/>).
     /// </summary>
     readonly List<(ItemInstance Item, Hand Owner, StolenMark Interim)> _owners = [];
+    /// <summary>
+    /// Loose items, by id, with no stolen mark whose <c>ownedby</c> names a character (<see cref="NoteOwner"/>).
+    /// </summary>
+    readonly List<(int Id, Hand Owner)> _groundOwners = [];
 
     /// <summary>
     /// Marks the items of a character just made that were stolen from another faction than <paramref name="holderFaction"/>: the faction of the
@@ -521,7 +532,35 @@ public sealed class SavedPopulation
             if (faction < 0 || faction == holderFaction) continue;
 
             item.Mark = StolenMark.OfFaction(faction);
-            if (owner is not null) lock (_owners) _owners.Add((item, h, item.Mark));
+            if (owner is null) continue;
+
+            item.PendingOwner = faction;
+            lock (_owners) _owners.Add((item, h, item.Mark));
+        }
+    }
+
+    /// <summary>
+    /// Notes the character of the save that the <c>ownedby</c> of the loose <paramref name="item"/> (<see cref="GroundItem.Id"/>
+    /// <paramref name="id"/>) names, for <see cref="ResolveOwners"/>: a stolen item's mark gets it, another item its
+    /// <see cref="GroundItem.Owner"/>.
+    /// </summary>
+    internal void NoteOwner(ItemInstance item, int id)
+    {
+        if (item.Saved is not { } r) return;
+
+        var h = Hand.Read(r, "ownedby");
+        if (h.Type != (int)FcsRecordType.Character || Handles.Character(h) is null) return;
+
+        lock (_owners)
+        {
+            if (item.Mark == StolenMark.None)
+            {
+                _groundOwners.Add((id, h));
+                return;
+            }
+
+            item.PendingOwner = item.StolenFrom;
+            _owners.Add((item, h, item.Mark));
         }
     }
 
@@ -537,17 +576,26 @@ public sealed class SavedPopulation
             {
                 if (o.Item.Mark != o.Interim) return true;
 
-                if (CharacterOf(o.Owner) is not { } id || !world.Characters.TryResolveNext(id, out int slot)
-                    || world.Characters.Cold(slot) is not { } cold)
-                {
-                    return false;
-                }
+                if (InWorld(world, o.Owner) is not var (id, cold)) return false;
 
-                (o.Item.Mark, o.Item.OwnerFromSave) = (StolenMark.Of(cold, id), true);
+                (o.Item.Mark, o.Item.OwnerFromSave, o.Item.PendingOwner) = (StolenMark.Of(cold, id), true, -1);
+                return true;
+            });
+            _groundOwners.RemoveAll(o =>
+            {
+                if (InWorld(world, o.Owner) is not var (_, cold)) return false;
+
+                world.GroundItems.SetOwner(o.Id, cold);
                 return true;
             });
         }
     }
+
+    /// <summary>
+    /// The character of the save <paramref name="h"/> names, once it is in the world.
+    /// </summary>
+    (CharacterId Id, CharacterCold Cold)? InWorld(World world, Hand h) =>
+        CharacterOf(h) is { } id && world.Characters.TryResolveNext(id, out int slot) && world.Characters.Cold(slot) is { } cold ? (id, cold) : null;
 
     /// <summary>
     /// Lines for the host's log (each platoon made, characters left out); taken by <see cref="TakeLog"/>.
@@ -711,7 +759,7 @@ internal static class SavedCharacters
         cold.LastingId = world.LastingIds.ForSaved(sc);
 
         ReadState(world, sc, cold, ref hot, data, context, bounties);
-        CorpseSave.Read(sc.GameState, cold, medical, context.Clock, world.TickSeconds);
+        CorpseSave.Read(sc.GameState, cold, medical, context.Clock, world.Settings.TickSeconds);
 
         // The body: the saved stats and medical state go to the body systems, the rest of the assembly (inventory, fighter) is made as for a new
         // character.
@@ -779,9 +827,10 @@ internal static class SavedCharacters
     {
         // Bounties: the ledger keys of the character's state record (docs/simulation.md "Crimes and bounties"), or the one it had when its platoon
         // left the world.
-        cold.Bounties = bounties ?? BountySave.Read(sc.GameState, data.Relations, context.Clock, 0, world.TickSeconds);
+        cold.Bounties = bounties ?? BountySave.Read(sc.GameState, data.Relations, context.Clock, 0, world.Settings.TickSeconds);
         CrimeSave.Read(sc.GameState, cold);
         FormerVendorSave.Read(sc.GameState, cold);
+        BackLoadSave.Read(sc.GameState, cold);
         FormerUniqueSave.Read(sc.GameState, cold);
         StrippedGearSave.Read(sc.GameState, cold);
         NpcRecoverySave.Read(sc.GameState, cold);
@@ -917,6 +966,9 @@ internal static class SavedCharacters
     public static Meitou.Data.World.TownBuilding? SavedHome(World world, SavedPlatoon sp, TownSite site)
     {
         if (world.Saved is not { } context || site.Buildings.Count == 0) return null;
+
+        if (sp.Source.Record.Strings.TryGetValue(SavedPlatoon.ProjectHomeKey, out var key))
+            return site.Buildings.FirstOrDefault(b => b.Key == key && Progression.HubDistrict.IsPublic(b));
 
         var h = Hand.Read(sp.Source.Record, "homebuilding");
         if (h.IsNull || h.Type != (int)FcsRecordType.Building) return null;
@@ -1207,7 +1259,7 @@ internal static class SavedCharacters
         }
 
         sp.Anchor = anchor;
-        sp.StoredTick = world.Tick;
+        sp.StoredTick = world.ClockTick;
     }
 
     #endregion

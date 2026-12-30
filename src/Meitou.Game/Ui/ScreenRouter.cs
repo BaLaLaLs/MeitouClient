@@ -42,6 +42,8 @@ sealed class ScreenRouter(PlayerInterface player)
         else if (e.Screen == Multiplayer.MultiplayerLayouts.DialogScreen) player.MultiplayerDialog.Action(e);
         else if (e.Screen == Multiplayer.MultiplayerLayouts.HostScreen) player.HostMenu.Action(e);
         else if (e.Screen == Multiplayer.MultiplayerLayouts.PlayersScreen) player.Players.Action(e);
+        else if (e.Screen == Multiplayer.HubWindow.Screen) player.HubWindow.Action(e);
+        else if (e.Screen == Multiplayer.TitlesWindow.Screen) player.TitlesWindow.Action(e);
         else if (e.Screen == Multiplayer.TicketWindow.Screen) player.Tickets.Action(e);
         else if (e.Screen == Multiplayer.MultiplayerLayouts.MotdScreen) player.Motd.Action(e);
         else if (e.Screen == Multiplayer.MultiplayerLayouts.WarningScreen) player.Warning.Action(e);
@@ -206,6 +208,18 @@ sealed class ScreenRouter(PlayerInterface player)
         if (id == Multiplayer.MultiplayerLayouts.PlayersScreen)
         {
             player.Players.Bind(b);
+            return b;
+        }
+
+        if (id == Multiplayer.HubWindow.Screen)
+        {
+            player.HubWindow.Bind(b);
+            return b;
+        }
+
+        if (id == Multiplayer.TitlesWindow.Screen)
+        {
+            player.TitlesWindow.Bind(b);
             return b;
         }
 
@@ -534,7 +548,9 @@ sealed class ScreenRouter(PlayerInterface player)
 
         if (id == Multiplayer.MultiplayerLayouts.DialogScreen)
         {
-            player.AdvancedOptions.AddAdvancedContent(controls, id);
+            if (player.MultiplayerDialog.Hosting) player.AdvancedOptions.AddAdvancedContent(controls, id);
+            else player.MultiplayerDialog.Browser.AddShield(controls);
+
             return true;
         }
 

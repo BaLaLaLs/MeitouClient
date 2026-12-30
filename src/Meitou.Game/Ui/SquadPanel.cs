@@ -136,7 +136,7 @@ sealed class SquadPanel(PlayerInterface player)
 
     /// <summary>
     /// The most members one player squad may hold, as the squads screens show it
-    /// (<see cref="SquadManagement.SquadSizeCap(ServerScaling?, PlayerMode, int)"/>): on a Co-op server
+    /// (<see cref="SquadManagement.SquadSizeCap(ServerScaling?, PlayerMode, int)"/>): on a server in Clans or Co-op mode
     /// <see cref="ServerScaling.CoopMaxSquadSize"/>, else the world's <c>max squad size</c>.
     /// </summary>
     internal int SquadSizeCap(WorldSnapshot snapshot)
@@ -635,7 +635,7 @@ sealed class SquadPanel(PlayerInterface player)
         if (shared)
         {
             question += "\n\n" + Loc.Tr("The character leaves for good with everything it carries and becomes an NPC. To take your characters "
-                + "out of this faction, use Leave faction on the Clan tab instead.");
+                + "out of this faction, use Leave faction on the Members tab instead.");
         }
 
         player.Confirm("Dismiss character", question,

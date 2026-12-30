@@ -16,6 +16,7 @@ using Meitou.Simulation;
 using Meitou.Simulation.Bodies;
 using Meitou.Simulation.Dialogue;
 using Meitou.Simulation.Editing;
+using Meitou.Simulation.Progression;
 using EngineKey = Meitou.Game.Host.Input.Key;
 
 using Meitou.Game.Host;
@@ -331,14 +332,28 @@ sealed class DebugMenu(GameHost host)
     /// Whether a server admin's menu offers <paramref name="tool"/>: a <see cref="DebugTool.ServerAdmin"/> one, a
     /// <see cref="DebugTool.LoggedInOnly"/> one not to the host's connection.
     /// </summary>
-    bool OffersServerTool(DebugTool tool) => tool.ServerAdmin && (!tool.LoggedInOnly || host.Replica is { IsHost: false });
+    bool OffersServerTool(DebugTool tool) =>
+        tool.ServerAdmin && tool.Offered?.Invoke() != false && (!tool.LoggedInOnly || host.Replica is { IsHost: false });
 
     /// <summary>
     /// Asks the server to take the admin's flag from this connection; once it answers, F10 shows the login again, which says so.
     /// </summary>
     void LogOutAdmin()
     {
-        bool sent = host.Replica?.SendAdminLogout() == true;
+        SendAdminAction(logout: true);
+    }
+
+    /// <summary>
+    /// Changes the chat name colour without affecting privileges.
+    /// </summary>
+    void ToggleAdminColour() => SendAdminAction(logout: false);
+
+    /// <summary>
+    /// Both actions wait for the hub to confirm their new state.
+    /// </summary>
+    void SendAdminAction(bool logout)
+    {
+        bool sent = (logout ? host.Replica?.SendAdminLogout() : host.Replica?.ToggleAdminColour()) == true;
         _debugStatus = sent ? "" : Tr("The connection to the server is down.");
     }
 
@@ -400,6 +415,7 @@ sealed class DebugMenu(GameHost host)
             }
             _category = -1;
             DebugParts = null;
+            if (OnServer && host.Session.MayCheat) host.Replica?.AskHostPlayers();
         }
     }
 
@@ -613,6 +629,29 @@ sealed class DebugMenu(GameHost host)
     };
 
     /// <summary>
+    /// Left and Right cycle between the original town and the five completed tiers.
+    /// </summary>
+    void StepHub(int delta)
+    {
+        if (!host.Session.MayCheat || host.Player.Viewer.Projects is not { AdminHubTier: true } view) return;
+
+        int next = (view.Tier + delta + 6) % 6;
+        host.Session.Enqueue(new DebugHubTier(view.Tier, next) { Tick = host.Session.CommandTick });
+    }
+
+    /// <summary>
+    /// Closes F10 and opens the admin title picker to grant or revoke any progression badge.
+    /// </summary>
+    void OpenAdminTitles()
+    {
+        if (!host.Session.MayCheat || host.Player.Viewer.Projects is not { Titles: true }) return;
+
+        DebugMenuOpen = false;
+        host.Replica?.AskHostPlayers();
+        Multiplayer.AdminTitleMenu.Open(host.Player, host.Replica);
+    }
+
+    /// <summary>
     /// Admin-only seasonal vehicle management. The world independently validates the pilot and calendar.
     /// </summary>
     void SetSleigh(bool spawn)
@@ -645,7 +684,13 @@ sealed class DebugMenu(GameHost host)
         new("Tools", "Action log (log_actions.txt)", "", () => host.ActionLogs.Scope.ToString().ToLowerInvariant(), host.ActionLogs.Cycle),
         new("Tools", "Teleport on map...", "", () => OnOff(host.Player.WorldMap.MapPickSticky), ToggleMapTeleport) { IsSwitch = true },
         new("Tools", "Rebuild navmesh zone", "", () => "", RebuildNavZone),
+        new("Tools", "/hub " + Loc.Tr("Tier"), "0-5", () => host.Player.Viewer.Projects?.Tier.ToString() ?? "", () => StepHub(1))
+            { ServerAdmin = true, Offered = () => host.Session.MayCheat && host.Player.Viewer.Projects?.AdminHubTier == true, Step = StepHub },
+        new("Tools", "/titles...", "", () => "", OpenAdminTitles)
+            { ServerAdmin = true, Offered = () => host.Session.MayCheat && host.Player.Viewer.Projects?.Titles == true },
         new("Tools", "Log out of admin", "", () => "", LogOutAdmin) { ServerAdmin = true, LoggedInOnly = true },
+        new("Tools", "Blue admin name in chat", "", () => OnOff(host.Replica?.BlueAdminName == true), ToggleAdminColour)
+            { ServerAdmin = true, LoggedInOnly = true, IsSwitch = true },
         new("Overlays", "Navmesh view", "Shift+F11", () => host.DebugOverlays.NavViewMode.ToString().ToLowerInvariant(),
             host.DebugOverlays.ToggleNavOverlay),
         new("Overlays", "Frame statistics", "F11", () => OnOff(StatsVisible),

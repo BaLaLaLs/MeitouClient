@@ -229,6 +229,27 @@ internal sealed class WorldLamps : IDisposable
     public int InGrid { get; private set; }
 
     /// <summary>
+    /// True on a frame where nearby binned lamps were switched on/off or shifted sharply in total colour/power, so GI probes and the radiance cache
+    /// drop hysteresis and re-warm immediately instead of ghosting stale indoor light.
+    /// </summary>
+    public bool LightingChanged { get; private set; }
+
+    /// <summary>
+    /// Last frame's binned lamp summary for <see cref="LightingChanged"/>.
+    /// </summary>
+    bool _hadLampSample;
+
+    /// <summary>
+    /// Last frame's binned lamp count for <see cref="LightingChanged"/>.
+    /// </summary>
+    int _lastLampCount;
+
+    /// <summary>
+    /// Last frame's summed binned lamp radiance for <see cref="LightingChanged"/>.
+    /// </summary>
+    Vector3 _lastLampRadiance;
+
+    /// <summary>
     /// Whether any lamp binned in this frame's grid intersects <paramref name="frustum"/>.
     /// </summary>
     public bool AnyInFrustum(Vector4[] frustum)
@@ -531,8 +552,57 @@ internal sealed class WorldLamps : IDisposable
 
         _byPlacement = index;
         _lampCovered = new sbyte[_lamps.Length];
+        _turning.Clear();
+        for (int i = 0; i < _lamps.Length; i++)
+            if (_lamps[i].Joints is not null) _turning.Add(i, new TurningLamp(_lamps[i]));
+        if (_turning.Count > 0 && ReferenceEquals(_lamps, world)) _lamps = [.. world];   // TurnLamps replaces them in the list
         BuildBounds(_lamps);
         return _lamps;
+    }
+
+    /// <summary>
+    /// The lamps of the list that hang from turning parts (<see cref="WorldLight.Joints"/>: a turret's on its gun), by index.
+    /// </summary>
+    readonly Dictionary<int, TurningLamp> _turning = [];
+
+    /// <summary>
+    /// A lamp on a turning part.
+    /// </summary>
+    sealed class TurningLamp(WorldLight placed)
+    {
+        /// <summary>
+        /// The lamp as its building was placed.
+        /// </summary>
+        public readonly WorldLight Placed = placed;
+
+        /// <summary>
+        /// The turn the lamp in the list has.
+        /// </summary>
+        public Matrix4x4 Turn = Matrix4x4.Identity;
+
+        /// <summary>
+        /// Whether it turned this frame.
+        /// </summary>
+        public bool Moved;
+    }
+
+    /// <summary>
+    /// Turns the lamps on turning parts as the parts are drawn (<see cref="JointPoses.TurnOf"/>); one that did not turn stays the same lamp, so its
+    /// shadow tile is kept.
+    /// </summary>
+    void TurnLamps(WorldObjectRenderer? objects)
+    {
+        if (_turning.Count == 0 || objects is null) return;
+
+        foreach (var (i, lamp) in _turning)
+        {
+            var turn = objects.Joints.TurnOf(lamp.Placed.PlacementId, lamp.Placed.Joints!);
+            lamp.Moved = turn != lamp.Turn;
+            if (!lamp.Moved) continue;
+
+            lamp.Turn = turn;
+            _lamps![i] = lamp.Placed.Turned(turn);
+        }
     }
 
     /// <summary>
@@ -547,13 +617,14 @@ internal sealed class WorldLamps : IDisposable
         for (int i = 0; i < lamps.Length; i++)
         {
             var l = lamps[i];
-            if (l.Radius > BucketSize || !float.IsFinite(l.Position.X) || !float.IsFinite(l.Position.Z))
+            float reach = l.Reach;
+            if (reach > BucketSize || !float.IsFinite(l.Position.X) || !float.IsFinite(l.Position.Z))
             {
                 large.Add(i);
                 continue;
             }
 
-            if (l.Radius > maxRadius) maxRadius = l.Radius;
+            if (reach > maxRadius) maxRadius = reach;
             var key = ((int)MathF.Floor(l.Position.X / BucketSize), (int)MathF.Floor(l.Position.Z / BucketSize));
             if (!grouped.TryGetValue(key, out var list)) grouped[key] = list = [];
             list.Add(i);
@@ -600,11 +671,12 @@ internal sealed class WorldLamps : IDisposable
         {
             int idx = list[k];
             var l = lamps[idx];
+            float reach = l.Reach;
             int at = start + k;
-            minX[at] = l.Position.X - l.Radius;
-            maxX[at] = l.Position.X + l.Radius;
-            minZ[at] = l.Position.Z - l.Radius;
-            maxZ[at] = l.Position.Z + l.Radius;
+            minX[at] = l.Position.X - reach;
+            maxX[at] = l.Position.X + reach;
+            minZ[at] = l.Position.Z - reach;
+            maxZ[at] = l.Position.Z + reach;
             lampIndex[at] = idx;
         }
 
@@ -641,22 +713,43 @@ internal sealed class WorldLamps : IDisposable
         if (objects is not null) objects.EmissiveDark ??= EmissiveDark;
         _grid = default;
         InGrid = 0;
+        LightingChanged = false;
         _emitters.Clear();
-        if (!Enabled) return;
+        if (!Enabled)
+        {
+            TrackLampChange(0, Vector3.Zero);
+            return;
+        }
 
         WorldLight[]? world = _world ?? LoadWorld();
         if (world is null) return;
 
         WorldLight[] lamps = _runtimeChanged || _lamps is null ? RebuildLamps(world) : _lamps;
+        TurnLamps(objects);
         int count = lamps.Length + Moving.Count;
-        if (count == 0) return;
+        if (count == 0)
+        {
+            TrackLampChange(0, Vector3.Zero);
+            return;
+        }
 
         float x0 = MathF.Floor(eye.X / CellSize) * CellSize - Cells / 2 * CellSize;
         float z0 = MathF.Floor(eye.Z / CellSize) * CellSize - Cells / 2 * CellSize;
         CollectNear(eye, x0, z0, objects, daylight);
-        if (_near.Count == 0) return;
+        if (_near.Count == 0)
+        {
+            TrackLampChange(0, Vector3.Zero);
+            return;
+        }
 
         FillLampRows(objects);
+        var sumRadiance = Vector3.Zero;
+        for (int k = 0; k < _near.Count; k++)
+        {
+            var c = _dataValues[k * DataWidth + 1];
+            sumRadiance += new Vector3(c.X, c.Y, c.Z);
+        }
+        TrackLampChange(_near.Count, sumRadiance);
         if (!BinIntoCells(x0, z0))
         {
             _grid = default;
@@ -666,6 +759,17 @@ internal sealed class WorldLamps : IDisposable
         UploadGrid();
         _grid = new Vector4(x0, z0, CellSize, Cells);
         InGrid = _near.Count;
+    }
+
+    /// <summary>
+    /// Updates <see cref="LightingChanged"/> from this frame's binned lamp count and summed radiance.
+    /// </summary>
+    void TrackLampChange(int count, Vector3 sumRadiance)
+    {
+        float scale = MathF.Max(sumRadiance.Length(), _lastLampRadiance.Length());
+        LightingChanged = _hadLampSample && ((count == 0) != (_lastLampCount == 0)
+            || Vector3.Distance(sumRadiance, _lastLampRadiance) > 0.08f * scale + 0.05f);
+        (_hadLampSample, _lastLampCount, _lastLampRadiance) = (true, count, sumRadiance);
     }
 
     /// <summary>
@@ -977,12 +1081,7 @@ internal sealed class WorldLamps : IDisposable
             var footprint = room is null ? null : RoomFootprint(room);
             _dataValues[row + 3] = new Vector4(MathF.Cos(inner * 0.5f), falloff, footprint?.Length ?? 0, Emitter(l.PlacementId));
 
-            // The lamp's place in the cache: a carried lamp's is traced whole each frame.
-            var tile = Tiles is not { } shadows
-                ? default
-                : lamp < _lamps!.Length
-                    ? shadows.Place(l, TileReach, room, objects)
-                    : shadows.PlaceMoving(l, objects);
+            var tile = Tiles is { } shadows ? TileFor(shadows, lamp, l, room, objects) : default;
             _dataValues[row + 4] = new Vector4(room is null ? 0 : room.YMin - RoomMargin, room is null ? 0 : room.YMax + RoomMargin, tile.X, tile.Y);
 
             // A run of lamps sharing the exact same room can reuse one footprint check per surface point.
@@ -991,6 +1090,24 @@ internal sealed class WorldLamps : IDisposable
             if (footprint is not null) FillRoomEdges(row, footprint);
         }
     }
+
+    /// <summary>
+    /// The lamp's place in the visibility cache: a carried lamp's, and one's that turned this frame, is traced whole this frame. A lamp that came to
+    /// rest keeps such a place until its own is filled (<see cref="RefreshTiles"/>), so it does not go dark for a moment.
+    /// </summary>
+    Vector2 TileFor(Gi.LampTiles shadows, int lamp, WorldLight l, InteriorVolume? room, WorldObjectRenderer? objects)
+    {
+        if (lamp >= _lamps!.Length) return shadows.PlaceMoving(l, objects);
+        if (Turned(lamp)) return shadows.PlaceMoving(l, objects, turning: true);
+
+        var tile = shadows.Place(l, TileReach, room, objects);
+        return Gi.LampTiles.Waits(tile) && _turning.ContainsKey(lamp) && shadows.PlaceMoving(l, objects, turning: true) is { Y: not 0 } now ? now : tile;
+    }
+
+    /// <summary>
+    /// Whether lamp <paramref name="lamp"/> is on a turning part that turned this frame.
+    /// </summary>
+    bool Turned(int lamp) => _turning.Count > 0 && _turning.TryGetValue(lamp, out var turning) && turning.Moved;
 
     /// <summary>
     /// The height band of an interior lamp's room and the inward normal and offset of each footprint edge, from row <paramref name="row"/> on.
@@ -1062,6 +1179,37 @@ internal sealed class WorldLamps : IDisposable
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Patches newly filled or resized lamp-tile placements from <see cref="Gi.LampTiles.Fill"/> into this frame's lamp-row texture before probes
+    /// and the scene read it, so a newly lit lamp uses its shadow tile on its first frame without flashing unshadowed.
+    /// </summary>
+    public void RefreshTiles()
+    {
+        if (Tiles is not { FilledLast: > 0 } shadows || InGrid == 0 || _lamps is null) return;
+
+        bool changed = false;
+        for (int k = 0; k < _near.Count; k++)
+        {
+            int lamp = _near[k].Lamp;
+            if (lamp >= _lamps.Length || Turned(lamp)) continue;
+
+            var tile = shadows.TileOf(Lamp(lamp));
+            if (Gi.LampTiles.Waits(tile) && _turning.ContainsKey(lamp)) continue;
+
+            int slot = k * DataWidth + 4;
+            var cur = _dataValues[slot];
+            if (cur.Z == tile.X && cur.W == tile.Y) continue;
+
+            _dataValues[slot] = new Vector4(cur.X, cur.Y, tile.X, tile.Y);
+            changed = true;
+        }
+        if (!changed) return;
+
+        using var batch = _ctx.Uploads.Begin();
+        var rows = new PixelRect(0, 0, DataWidth, (uint)_near.Count);
+        batch.Write(_data[_slot], 0, 0, rows, MemoryMarshal.AsBytes(_dataValues.AsSpan(0, _near.Count * DataWidth)));
     }
 
     /// <summary>

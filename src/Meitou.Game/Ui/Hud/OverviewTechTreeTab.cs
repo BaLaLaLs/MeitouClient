@@ -783,7 +783,7 @@ internal sealed class OverviewTechTreeTab
     {
         var hitR = r.Intersect(clipR);
         ulong id = KitMotion.Id(0x7850u, layoutIdx);
-        var (_, _, clicked, _, _) = hitR.Width > 0f && hitR.Height > 0f
+        var (_, _, clicked, dbl, _) = hitR.Width > 0f && hitR.Height > 0f
             ? canvas.Input.Interact(id, hitR, focusable: true)
             : (false, false, false, false, false);
 
@@ -791,8 +791,13 @@ internal sealed class OverviewTechTreeTab
         {
             _selectedId = node.Id;
             player.Production.ResearchFocus = node.Id;
-            if (node.State == ResearchTreeNodeState.Available)
-                player.Say(new QueueResearch(node.Id) { Tick = player.Session.CommandTick });
+        }
+
+        if (dbl && !_panDragged && node.State == ResearchTreeNodeState.Available)
+        {
+            _selectedId = node.Id;
+            player.Production.ResearchFocus = node.Id;
+            player.Say(new QueueResearch(node.Id) { Tick = player.Session.CommandTick });
         }
 
         float alpha = onLineage ? 1f : 0.42f;
@@ -1184,7 +1189,7 @@ internal sealed class OverviewTechTreeTab
     {
         string msg = research.BenchLevel <= 0
             ? Loc.Tr("You currently have no research facilities. Build a research bench and assign someone to work there.")
-            : Loc.Tr("No research queued. Click an available parchment node or use Queue Research.");
+            : Loc.Tr("No research queued. Double-click an available parchment node or use Queue Research.");
         canvas.Renderer.DrawWrappedText(msg, innerR.X + 6f * s, innerR.Y + 8f * s, innerR.Width - 12f * s, 11.5f * s,
             research.BenchLevel <= 0 ? canvas.Tokens.BadBright : canvas.Tokens.GreyedBright, 1.5f * s);
     }
@@ -1501,9 +1506,21 @@ internal sealed class OverviewTechTreeTab
             string statusBtn = node.State == ResearchTreeNodeState.Completed ? Loc.Tr("Completed")
                 : node.BenchTooLow ? Loc.Tr("Needs research bench level {1,num}", node.Level)
                 : node.BlueprintOnly ? Loc.Tr("Requires blueprint")
+                : node.State == ResearchTreeNodeState.Blocked && !node.Affordable && !node.RequirementsUnmet ? MissingCost(canvas, node, actionR.Width, 11f)
                 : Loc.Tr("Locked");
             canvas.ForgedButton(KitMotion.Id(0x7950u), actionR, statusBtn, disabled: true, fontSize: 11f);
         }
+    }
+
+    /// <summary>
+    /// Names the items of <paramref name="node"/>'s cost the research benches in reach do not hold enough of, as many as fit the button.
+    /// </summary>
+    static string MissingCost(KitCanvas canvas, ResearchTreeNode node, float buttonWidth, float fontSize)
+    {
+        var missing = node.Cost.Where(c => !c.Held).Select(c => string.Format(CultureInfo.InvariantCulture, "{0} x{1}", c.Name, c.Count));
+        float s = canvas.Scale;
+        string text = Loc.Tr("Missing: {1}", string.Join(", ", missing));
+        return canvas.Renderer.FitText(text, buttonWidth - 16f * s, fontSize * s, 0.6f * s, uppercase: true);
     }
 
     /// <summary>
@@ -1708,7 +1725,7 @@ internal sealed class OverviewTechTreeTab
         float qSz = 20f * s;
         float hitW = isAvailable ? MathF.Max(20f, r.Width - qSz - 10f * s) : r.Width;
         var hitR = new UiRect(r.X, r.Y, hitW, r.Height).Intersect(clipR);
-        var (hovered, _, clicked, _, _) = hitR.Width > 0f && hitR.Height > 0f
+        var (hovered, _, clicked, dbl, _) = hitR.Width > 0f && hitR.Height > 0f
             ? canvas.Input.Interact(KitMotion.Id(0x79B0u, idx), hitR, focusable: true)
             : (false, false, false, false, false);
 
@@ -1717,8 +1734,13 @@ internal sealed class OverviewTechTreeTab
         {
             _selectedId = node.Id;
             player.Production.ResearchFocus = node.Id;
-            if (isAvailable)
-                player.Say(new QueueResearch(node.Id) { Tick = player.Session.CommandTick });
+        }
+
+        if (dbl && isAvailable)
+        {
+            _selectedId = node.Id;
+            player.Production.ResearchFocus = node.Id;
+            player.Say(new QueueResearch(node.Id) { Tick = player.Session.CommandTick });
         }
 
         var (fill, rim) = node.State switch

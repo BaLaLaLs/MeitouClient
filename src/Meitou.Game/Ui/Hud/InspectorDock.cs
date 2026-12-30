@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text;
+using Meitou.Data.Gameplay.Bodies;
 using Meitou.Data.Ui;
 using Meitou.Game.Building;
 using Meitou.Game.Host;
@@ -173,12 +174,17 @@ internal sealed class InspectorDock
     /// The character the bars show (<see cref="ShowSubject"/>): its id, whether its selected-only figures (<see cref="CharacterSnapshot.Hud"/>)
     /// are there yet, and the world, as a load can give the same id again.
     /// </summary>
-    KitMotion.ShownSubject<(CharacterId Lead, bool Hud, long World)> _shownLead;
+    KitMotion.ShownSubject<(CharacterId Lead, bool Hud, bool Current, long World)> _shownLead;
 
     /// <summary>
     /// The building the bars show (<see cref="ShowSubject"/>): its instance and the world.
     /// </summary>
     KitMotion.ShownSubject<(string Instance, long World)> _shownBuilding;
+
+    /// <summary>
+    /// The skill the drawer's skill cell shows (null: none in use), so its bar takes a newly shown skill's progress at once.
+    /// </summary>
+    KitMotion.ShownSubject<StatsEnumerated?> _shownSkill;
 
     /// <summary>
     /// Stable retained-slice ID for the left inspector dock.
@@ -288,7 +294,8 @@ internal sealed class InspectorDock
 
     /// <summary>
     /// Notes the dock's subject this frame, the building, else the lead character; true when it is newly shown, so its bars start at its own
-    /// figures (<see cref="KitMotion.SnapBars"/>). Called before the cached replay, so a replayed frame still counts as showing it.
+    /// figures (<see cref="KitMotion.SnapBars"/>). A replica shows a newly picked character's panels as they last came, so its figures count as newly
+    /// shown again when the server's come (#4227). Called before the cached replay, so a replayed frame still counts as showing it.
     /// </summary>
     bool ShowSubject(PlayerInterface player, BuildingSelection.SelectedBuilding? building, CharacterSnapshot? lead)
     {
@@ -300,7 +307,7 @@ internal sealed class InspectorDock
         }
 
         _shownBuilding.Hide();
-        return _shownLead.Show((lead!.Id, lead.Hud is not null, world));
+        return _shownLead.Show((lead!.Id, lead.Hud is not null, player.Session.PanelsAreCurrent(lead.Id), world));
     }
 
     /// <summary>
@@ -449,11 +456,13 @@ internal sealed class InspectorDock
 
     /// <summary>
     /// Draws the current skill's cell: its level, the bar filled by the trained level's progress (as the stat rows' hairlines) and the left column's
-    /// Skill line tooltip.
+    /// Skill line tooltip. A character that stops at a waypoint uses no skill for a moment, which empties the cell; running on, the bar shows the
+    /// progress it had at once instead of filling up from nothing.
     /// </summary>
-    static void DrawSkillXpCell(KitCanvas canvas, PlayerInterface player, CharacterSnapshot lead, UiRect r, float s)
+    void DrawSkillXpCell(KitCanvas canvas, PlayerInterface player, CharacterSnapshot lead, UiRect r, float s)
     {
         ulong id = KitMotion.Id(0x110u, 3);
+        using var snap = canvas.Motion.SnapBars(_shownSkill.Show(lead.Hud?.Skill?.Stat));
         if (lead.Hud?.Skill is not { } skill)
         {
             DrawXpCell(canvas, id, r, Loc.Tr("Combat XP"), "-", 0f, s);

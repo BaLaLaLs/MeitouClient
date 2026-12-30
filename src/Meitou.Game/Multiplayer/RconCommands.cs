@@ -47,8 +47,12 @@ sealed class RconCommands(GameHost host, ServerHostActions hostActions, ServerCl
             "ban a player by identity and IP for N minutes (0: permanent)"),
         ("unban", "unban <player|identity|ip>", "lift an active ban"),
         ("warn", "warn <player|identity> <reason...>", "warn a player: shown now or at their next join until they type 'I understand'"),
+        ("granttitle", "granttitle <inquisitor|noble|unbroken|veteran|distinguished-veteran> <player|identity>", "award a permanent chat badge"),
+        ("revoketitle", "revoketitle <inquisitor|noble|unbroken|veteran|distinguished-veteran> <player|identity>", "remove a permanent chat badge"),
         ("mute", "mute <player|identity>", "mute a player in chat"),
         ("unmute", "unmute <player|identity>", "unmute a player in chat"),
+        ("grantadmin", "grantadmin <player|identity>", "make a player an admin without the password"),
+        ("revokeadmin", "revokeadmin <player|identity>", "remove a player's admin access"),
         ("unstuck", "unstuck <player|identity> [character|--all] [--release]",
             "relocate a player's selected, named or all living characters to a safe spot (--release also frees imprisoned characters)"),
         ("saves", "saves [--json]", "list available saves on the server"),
@@ -163,8 +167,12 @@ sealed class RconCommands(GameHost host, ServerHostActions hostActions, ServerCl
             "saves" => Saves(args),
             "import" => Import(args),
             "kick" => ModerateTarget(args, HostRequestKind.Kick, "kick <player|identity>"),
+            "granttitle" => Award(args, HostRequestKind.GrantTitle),
+            "revoketitle" => Award(args, HostRequestKind.RevokeTitle),
             "mute" => ModerateTarget(args, HostRequestKind.Mute, "mute <player|identity>"),
             "unmute" => ModerateTarget(args, HostRequestKind.Unmute, "unmute <player|identity>"),
+            "grantadmin" => ModerateTarget(args, HostRequestKind.GrantAdmin, "grantadmin <player|identity>"),
+            "revokeadmin" => ModerateTarget(args, HostRequestKind.RevokeAdmin, "revokeadmin <player|identity>"),
             "ban" => Ban(args),
             "warn" => Warn(args),
             "unban" => Unban(args),
@@ -278,7 +286,7 @@ sealed class RconCommands(GameHost host, ServerHostActions hostActions, ServerCl
         foreach (var p in players)
         {
             string state = p.Connected ? $"{p.PingMs}ms" : "away";
-            string flags = (p.IsHost ? " [host]" : "") + (p.Muted ? " [muted]" : "");
+            string flags = (p.IsHost ? " [host]" : p.IsAdmin ? " [admin]" : "") + (p.Muted ? " [muted]" : "");
             sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"#{p.Seat} {p.Name} ({p.PlayerId}) faction={p.Faction} {state}{flags}"));
         }
 
@@ -498,6 +506,17 @@ sealed class RconCommands(GameHost host, ServerHostActions hostActions, ServerCl
     #endregion
 
     #region Moderation
+
+    /// <summary>
+    /// The hub checks the title and resolves a player name or identity for every administration path.
+    /// </summary>
+    string Award(List<string> args, HostRequestKind kind)
+    {
+        if (Hub() is not { } hub) return "error: server hub is not running";
+
+        var result = hub.Moderate(kind, string.Join(' ', args));
+        return result == HostResult.Ok ? "done" : $"error: {result}";
+    }
 
     /// <summary>
     /// Runs a single-target moderation command (<c>kick</c>, <c>mute</c>, <c>unmute</c>) resolving player name or identity.

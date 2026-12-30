@@ -46,6 +46,9 @@ Level data: [zones](../formats/zones.md). Its Layout window: [interior editor](i
   tool, a right click drops the town, Delete deletes it (`FUN_14092b3c0`), a right button on its line sends the camera there (`FUN_14076c4b0`).
   After a click each building of the loaded zones round it goes to the nearest town that holds it, with its faction, unless Shift is held
   (`FUN_140793040`); nobody is made for the town until a zone loads.
+- **Town markers** (`FUN_14077be90` → `FUN_1409281f0` → each town's slot 0x100, `FUN_140933b90`; **Verified** by decompile): from the editor's opening
+  to its closing, with any tool or none, every town has the marker mesh, a label with its name (the record's in brackets when it is another) and a flat
+  circle of its radius (slot 0x2a0) at its own height: 33 line segments, colour `0xb0b0b0`. There is no switch for them.
 - **Terrain Features** (`FUN_1404e3910`, `FUN_1404d5940`, **Verified** by decompile): a click places the feature on the ground, unturned and at unit
   scale, and selects it; with a modifier key held the tool stays on, and a drag begun with it leaves a copy. Outside the map: "Oi, You can't place that
   there."; dragged into another zone: "Feature changed zones: A -> B". Delete deletes the selected one. The changed list is written to the game's own
@@ -122,13 +125,16 @@ F10 → Tools → "Level editor..." (`LevelEditorHost`, `LevelEditorPanel`, `Bui
   SAVE MOD writes them over the mod's own `leveldata/leveldata.level`. Buildings already drawn keep their town's material, and trees stay as they
   grew, until the game is started again. **Observed** (headless, Sho-Battai): a Barrier Tower placed, moved, saved, loaded, and there after a restart
   with the mod; 83 of the town's 169 buildings went to it; Admag moved there from its own place; Sho-Battai deleted by a save.
+- The limits of every town near the camera are drawn while the editor is open, as the [town range ring](buildings-production.md#town-range-ring), with
+  its switch (`Show town limits`, the build window's LIMITS button). The markers' meshes and names are not drawn.
 - **TERRAIN FEATURES** (`LevelRecordWindow`, `LevelEditorFeatures`, `WorldMapFeatures`): the list, the filter and the clicks are the original's; Ctrl is the modifier. A
   right click, Esc or a click on the picked row lets go of the record. A click on a feature (by its collision, unless a building is nearer) opens the
   [Transform window](#moving) on it, Delete removes it. Edits commit via `DebugSetMapFeatureZones` into `World.MapFeatures`, replicate across
   multiplayer to every client and dedicated server (`WorldSnapshot.MapFeatureEdits`, synchronized into `MapFeatureFile.Shared` by
   `BuildingSync.UpdateMapFeatures`), and lay out the zone and rebuild the navmesh around it on both backends. Meitou keeps them in the game save
   (`meitou-level-edits/features.dat`, the changed zones, loaded by `SaveLoader` in singleplayer and multiplayer alike) and SAVE MOD writes the whole
-  file to `<mod>/newland/land/textures/features.dat`, where the game reads a mod's; `data/` stays as it is. The game reads one such file, the last
+  file to `<mod>/newland/land/textures/features.dat`, where the game reads a mod's, the edits over the features the mod has there (`MapFeatureFile.WriteOver`);
+  `data/` stays as it is. The game reads one such file, the last
   mod's. **Observed** (headless, Sho-Battai): a rock placed, moved 80 along X, saved, loaded and picked again; saved into an active mod and there
   after a restart.
 - **TERRAIN FOG** (`LevelFogWindow`, `LevelEditorFog`, `WorldFogVolumes`) is the original's; edits commit via `DebugSetFogVolumes` into
@@ -161,9 +167,11 @@ F10 → Tools → "Level editor..." (`LevelEditorHost`, `LevelEditorPanel`, `Bui
   the placement key, hidden keys), the navmesh (zones built again), the lamps and the building effects (the world's were read from
   the level files at load, so the host adds a placed building's own, keyed by its instance id, and silences a cleared building's) are
   told as well. **Observed** in play: not yet; read from the code.
-- Placed buildings get ids `<n>-zone<x>.<z>-INGAME` (n from the zone's `nextId`) and state ids `<id>-S23`.
+- Placed buildings get ids `<n>-zone<x>.<z>-INGAME` (n from the zone's `nextId`) and state ids `<id>-S23`. The numbers
+  `Meitou Level Editor`'s file gave out in earlier sessions count as used while that mod is not active too (`LevelEditorMod.CountUsedIds`): the level data does not know them, and a second building of an id would take the first one's place in the mod.
 - **SAVE MOD** asks first, naming the mod, then writes `<mod folder>/leveldata/zone.<x>.<y>.zone` for each edited zone, merged over
-  what the mod holds there and without a backup, as the original (any active mod, a Workshop one too): placed buildings as building-list entries with a state (`is complete`, `destroyed`, `world Y pos`,
+  what the mod held there before the session's first save (`LevelModFiles`: an edit saved and then taken back, a building placed and cleared or a move reverted, leaves the file again;
+  a file someone else wrote since is merged over as it is) and without a backup, as the original (any active mod, a Workshop one too): placed buildings as building-list entries with a state (`is complete`, `destroyed`, `world Y pos`,
   `version` 270, `floornum` 0, `flags` 1, `name`; a finished building's `construction progress` and `<i>construction mats`, and with a
   functionality `broken` false, `power on`, `gets battery` true and `batterycharge` 0, as the original's live building has once completion
   switched it on), cleared ones as entries of the same id with no target. The zone's slot
@@ -188,7 +196,10 @@ F10 → Tools → "Level editor..." (`LevelEditorHost`, `LevelEditorPanel`, `Bui
   target, moved ones without a state record; a load moves them again, [Moving](#moving)), so SAVE MOD is only the way to export edits as a mod. A load puts them back
   through the live path (`ReplayLevelEdits`, run by `UpdateBuildings` when it meets the new world, after the renderer's runtime placements were dropped): placements go through `ApplyPlaced` (level data, renderer, navmesh, lights,
   `DebugPlaceBuilding`), cleared level buildings through the clear a click makes; both are among the session's edits again, so the next save and SAVE MOD keep them. The same step takes the previous world's edits back out first
-  (level data, navmesh, renderer and the shared town lists outlive a world), also for a new game. A building the level data has already (the mod written by SAVE MOD is active) is noted only, not placed twice.
+  (level data, navmesh, renderer and the shared town lists outlive a world), also for a new game. A building the level data has already (the mod written by SAVE MOD is active) is not placed twice: it is a level building
+  like any other, moved when the save has it elsewhere and cleared in the mod when it is cleared.
+  **Saved into an active mod**: the edits SAVE MOD wrote since the game started come back in every new world of the run, before the loaded save's own (`LevelEditorMod.SavedZones`, `SavedLevelFile` for towns and roads,
+  `MapFeatureFile.Rebase` for map features), as a restart reads them from the mod. Edits not saved into an active mod go with their world.
   Why a placed building vanished before: the save's zone file is made from the level data but nothing read it back as level data, and the loaded world dropped the edits (**Verified** by code); the mod's files are read only while the
   launcher has the mod active (Meitou never edits `mods.cfg`), so SAVE MOD alone does not bring the building back on a plain reload. **Observed** in play: not yet.
 - Level data is shared with worker threads: an edit is merged on the main thread while zones may be read elsewhere (editor only).
@@ -244,7 +255,7 @@ decompile (1.0.68 `TransformWindow` `FUN_14096f5c0`, its update `FUN_14096e060`,
   returning to `1, 1, 1`, beyond vanilla), a warm gold selection outline on the selected feature (including `TERRAIN`-mode features, on both backends;
   Metal untested), `NEW` / `CHANGED` state and `REVERT` back to the base `features.dat` pose. Drag and placement ghost previews in Meitou UI bypass
   the scene depth/GI pass and composite via `DrawGhostOutlineMasks` + `HoverOutlineRenderer` with smooth true alpha blending (`58%` visible, `22%`
-  softly tinted through occluding geometry, plus silhouette outline on both backends; no Bayer dithering or GI/AO artifacts) and include building
+  softly tinted where geometry or the water's surface covers them, plus silhouette outline round what is not covered, on both backends; no Bayer dithering or GI/AO artifacts) and include building
   interiors, layout furniture, child furniture/turrets, and ruined meshes when destroyed. Meitou's orientation values are yaw, pitch
   and roll in degrees, applied roll first, then pitch, then yaw; RESET in ORIENTATION mode turns the building to no rotation. `Ctrl+Z` / `Ctrl+Y` /
   `Ctrl+Shift+Z` (`LevelEditorHistory`) undo and redo Terrain Features (place, duplicate, move/rotate/scale, delete), Transform window moves/reverts
@@ -266,6 +277,10 @@ decompile (1.0.68 `TransformWindow` `FUN_14096f5c0`, its update `FUN_14096e060`,
   an entry at the earlier transform (the mod keeps an entry for it).
 - State lines: NEW for a session building, CHANGED for one moved in the session, else from the layers (`WorldLevelData.LayerEntries`) against
   the chosen mod's place in the load order (after every layer while it is not active).
+- **File lines** (Meitou's own, in both UIs): "Placed by" names the file of the first layer that lists the placement and, as "also in", the later
+  ones that list it, changed or not (`WorldLevelData.LayerEntries`); "Defined in" the file that makes its record and those that change it (`LevelFileOrigin`). Two buildings on one
+  spot are told apart by "Placed by". The tooltip holds the whole line. "Placed by" is hidden where no level file places the object: placed or moved
+  into another zone in this session, a layout's piece, a map feature, a non-level site.
 - Clearing a moved building clears it where the level data had it. A world replaced takes the moves back out of the level data, as the other edits.
 - The window is a panel: Esc passes it by and closes the bar (and the window with it); its X closes it, and the next click on a building opens it.
 - Unlike the original, the furniture of the building's layouts moves with it (the renderer lays them out with the building), and moving a level

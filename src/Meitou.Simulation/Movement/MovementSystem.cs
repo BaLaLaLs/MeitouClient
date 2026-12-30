@@ -127,7 +127,7 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
 
         foreach (var command in commands)
         {
-            if (command is RepathCommand repath) Repath(table, repath);
+            if (command is RepathCommand repath) Repath(world, repath);
             else if (command is SandboxMovement sandbox) ApplySandbox(table, sandbox);
             else if (command is FollowOrder follow) GiveFollow(world, follow);
             else if (command is MoveOrder order) GiveMove(world, order);
@@ -240,7 +240,7 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
 
     /// <summary>
     /// A move order (29) needs an awake character (one out cold keeps it queued, and the wake's get-up order wipes it, <see cref="Combat.BodyOrders"/>);
-    /// out of a building shut by locked doors, a way
+    /// out of a building shut to it (<see cref="Locks.LockSystem.IsShutTo"/>), a way
     /// out (state 60, <see cref="Locks.LockSystem.CanLeave"/>: "I can't get out of here."), and into one, a way in (state 59,
     /// <see cref="Locks.LockSystem.CanEnter"/>: "I can't get there."), the states' failure texts in the condition table <c>FUN_140610250</c>, in the
     /// order the move row lists them; a follow order (31, 45) a target that is there, and an awake, free character (not caged or carried).
@@ -392,19 +392,59 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
 
     /// <summary>
     /// A floor point (<see cref="IWalkability.FloorNear"/>) at most <paramref name="rise"/> above <paramref name="at"/> and <paramref name="drop"/>
-    /// below it, asked at its height and then lower, so the highest such floor wins; <paramref name="at"/> itself when there is none.
+    /// below it, asked at its height and then lower, so the highest such floor wins; <paramref name="at"/> itself when there is none. For one in a
+    /// room (<see cref="RoomRound"/>), a floor point outside it is taken only when the search finds none in it (engine choice, #4272: the ground
+    /// outside was nearer to a shelf at the wall than the room's floor, so the character ran out and took the item through the wall).
     /// </summary>
     static Vector3 FloorWithin(World world, Vector3 at, float rise, float drop)
     {
         const float slack = FloorSlack;
+        int room = RoomRound(world, at);
+        Vector3? outside = null;
         for (float lower = 0; lower <= slack; lower += slack / 2)
         {
             if (world.Walkability.FloorNear(at.X, at.Z, at.Y - lower, slack) is not { } floor) continue;
-            if (floor.Y <= at.Y + rise && floor.Y >= at.Y - drop) return floor;
+
+            bool inRange = floor.Y <= at.Y + rise && floor.Y >= at.Y - drop;
+            if (room < 0 || InRoom(world, room, floor))
+            {
+                if (inRange) return floor;
+                continue;
+            }
+
+            if (inRange) outside ??= floor;
+            if (FloorInRoom(world, room, at, lower, rise, drop) is { } inside) return inside;
         }
 
-        return at;
+        return outside ?? at;
     }
+
+    /// <summary>
+    /// The search of <see cref="FloorWithin"/> at <paramref name="lower"/> below <paramref name="at"/> for points in <paramref name="room"/> only;
+    /// null when there is none. Apart, as its test allocates: only a point at a wall needs it.
+    /// </summary>
+    static Vector3? FloorInRoom(World world, int room, Vector3 at, float lower, float rise, float drop) =>
+        FloorRings.First(world.Walkability, at with { Y = at.Y - lower }, FloorSlack, IWalkability.FloorSearch,
+            floor => floor.Y <= at.Y + rise && floor.Y >= at.Y - drop && InRoom(world, room, floor));
+
+    /// <summary>
+    /// The room (<see cref="Perception.SightMap.PlaceAt"/>) a point is in; for one lying over the surface under it, on furniture, also a room within
+    /// <see cref="Locks.FixtureRegistry.StoreRoomMargin"/>, as a shelf at the wall reaches out of its room's volume (#4272); -1 for none.
+    /// </summary>
+    static int RoomRound(World world, Vector3 at)
+    {
+        var over = at with { Y = at.Y + Construction.SiteReach.RoomFloorTolerance };
+        if (world.Sight.PlaceAt(over) is >= 0 and var room) return room;
+
+        bool lies = at.Y - world.Walkability.GroundHeight(at.X, at.Z, at.Y) <= Construction.SiteReach.RoomFloorTolerance;
+        return lies ? -1 : world.Sight.RoomNear(over, Locks.FixtureRegistry.StoreRoomMargin);
+    }
+
+    /// <summary>
+    /// Whether a floor point is in <paramref name="room"/> (looked for just over it: a floor can lie a hair under its room's volume).
+    /// </summary>
+    static bool InRoom(World world, int room, Vector3 floor) =>
+        world.Sight.NearRoom(room, floor with { Y = floor.Y + Construction.SiteReach.RoomFloorTolerance }, 0);
 
     /// <summary>
     /// Sends a character to a point at a speed mode (serial phases only). A path it is following is kept until the new one
@@ -546,10 +586,12 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
 
     /// <summary>
     /// <see cref="RepathCommand"/>: the walkers whose way leads through a zone whose mesh changed splice in the new part or ask for the whole way
-    /// again. Walkers with a request already in flight keep their queue place when specific zones go live and splice on arrival if needed.
+    /// again. Walkers with a request already in flight keep their queue place when specific zones go live and splice on arrival if needed. Those left
+    /// on a hill hidden inside a building while its mesh was missing are set on the floor, also when they stand still (<see cref="SeatOnFloor"/>).
     /// </summary>
-    void Repath(CharacterTable table, RepathCommand repath)
+    void Repath(World world, RepathCommand repath)
     {
+        var table = world.Characters;
         if (repath.Zones is { } batch && Paths.Pending > 0)
         {
             if (_pendingRepaths.Count >= MaxPendingRepaths) _pendingRepaths.RemoveAt(0);
@@ -559,8 +601,11 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
         for (int s = 0; s < table.Next.Length; s++)
         {
             ref var c = ref table.Next[s];
-            if (!c.Alive || !Walks(c.Task) || (c.Flags & (ushort)(MoveFlags.Pending | MoveFlags.HasPath)) == 0)
-                continue;
+            if (!c.Alive) continue;
+
+            if (repath.Zones is null || repath.Zones.Contains(WorldLayout.ZoneOf(c.Position.X, c.Position.Z)))
+                SeatOnFloor(world.Walkability, ref c, table.Cold(s)!);
+            if (!Walks(c.Task) || (c.Flags & (ushort)(MoveFlags.Pending | MoveFlags.HasPath)) == 0) continue;
 
             var cold = table.Cold(s)!;
             bool onRoad = HasRoadRoute(c, cold);
@@ -1185,6 +1230,8 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
     /// </summary>
     void SubmitPath(World world, int slot, ref CharacterHot next, CharacterCold cold)
     {
+        // From the height of a hill hidden inside a building the search would start outside.
+        SeatOnFloor(world.Walkability, ref next, cold);
         if (_groupRoutes.TakesOver(world, slot, ref next, cold)) return;
 
         // The goal's floor: the height the order was given at (a follower's leader on another storey), else the character's own (a wander or
@@ -2245,20 +2292,20 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
         20 + 20 * Rng.Float(Rng.Hash(seed, Rng.Key(self), RngPurpose.Formation, Rng.Key(target)));
 
     /// <summary>
-    /// Where a squad mate waits while its leader is inside a building it cannot enter (engine choice: every door of the building locked and whole;
-    /// the original's door aim in <c>1403335c0</c> is an animal's that may not enter, <see cref="AnimalDoorAim"/>): outside the door
-    /// nearest to it, A + (A − B) × 1.1 with A the door's outer point and B its inner. Null when the leader is not shut in from it.
+    /// Where a squad mate waits while its leader is inside a building that is shut to it (engine choice, <see cref="Locks.LockSystem.IsShutTo"/>; the
+    /// original's door aim in <c>1403335c0</c> is an animal's that may not enter, <see cref="AnimalDoorAim"/>): outside the door nearest to it,
+    /// A + (A − B) × 1.1 with A the door's outer point and B its inner. Null when the leader is not shut in from it.
     /// </summary>
     static Vector2? ShutOutAim(World world, int leader, int self, Vector3 leaderAt, Vector3 at)
     {
         if (world.Sight.BuildingOf(leader) is not { } inside || world.Sight.BuildingOf(self) == inside) return null;
+        if (!Locks.LockSystem.IsShutTo(world, world.Characters.Cold(self)!, inside)) return null;
 
         Locks.Fixture? nearest = null;
         float best = float.MaxValue;
 
         foreach (var door in world.Fixtures.DoorsByBuilding[inside])
         {
-            if (door.Lock is not { EffectivelyLocked: true } || door.DoorBroken) return null;   // a way in
             if (door.Spot is not { } spot) continue;
 
             float d = Vector3.DistanceSquared(spot.Centre, at);
@@ -3013,7 +3060,8 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
             }
             else
             {
-                reached = CornerPassed(walk, p, n, cold, to, dist, near, climbs, pass, s.Dt, s.Acceleration);
+                reached = CornerPassed(walk, p, n, cold, to, dist, near, climbs, pass, s.Dt, s.Acceleration)
+                    && !BackOntoMesh(walk, p.Position, n, cold, dist);
             }
 
             if (reached)
@@ -3091,6 +3139,20 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
             || AtFeet(p.Position, next)
             || PastOnGround(walk, p.Position, LegStart(n, cold), corner, next, dist, OvershootReach(n.MaxSpeed, acceleration))
             || near && ShortLegPassed(walk, p.Position, cold, n.PathCursor, pass);
+    }
+
+    /// <summary>
+    /// Whether a walker in a hole in the mesh, a step of it already refused, must first come right up to its path's first point
+    /// <paramref name="dist"/> away, where the path starts on the mesh beside the hole (engine choice): it may leave the hole only toward a point at
+    /// its own height (<see cref="EscapesToward"/>), and a stair's next point is not. One pushed 1.7 off the side of a stair passed the first point
+    /// where it stood, and every step along the stair was refused (#4464).
+    /// </summary>
+    static bool BackOntoMesh(IWalkability walk, Vector3 at, in CharacterHot n, CharacterCold cold, float dist)
+    {
+        if (n.PathCursor != 0 || cold.BlockedRepaths == 0 || dist <= FinalArrive || walk.IsWalkable(at.X, at.Z, at.Y)) return false;
+
+        var start = cold.Path[0];
+        return walk.TryStand(start.X, start.Z, at.Y, out _);
     }
 
     /// <summary>
@@ -3249,8 +3311,8 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
                 ? MathF.Min(top, cold.FollowSpeed)   // a follower's own desired speed, not its mode's cap
                 : MathF.Min(top, SpeedMode.Cap(mode, n.WalkSpeed));
 
-        // A fighter in its footwork closes in at a shuffle (docs/game/combat.md "Combat stance").
-        if (cold.InCombat && !cold.CombatRunning && n.Task == (byte)CharacterTask.Attack)
+        // A fighter in its footwork closes in at a shuffle (docs/game/combat.md "Combat stance"); a path chase (states 10/11) runs in plain mode 0.
+        if (cold.InCombat && !cold.CombatRunning && n.Task == (byte)CharacterTask.Attack && cold.Steer is not { ChaseTarget: >= 0 })
             desired = MathF.Min(desired, CombatTuning.FootworkSpeed);
 
         // Pursuit requests Free speed. Apply the group's cap after footwork without overriding a forced movement mode.
@@ -3766,7 +3828,7 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
         // of a hole along its path (below). On multi-tick far/middle cadence steps, a single step up or down a gentle walkable hill can exceed
         // StandRise/StandDrop; step height along the segment in <= MaxStandStep hops before treating the step as blocked.
         if (!stands) stands = walk.TryStand(x, z, p.Position.Y, out y);
-        if (!stands && world.StepTicks(i) > 1) stands = TryStandAlong(walk, p.Position, x, z, out y);
+        if (!stands && world.StepTicks(i) > 1 && TryStandAlong(walk, p.Position, x, z, out float hopped)) (stands, y) = (true, hopped);
 
         // On its navmesh path, a drop or climb beyond the stand limits that the corridor itself takes (a stair top short of a floor's edge)
         // is stepped: the layer is looked for at the path's height there (docs/game/pathfinding.md "Heights").
@@ -4028,7 +4090,20 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
     /// Whether <paramref name="at"/> is on the terrain itself (within <see cref="OnTerrainSlack"/>), not on a building's floor, a stair or a
     /// walkway.
     /// </summary>
-    static bool OnTerrain(IWalkability walk, Vector3 at) => MathF.Abs(at.Y - walk.TerrainHeight(at.X, at.Z)) <= OnTerrainSlack;
+    internal static bool OnTerrain(IWalkability walk, Vector3 at) => MathF.Abs(at.Y - walk.TerrainHeight(at.X, at.Z)) <= OnTerrainSlack;
+
+    /// <summary>
+    /// Sets one that stands on a hill hidden inside a building on its floor (<see cref="WalkableSpots.HiddenHillFloor"/>). One that something else
+    /// holds in its place (a bed, a cage, a carrier, a mod) stays there, and so does one knocked out or dead: the ragdoll has its place, and it gets
+    /// up on the floor.
+    /// </summary>
+    static void SeatOnFloor(IWalkability walk, ref CharacterHot n, CharacterCold cold)
+    {
+        if (cold is not { InSomething: Locks.HeldState.None, CarriedBy.IsNone: true, Aboard: null, ModHold: null }) return;
+        if (cold.Medical is { Incapacitated: true }) return;
+
+        if (WalkableSpots.HiddenHillFloor(walk, n.Position) is { } floor) n.Position = n.Position with { Y = floor };
+    }
 
     /// <summary>
     /// Whether a walker at <paramref name="from"/> may cut a corner toward <paramref name="next"/> (<see cref="CanCut"/>): tested for twice its
@@ -4326,8 +4401,11 @@ public sealed partial class MovementSystem(PathService paths) : ITickSystem, IDi
     static Vector2? FaceOf(ReadOnlySpan<CharacterHot> prev, in CharacterHot n, CharacterCold cold)
     {
         int t = cold.FaceSlot;
-        if (t < 0 || t >= prev.Length || !prev[t].Alive || n.Task != (byte)CharacterTask.Attack || !cold.InCombat || cold.CombatRunning)
+        if (t < 0 || t >= prev.Length || !prev[t].Alive || n.Task != (byte)CharacterTask.Attack || !cold.InCombat || cold.CombatRunning
+            || cold.Steer is { ChaseTarget: >= 0 })
+        {
             return null;
+        }
 
         var d = new Vector2(prev[t].Position.X - n.Position.X, prev[t].Position.Z - n.Position.Z);
         return d.LengthSquared() > 1e-4f ? Vector2.Normalize(d) : null;

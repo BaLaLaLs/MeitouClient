@@ -216,7 +216,9 @@ static class WorldShaderPrecompile
             compute.Add(GiCacheShaders.Arguments);
             compute.Add(GiCacheShaders.ForCapacity(GiCacheShaders.Trace(relocate, clouds, subgroup32), cap));
             compute.Add(GiCacheShaders.ForCapacity(GiCacheShaders.Trace(relocate, clouds, subgroup32, sunMap: true), cap));
+            compute.Add(GiCacheShaders.ForCapacity(GiCacheShaders.Smooth, cap));
             compute.Add(GiCacheShaders.ForCapacity(GiCacheShaders.Gather, cap));
+            compute.Add(GiResolveShaders.Denoise);
         }
 
         if (world.Probes is not null)
@@ -299,6 +301,7 @@ static class WorldShaderPrecompile
             legacy.Add((vs, LightShaftShaders.Resolve));
         }
         if (Sky.LightModel.Linear) legacy.Add((vs, LinearLightPass.Merge));
+        if (world.Sky.LitClouds) legacy.Add((vs, PostProcessShaders.CloudComposite));
 
         legacy.Add((vs, PostProcessShaders.FogRateDistance));
         legacy.Add((vs, PostProcessShaders.FogRate));

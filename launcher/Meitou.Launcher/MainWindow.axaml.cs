@@ -119,6 +119,11 @@ public sealed partial class MainWindow : Window
     CancellationTokenSource? _download;
 
     /// <summary>
+    /// Whether the older installed versions are being removed.
+    /// </summary>
+    bool _removingOlderVersions;
+
+    /// <summary>
     /// Each translated control's English text, so a language switch translates from the original.
     /// </summary>
     readonly Dictionary<Control, string> _originalUiText = [];
@@ -246,7 +251,7 @@ public sealed partial class MainWindow : Window
         ShowJoinLinks();
         MetalBudgetRow.IsVisible = MacSupport.AppleSilicon;
         MetalBudgetHighItem.IsVisible = MacSupport.CanUseHighBudget;
-        if (!MacSupport.CanUseHighBudget && config.MetalMemoryBudget == 8120) config.MetalMemoryBudget = 5120;
+        if (OperatingSystem.IsMacOS() && !MacSupport.CanUseHighBudget && config.MetalMemoryBudget == 8120) config.MetalMemoryBudget = 5120;
         MetalBudgetBox.SelectedIndex = config.MetalMemoryBudget switch { 8120 => 3, 6144 => 2, 5120 => 1, _ => 0 };
         MetalBudgetBox.SelectionChanged += MetalBudget_Changed;
         NightlyBox.IsChecked = config.IncludePrereleases;
@@ -265,8 +270,14 @@ public sealed partial class MainWindow : Window
     /// </summary>
     void WireWindowEvents()
     {
-        Closing += (_, _) =>
+        Closing += (_, e) =>
         {
+            if (_removingOlderVersions)
+            {
+                e.Cancel = true;
+                return;
+            }
+
             _releaseRefresh?.Cancel();
             _newsRefresh?.Cancel();
             if (NetworkHost.Child is NetworkOverlay panel) panel.StopCheck();
@@ -305,9 +316,7 @@ public sealed partial class MainWindow : Window
     void ShowBuiltTexts()
     {
         DataFolderText.Text = Tr("Meitou's settings, saves and caches: {1}", LauncherConfig.DataDirectory);
-        LauncherAbout.Text = Tr(_updater.IsInstalled
-            ? "Version {1} for {2}. Updates itself from GitHub."
-            : "Version {1} for {2}. Not installed by its Setup, so updates open the release page.", LauncherVersion, Releases.OwnChannel);
+        ShowLauncherAbout();
         if (_launcherUpdateVersion is { } version)
         {
             LauncherUpdateButton.Content = Tr(_updater.IsInstalled ? "Update to {1}" : "Get launcher {1}", version);
@@ -315,6 +324,14 @@ public sealed partial class MainWindow : Window
         }
         UpdateMetalBudgetHint();
     }
+
+    /// <summary>
+    /// The Settings row's version line for the running launcher.
+    /// </summary>
+    void ShowLauncherAbout() =>
+        LauncherAbout.Text = Tr(_updater.IsInstalled
+            ? "Version {1} for {2}. Updates itself from GitHub."
+            : "Version {1} for {2}. Not installed by its Setup, so updates open the release page.", LauncherVersion, Releases.OwnChannel);
 
     /// <summary>
     /// Sets a text block to <paramref name="text"/> translated, as an inline (a language pass then leaves it alone).
@@ -493,6 +510,7 @@ public sealed partial class MainWindow : Window
         ShowReleases();
         BenchmarkPage.LanguageChanged();
         ServersPage.LanguageChanged();
+        _ = RefreshContinueAsync();
 
         // Refilling the box inside its own SelectionChanged throws (Avalonia's selection is still committing), so it waits for the next turn.
         Dispatcher.UIThread.Post(() => PopulateLanguageOptions(_install));
@@ -615,9 +633,9 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Gives the Servers page the window's HTTP client, the version Play starts and the game's start on a server.
+    /// Gives the Servers page the version Play starts and the game's start on a server.
     /// </summary>
-    void AttachServers() => ServersPage.Attach(new ServersHost(Http, () => PlayVersion, (join, mods) => StartGame(false, join, mods)));
+    void AttachServers() => ServersPage.Attach(new ServersHost(() => PlayVersion, (join, mods) => StartGame(false, join, mods)));
 
     /// <summary>
     /// Gives the Benchmark page the window's HTTP client, installer, settings, release list, Kenshi folder, the game Play starts (for its tier
@@ -1051,7 +1069,8 @@ public sealed partial class MainWindow : Window
     /// Why Meitou's data cannot move now (a download or the game running); null when it can.
     /// </summary>
     string? DataMoveBlocked() =>
-        _download is not null ? Tr("Wait for the download to finish first.")
+        _removingOlderVersions ? Tr("Uninstalling older versions...")
+        : _download is not null ? Tr("Wait for the download to finish first.")
         : _running is { HasExited: false } ? Tr("Close the game first.")
         : null;
 
@@ -3557,6 +3576,7 @@ public sealed partial class MainWindow : Window
         InstallButton.Content = Tr(_download is not null ? "Cancel" : installed ? "Installed" : "Install");
         InstallButton.IsEnabled = _download is not null || (row?.Release.Asset is not null && !installed);
         UninstallButton.IsEnabled = installed && _download is null;
+        UninstallOlderVersionsButton.IsEnabled = !_removingOlderVersions && _download is null && _installedVersions.Count > 1;
         OpenFolderButton.IsEnabled = installed;
         SelectVersionButton.Content = Tr(row?.Played == true ? "Selected" : "Select");
         SelectVersionButton.IsEnabled = installed && row?.Played != true;
@@ -3565,7 +3585,7 @@ public sealed partial class MainWindow : Window
     /// <summary>
     /// At startup (updateLauncher) an installed launcher also applies its own update and restarts into it, unless turned off in Settings.
     /// </summary>
-    async Task RefreshReleasesAsync(bool updateLauncher = false)
+    async Task RefreshReleasesAsync(bool updateLauncher = false, bool reportUpToDate = false)
     {
         _releaseRefresh?.Cancel();
         using var refresh = new CancellationTokenSource();
@@ -3573,7 +3593,7 @@ public sealed partial class MainWindow : Window
 
         try
         {
-            await RefreshReleaseListAsync(updateLauncher, refresh.Token);
+            await RefreshReleaseListAsync(updateLauncher, reportUpToDate, refresh.Token);
         }
         catch (OperationCanceledException) when (refresh.IsCancellationRequested)
         {
@@ -3588,7 +3608,7 @@ public sealed partial class MainWindow : Window
     /// <summary>
     /// Shows the result of the current refresh and adopts a working mirror for future requests in Automatic mode.
     /// </summary>
-    async Task RefreshReleaseListAsync(bool updateLauncher, CancellationToken ct)
+    async Task RefreshReleaseListAsync(bool updateLauncher, bool reportUpToDate, CancellationToken ct)
     {
         var listing = await _releases.FetchSelectedAsync(CheckingReleaseMirror, ct);
         ct.ThrowIfCancellationRequested();
@@ -3605,8 +3625,10 @@ public sealed partial class MainWindow : Window
         ShowReleases();
         if (BenchmarkPage.IsVisible) BenchmarkPage.Shown();
         Status(problem ?? "");
-        await ShowLauncherUpdateAsync();   // after: its "Launcher … is available" line must not be cleared
-        if (!ct.IsCancellationRequested && updateLauncher && _config.AutoUpdateLauncher && _updater.IsInstalled && LauncherUpdateButton.IsVisible)
+        bool checkedOk = await ShowLauncherUpdateAsync(ct);   // after: its "Launcher … is available" line must not be cleared
+        if (reportUpToDate && problem is null && checkedOk && _launcherUpdateVersion is null)
+            Status("Launcher is up to date.");
+        if (checkedOk && updateLauncher && _config.AutoUpdateLauncher && _updater.IsInstalled && LauncherUpdateButton.IsVisible)
             await UpdateLauncherAsync();
     }
 
@@ -3835,6 +3857,8 @@ public sealed partial class MainWindow : Window
     /// </summary>
     async Task InstallAsync(Release release)
     {
+        if (_removingOlderVersions) return;
+
         using var cts = _download = new CancellationTokenSource();
         BeginInstallView(release);
 
@@ -3935,6 +3959,113 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Why older versions cannot be removed now; null when neither a download nor a game is running.
+    /// </summary>
+    string? OlderVersionsBlocked()
+    {
+        if (_download is not null || !LauncherUpdateButton.IsEnabled) return Tr("Wait for the download to finish first.");
+        if (BenchmarkPage.Running) return Tr("A benchmark is running: cancel it on the Benchmark page first.");
+        if (_running is { HasExited: false } || Releases.GameRuns()) return Tr("Close the game first.");
+
+        return null;
+    }
+
+    /// <summary>
+    /// Asks before uninstalling all but the newest installed version, regardless of the release filter or selected row.
+    /// </summary>
+    async void UninstallOlderVersions_Click(object? sender, RoutedEventArgs e)
+    {
+        if (SetupHost.IsVisible || _removingOlderVersions) return;
+        if (OlderVersionsBlocked() is { } blocked)
+        {
+            Status(blocked);
+            return;
+        }
+
+        string install = LauncherConfig.InstallDirectory;
+        var versions = Releases.Installed();
+        if (versions.Count < 2)
+        {
+            RefreshInstalled();
+            ShowReleases();
+            return;
+        }
+
+        if (!await ConfirmOlderVersionsAsync(versions)) return;
+
+        if (OlderVersionsBlocked() is { } now)
+        {
+            Status(now);
+            return;
+        }
+        if (install != LauncherConfig.InstallDirectory || !versions.SequenceEqual(Releases.Installed()))
+        {
+            RefreshInstalled();
+            ShowReleases();
+            Status(Tr("Installed versions changed. Try again."));
+            return;
+        }
+
+        await UninstallOlderVersionsAsync(versions.Skip(1).Select(Releases.VersionDirectory).ToList());
+    }
+
+    /// <summary>
+    /// Shows the retained version, deletion count and reassurance above the list of older versions.
+    /// </summary>
+    Task<bool> ConfirmOlderVersionsAsync(IReadOnlyList<string> versions)
+    {
+        var note = Wrapped(Tr("• Saves and settings stay."));
+        note.FontStyle = Avalonia.Media.FontStyle.Italic;
+        var summary = new StackPanel
+        {
+            Spacing = 3,
+            Children =
+            {
+                Wrapped(Tr("• Keep: {1}", versions[0])),
+                Wrapped(Tr("• Versions to uninstall: {1}", versions.Count - 1)),
+                note,
+            },
+        };
+        var lines = Shortened(versions.Skip(1).ToList(), shown: 10);
+        return ChooseAsync(Tr("Uninstall older versions"), [summary, Wrapped(string.Join("\n", lines))],
+            [(Tr("Cancel"), false), (Tr("Uninstall"), true)], cancel: false);
+    }
+
+    /// <summary>
+    /// Removes only the confirmed older folders off the UI thread, then refreshes the installed versions and reports any failures.
+    /// </summary>
+    async Task UninstallOlderVersionsAsync(IReadOnlyList<string> folders)
+    {
+        _removingOlderVersions = true;
+        LauncherContent.IsEnabled = false;
+        DownloadProgress.IsIndeterminate = StatusProgress.IsIndeterminate = true;
+        DownloadProgress.IsVisible = StatusProgress.IsVisible = true;
+        Status(Tr("Uninstalling older versions..."));
+        List<string> problems;
+        try
+        {
+            problems = await Task.Run(() => folders.Select(RemoveFolder).OfType<string>().ToList());
+        }
+        finally
+        {
+            _removingOlderVersions = false;
+            LauncherContent.IsEnabled = true;
+            DownloadProgress.IsVisible = StatusProgress.IsVisible = false;
+            DownloadProgress.IsIndeterminate = StatusProgress.IsIndeterminate = false;
+            RefreshInstalled();
+            if (_config.SelectedVersion is not null && PickedVersion is null)
+            {
+                _config.SelectedVersion = null;
+                _config.Save();
+            }
+            ShowReleases();
+        }
+
+        Status(Tr("Uninstalled versions: {1}.", folders.Count - problems.Count));
+        await ShowNotRemovedAsync(Shortened(problems, shown: 10));
+    }
+
+    /// <summary>
     /// Asks whether to remove the Intel games on Apple silicon (<see cref="Releases.IntelGames"/>), which this launcher never starts. Nothing is
     /// remembered: kept, they are asked about again at the next start.
     /// </summary>
@@ -4005,22 +4136,25 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Installed by its Setup or AppImage: Velopack finds, downloads and applies the update. Run from anywhere else (a build, a copied
-    /// folder): the newest launcher-v* release's page.
+    /// folder): the newest launcher-v* release's page. Returns false when the update check throws.
     /// </summary>
-    async Task ShowLauncherUpdateAsync()
+    async Task<bool> ShowLauncherUpdateAsync(CancellationToken ct)
     {
         string? version;
         string? page;
         try
         {
-            (version, page) = await FindLauncherUpdateAsync();
+            (version, page) = await FindLauncherUpdateAsync(ct);
         }
         catch (Exception ex)
         {
+            ct.ThrowIfCancellationRequested();
             LauncherAbout.Text = Tr("Version {1}. The update check failed: {2}", LauncherVersion, ex.Message);
-            return;
+            return false;
         }
 
+        ct.ThrowIfCancellationRequested();
+        ShowLauncherAbout();
         LauncherUpdateButton.Tag = page;
         LauncherUpdateButton.IsVisible = version is not null;
         _launcherUpdateVersion = version;
@@ -4030,14 +4164,31 @@ public sealed partial class MainWindow : Window
         string updateTip = _updater.IsInstalled ? "Download the new launcher and restart into it" : "Open the launcher's release page";
         ToolTip.SetTip(TitleLauncherUpdateButton, updateTip);
         if (version is not null) Status(Tr("Launcher {1} is available.", version));
+        return true;
+    }
+
+    /// <summary>
+    /// Manually checks GitHub for newer game and launcher releases from Settings.
+    /// </summary>
+    async void CheckUpdates_Click(object? sender, RoutedEventArgs e)
+    {
+        CheckUpdatesButton.IsEnabled = false;
+        try
+        {
+            await RefreshReleasesAsync(reportUpToDate: true);
+        }
+        finally
+        {
+            CheckUpdatesButton.IsEnabled = true;
+        }
     }
 
     /// <summary>
     /// Checks the installed launcher with Velopack, otherwise finds a newer launcher and its release page.
     /// </summary>
-    async Task<(string? Version, string? Page)> FindLauncherUpdateAsync()
+    async Task<(string? Version, string? Page)> FindLauncherUpdateAsync(CancellationToken ct)
     {
-        if (_updater.IsInstalled) return (await _updater.CheckAsync(), null);
+        if (_updater.IsInstalled) return (await _updater.CheckAsync(ct), null);
         if (LauncherUpdater.UsesForkFeed) return await LauncherUpdater.CheckForkPortableAsync(LauncherVersion);
 
         var release = _allReleases.Where(r => r.Kind == ReleaseKind.Launcher && (_config.IncludePrereleases || !r.Prerelease))
@@ -4116,7 +4267,9 @@ public sealed partial class MainWindow : Window
     /// </summary>
     async Task UpdateLauncherAsync()
     {
-        LauncherUpdateButton.IsEnabled = TitleLauncherUpdateButton.IsEnabled = false;
+        if (_removingOlderVersions) return;
+
+        LauncherUpdateButton.IsEnabled = TitleLauncherUpdateButton.IsEnabled = CheckUpdatesButton.IsEnabled = false;
         try
         {
             StatusProgress.Value = 0;
@@ -4127,7 +4280,7 @@ public sealed partial class MainWindow : Window
         {
             StatusProgress.IsVisible = false;
             Status(Tr("Launcher update failed: {1}", ex.Message));
-            LauncherUpdateButton.IsEnabled = TitleLauncherUpdateButton.IsEnabled = true;
+            LauncherUpdateButton.IsEnabled = TitleLauncherUpdateButton.IsEnabled = CheckUpdatesButton.IsEnabled = true;
         }
     }
 
@@ -4162,10 +4315,12 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Starts the played version with the newest save's mods for Continue or the server's advertised order for Join.
+    /// Starts the played version with the newest save for Continue or the server's advertised order for Join.
     /// </summary>
     async Task StartGame(bool continueSave, JoinTarget? join = null, string[]? launchMods = null)
     {
+        if (_removingOlderVersions) return;
+
         if (_install is null)
         {
             Status("Set the Kenshi folder first (Settings).");
@@ -4189,14 +4344,13 @@ public sealed partial class MainWindow : Window
         SaveModSlot? save = null;
         if (continueSave)
         {
-            if (await ContinueTarget(_install) is not { } targetSave) return;
-
-            (save, launchMods) = targetSave;
+            save = await ContinueTarget(_install);
+            if (save is null) return;
         }
 
-        if (launchMods is not null && !await ConfirmCodeMods(launchMods, continueSave)) return;
-        if (_running is { HasExited: false }) return;
-        if (!TryWriteLaunchMods(launchMods, continueSave, out var modsPath)) return;
+        if (launchMods is not null && !await ConfirmCodeMods(launchMods)) return;
+        if (_removingOlderVersions || _running is { HasExited: false }) return;
+        if (!TryWriteLaunchMods(launchMods, out var modsPath)) return;
 
         if (!SaveMods()) return;
         if (_graphicsSave?.IsEnabled == true) SaveGame();

@@ -34,6 +34,8 @@ flipped above the pointer near the screen's bottom covered the cursor and took t
   nightlies are kept, so the releases page and the launcher's Versions list stay short. Each nightly's commit list, and each full or launcher release's changelog section, is posted to Discord
   as the Tinfist bot (secret `DISCORD_BOT_TOKEN`, repository variable `DISCORD_NIGHTLY_CHANNEL`), else through the `DISCORD_WEBHOOK_URL`
   channel webhook, when set. The launcher shows them with the Nightly builds checkbox beside Play ticked ("Play latest nightly"; ticking it asks first, with Yes under the pointer, warning of crashes and corrupted saves) (GitHub pre-releases; `IncludePrereleases` in `launcher.json`). Installed versions stay listed either way; an update is offered only for a release newer than the newest installed. An installed version GitHub does not list (a build made from source and copied into `versions/`, e.g. `99.0.0-dev`; `Releases.LocalReleases`) is a row at the top of the Versions list's All tab, selectable, uninstallable and openable like the others, and is the arrow menu's "Latest" while it is the newest. The Versions page's tabs All, Nightly (pre-releases) and Stable (full releases) filter the list (`VersionsTab` in `launcher.json`); the Nightly builds checkbox still decides whether nightlies not installed are listed. On All, the newest nightly and the newest full release with a build for this platform carry "Latest nightly" / "Latest stable" in the row's state, before "Installed" or "Installed - Play". Double-clicking a row of the Versions list installs it (not while a download runs), or selects it to play when installed.
+- Uninstall older versions (opposite the Versions filters) keeps the newest installed version, even when a newer release is available.
+  It confirms the versions to remove, ignores the list filter, and does not remove shared saves or settings. A download or running game blocks cleanup.
 - Game assets: `Meitou-<version>-<rid>.zip`, `<rid>` as .NET's `RuntimeInformation.RuntimeIdentifier` (`win-x64`, `linux-x64`,
   `osx-x64`, `osx-arm64`). Legacy Mac assets append `-legacy` to the RID. The legacy launcher selects only those assets and uses
   matching Velopack channels (`osx-x64-legacy`, `osx-arm64-legacy`), so self-updates stay on .NET 10. An Intel launcher on Apple silicon
@@ -130,7 +132,7 @@ Settings → Interface scale adjusts the launcher from 75% to 150% of the deskto
   the newest 10 releases (`per_page=10`, page 1; **Verified** in its source 2026-10-19), which game releases would crowd out;
   its `GitBase` downloads and merges the feed of every release given, one after another (one failed download fails the check), and
   skips releases without one. Only full packages are published; a delta chain would need the feeds between two versions too.
-- Checked each time the release list loads. Installed by Setup or AppImage (`UpdateManager.IsInstalled`): at startup the launcher
+- Checked each time the release list loads, or manually from Settings ("Check for updates"). Installed by Setup or AppImage (`UpdateManager.IsInstalled`): at startup the launcher
   downloads and applies a newer version and restarts into it (Settings toggle, `AutoUpdateLauncher`, default on); when off or failed, the title bar and Settings offer "Update launcher to
   <v>" / "Update to <v>" to retry. Launchers up to 1.0.4 only offer the buttons. Run from anywhere else (a build, a copied folder):
   the same buttons open the newest `launcher-v*` release page.
@@ -170,6 +172,14 @@ machine while other unsigned files loaded; its verdict is per-file cloud reputat
 then shows a message box (`GameConsole.ExplainBlocked`) saying to turn Smart App Control off, and closes. Code signing every Windows
 binary in `package-release.ps1` is the real fix (not set up).
 
+## Launcher errors
+
+The launcher has no console, so an error nothing catches would close it without a word, above all one before its window opens (its native
+libraries refused or not writable). `StartFailure` writes the error to `launcher-error.txt` in the launcher's home folder and shows it in a
+message box on Windows, in the launcher's language. For a file Smart App Control refused the box says how to turn that off, as the game's does. It is
+told by the error's code (`0x800711C7`) or by Windows' own message for it: the released launcher is Native AOT, whose runtime gives a refused native
+library only that message.
+
 ## Game zips per runtime
 
 `release.yml` and `nightly.yml` run `tools/scripts/package-release.ps1 -Rid <rid>` on one runner per RID (win-x64 on Windows, linux-x64 on Ubuntu,
@@ -182,6 +192,9 @@ ad-hoc signed, runtime debug symbols (`*.dbg`, ~250 MB) are dropped.
 Native dependencies off Windows:
 - Bundled from NuGet runtimes (**Verified** in the linux-x64 publish output): `libopenal.so`/`.dylib` (OpenAL Soft 1.23.1),
   `libglfw.so.3`/`.3.dylib` (GLFW 3.4), `libshaderc_shared`.
+  On Linux the bundled GLFW is loaded before a system one (`NativeLibraryPaths`): Fedora builds its own with assertions on, and that build
+  aborts the game at a mouse button past `GLFW_MOUSE_BUTTON_LAST` (`_glfwInputMouseClick`), which the bundled build ignores.
+  The bundled one opens a native Wayland window in a Wayland session, where a distribution's X11 build of GLFW 3.3 gave an XWayland one (below, the Steam overlay).
 - Only in the win-x64 zip: DLSS/Streamline 2.14.16 (`sl.*.dll`, `nvngx_dlss.dll`, `nvngx_dlssg.dll`, `NvLowLatencyVk.dll`) and FSR 3/4 (SDK 1.1.4 `amd_fidelityfx_vk.dll` and SDK 2.4.0 loader, upscaler and frame-generation DLLs),
   copied from vendor SDKs by `package-release.ps1`; both load via `NativeLibrary.TryLoad` and report a reason when missing. `FfxApi` also loads the Vulkan loader by name (`vulkan-1.dll`, `libvulkan.1.dylib` on macOS).
 - Only in the linux-x64 zip: the DLSS model `libnvidia-ngx-dlss.so.310.9.16` (NVIDIA DLSS SDK 310.9.16, `lib/Linux_x86_64/rel`) and NGX's
@@ -262,7 +275,8 @@ folder containing `data/gamedata.base`. DepotDownloader is not bundled or automa
 - Settings → **Launch as Kenshi on Steam** (Windows, Linux and macOS, `LaunchAsSteamKenshi`, on by default; also asked in the first-start dialog) gates this. Off, Play sets no app ID, removes inherited `SteamAppId`/`SteamGameId` and a leftover `steam_appid.txt` holding `233860`, so the game skips Steamworks (no overlay or play time).
 - On, for Kenshi installs that include `steam_api64.dll` (the Steam copy; on Linux too, as Steam installs the Windows build), Play writes `steam_appid.txt` (`233860`) in the working directory and beside the Meitou executable (not on macOS: it is inside the app bundle) and sets `SteamAppId`/`SteamGameId` for the game, then removes the files when Meitou exits (or on the next Play, if the launcher closed first). If either place already holds another ID, it writes nothing and sets no variables. The game (not for `--screenshot` or a start listing) loads the Steam API library (`SteamApiLibrary`: the install's `steam_api64.dll` on Windows, [below](#linux-steam-api-library) on Linux) and calls `SteamAPI_InitFlat` when exported, else `SteamAPI_Init`, before creating its graphics device, and `SteamAPI_Shutdown` on exit. macOS, and a missing library, skip it with a `Steamworks: skipped (...)` log line; on macOS the App ID serves only the connection to the Steam client (lobbies, below), so no overlay or screenshot key.
 - **Unknown** (from the [Steamworks API](https://partner.steamgames.com/doc/sdk/api) and [overlay](https://partner.steamgames.com/doc/features/overlay) docs, not yet checked against a Steam run): a direct launch with `steam_appid.txt` counts as Kenshi play time, needs a Kenshi licence and a running Steam client, and gets the overlay on Vulkan, whose FPS counter is under Steam Settings → In Game.
-- On Linux, Play also adds the overlay renderer, `~/.steam/bin64/gameoverlayrenderer.so`, to the game's `LD_PRELOAD` (`SteamOverlay`), because Steam
+- On Linux, while the Steam client runs (`~/.steam/steam.pid` names a live `steam` process; without it the renderer's input queue fills up and
+  mouse movement stalls, #4441), Play also adds the overlay renderer, `~/.steam/bin64/gameoverlayrenderer.so`, to the game's `LD_PRELOAD` (`SteamOverlay`), because Steam
   preloads it only into a game that Steam starts. Steam keeps `bin64` linked to the folder of the client that runs. An inherited preload stays, and a
   renderer that Steam already preloaded is not added again. **Observed** (X11, native Steam client, Meitou 0.46.2, RADV): with the renderer the overlay
   opens, also without `libsteam_api.so`; without it, or with the older renderer in `ubuntu12_64`, nothing shows.
@@ -650,8 +664,8 @@ the names, what happens to workshop and local mods; Cancel / Remove) comes first
 and game exit. A newer join shows the server and player count, refreshed every 30 seconds while active. Clicking checks again before
 using [Join](#servers). An unanswered query shows *Unavailable* and leaves Continue available to retry. History records connection
 attempts, not confirmed seats. For a local save it starts the played version with
-`--load <folder>` and the save's CAMERA mod order in a separate `--mods-cfg <data folder>/continue-mods.cfg`. Missing installed mods,
-no mod list, an unreadable save or conflicting start arguments stop the launch with a status message.
+`--load <folder>` and the player's current mod list; when the save's CAMERA mod list differs from the active mods or their order,
+a prompt lists what changed and asks before continuing. A missing save or conflicting start arguments stop the launch with a status message.
 
 ## News
 
@@ -688,7 +702,7 @@ within rounding, sound length matches), and the win-x64 publish contains libvpx 
 ## Servers
 
 The Servers page (`ServersPage.cs`) shows the public server list ([replication](replication.md#server-list)) gathered by the game's own
-worker (`Meitou.Online.ServerScan`): a favorite star, each server's name (its address as the tooltip), players, mode,
+worker (`Meitou.Online.ServerScan`): a favorite star, each server's name and optional DNS address (full address on hover), players, mode,
 mod count, version, relative last-joined time and ping. Favorites stay at the top; the list opens sorted by players descending,
 and clicking any column header sorts by that column (flipping direction on repeat click). Search filters by name or address; *Hide full*, *Hide other versions* and *Favorites* leave rows
 out; Refresh reads the list again. Favorites and last-joined times are shared with the game in `meitou.user.json`. A version other
@@ -697,7 +711,7 @@ marked. Join remembers the join time and starts the played version with `+connec
 count opens the load order. For nonzero counts the launcher asks the server for it (`ClientMessage.ModList`, which every build from protocol 105
 on answers whatever the launcher's own protocol; an older server's list is *Unavailable*) and checks
 the returned manifest against the scan. Join uses the server order via `--mods-cfg` and the [multiplayer session list](replication.md#mod-parity),
-empty for vanilla. If the manifest is unavailable the game handles parity. Join and Continue preserve the regular selection and ask
+empty for vanilla. If the manifest is unavailable the game handles parity. Join preserves the regular selection and asks
 before enabling disabled C# mods.
 
 ## Benchmark

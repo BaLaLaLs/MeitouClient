@@ -202,6 +202,12 @@ sealed class WorldSwitch(Func<UserConfig, bool> setting, Action<UserConfig, bool
         w => w.LimbUnarmedDamageFix, (w, on) => w.LimbUnarmedDamageFix = on);
 
     /// <summary>
+    /// "Removing a prosthetic leg doesn't knock you out" (<see cref="UserConfig.FixProstheticLegKo"/>, <see cref="World.ProstheticLegKoFix"/>).
+    /// </summary>
+    internal static readonly WorldSwitch ProstheticLegKo = new(c => c.FixProstheticLegKo, (c, on) => c.FixProstheticLegKo = on,
+        w => w.ProstheticLegKoFix, (w, on) => w.ProstheticLegKoFix = on);
+
+    /// <summary>
     /// "Player dogs play near their squad and obey Hold" (<see cref="UserConfig.FixDogPlayLeash"/>, <see cref="World.DogPlayLeashFix"/>).
     /// </summary>
     internal static readonly WorldSwitch DogPlayLeash = new(c => c.FixDogPlayLeash, (c, on) => c.FixDogPlayLeash = on,
@@ -212,6 +218,12 @@ sealed class WorldSwitch(Func<UserConfig, bool> setting, Action<UserConfig, bool
     /// </summary>
     internal static readonly WorldSwitch LeftoverSkip = new(c => c.FixLeftoverSkip, (c, on) => c.FixLeftoverSkip = on,
         w => w.LeftoverSkipFix, (w, on) => w.LeftoverSkipFix = on);
+
+    /// <summary>
+    /// "Town guards protect resident shops" (<see cref="UserConfig.FixTownProtectsShops"/>, <see cref="World.TownProtectsShopsFix"/>).
+    /// </summary>
+    internal static readonly WorldSwitch TownProtectsShops = new(c => c.FixTownProtectsShops, (c, on) => c.FixTownProtectsShops = on,
+        w => w.TownProtectsShopsFix, (w, on) => w.TownProtectsShopsFix = on);
 
     /// <summary>
     /// "Talk across shop counters" (<see cref="UserConfig.CounterTalk"/>, <see cref="World.CounterTalk"/>).
@@ -287,7 +299,8 @@ sealed class WorldSwitch(Func<UserConfig, bool> setting, Action<UserConfig, bool
         BenchFacing, SeatBeds, BedNodes, WokenCarry, KidnapRescue, FollowerDefence, PrisonPose, CagedAnimals, BagSearch, CaptiveLeader,
         PickUpTheft, MissingMaterials, FetchAll, KeepMaterials, CoveredUpgrade, FreedSlaves,
         SleepersStay, RepairBeds, ResearchOrder, AnimalStayClose, AnimalBed, RelaxWithLeader, TalkOverStarter, RobotReply, FreedThanks, HungerFloor, ShopRestockClear,
-        SlaveSale, StealthKoRetaliation, HungryRobotsEat, FullBagStoreEat, LimbUnarmedDamage, DogPlayLeash, LeftoverSkip, CounterTalk,
+        SlaveSale, StealthKoRetaliation, HungryRobotsEat, FullBagStoreEat, LimbUnarmedDamage, ProstheticLegKo, DogPlayLeash, LeftoverSkip, TownProtectsShops,
+        CounterTalk,
         AnimalsEatLimbs, KeepGroupSpeedInCombat,
         TakeIntoBackpack, DropFromLoot, RotateItems, FullHaulLoads,
         CarryUnstoredOutput, CopperDrills, StockBuildings, Luckyren,

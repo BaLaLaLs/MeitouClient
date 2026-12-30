@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using System.Security.Cryptography;
 using System.Text;
 using Meitou.Content;
@@ -257,6 +258,10 @@ internal sealed class PartMaterial
     /// </summary>
     public bool[] VestExempt = new bool[3];
     /// <summary>
+    /// Each vest layer keeps its own channels and emissive intensity, independent of the wearer's race.
+    /// </summary>
+    public Frame.PbrMaterialSpec[] VestPbr = new Frame.PbrMaterialSpec[3];
+    /// <summary>
     /// The body's colours: the shirt colour for vest colour masks (white without one), the shirt colour when <see cref="ItemColours.ColouriseAll"/>
     /// applies to this character, the skin tone and the hair colour.
     /// </summary>
@@ -275,6 +280,22 @@ internal sealed class PartMaterial
     /// A hair card's cut-out threshold, 0 to 1 (the attachment's <c>alpha rejection</c> / 255); 0 for the others.
     /// </summary>
     public float AlphaThreshold;
+    /// <summary>
+    /// Resolved PBR specification for this part's primary UV region.
+    /// </summary>
+    public PbrMaterialSpec Pbr = PbrMaterialSpec.Default;
+    /// <summary>
+    /// Head UVs can use a different PBR specification from the body, including a vanilla head on a PBR race texture.
+    /// </summary>
+    public PbrMaterialSpec? HeadPbr;
+    /// <summary>
+    /// PBR channel descriptor (<see cref="Frame.PbrChannels"/>) for this part.
+    /// </summary>
+    public Frame.PbrChannels PbrChannels => Pbr.Channels;
+    /// <summary>
+    /// Emissive intensity multiplier when PBR emissive is active (default <see cref="Frame.PbrMaterialMode.DefaultRgbEmissiveMult"/>).
+    /// </summary>
+    public float EmissiveMult => Pbr.EmissiveMult;
     /// <summary>
     /// Hair's attachment <c>specular</c>, or an item's gloss multiplier (an icon's material <c>specular mult</c>); 1 for the others.
     /// </summary>
@@ -357,19 +378,17 @@ internal sealed class PartMaterial
     /// </summary>
     public int RecordEpoch;
     /// <summary>
-    /// How many times any material was marked stale (<see cref="MarkStale"/>): while it stands, no written record is out of date but by its epoch.
+    /// The character texture cache's version when the record's texture bindings were last checked.
+    /// </summary>
+    int _textureVersion;
+    /// <summary>
+    /// The texture buckets this material reads, rebuilt on a stale record in <see cref="TextureMask"/>.
+    /// </summary>
+    Vector256<ulong> _textureMask;
+    /// <summary>
+    /// How many times any material was marked stale (<see cref="MarkStale"/>), independent of settings and streamed images.
     /// </summary>
     public static int StaleMarks { get; private set; }
-
-    /// <summary>
-    /// A field above changed: the record is written again at the next update. Render thread.
-    /// </summary>
-    public void MarkStale()
-    {
-        RecordEpoch = 0;
-        StaleMarks++;
-    }
-
     /// <summary>
     /// Its slot in <see cref="CharacterMaterialTable"/> (-1: none) and the update it was last drawn in.
     /// </summary>
@@ -387,6 +406,67 @@ internal sealed class PartMaterial
     /// stamp.
     /// </summary>
     public long SlotUsed;
+
+    /// <summary>
+    /// A field above changed: the record is written again at the next update. Render thread.
+    /// </summary>
+    public void MarkStale()
+    {
+        RecordEpoch = 0;
+        StaleMarks++;
+    }
+
+    /// <summary>
+    /// One bit per texture number modulo 256. Collisions only revisit extra parts.
+    /// </summary>
+    public static Vector256<ulong> TextureBit(WorldTexture texture)
+    {
+        int bit = (int)(texture.Number & 255);
+        return Vector256<ulong>.Zero.WithElement(bit >> 6, 1ul << (bit & 63));
+    }
+
+    /// <summary>
+    /// A binding may have changed, or reading its key must retry a load the memory guard may have refused.
+    /// </summary>
+    public static bool NeedsBinding(WorldTexture t, int previous) =>
+        t.ImageVersion > previous || t.State == WorldTexture.Residency.Unloaded;
+
+    /// <summary>
+    /// All its textures, resident or not. A pending alpha clip also reads the normal's missing-file state, which may change without a new image.
+    /// </summary>
+    public Vector256<ulong> TextureMask()
+    {
+        if (RecordEpoch == 0)
+        {
+            _textureMask = default;
+            foreach (var t in Tex)
+                if (t is not null) _textureMask |= TextureBit(t);
+        }
+
+        return PendingClipNormal ? Vector256<ulong>.AllBitsSet : _textureMask;
+    }
+
+    /// <summary>
+    /// The alpha test distinguishes a missing normal map from a loading one even though both have no image.
+    /// </summary>
+    bool PendingClipNormal => ClipOnNormalAlpha && Tex[CharacterShaders.SlotNormal] is { Native: null };
+
+    /// <summary>
+    /// Whether the epoch or a material binding changed since the previous check, even for a part hidden through several image changes.
+    /// </summary>
+    public bool NeedsRecord(int epoch, int version)
+    {
+        int previous = _textureVersion;
+        _textureVersion = version;
+        if (RecordEpoch != epoch) return true;
+        if (previous == version) return false;
+        if (previous > version || PendingClipNormal) return true;
+
+        foreach (var t in Tex)
+            if (t is not null && NeedsBinding(t, previous)) return true;
+
+        return false;
+    }
 }
 
 /// <summary>
@@ -2965,18 +3045,7 @@ internal sealed class CharacterContent : IDisposable
     /// </summary>
     PartMaterial BodyMaterial(CharacterAppearance c, GameRecord? effectiveHair)
     {
-        // Shirt colour for vest colour masks: the first dyed vest's colour, as its meshes would be (the shader has one; the original's vest
-        // colour source is Unknown).
-        GameRecord? colour = null;
-        GameRecord? allColour = null;
-        for (int i = 0; i < c.BodyLayers.Count && i < 3; i++)
-        {
-            var layer = c.BodyLayers[i];
-            if (layer.Colour is null) continue;
-            allColour ??= layer.Colour;
-            if (colour is null && (layer.ForceDye || !ItemColours.HasDontColorise(layer.Record))) colour = layer.Colour;
-        }
-
+        var (colour, allColour) = ShirtColours(c);
         string desc = BodyDescCache.TryGetValue(c.Race.StringId, out var cachedDesc)
             ? cachedDesc
             : BodyDescCache.GetOrAdd(c.Race.StringId, _ => $"RACE '{c.Race.Name}' body");
@@ -3008,35 +3077,89 @@ internal sealed class CharacterContent : IDisposable
 
         if (c.BodyTexture is null) WarnUntextured(c);
 
-        // Animal meshes put the mirrored half of the body at u 1..2 (goat, bull, beak thing: Observed, the meshes' texture coordinates), so their
-        // textures repeat; a person's body texture has the transparent border (the head sits beside it at v -1..0). That Kenshi repeats them is an
-        // engine reading (the animal material was not read).
-        m.Tex[CharacterShaders.SlotDiffuse] = Texture(c.BodyTexture, c.Animal is null);
-        m.Tex[CharacterShaders.SlotNormal] = Texture(c.BodyNormal, c.Animal is null);
-        m.Tex[CharacterShaders.SlotBodyMask] = Texture(c.BodyMask, true);
-        m.Tex[CharacterShaders.SlotHeadDiffuse] = Texture(Tex(c.Head, "texture map"), true);
-        m.Tex[CharacterShaders.SlotHeadNormal] = Texture(Tex(c.Head, "normal map"), true);
-        m.Tex[CharacterShaders.SlotHeadMask] = Texture(Tex(c.Head, "mask map"), true);
-        m.Tex[CharacterShaders.SlotHairOverlay] = Texture(Tex(effectiveHair, headTextureField), true);
-        m.Tex[CharacterShaders.SlotBeardOverlay] = Texture(Tex(c.Beard, headTextureField), true);
-        for (int i = 0; i < c.BodyLayers.Count && i < 3; i++)
-        {
-            var layer = c.BodyLayers[i];
-            m.Tex[CharacterShaders.SlotVest + 3 * i] = Texture(layer.Diffuse, true);
-            m.Tex[CharacterShaders.SlotVest + 3 * i + 1] = Texture(layer.Normal, true);
-            m.Tex[CharacterShaders.SlotVest + 3 * i + 2] = Texture(layer.ColourMap, true);
-            m.VestCount = i + 1;
-            m.VestColoured[i] = layer.ColourMap is not null && layer.Colour is not null;
-            m.VestExempt[i] = !layer.ForceDye && ItemColours.HasDontColorise(layer.Record);
-            m.Sheen[i] = ClothSheen(layer.Record);
-        }
-        m.Swizzled = true;
+        BindBodyMaps(m, c, effectiveHair, headTextureField);
+        BindVests(m, c);
 
         // A robot body's metal share (the character's Metal shine, LookMetalShine) in the sheen's free w: a body has no plate of its own.
         if (m.Mechanical) m.Sheen.W = LookMetalShine.Share(c.Body?.Record);
 
         BodyBlood(m, c);
         return m;
+    }
+
+    /// <summary>
+    /// The first dyed vest supplies the shirt colour, with a second choice for the colourise-all option.
+    /// </summary>
+    static (GameRecord? Colour, GameRecord? All) ShirtColours(CharacterAppearance c)
+    {
+        // Shirt colour for vest colour masks: the first dyed vest's colour, as its meshes would be (the shader has one; the original's vest
+        // colour source is Unknown).
+        GameRecord? colour = null;
+        GameRecord? allColour = null;
+        for (int i = 0; i < c.BodyLayers.Count && i < 3; i++)
+        {
+            var layer = c.BodyLayers[i];
+            if (layer.Colour is null) continue;
+            allColour ??= layer.Colour;
+            if (colour is null && (layer.ForceDye || !ItemColours.HasDontColorise(layer.Record))) colour = layer.Colour;
+        }
+
+        return (colour, allColour);
+    }
+
+    /// <summary>
+    /// Bind the two UV regions independently. Each keeps its original mask for vanilla skin colour and for in-place wildcard layouts.
+    /// </summary>
+    void BindBodyMaps(PartMaterial m, CharacterAppearance c, GameRecord? effectiveHair, string headTextureField)
+    {
+        // Animal meshes put the mirrored half of the body at u 1..2 (goat, bull, beak thing: Observed, the meshes' texture coordinates), so their
+        // textures repeat; a person's body texture has the transparent border (the head sits beside it at v -1..0). That Kenshi repeats them is an
+        // engine reading (the animal material was not read).
+        bool bodyBorder = c.Animal is null;
+        string? headDiffuse = Tex(c.Head, "texture map");
+        string? headMask = Tex(c.Head, "mask map");
+        m.Tex[CharacterShaders.SlotDiffuse] = Texture(c.BodyTexture, bodyBorder);
+        m.Tex[CharacterShaders.SlotNormal] = Texture(c.BodyNormal, bodyBorder);
+        m.Tex[CharacterShaders.SlotBodyMask] = Texture(c.BodyMask, true);
+        m.Tex[CharacterShaders.SlotHeadDiffuse] = Texture(headDiffuse, true);
+        m.Tex[CharacterShaders.SlotHeadNormal] = Texture(Tex(c.Head, "normal map"), true);
+        m.Tex[CharacterShaders.SlotHeadMask] = Texture(headMask, true);
+        m.Tex[CharacterShaders.SlotHairOverlay] = Texture(Tex(effectiveHair, headTextureField), true);
+        m.Tex[CharacterShaders.SlotBeardOverlay] = Texture(Tex(c.Beard, headTextureField), true);
+
+        var race = PbrMaterialMode.Resolve(c.Race);
+        bool explicitMask = race.ExplicitFcs && race.Channels.HasWildcard;
+        var body = CharacterMaps(race, c.BodyTexture, explicitMask ? c.BodyMask : null);
+        var head = CharacterMaps(race, headDiffuse, explicitMask ? headMask : null);
+
+        BindPbr(m, body, bodyBorder);
+        m.Swizzled = !body.Spec.IsPbr;
+        m.HeadPbr = head.Spec;
+        m.Tex[CharacterShaders.SlotHeadOrm] = Texture(head.Mask, true);
+        m.Tex[CharacterShaders.SlotHeadEmissive] = Texture(head.Emissive, true);
+    }
+
+    /// <summary>
+    /// A vest shares its colour slot with a wildcard mask, independently of the race and the other layers.
+    /// </summary>
+    void BindVests(PartMaterial m, CharacterAppearance c)
+    {
+        for (int i = 0; i < c.BodyLayers.Count && i < 3; i++)
+        {
+            var layer = c.BodyLayers[i];
+            var pbr = PbrMaterialMode.Resolve(layer.Record);
+            var binding = CharacterMaps(pbr, layer.Diffuse, layer.ColourMap);
+            string? mask = binding.Spec.Channels.HasWildcard ? binding.Mask : layer.ColourMap;
+
+            m.Tex[CharacterShaders.SlotVest + 3 * i] = Texture(layer.Diffuse, true);
+            m.Tex[CharacterShaders.SlotVest + 3 * i + 1] = Texture(layer.Normal, true);
+            m.Tex[CharacterShaders.SlotVest + 3 * i + 2] = Texture(mask, true);
+            m.VestCount = i + 1;
+            m.VestColoured[i] = layer.Colour is not null && (mask is not null || binding.Spec.Channels.HasWildcard);
+            m.VestExempt[i] = !layer.ForceDye && ItemColours.HasDontColorise(layer.Record);
+            m.VestPbr[i] = binding.Spec;
+            m.Sheen[i] = ClothSheen(layer.Record);
+        }
     }
 
     /// <summary>
@@ -3204,21 +3327,14 @@ internal sealed class CharacterContent : IDisposable
         // A weapon of a generated loadout: its manufacturer's model.
         if (part.Material is { Type: FcsRecordType.MaterialSpecsWeapon } model && Tex(model, "texture map") is { } modelTexture)
         {
+            var pbr = ItemPbr(PbrMaterialMode.Resolve(model), item);
             m.Description = $"MATERIAL_SPECS_WEAPON '{model.Name}' (loadout model)";
-            m.Tex[CharacterShaders.SlotDiffuse] = Texture(modelTexture, false);
-            m.Tex[CharacterShaders.SlotNormal] = Texture(Tex(model, "normal map"), false);
-            SetMetalMap(m, Tex(model, "metalness map"));
+            BindItemMaps(m, pbr, modelTexture, Tex(model, "normal map"), Tex(model, "metalness map"), model.GetFloat("specular mult", 1f));
             return m;
         }
 
         // Weapons and anything else: the resolver (weapon models of the manufacturers, own textures, script material).
-        var candidate = loaded.FirstMaterialName is null ? null : _resolver.Candidates(path,
-            new OgreSubMesh { MaterialName = loaded.FirstMaterialName }).FirstOrDefault();
-        m.Description = candidate?.Description ?? "untextured";
-        m.Tex[CharacterShaders.SlotDiffuse] = Texture(candidate?.Diffuse, false);
-        m.Tex[CharacterShaders.SlotNormal] = Texture(candidate?.Normal, false);
-        SetMetalMap(m, candidate?.Metal);
-        m.DoubleSided = candidate?.DoubleSided ?? false;
+        BindCandidate(m, item, path, loaded, icon: false);
         return m;
     }
 
@@ -3278,20 +3394,9 @@ internal sealed class CharacterContent : IDisposable
     /// </summary>
     PartMaterial SpecMaterial(PartMaterial m, CharacterPart part, GameRecord item, GameRecord spec, bool worn)
     {
-        var dye = part.Colour;
-        bool dyed = dye is not null && Tex(spec, "color map") is not null;
-        m.Description = $"{spec.Type} '{spec.Name}'" + (dyed ? $", dye '{dye!.Name}'" : "");
-        m.Tex[CharacterShaders.SlotDiffuse] = Texture(Tex(spec, "texture map"), false);
-        m.Tex[CharacterShaders.SlotNormal] = Texture(Tex(spec, "normal map"), false);
-        if (dyed)
-        {
-            // Paint factors (the colours' alpha): the item's record, not the material; 0 when unset (docs/characters.md "Clothing colours").
-            m.Tex[CharacterShaders.SlotColourMap] = Texture(Tex(spec, "color map"), false);
-            m.Dyed = true;
-            m.DyeExempt = part.DyeEnabled != true && ItemColours.HasDontColorise(item);
-            m.Colour1 = new Vector4(CharacterAppearance.Rgb(dye!.GetInt("color 1")), item.GetFloat("paint factor 1"));
-            m.Colour2 = new Vector4(CharacterAppearance.Rgb(dye.GetInt("color 2")), item.GetFloat("paint factor 2"));
-        }
+        m.Description = $"{spec.Type} '{spec.Name}'";
+        BindClothing(m, item, spec, part.Colour, icon: false);
+        m.DyeExempt = m.Dyed && part.DyeEnabled != true && ItemColours.HasDontColorise(item);
 
         bool emissive = spec.Type == FcsRecordType.MaterialSpec && spec.GetInt("material type") == 4;
         m.Emissive = emissive;
@@ -3299,6 +3404,98 @@ internal sealed class CharacterContent : IDisposable
         m.DoubleSided = spec.GetInt("material type") == 2;
         SetOpacityMap(m, spec);
         return m;
+    }
+
+    /// <summary>
+    /// The texture owner's explicit layout takes precedence. The item can specify an override but a stat edit never supplies a mod-wide layout.
+    /// </summary>
+    static PbrMaterialSpec ItemPbr(PbrMaterialSpec? material, GameRecord item)
+    {
+        if (material is not { } spec) return PbrMaterialMode.Resolve(item);
+
+        var fields = PbrMaterialMode.Resolve(item, includeModManifest: false);
+        if (!spec.ExplicitFcs && fields.ExplicitFcs)
+            spec = spec.WithChannels(fields.Channels) with { ExplicitFcs = true, ExplicitVanilla = fields.ExplicitVanilla };
+
+        if (fields.HasEmissiveOverride && (!spec.ExplicitFcs || !spec.HasEmissiveOverride))
+            spec = spec with { EmissiveMult = fields.EmissiveMult, HasEmissiveOverride = true };
+        if (fields.HasNormalOverride && (!spec.ExplicitFcs || !spec.HasNormalOverride))
+            spec = spec with { Normals = fields.Normals, HasNormalOverride = true };
+
+        return spec;
+    }
+
+    /// <summary>
+    /// The resolver's fallback for a held item or its icon. The chosen source carries both its layout and its override flags.
+    /// </summary>
+    void BindCandidate(PartMaterial m, GameRecord item, string path, LoadedMesh loaded, bool icon)
+    {
+        var candidate = loaded.FirstMaterialName is null ? null : _resolver.Candidates(path,
+            new OgreSubMesh { MaterialName = loaded.FirstMaterialName }).FirstOrDefault();
+        var pbr = ItemPbr(candidate?.Pbr, item);
+        m.Description = candidate?.Description ?? "untextured";
+        BindItemMaps(m, pbr, candidate?.Diffuse, candidate?.Normal, candidate?.Metal, candidate?.SpecularMult ?? 1f);
+
+        m.Emissive = candidate?.Emissive == true;
+        m.ClipOnNormalAlpha = icon && !m.Emissive && candidate?.Normal is not null;
+        m.DoubleSided = candidate?.DoubleSided ?? false;
+    }
+
+    /// <summary>
+    /// Worn clothing and icons share the same mask selection. A MEWA sidecar can supply the dye channel without an FCS colour map.
+    /// </summary>
+    void BindClothing(PartMaterial m, GameRecord item, GameRecord spec, GameRecord? dye, bool icon)
+    {
+        var pbr = ItemPbr(PbrMaterialMode.Resolve(spec), item);
+        string? colour = Tex(spec, "color map");
+        string? metal = Tex(spec, "metalness map");
+        string? mask = pbr.Channels.HasWildcard ? colour ?? metal : metal;
+        float specular = spec.GetFloat("specular mult", 1f);
+        if (icon) m.GlossMult = specular;
+
+        BindItemMaps(m, pbr, Tex(spec, "texture map"), Tex(spec, "normal map"), mask, specular, clothing: true);
+        if (dye is null || (!m.PbrChannels.HasWildcard && colour is null)) return;
+
+        if (!m.PbrChannels.HasWildcard) m.Tex[CharacterShaders.SlotColourMap] = Texture(colour, false);
+        m.Description += $", dye '{dye.Name}'";
+        m.Dyed = true;
+
+        // Worn paint factors belong to the item record (docs/characters.md "Clothing colours"). Icons use the colour's zero alpha.
+        m.Colour1 = new Vector4(CharacterAppearance.Rgb(dye.GetInt("color 1")), icon ? 0 : item.GetFloat("paint factor 1"));
+        m.Colour2 = new Vector4(CharacterAppearance.Rgb(dye.GetInt("color 2")), icon ? 0 : item.GetFloat("paint factor 2"));
+    }
+
+    /// <summary>
+    /// Keep a PBR mask separate from the vanilla colour map so the latter can still dye a non-wildcard item.
+    /// </summary>
+    void BindItemMaps(PartMaterial m, PbrMaterialSpec spec, string? diffuse, string? normal, string? mask, float specular, bool clothing = false)
+    {
+        m.Tex[CharacterShaders.SlotDiffuse] = Texture(diffuse, false);
+        m.Tex[CharacterShaders.SlotNormal] = Texture(normal, false);
+
+        var binding = CharacterMaps(spec, diffuse, mask);
+        if (binding.Spec.IsPbr)
+        {
+            BindPbr(m, binding, false);
+            m.GlossMult = specular;
+        }
+        else if (!clothing) SetMetalMap(m, mask);
+    }
+
+    /// <summary>
+    /// Skip sidecar searches when the character shaders have no PBR path.
+    /// </summary>
+    PbrBinding CharacterMaps(PbrMaterialSpec spec, string? diffuse, string? mask = null) =>
+        PbrMaterialMode.AnyCharacterPbr ? PbrBinding.Resolve(_assets, spec, diffuse, mask) : new PbrBinding(spec, mask, null);
+
+    /// <summary>
+    /// The primary UV region of a body, a held or worn item, or an inventory icon.
+    /// </summary>
+    void BindPbr(PartMaterial m, PbrBinding binding, bool border)
+    {
+        m.Pbr = binding.Spec;
+        m.Tex[CharacterShaders.SlotOrm] = Texture(binding.Mask, border);
+        m.Tex[CharacterShaders.SlotEmissive] = Texture(binding.Emissive, border);
     }
 
     /// <summary>
@@ -3364,33 +3561,13 @@ internal sealed class CharacterContent : IDisposable
         if (spec is not null)
         {
             m.Description = $"icon {spec.Type} '{spec.Name}'";
-            m.GlossMult = spec.GetFloat("specular mult", 1);
-            m.Tex[CharacterShaders.SlotDiffuse] = Texture(Tex(spec, "texture map"), false);
-            m.Tex[CharacterShaders.SlotNormal] = Texture(Tex(spec, "normal map"), false);
+            BindClothing(m, item, spec, dye is { Type: FcsRecordType.ColorData } ? dye : null, icon: true);
             m.ClipOnNormalAlpha = Tex(spec, "normal map") is not null;
             m.DoubleSided = spec.GetInt("material type") == 2;
             SetOpacityMap(m, spec);
-            if (dye is { Type: FcsRecordType.ColorData } && Tex(spec, "color map") is not null)
-            {
-                m.Description += $", dye '{dye.Name}'";
-                m.Tex[CharacterShaders.SlotColourMap] = Texture(Tex(spec, "color map"), false);
-                m.Dyed = true;
+        }
+        else BindCandidate(m, item, path, loaded, icon: true);
 
-                // The icon's dye has no paint factor: the game's colour alpha is the COLOR_DATA's top byte, 0 in every record.
-                m.Colour1 = new Vector4(CharacterAppearance.Rgb(dye.GetInt("color 1")), 0);
-                m.Colour2 = new Vector4(CharacterAppearance.Rgb(dye.GetInt("color 2")), 0);
-            }
-        }
-        else
-        {
-            var candidate = loaded.FirstMaterialName is null ? null : _resolver.Candidates(path,
-                new OgreSubMesh { MaterialName = loaded.FirstMaterialName }).FirstOrDefault();
-            m.Description = candidate?.Description ?? "untextured";
-            m.Tex[CharacterShaders.SlotDiffuse] = Texture(candidate?.Diffuse, false);
-            m.Tex[CharacterShaders.SlotNormal] = Texture(candidate?.Normal, false);
-            m.ClipOnNormalAlpha = candidate?.Normal is not null;
-            m.DoubleSided = candidate?.DoubleSided ?? false;
-        }
         var asset = new CharacterAsset { Appearance = null!, Rig = null!, IsIcon = true, AttachCount = 1 };
         asset.Parts.Add(new AssetPart
         {

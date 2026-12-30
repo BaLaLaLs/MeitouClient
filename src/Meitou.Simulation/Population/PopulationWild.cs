@@ -112,6 +112,12 @@ public sealed partial class PopulationSystem
     /// Each wild site's state, by wild site.
     /// </summary>
     SiteState[] _wildStates = [];
+
+    /// <summary>
+    /// The wild sites a squad belongs to, maintained even when a sector refiles its residents.
+    /// </summary>
+    readonly WildSquadSites _wildMembership = new();
+
     /// <summary>
     /// The wild sites by the zone they are in.
     /// </summary>
@@ -355,7 +361,7 @@ public sealed partial class PopulationSystem
         _wildCentres = new Vector2?[_wildSites.Count];
         _wildCentresRevision++;
         _placedNests = null;
-        for (int i = 0; i < _wildStates.Length; i++) _wildStates[i] = new SiteState();
+        for (int i = 0; i < _wildStates.Length; i++) _wildStates[i] = new SiteState(_wildMembership, i);
         foreach (var site in _wildSites)
         {
             if (!_wildByZone.TryGetValue(site.Zone, out var list)) _wildByZone[site.Zone] = list = [];
@@ -557,7 +563,7 @@ public sealed partial class PopulationSystem
     }
 
     /// <summary>
-    /// What the save's kept wild platoons bound to the site hold; null when none does.
+    /// What the save's kept wild platoons bound to the site hold (one a code mod drafted is bound to none); null when none does.
     /// </summary>
     WildHold? HoldOf(World world, int site, IEnumerable<Platoon>? candidates = null)
     {
@@ -574,7 +580,7 @@ public sealed partial class PopulationSystem
         if (world.Saved is null) return hold is null ? null : hold with { Squads = squads, Members = members };
         foreach (var p in candidates ?? world.Platoons.All)
         {
-            if (p.Saved is not { Wild: not null } sp || sp.WildSite != site) continue;
+            if (p.ModDrafted || p.Saved is not { Wild: not null } sp || sp.WildSite != site) continue;
             int alive = HeldMembers(world, p, sp);
             if (alive == 0) continue;
             hold ??= new WildHold(0, 0, new Dictionary<string, int>(StringComparer.Ordinal));
@@ -1012,7 +1018,7 @@ public sealed partial class PopulationSystem
             Array.Resize(ref _wildStates, _wildSites.Count);
             Array.Resize(ref _wildCentres, _wildSites.Count);
             _wildCentresRevision++;
-            for (int i = old; i < _wildStates.Length; i++) _wildStates[i] = new SiteState();
+            for (int i = old; i < _wildStates.Length; i++) _wildStates[i] = new SiteState(_wildMembership, i);
         }
     }
 
@@ -1254,7 +1260,7 @@ public sealed partial class PopulationSystem
             if (vetoed.Exists(m => ObeysMaster(world, squad, m)) || VetoKeeps(world, squad)) vetoed.Add(squad.Id);
         }
 
-        kept.Squads.AddRange(vetoed);
+        foreach (int id in vetoed) kept.Squads.Add(id);
     }
 
     /// <summary>
@@ -1425,7 +1431,8 @@ public sealed partial class PopulationSystem
     }
 
     /// <summary>
-    /// The number of the save's homeless squads with someone alive bound to each sector, by site. A server counts them once in
+    /// The number of the save's homeless squads with someone alive bound to each sector, by site (one a code mod drafted is
+    /// bound to none, <see cref="Platoon.ModDrafted"/>). A server counts them once in
     /// <see cref="SharedCountSeconds"/> (<b>Engine</b>, as <see cref="WorldShareOf"/>).
     /// </summary>
     Dictionary<int, int> SavedSquadsBySector(World world)
@@ -1436,7 +1443,7 @@ public sealed partial class PopulationSystem
         var count = new Dictionary<int, int>();
         foreach (var p in world.Saved is null ? [] : world.Platoons.All)
         {
-            if (p.Saved is not { Wild: not null, WildSite: >= 0 } sp || _wildSites![sp.WildSite].Kind != WildKind.Sector) continue;
+            if (p.ModDrafted || p.Saved is not { Wild: not null, WildSite: >= 0 } sp || _wildSites![sp.WildSite].Kind != WildKind.Sector) continue;
             if (!HoldsSomeone(world, p, sp)) continue;
 
             count[sp.WildSite] = count.GetValueOrDefault(sp.WildSite) + 1;

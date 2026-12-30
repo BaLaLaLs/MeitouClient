@@ -3065,6 +3065,9 @@ msgstr "套用某个存档创建时的模组列表与加载顺序"
 msgid "Take the mods and their load order from this save:"
 msgstr "从这个存档套用模组及其加载顺序："
 
+msgid "Starts with the mods and the load order stored in the save."
+msgstr "使用存档中保存的模组及其加载顺序启动。"
+
 msgid "Mods of the save '{1}' applied."
 msgstr "已套用存档「{1}」的模组。"
 
@@ -4882,8 +4885,8 @@ msgstr "渲染分辨率占窗口像素的比例，在预设选择的超分辨率
 msgid "The DLSS model. Default picks by render scale; L and M ghost less than K and cost more."
 msgstr "DLSS 模型。默认按渲染比例选择；L 和 M 的拖影比 K 少，开销更大。"
 
-msgid "Which FSR runs. Auto picks FSR 4 on AMD graphics cards that run it, else FSR 3.1."
-msgstr "使用哪个 FSR。自动：能运行 FSR 4 的 AMD 显卡用 FSR 4，否则用 FSR 3.1。"
+msgid "Which FSR runs. Auto picks FSR 4 on AMD graphics cards that run it, else FSR 3.1. On integrated graphics FSR can cost more than it saves: no anti-aliasing and a low render scale are faster there."
+msgstr "使用哪个 FSR。自动：能运行 FSR 4 的 AMD 显卡用 FSR 4，否则用 FSR 3.1。在集成显卡上，FSR 的开销可能大于节省：关闭抗锯齿并降低渲染比例会更快。"
 
 msgid "Which FSR 4.1.2 network runs. Auto lets the library choose; forcing a network only works with the fsr4up-vk library on Linux."
 msgstr "使用哪个 FSR 4.1.2 网络。自动：由库自行选择；强制指定网络仅在 Linux 的 fsr4up-vk 库上生效。"
@@ -8836,8 +8839,8 @@ msgstr "暂无可制作物品。请购买蓝图或研究新项目后在此制作
 msgid "No research available"
 msgstr "暂无可用研究"
 
-msgid "No research queued. Click an available parchment node or use Queue Research."
-msgstr "研究队列为空。点击可研究的羊皮纸节点或点击加入研究队列。"
+msgid "No research queued. Double-click an available parchment node or use Queue Research."
+msgstr "研究队列为空。双击可研究的羊皮纸节点或点击加入研究队列。"
 
 msgid "Queue"
 msgstr "队列"
@@ -9165,6 +9168,15 @@ msgstr "选择者：{1}"
 
 msgid "Speed forced by admin {1}"
 msgstr "管理员 {1} 已锁定速度"
+
+msgid "The server's owner has set the speed"
+msgstr "速度由服务器所有者设定"
+
+msgid "The slowest speed asked for counts"
+msgstr "以所选速度中最慢的为准"
+
+msgid "The server is too busy to run faster than {1}x"
+msgstr "服务器负载过高，无法快于 {1}x"
 
 msgid "Shift+click: force it for everyone (again to release)"
 msgstr "Shift+单击：为所有人锁定（再次单击解除）"
@@ -9669,6 +9681,12 @@ msgstr "仅限首领"
 
 msgid "Leave"
 msgstr "退出"
+
+msgid "Let yourself control this squad."
+msgstr "允许自己控制这支小队。"
+
+msgid "You chose not to control this squad."
+msgstr "你已选择不控制这支小队。"
 
 msgid "Let {1} control this squad."
 msgstr "允许{1}控制这支小队。"
@@ -11234,6 +11252,9 @@ msgstr "运转中机器的嗡嗡声和研磨声的音量：钻机、水井、发
 msgid "Meitou needs a graphics card with Vulkan 1.3 and found none it can use. Update your graphics card's driver; some older cards cannot run Meitou. log.txt lists each graphics device and why it was skipped."
 msgstr "Meitou 需要支持 Vulkan 1.3 的显卡，但没有找到可用的显卡。请更新显卡驱动；部分较旧的显卡无法运行 Meitou。log.txt 列出了每个图形设备及其未被使用的原因。"
 
+msgid "On a laptop with two graphics chips, also update the driver of the one in the processor (AMD or Intel): an old one can keep the game from finding either."
+msgstr "如果是有两个显示芯片的笔记本电脑，也请更新处理器内置显卡（AMD 或 Intel）的驱动：旧驱动可能让游戏两个都找不到。"
+
 msgid "Research town buildings"
 msgstr "城镇建筑可研究"
 
@@ -12059,8 +12080,8 @@ msgstr "睡袋治疗加成所乘的倍数（游戏原版：1）。"
 msgid "Vendor respawn"
 msgstr "商贩重生"
 
-msgid "A town shop whose vendor is dead, caged or carried off for a game day gets a new one."
-msgstr "城镇商店的商贩死亡、被关押或被带走满一个游戏日后，会来一位新商贩。"
+msgid "A town shop whose vendor is dead, caged or carried off for this many game hours gets a new one (0: never)."
+msgstr "城镇商店的商贩死亡、被关押或被带走达到这么多游戏小时后，会来一位新商贩（0：从不）。"
 
 msgid "Daily restock"
 msgstr "每日补货"
@@ -12538,6 +12559,9 @@ msgstr "等待切磋回应"
 
 msgid "Spar until knockout"
 msgstr "切磋至一方昏迷"
+
+msgid "Sparring"
+msgstr "切磋"
 
 msgid "{1} vs. {2}"
 msgstr "{1} 对阵 {2}"
@@ -14301,6 +14325,12 @@ msgstr "义肢徒手伤害加成"
 msgid "Fitted prosthetics add their unarmed damage bonus to martial arts attacks. In the game the stat is shown on the item tooltip but never applied."
 msgstr "装配的义肢会将其徒手伤害加成计入武术攻击。原版游戏中该属性会显示在物品提示里，但从未生效。"
 
+msgid "Removing a prosthetic leg doesn't knock you out"
+msgstr "卸下义腿不会昏迷"
+
+msgid "Taking off or swapping a prosthetic leg while standing drops the character straight into crawling instead of knocking them unconscious for 3 seconds. In the game the 3-second knockout triggers playing dead near enemies, allowing repeated Toughness XP without fighting."
+msgstr "站立时卸下或更换义腿会让角色直接转为爬行，而不会昏迷3秒。在原版游戏中，这3秒昏迷会在敌人附近触发装死，从而无需战斗即可反复刷取韧性经验。"
+
 msgid "Player dogs play near their squad and obey Hold"
 msgstr "玩家的狗在小队附近玩耍并遵守原地命令"
 
@@ -15525,6 +15555,26 @@ msgstr "1 倍速模拟占比"
 msgctxt "admin"
 msgid "Share of the 1x budget used by simulation alone"
 msgstr "仅模拟所用时间占 1 倍速时间预算的比例"
+
+msgctxt "admin"
+msgid "Loop work at 1x"
+msgstr "1 倍速循环占比"
+
+msgctxt "admin"
+msgid "Share of the 1x budget used by all main-thread loop work"
+msgstr "主线程全部循环工作占 1 倍速时间预算的比例"
+
+msgctxt "admin"
+msgid "1x headroom"
+msgstr "1 倍速余量"
+
+msgctxt "admin"
+msgid "Main-thread time left per tick before effective speed drops below 1x"
+msgstr "有效速度降至 1 倍速以下前每刻剩余的主线程时间"
+
+msgctxt "admin"
+msgid "Loop work at 1x: {1}%"
+msgstr "1 倍速循环占比：{1}%"
 
 msgctxt "admin"
 msgid "Ticks a second"
@@ -16929,6 +16979,9 @@ msgstr "第 {1} 位，共 {2} 人"
 msgid "Server is full"
 msgstr "服务器已满"
 
+msgid "Login queue is full"
+msgstr "登录队列已满"
+
 msgid "The server is full. Waiting for a slot to open..."
 msgstr "服务器已满，正在等待空位..."
 
@@ -17361,3 +17414,797 @@ msgstr "正在生成导航网格，您的角色暂时处于休眠状态，请稍
 
 msgid "Gizmo axis"
 msgstr "操作轴方向"
+
+msgid "The cats an outpost pays each day at tiers 0, 1, 2 and 3: four whole numbers separated by commas (0: none)."
+msgstr "前哨在 0、1、2、3 级时每天缴纳的开币：四个整数，用英文逗号分隔（0：无）。"
+
+msgid "Offline upkeep"
+msgstr "离线维护费"
+
+msgid "A clan with no player online pays the daily upkeep of its houses and outposts too."
+msgstr "没有玩家在线的氏族也要缴纳其房产和前哨的每日维护费。"
+
+msgid "Placed by: {1}"
+msgstr "放置者：{1}"
+
+msgid "Placed by: {1}, also in: {2}"
+msgstr "放置者：{1}，另见于：{2}"
+
+msgid "Defined in: {1}"
+msgstr "定义于：{1}"
+
+msgid "Defined in: {1}, changed by: {2}"
+msgstr "定义于：{1}，修改者：{2}"
+
+msgid "The file whose level data puts this object here."
+msgstr "此文件的关卡数据将该物体放置在此处。"
+
+msgid "The file that adds this type of object to the game."
+msgstr "此文件将该类物体加入游戏。"
+
+msgid "This is the official Meitou Community Server"
+msgstr "这是 Meitou 官方社区服务器。"
+
+msgid "Check for updates"
+msgstr "检查更新"
+
+msgid "Launcher is up to date."
+msgstr "启动器已是最新版本。"
+
+msgid "Join faction"
+msgstr "加入派系"
+
+msgid "Join {1}? All your characters, cats, properties and research will be merged into this faction, and your current allies and coalition settings will be lost."
+msgstr "要加入 {1} 吗？你的所有角色、开币、房产与研究都将并入该派系，且你当前的盟友与联盟设置将会丢失。"
+
+msgctxt "admin"
+msgid "Tickets"
+msgstr "工单"
+
+msgctxt "admin"
+msgid "Ticket status"
+msgstr "工单状态"
+
+msgctxt "admin"
+msgid "Open"
+msgstr "待处理"
+
+msgctxt "admin"
+msgid "Resolved"
+msgstr "已解决"
+
+msgctxt "admin"
+msgid "All"
+msgstr "全部"
+
+msgctxt "admin"
+msgid "Filter tickets"
+msgstr "筛选工单"
+
+msgctxt "admin"
+msgid "Search tickets"
+msgstr "搜索工单"
+
+msgctxt "admin"
+msgid "{1} open"
+msgstr "{1} 个待处理"
+
+msgctxt "admin"
+msgid "Unread"
+msgstr "未读"
+
+msgctxt "admin"
+msgid "Loading tickets…"
+msgstr "正在加载工单…"
+
+msgctxt "admin"
+msgid "Tickets are not enabled on this server."
+msgstr "此服务器未启用工单功能。"
+
+msgctxt "admin"
+msgid "Ticket history unavailable. Try again."
+msgstr "工单历史记录不可用，请重试。"
+
+msgctxt "admin"
+msgid "Select a ticket to view details."
+msgstr "选择一个工单以查看详情。"
+
+msgctxt "admin"
+msgid "No tickets found"
+msgstr "未找到工单"
+
+msgctxt "admin"
+msgid "Ticket #{1}"
+msgstr "工单 #{1}"
+
+msgctxt "admin"
+msgid "Request"
+msgstr "内容"
+
+msgctxt "admin"
+msgid "Reply"
+msgstr "回复"
+
+msgctxt "admin"
+msgid "Answered by {1}"
+msgstr "回复者：{1}"
+
+msgctxt "admin"
+msgid "Read by player"
+msgstr "玩家已读"
+
+msgctxt "admin"
+msgid "Unread by player"
+msgstr "玩家未读"
+
+msgctxt "admin"
+msgid "Reply and resolve"
+msgstr "回复并解决"
+
+msgctxt "admin"
+msgid "Write a reply to resolve this ticket"
+msgstr "输入回复以解决此工单"
+
+msgctxt "admin"
+msgid "Replies close the ticket permanently. Line breaks are saved as spaces."
+msgstr "回复会永久关闭该工单，换行符会保存为空格。"
+
+msgctxt "admin"
+msgid "Reply sent and ticket resolved."
+msgstr "回复已发送，工单已解决。"
+
+msgctxt "admin"
+msgid "Invalid ticket number."
+msgstr "无效的工单编号。"
+
+msgctxt "admin"
+msgid "Invalid reply payload."
+msgstr "无效的回复内容格式。"
+
+msgctxt "admin"
+msgid "Reply cannot be empty."
+msgstr "回复不能为空。"
+
+msgctxt "admin"
+msgid "Reply is too long."
+msgstr "回复过长。"
+
+msgctxt "admin"
+msgid "Server busy. Try again."
+msgstr "服务器繁忙，请重试。"
+
+msgctxt "admin"
+msgid "Ticket not found."
+msgstr "未找到工单。"
+
+msgctxt "admin"
+msgid "This ticket has already been resolved."
+msgstr "此工单已解决。"
+
+msgctxt "admin"
+msgid "Could not save reply."
+msgstr "无法保存回复。"
+
+msgid "Uninstall older versions"
+msgstr "卸载旧版本"
+
+msgid "Keep the latest installed version."
+msgstr "保留已安装的最新版本。"
+
+msgid "• Keep: {1}"
+msgstr "• 保留：{1}"
+
+msgid "• Versions to uninstall: {1}"
+msgstr "• 要卸载的版本数：{1}"
+
+msgid "• Saves and settings stay."
+msgstr "• 存档和设置将保留。"
+
+msgid "Installed versions changed. Try again."
+msgstr "已安装的版本发生变化，请重试。"
+
+msgid "Uninstalling older versions..."
+msgstr "正在卸载旧版本..."
+
+msgid "Uninstalled versions: {1}."
+msgstr "已卸载版本数：{1}。"
+
+
+msgid "Assets"
+msgstr "资产"
+
+msgid "All technologies"
+msgstr "所有科技"
+
+msgid "{1} new"
+msgstr "{1} 项新科技"
+
+msgid "No offerable technologies."
+msgstr "没有可提供的科技。"
+
+msgid "No technologies match your search."
+msgstr "没有符合搜索条件的科技。"
+
+msgid "Town guards protect resident shops"
+msgstr "城镇守卫保护常驻商店"
+
+msgid "Town guards defend non-hostile resident shops of another faction (such as Skeleton Doctors in Mongrel and United Cities), witness crimes against them, answer their alarms, and neighbouring shops treat goods stolen from them as local. In the game, guards ignore them and neighbouring shops fence their goods at 100% chance."
+msgstr "城镇守卫会保护其他非敌对派系的常驻商店（如蒙格勒和联合城市的骨人医生），目击针对它们的犯罪并响应其警报，附近商店也会将从它们处偷来的物品视为本地赃物。在原版游戏中，守卫会无视它们，附近商店也会以100%的概率收购其赃物。"
+
+msgid "{1} offers you {2}. Accept or decline on the Members tab."
+msgstr "{1} 向你提议转让 {2}。请在“成员”标签页中接受或拒绝。"
+
+msgid "The faction {1} is no more. What it owned lies abandoned for anyone to claim."
+msgstr "派系 {1} 已解散。其留下的资产已荒废，任何人都可以认领。"
+
+msgid "Separate player factions are only available in Clans mode."
+msgstr "独立玩家派系仅在氏族模式下可用。"
+
+msgid "Select characters of your faction to found a new faction with."
+msgstr "选择本派系的角色以建立新派系。"
+
+msgid "{1} founded the faction {2}."
+msgstr "{1} 建立了派系 {2}。"
+
+msgid "{1} left to found the faction {2}."
+msgstr "{1} 离开并建立了派系 {2}。"
+
+msgid "Coalitions require Clans mode."
+msgstr "联军需要氏族模式。"
+
+msgid "N-to-N wars require Clans mode."
+msgstr "多方战争需要氏族模式。"
+
+msgid "Factions & Squads"
+msgstr "派系与小队"
+
+msgid "Each player leads their own faction ({1} characters per player on this server). Use the Members tab under Faction to invite players into your faction (sharing Cats, bases, research, and squads with per-squad control), promote leaders, or split off into a new faction."
+msgstr "每位玩家领导自己的派系（本服每位玩家上限 {1} 名角色）。在派系下的“成员”标签页中可邀请玩家加入你的派系（共享猫币、基地、科技及按小队分配控制权的小队）、晋升领袖或拆分建立新派系。"
+
+msgid "Allies, Coalitions & PvP"
+msgstr "盟友、联军与 PvP"
+
+msgid "Separate factions keep their own Cats, bases, and research. Offer a permanent Alliance in Relations for lasting cooperation, Ally-tier access, and allied map pins; or form a temporary Coalition for multi-faction groups with Coalition chat (/c), live map pips, Alt+drag world pings, Coalition-tier access, and shared boss loot claims. Both pull into wars together (Mutual War needs both sides; PvP zones allow open combat). Right-click a friendly player to spar or offer a consensual pick-up."
+msgstr "独立派系各自保留猫币、基地与科技。在“关系”中提议永久同盟可获得长期协作、盟友级权限与同盟地图标记；组建临时联军则可联合多个派系，共享联军频道（/c）、实时地图位置、Alt+拖拽世界信号、联军级权限与首领战利品归属权。两者都会共同卷入战争（双向宣战需双方同意；PvP 区域允许自由交战）。右键点击友好玩家可发起切磋或提议经同意的扛起。"
+
+msgid "Unstuck & Faction Restart"
+msgstr "脱离卡死与重置派系"
+
+msgid "Type /unstuck in chat to move selected characters out of terrain or another player's outpost to the nearest safe spot. If wiped out or starting over, use Restart in the pause menu to found a fresh faction."
+msgstr "在聊天中输入 /unstuck 可将选中角色从地形卡死处或其他玩家的据点移至最近的安全点。若全灭或想重新开始，可在暂停菜单中使用“重新开始”来建立新派系。"
+
+msgid "Active player outposts pay daily upkeep by tier at midnight while online (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved faction ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
+msgstr "活跃的玩家据点在在线时于每日午夜按等级缴纳维护费（不欠债，可在地块 -> 收支明细中查看）。独立营地物品、建筑或据点外的独立家具以及空建造蓝图在无人使用 72 游戏小时后会连同容器及其中物品一并过期。解散派系的废墟若无人认领会在 72 现实小时后过期，空据点会被移除，服务器也可自动将不活跃单人派系的建筑拆解为可认领的物资堆。"
+
+msgid "Welcome to Clans mode. Each player leads their own faction in a shared world, with shared factions, permanent allies, temporary coalitions, player shops, a global market, and property renting."
+msgstr "欢迎来到氏族模式。每位玩家在共享世界中领导自己的派系，支持共享派系、永久同盟、临时联军、玩家商店、全服市场和房产租赁。"
+
+msgid "Each player leads their own faction; the game runs at the slowest speed anyone votes for."
+msgstr "每位玩家领导自己的派系；游戏速度按所有人投票中的最慢速度运行。"
+
+msgid "Group multiple separate factions temporarily without merging bases, cats, or research, and without permanent alliance treaties. Coalition mates share combat/medic aid, building repairs, Coalition chat (/c), live map pips, Alt+drag pings, Coalition-tier access, boss loot claims, and war call-ins, and can leave freely anytime."
+msgstr "在不合并基地、猫币或科技，也不缔结永久同盟条约的前提下，将多个独立派系临时编组。联军成员共享战斗与医疗支援、建筑修理、联军频道（/c）、实时地图位置、Alt+拖拽信号、联军级权限、首领战利品归属和战争参战，并可随时自由退出。"
+
+msgid "Members"
+msgstr "成员"
+
+msgid "MEMBERS"
+msgstr "成员"
+
+msgid "---Faction members---"
+msgstr "---派系成员---"
+
+msgid "Multiple player factions require Clans mode."
+msgstr "多玩家派系需要氏族模式。"
+
+msgid "---Players---"
+msgstr "---玩家---"
+
+msgid "Remove this player from your faction into a new faction of their own."
+msgstr "将该玩家移出你的派系，使其独立建立新派系。"
+
+msgid "Leave this faction and choose which characters to take into a new faction of your own."
+msgstr "离开当前派系，并选择要带入自己新派系的角色。"
+
+msgid "Merge into this faction, combining all your characters, cats, properties and research (replaces your own allies and coalition)."
+msgstr "并入该派系，合并你所有的角色、猫币、房产与科技（将替换你原有的盟友和联军设置）。"
+
+msgid "Join {1}? All your characters, cats, properties and research will be merged into this faction, and your current allies and coalition settings will be lost. To keep your own faction, offer an alliance or form a coalition instead."
+msgstr "加入 {1}？你的所有角色、猫币、房产和科技都将并入该派系，你当前的盟友和联军设置也会丢失。若想保留自己的派系，请改为提议同盟或组建联军。"
+
+msgid "Invite this player to merge into your faction (shared cats, bases, research and squads). Use Allies or a Coalition to cooperate without merging."
+msgstr "邀请该玩家并入你的派系（共享猫币、基地、科技和小队）。若不想合并而进行合作，请使用盟友或联军。"
+
+msgid "New faction name"
+msgstr "新派系名称"
+
+msgid "Leave this faction with the picked characters and found your new faction."
+msgstr "带着所选角色离开当前派系，建立你的新派系。"
+
+msgid "Invite this faction to your temporary coalition: share combat, Coalition chat (/c), live map pips, pings, Coalition-tier access, and boss loot claims without merging."
+msgstr "邀请该派系加入你的临时联军：无需合并即可共享战斗、联军频道（/c）、实时地图位置、信号、联军级权限和首领战利品归属。"
+
+msgid "End your permanent alliance with this faction and return to neutral."
+msgstr "解除与该派系的永久同盟并恢复中立。"
+
+msgid "Accept this permanent alliance. Keeps factions separate while sharing combat/medic aid, building repairs, Ally-tier access, allied outpost visibility, and allied map pins."
+msgstr "接受此永久同盟。派系保持独立，同时共享战斗与医疗支援、建筑修理、盟友级权限、盟友据点可见性和同盟地图标记。"
+
+msgid "Offer a permanent alliance to this faction (both sides must accept). Keeps factions separate while sharing combat/medic aid, repairs, Ally-tier access, and war call-ins."
+msgstr "向该派系提议永久同盟（需双方接受）。派系保持独立，同时共享战斗与医疗支援、修理、盟友级权限和战争参战。"
+
+msgid "Form a temporary multi-faction coalition without merging or permanent treaties: share combat, Coalition chat (/c), live map pips, pings, Coalition-tier access, and boss loot claims."
+msgstr "无需合并或缔结永久条约，组建多派系临时联军：共享战斗、联军频道（/c）、实时地图位置、信号、联军级权限和首领战利品归属。"
+
+msgid "Abandoned by a faction nobody is left in. Claim it for your faction: a character of yours must be near it."
+msgstr "由已无成员的派系遗弃。你的角色需在附近才能为你的派系认领。"
+
+msgid "Hostile factions see this gear. In PvP zones all other factions see it."
+msgstr "敌对派系会看到此装备。在 PvP 区域内，所有其他派系都能看到。"
+
+msgid "The character leaves for good with everything it carries and becomes an NPC. To take your characters out of this faction, use Leave faction on the Members tab instead."
+msgstr "该角色将带着身上所有物品永久离队并变为 NPC。若要带走你的角色离开本派系，请改用“成员”标签页中的“离开派系”。"
+
+msgid "Start a new faction? All your characters will die and leave corpses. The main faction and shared factions are spared."
+msgstr "建立新派系？你的所有角色都会死亡并留下尸体。主派系和共享派系不受影响。"
+
+msgid "Are you really sure you want to restart your faction? This cannot be undone."
+msgstr "你真的确定要重置你的派系吗？此操作无法撤销。"
+
+msgid "Freeze offline factions"
+msgstr "冻结离线派系"
+
+msgid "A faction with no player online is suspended, its characters and buildings protected."
+msgstr "没有玩家在线的派系将被暂停，其角色和建筑会受到保护。"
+
+msgid "No raids on offline factions"
+msgstr "禁止袭击离线派系"
+
+msgid "Hostile raids do not target a faction with no player online."
+msgstr "敌对袭击不会以没有玩家在线的派系为目标。"
+
+msgid "NPCs do not bash doors, gates or walls, or pick locks, to enter an offline faction's base."
+msgstr "NPC 不会破坏门、城门或城墙，也不会撬锁进入离线派系的基地。"
+
+msgid "Raids seek 50% more fighters per extra outpost the faction owns or per tier of the target, up to triple strength."
+msgstr "派系每多拥有一个据点或目标每提升一级，袭击就会多召集 50% 战力，最高可达三倍。"
+
+msgid "No war on offline factions"
+msgstr "禁止对离线派系宣战"
+
+msgid "Wars cannot be declared on a faction with no player online."
+msgstr "无法向没有玩家在线的派系宣战。"
+
+msgid "An offline faction's locked cages do not hold other players' characters."
+msgstr "离线派系上锁的笼子不会关押其他玩家的角色。"
+
+msgid "The biome groups where factions fight without a war, separated by commas; empty: Bast, off: none."
+msgstr "派系无需宣战即可交战的生态群组，用逗号分隔；留空为 Bast，off 为无。"
+
+msgid "Disable one-on-one sparring between factions."
+msgstr "禁用派系之间的一对一切磋。"
+
+msgid "A faction joins a war under way with only its own side's war leader approving."
+msgstr "派系只需己方战争领袖同意即可加入进行中的战争。"
+
+msgid "The most factions in one coalition (0: no limit)."
+msgstr "单个联军最多可容纳的派系数量（0：不限）。"
+
+msgid "Trader money per faction"
+msgstr "按派系独立商人资金"
+
+msgid "Each faction trades with its own share of a trader's money."
+msgstr "每个派系使用各自独立的商人资金份额进行交易。"
+
+msgid "The most houses one faction may own or rent in a town (0: no limit)."
+msgstr "单个派系在一座城镇中最多可拥有或租赁的房屋数量（0：不限）。"
+
+msgid "A faction with no player online pays the daily upkeep of its houses and outposts too."
+msgstr "没有玩家在线的派系同样需要支付房屋和据点的每日维护费。"
+
+msgid "Hide gear for own faction only"
+msgstr "仅对本派系隐藏装备"
+
+msgid "Other factions always see your gear. With both options off, they see it in PvP zones or when hostile."
+msgstr "其他派系始终能看到你的装备。两项均关闭时，他们会在 PvP 区域内或敌对时看到。"
+
+msgid "Blueprints and maps are read where they lie and stay there for the next faction."
+msgstr "蓝图和地图可在原地阅读并留在原处供下一个派系使用。"
+
+msgid "/hub opens the restoration board."
+msgstr "/hub 打开重建公告板。"
+
+msgid "/titles opens chat badges."
+msgstr "/titles 打开聊天徽章。"
+
+msgid "Construction ends {1}"
+msgstr "预计于 {1} 建成"
+
+msgid "Choose a donation amount"
+msgstr "选择捐赠数量"
+
+msgid "Hub contributions"
+msgstr "枢纽镇捐赠"
+
+msgid "+{1} Cats per vendor"
+msgstr "每位商人的资金增加 {1} 开币"
+
+msgid "Select a carrier in The Hub. Only leaders can spend clan funds."
+msgstr "在枢纽城选择搬运者。只有首领可以动用氏族资金。"
+
+msgid "Contributing clans {1}"
+msgstr "参与贡献的氏族数 {1}"
+
+msgid "Donate up to {1} × {2}?"
+msgstr "最多捐献 {1} × {2}？"
+
+msgid "Inquisitor"
+msgstr "审判官"
+
+msgid "Noble"
+msgstr "贵族"
+
+msgid "Unbroken"
+msgstr "不屈者"
+
+msgid "Name color"
+msgstr "名字颜色"
+
+msgid "Hide badge"
+msgstr "隐藏徽章"
+
+msgid "Daily renewal"
+msgstr "每日续租"
+
+msgid "Survive a victorious defense of your outpost."
+msgstr "成功守卫自己的前哨站并活下来。"
+
+msgid "Holy Nation +50. No Skeletons or fitted prosthetics in the clan."
+msgstr "圣国关系达到 +50。氏族中不能有骨人或装配义肢的成员。"
+
+msgid "Give {1} to the Slave Traders for free? Bring another recruit and stand near a slave trader."
+msgstr "将 {1} 无偿交给奴隶商人？请带上另一名新兵，站在奴隶商人附近。"
+
+msgid "The Hub has reached tier {1}."
+msgstr "枢纽城已升至 {1} 级。"
+
+msgid "The Hub received {1} × {2}."
+msgstr "枢纽城收到 {1} × {2}。"
+
+msgid "Tier {1} · Guards {2} · Homes {3} · Merchants {4}"
+msgstr "等级 {1} · 守卫 {2} 人 · 住宅 {3} 栋 · 商人 {4} 人"
+
+msgid "Veteran"
+msgstr "老兵"
+
+msgid "Distinguished Veteran"
+msgstr "功勋老兵"
+
+msgid "Awarded by a server admin."
+msgstr "由服务器管理员授予。"
+
+msgid "Rented faction title."
+msgstr "租用的阵营头衔。"
+
+msgid "This title sets the name color."
+msgstr "此头衔决定了名字的颜色。"
+
+msgid "The player chose this name color."
+msgstr "此名字颜色由玩家自行选择。"
+
+msgid "Title updated."
+msgstr "头衔已更新。"
+
+msgid "A new title is available in /titles."
+msgstr "可在 /titles 中选择新头衔。"
+
+msgid "/granttitle or /revoketitle <veteran|distinguished-veteran> <player>"
+msgstr "/granttitle 或 /revoketitle <veteran|distinguished-veteran> <玩家>"
+
+msgid "Permanent"
+msgstr "长期"
+
+msgid "Perm"
+msgstr "长期"
+
+msgid "storage full"
+msgstr "仓储已满"
+
+msgid "Cycle"
+msgstr "切换"
+
+msgid "Buy all"
+msgstr "全部购买"
+
+msgid "Buy x{1}"
+msgstr "购买 x{1}"
+
+msgid "Sell all"
+msgstr "全部出售"
+
+msgid "Sell x{1}"
+msgstr "出售 x{1}"
+
+msgid "Trade all available units per click."
+msgstr "每次点击交易全部可用数量。"
+
+msgid "Trade up to {1} units per click."
+msgstr "每次点击最多交易 {1} 件。"
+
+msgid "Use each item's default game value when setting sell prices or buy orders."
+msgstr "设置售价或收购单时，使用每件物品的默认游戏价值。"
+
+msgid "Keep this buy order open continuously until storage is full or funds run out."
+msgstr "持续保持此收购单开启，直到仓储已满或资金耗尽。"
+
+msgid "Post a permanent buy order for {1} ({2}) at c.{3} each."
+msgstr "以每件 c.{3} 发布 {1} ({2}) 的长期收购单。"
+
+msgid "Post a permanent buy order for {1} at c.{2} each."
+msgstr "以每件 c.{2} 发布 {1} 的长期收购单。"
+
+msgid "Search items in storage..."
+msgstr "搜索库存物品..."
+
+msgid "Count grade"
+msgstr "计入品级"
+
+msgid "Man Counter"
+msgstr "看守柜台"
+
+msgid "Shop guard radius"
+msgstr "商店守卫活动半径"
+
+msgid "Combat and first aid range in metres. Vendors get 1/3, other staff 2/3. Always includes the shop. Set to 0 for unlimited range."
+msgstr "战斗和急救范围（米）。店主的活动半径为设定值的三分之一，其他店员为三分之二。店内始终在范围内。设为 0 则不限制。"
+
+msgid "The launcher has to close because of an error: {1}"
+msgstr "启动器因错误必须关闭：{1}"
+
+msgid "Windows blocked one of the launcher's files, so the launcher has to close. Smart App Control stops programs without a signature. To use the launcher, turn Smart App Control off in Windows Security, under App & browser control. On some Windows versions it cannot be turned back on without reinstalling Windows."
+msgstr "Windows 阻止了启动器的一个文件，因此启动器必须关闭。智能应用控制会阻止没有签名的程序。要使用启动器，请在“Windows 安全中心”的“应用和浏览器控制”中关闭智能应用控制。在某些 Windows 版本上，不重装 Windows 就无法重新开启它。"
+
+msgid "Sun light strength (1 = game)"
+msgstr "阳光强度（1 = 游戏）"
+
+msgid "Sun light strength"
+msgstr "阳光强度"
+
+msgid "Scale direct sunlight brightness across terrain, buildings, characters and water."
+msgstr "缩放地形、建筑、角色和水面上的直射阳光亮度。"
+
+msgid "Exposure (1 = game)"
+msgstr "曝光（1 = 游戏）"
+
+msgid "Scale overall scene brightness before tone mapping, on top of auto-exposure."
+msgstr "在自动曝光基础上，缩放色调映射前的整体画面亮度。"
+
+msgid "Custom curve"
+msgstr "自定义曲线"
+
+msgid "custom curve"
+msgstr "自定义曲线"
+
+msgid "Custom curve: shadows (toe)"
+msgstr "自定义曲线：暗部（趾部）"
+
+msgid "Custom curve: shadows"
+msgstr "自定义曲线：暗部"
+
+msgid "Deepen shadow contrast (toe) on the custom tone curve."
+msgstr "加深自定义色调曲线的暗部对比（趾部）。"
+
+msgid "Custom curve: midtones (slope)"
+msgstr "自定义曲线：中间调（斜率）"
+
+msgid "Custom curve: midtones"
+msgstr "自定义曲线：中间调"
+
+msgid "Adjust midtone brightness and steepness (slope) on the custom tone curve."
+msgstr "调整自定义色调曲线中间调的亮度与斜率。"
+
+msgid "Custom curve: highlights (shoulder)"
+msgstr "自定义曲线：高光（肩部）"
+
+msgid "Custom curve: highlights"
+msgstr "自定义曲线：高光"
+
+msgid "Control how softly bright highlights roll off (shoulder) on the custom tone curve."
+msgstr "控制自定义色调曲线高光滚降（肩部）的柔和程度。"
+
+msgid "Grading: saturation"
+msgstr "调色：饱和度"
+
+msgid "Scale colour vividness after tone mapping (1 = neutral)."
+msgstr "缩放色调映射后的色彩饱和度（1 = 中性）。"
+
+msgid "Grading: contrast"
+msgstr "调色：对比度"
+
+msgid "Adjust S-curve contrast around mid-grey after tone mapping (1 = neutral)."
+msgstr "调整色调映射后以中灰为中心的 S 曲线对比度（1 = 中性）。"
+
+msgid "Grading: shadows"
+msgstr "调色：暗部"
+
+msgid "Lift or darken shadow tones after tone mapping (0 = neutral)."
+msgstr "在色调映射后提亮或压暗暗部（0 = 中性）。"
+
+msgid "Grading: highlights"
+msgstr "调色：高光"
+
+msgid "Lift or tame bright highlights after tone mapping (0 = neutral)."
+msgstr "在色调映射后提亮或抑制高光（0 = 中性）。"
+
+msgid "Titles"
+msgstr "å¤´è¡”"
+
+msgid "Requirements"
+msgstr "æ¡ä»¶"
+
+msgid "No titles available yet."
+msgstr "æš‚æ— å¯ç”¨å¤´è¡”ã€‚"
+
+msgid "Donate recruit"
+msgstr "äº¤å‡ºæ–°å…µ"
+
+msgid "Bring 1x {1}"
+msgstr "æºå¸¦ 1 Ã— {1}"
+
+msgid "Give {1}/10 recruits to the Slave Traders."
+msgstr "å‘å¥´éš¶è´©å­äº¤å‡º {1}/10 åæ–°å…µã€‚"
+
+msgid "One-time charter: {1} Cats"
+msgstr "ä¸€æ¬¡æ€§ç‰¹è®¸è´¹ï¼š{1} å–€ç‰¹"
+
+msgid "Create channel"
+msgstr "创建频道"
+
+msgid "Channel name"
+msgstr "频道名称"
+
+msgid "Password (optional)"
+msgstr "密码（可选）"
+
+msgid "Invite-only"
+msgstr "仅限邀请"
+
+msgid "Different mods"
+msgstr "不同的模组"
+
+msgid "'{1}' was saved with different mods than your current mod list."
+msgstr "“{1}”保存时使用的模组与当前模组列表不同。"
+
+msgid "Not enabled now: {1}"
+msgstr "当前未启用：{1}"
+
+msgid "Enabled since: {1}"
+msgstr "之后新启用：{1}"
+
+msgid "The load order has changed."
+msgstr "加载顺序已更改。"
+
+msgid "{1} (admin)"
+msgstr "{1} (管理员)"
+
+msgid "Make admin"
+msgstr "设为管理员"
+
+msgid "Remove admin"
+msgstr "移除管理员"
+
+msgid "Make {1} an admin? They can use moderation tools and cheats."
+msgstr "将 {1} 设为管理员？该玩家将可使用管理工具和作弊功能。"
+
+msgid "Remove admin access from {1}?"
+msgstr "移除 {1} 的管理员权限？"
+
+msgid "The player is now an admin."
+msgstr "该玩家已成为管理员。"
+
+msgid "Admin access was removed."
+msgstr "已移除管理员权限。"
+
+msgid "The host and you yourself keep your current admin access."
+msgstr "房主和你自己将保留当前的管理员权限。"
+
+msgid "That player must be connected to become an admin."
+msgstr "该玩家必须在线才能成为管理员。"
+
+msgid "That player is not an admin."
+msgstr "该玩家不是管理员。"
+
+msgid "Could not save the admin change."
+msgstr "无法保存管理员权限更改。"
+
+msgctxt "admin"
+msgid "Host"
+msgstr "房主"
+
+msgctxt "admin"
+msgid "Make admin"
+msgstr "设为管理员"
+
+msgctxt "admin"
+msgid "Remove admin"
+msgstr "移除管理员"
+
+msgctxt "admin"
+msgid "Granted admin to {1}."
+msgstr "已授予 {1} 管理员权限。"
+
+msgctxt "admin"
+msgid "Removed admin from {1}."
+msgstr "已移除 {1} 的管理员权限。"
+
+msgid "Deliver"
+msgstr "交付"
+
+msgid "Delivered {1} to {2}."
+msgstr "已将 {1} 交付给 {2}。"
+
+msgid "High Lord Phoenix"
+msgstr "圣主菲尼克斯"
+
+msgid "Emperor Tengu"
+msgstr "天狗皇帝"
+
+msgid "Esata the Stone Golem"
+msgstr "石魔埃萨塔"
+
+msgid "High Lord Phoenix: Delivered"
+msgstr "圣主菲尼克斯：已交付"
+
+msgid "High Lord Phoenix: Pending"
+msgstr "圣主菲尼克斯：待完成"
+
+msgid "Emperor Tengu: Delivered"
+msgstr "天狗皇帝：已交付"
+
+msgid "Emperor Tengu: Pending"
+msgstr "天狗皇帝：待完成"
+
+msgid "Carry each leader alive near Esata the Stone Golem and click Deliver."
+msgstr "将每位领袖活捉并背至石魔埃萨塔附近，然后点击交付。"
+
+msgid "Holy Nation +50. Humans only, no fitted prosthetics in the clan."
+msgstr "圣国关系 +50。宗族仅限人类，且不得装配义肢。"
+
+msgid "Every living humanoid clan member must be Greenlander or Scorchlander with no fitted robotic limbs."
+msgstr "宗族中每位存活的人形角色必须为绿地人或焦土人，且不能装配机械义肢。"
+
+msgid "Have 1x {1} in inventory when renting"
+msgstr "租赁时背包内持有 1 个 {1}"
+
+msgid "Keep 1x {1} unlocked in the selected character's main inventory or worn backpack (not inside a nested container) when confirming the rental. No NPC delivery needed."
+msgstr "确认租赁时，在当前选中角色的主背包或穿戴的背包内（不可在嵌套容器中）放置 1 个未锁定的 {1}。无需交给 NPC。"
+
+msgid "Deliver a bounty over {1} Cats to High Lord Phoenix."
+msgstr "向圣主菲尼克斯交付高于 {1} 喀特币的悬赏。"
+
+msgid "Carry a captive with an unclaimed Holy Nation bounty paying over {1} Cats (dead bounties pay half) near High Lord Phoenix and click Deliver."
+msgstr "将带有圣国未领取且实际赏金高于 {1} 喀特币（死亡减半）的俘虏背至圣主菲尼克斯附近，然后点击交付。"
+
+msgid "Select a recruit standing near a Slave Trader with another free clan member present and click Donate recruit."
+msgstr "选中一名站在奴隶贩子附近的成员（需有另一名自由宗族成员在场），然后点击捐赠成员。"
+
+msgid "Deliver a bounty over {1} Cats to Emperor Tengu."
+msgstr "向天狗皇帝交付高于 {1} 喀特币的悬赏。"
+
+msgid "Carry a captive with an unclaimed United Cities bounty paying over {1} Cats (dead bounties pay half) near Emperor Tengu and click Deliver."
+msgstr "将带有联合城市未领取且实际赏金高于 {1} 喀特币（死亡减半）的俘虏背至天狗皇帝附近，然后点击交付。"
+
+msgid "A hostile raid targeting your outpost must reach it, fight players, and end in defeat while a living controlled character of yours is inside the outpost in combat or within 2 minutes of combat. Retreats and timeouts do not count."
+msgstr "针对你据点的敌对袭击必须抵达据点、与玩家交战并以失败告终，且结束时你有一名可控的存活角色在据点内处于战斗中或距上次战斗 2 分钟内。撤退和超时不计入。"
+
+msgid "Deliver a bounty over {1} Cats to Esata the Stone Golem."
+msgstr "向石魔埃萨塔交付高于 {1} 喀特币的悬赏。"
+
+msgid "Carry a captive with an unclaimed Shek Kingdom bounty paying over {1} Cats (dead bounties pay half) near Esata the Stone Golem and click Deliver. Delivering High Lord Phoenix alive also counts."
+msgstr "将带有沙克王国未领取且实际赏金高于 {1} 喀特币（死亡减半）的俘虏背至石魔埃萨塔附近，然后点击交付。活捉交付圣主菲尼克斯同样计入。"
+
+msgid "Bring High Lord Phoenix and Emperor Tengu alive to Esata."
+msgstr "将圣主菲尼克斯和天狗皇帝活捉带给埃萨塔。"
+
+msgid "Hand over the captive carried by {1} to {2}?"
+msgstr "将 {1} 背负的俘虏交给 {2}？"

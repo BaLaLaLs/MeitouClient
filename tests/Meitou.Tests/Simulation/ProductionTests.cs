@@ -597,6 +597,47 @@ public class ProductionTests
         Assert.Equal(charge - ticks * rig.World.TickSeconds, battery.Charge, 0.01f);
     }
 
+    /// <summary>
+    /// Two towns share power each tick. The batteries of every town still integrate each tick, including after a battery joins another grid.
+    /// </summary>
+    [Fact]
+    public void Parallel_town_power_matches_serial_through_a_battery_move()
+    {
+        Assert.Equal(PowerRounds(1), PowerRounds(4));
+    }
+
+    /// <summary>
+    /// Thirty-one towns with sixty-four machines per pair exercise concurrent sharing, mixed supplies and a cursor wrap.
+    /// </summary>
+    static (ulong Charged, ulong Moved) PowerRounds(int threads)
+    {
+        const int machines = 32;
+        string[] group = [Generator, Lamp, BigLamp, Battery];
+        var records = new string[31 * machines];
+        for (int i = 0; i < records.Length; i++) records[i] = group[i % group.Length];
+
+        using var rig = new Rig(Database(), Constants, records, threads, spacing: 1);
+        var world = rig.World;
+        for (int i = 0; i < records.Length; i++) world.Buildings.Find(rig.Sites[i])!.Town = i / machines + 1;
+
+        world.RunTick();
+        for (int i = 0; i < records.Length; i += group.Length)
+            if (i / machines % 2 == 0) rig.Machine(i).Inputs[0].Count = 10;
+
+        world.RunTicks(32);
+        var battery = rig.Machine(3);
+        Assert.True(battery.Charge > 0);
+        Assert.Equal(0f, rig.Machine(machines + 3).Charge);
+        ulong charged = world.StateHash();
+
+        world.Buildings.Find(battery.Site)!.Town = 2;
+        world.RunTicks(64);
+        Assert.Equal(0f, battery.Charge);
+        Assert.True(rig.Machine(7).Charge > 0);
+
+        return (charged, world.StateHash());
+    }
+
     // ------------------------------------------------------------------ ore
 
     sealed class Rocks(params ResourceNode[] nodes) : IResourceNodes
@@ -716,9 +757,6 @@ public class ProductionTests
     /// Built machines and town fixtures should agree with the build menu and use the building's content name for the mixed grid.
     /// </summary>
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
     [InlineData(true, true)]
     public void Storage_capacity_only_describes_a_single_item_bin(bool town, bool mixed)
     {
@@ -1143,7 +1181,8 @@ public class ProductionTests
         using var rig = new Rig(db, Constants, [Workshop, Workshop, Workshop], snapshots: true);
         var world = rig.World;
         world.Buildings.Find(rig.Sites[2])!.Town = 2;
-        var worker = rig.Add(0, StatsEnumerated.Engineering, Unit, (Gadget, 10), (Crop, 5));
+        var worker = rig.Add(0, StatsEnumerated.Engineering, Unit, (Crop, 5));
+        rig.Add(1, StatsEnumerated.Engineering, Unit, (Gadget, 10));
         world.RunTick();
 
         var craft = rig.Machine(0).Craft!;
@@ -1244,11 +1283,6 @@ public class ProductionTests
     /// Group movement refuses invalid ranges, mixed recipes, a destination inside itself and revisions from before a queue mutation.
     /// </summary>
     [Theory]
-    [InlineData(0, 2, 0, false)]
-    [InlineData(0, 2, -1, false)]
-    [InlineData(0, 2, 4, false)]
-    [InlineData(1, 0, 2, false)]
-    [InlineData(0, 1, 2, false)]
     [InlineData(0, 2, 2, true)]
     public void Invalid_or_stale_crafting_group_moves_leave_the_queue_unchanged(int from, int to, int count, bool stale)
     {

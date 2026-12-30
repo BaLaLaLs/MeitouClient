@@ -1287,6 +1287,13 @@ sealed class UserConfig
     [WorldSetting]
     public bool FixLimbUnarmedDamage { get; set; } = true;
     /// <summary>
+    /// Taking off or swapping a prosthetic leg while standing drops the character straight into crawling without the 3 s knock-out timer (Fixes
+    /// settings, <see cref="Simulation.World.ProstheticLegKoFix"/>; off: posture 0 to 2 writes the 3 s knock-out, as in the game;
+    /// docs/optional-fixes.md "Removing a prosthetic leg knocks the character out").
+    /// </summary>
+    [WorldSetting]
+    public bool FixProstheticLegKo { get; set; } = true;
+    /// <summary>
     /// The player's dogs play with severed limbs near their squad and leave them alone on Hold (Fixes settings,
     /// <see cref="Simulation.World.DogPlayLeashFix"/>; off: they run off far with a limb whatever their orders, as in the game;
     /// docs/optional-fixes.md "Dogs run off with limbs").
@@ -1300,6 +1307,14 @@ sealed class UserConfig
     /// </summary>
     [WorldSetting]
     public bool FixLeftoverSkip { get; set; } = true;
+    /// <summary>
+    /// Town guards defend non-hostile resident shops of another faction in their own town, witness crimes against them, answer their alarms, and
+    /// neighbouring shops treat goods stolen from them as local (Fixes settings, <see cref="Simulation.World.TownProtectsShopsFix"/>; off: guards
+    /// ignore them and neighbouring shops fence their goods at 100% chance when the shop's faction is <c>Adventurer</c>, as in the game;
+    /// docs/optional-fixes.md "Town guards ignore resident shops of another faction").
+    /// </summary>
+    [WorldSetting]
+    public bool FixTownProtectsShops { get; set; } = true;
     /// <summary>
     /// A shopkeeper at its counter is talked to from the counter's front (Gameplay settings, Meitou; off: the game's talk reach, so the customer
     /// walks round behind the counter; <c>World.CounterTalk</c>).

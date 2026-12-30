@@ -399,6 +399,8 @@ static class Program
                 + "(--battle-map sandbox is its flat floor).");
             return 2;
         }
+        if (game.PbrMasks) Rendering.Frame.PbrMaterialMode.Global = true;
+        if (game.GraphicsStudio is not null) return RunGraphicsStudio(install, game, rest, world, config, splash);
         if (game.Sandbox > 0 || game.Battle is not null && game.BattleFlat) return RunFlatSandbox(install, game, world, config, splash);
         if (game.TerrainSandbox is { } field && PlaceTerrainSandbox(game, field, rest, world) is { } terrainExit) return terrainExit;
         if (game.Duel && PlaceDuel(game, rest, world) is { } duelExit) return duelExit;
@@ -472,10 +474,71 @@ static class Program
         {
             splash.Dispose();
             GameConsole.ShowErrorBox(Loc.Tr("Meitou needs a graphics card with Vulkan 1.3 and found none it can use. Update your graphics card's "
-                + "driver; some older cards cannot run Meitou. log.txt lists each graphics device and why it was skipped."));
+                + "driver; some older cards cannot run Meitou. log.txt lists each graphics device and why it was skipped.")
+                + "\n\n" + Loc.Tr("On a laptop with two graphics chips, also update the driver of the one in the processor (AMD or Intel): an old one can keep "
+                    + "the game from finding either."));
         }
 
         return 1;
+    }
+
+    /// <summary>
+    /// Isolated Cornell Box GI and PBR test studio (<c>--graphics-studio</c>): an empty flat world with real objects, lamps, DDGI room probes,
+    /// hybrid GI and post-processing; runs the game and returns its exit code.
+    /// </summary>
+    static int RunGraphicsStudio(GameInstall install, GameOptions game, string[] rest, WorldOptions world, UserConfig config, SplashWindow? splash)
+    {
+        var dataPhase = new ModDataPhase(install, includeServerOnly: true, pluginsDirectory: game.EffectivePluginsDir());
+        var db = dataPhase.LoadData();
+        Rendering.Frame.PbrMaterialMode.Configure(install, db);
+        if (game.GraphicsStudio is "pbr" or "asset") Rendering.Frame.PbrMaterialMode.MarkObjectPbr();
+        game.NoPopulation = true;
+        bool outdoor = Scenarios.GraphicsStudio.IsOutdoorAsset(game, world);
+        bool stress = game.GraphicsStudio == "stress";
+        if (outdoor)
+        {
+            world.NoTextures = false;
+            world.NoObjects = false;
+            world.NoFoliage = false;
+            world.NoWater = false;
+            world.NoFogFeatures = false;
+            world.NoParticles = true;
+            world.Weather ??= "Clear";
+            if (!rest.Contains("--time")) world.Hour = 15;
+            world.Planetshine = true;
+            world.NightAir = true;
+            world.Post.GiHybrid = true;
+            world.Post.Ssr = true;
+            world.Distance ??= 105f;
+            world.Pitch ??= 8f;
+            world.Yaw ??= 0f;
+            using var scene = WorldFrame.Load(install, world, db);
+            if (scene is null) return 1;
+            return RunGame(new GameHost(install, scene, new AssetLocator(install), world, game, config, null)
+                { Splash = splash, DataPhase = dataPhase });
+        }
+
+        (world.NoTextures, world.NoObjects, world.NoFoliage, world.NoWater, world.NoFogFeatures,
+            world.WaterReflection, world.DistantZones) = (false, false, true, true, true, 0, 0);
+        world.NoParticles = true;
+        world.Clouds ??= 0;
+        world.Weather ??= "Default";
+        if (!rest.Contains("--time")) world.Hour = 0;   // midnight with planetshine off so 100% of Cornell Box light comes from studio lamps + GI
+        world.Planetshine = false;
+        world.NightAir = false;
+        world.InteriorGi = true;
+        world.InteriorLamps = true;
+        world.Post.LampShadows = true;
+        world.Post.GiHybrid = true;
+        world.Post.Ssr = true;
+        world.Distance ??= stress ? Scenarios.GraphicsStudio.StressCameraDistance : Scenarios.GraphicsStudio.CameraDistance;
+        world.Pitch ??= 1f;
+        world.Yaw ??= 0f;
+        using var flat = WorldFrame.LoadFlat(world, db);
+        float studioTargetY = stress ? Scenarios.GraphicsStudio.StressCameraTargetY : Scenarios.GraphicsStudio.CameraTargetY;
+        flat.Focus = new Vector3(0, flat.FlatHeight + Scenarios.GraphicsStudio.FloorLift + studioTargetY, 0);
+        flat.Objects = Rendering.Objects.WorldObjects.Stage(install, db, []);
+        return RunGame(new GameHost(install, flat, new AssetLocator(install), world, game, config, null) { Splash = splash, DataPhase = dataPhase });
     }
 
     /// <summary>
@@ -487,6 +550,7 @@ static class Program
         // animations.
         var dataPhase = new ModDataPhase(install, includeServerOnly: true, pluginsDirectory: game.EffectivePluginsDir());
         var db = dataPhase.LoadData();
+        Rendering.Frame.PbrMaterialMode.Configure(install, db);
         (world.NoTextures, world.NoObjects, world.NoFoliage, world.NoWater, world.NoFogFeatures,
             world.WaterReflection, world.DistantZones) = (true, true, true, true, true, 0, 0);
         world.Post.Ssao = false;   // SSAO bands a perfectly flat floor; the Tab panel can turn it back on

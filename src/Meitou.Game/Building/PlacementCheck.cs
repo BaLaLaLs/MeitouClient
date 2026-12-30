@@ -73,7 +73,7 @@ public sealed record GhostFloor(string Building, Vector2[] Footprint, int Floor,
     internal BuildGrid Grid { get; init; } = BuildGrid.World;
 
     /// <summary>
-    /// A level building that is a ruin now.
+    /// The building is a ruin now.
     /// </summary>
     public bool Destroyed { get; init; }
 
@@ -92,6 +92,12 @@ public sealed record GhostFloor(string Building, Vector2[] Footprint, int Floor,
     /// roof or roofless deck. Defaults to true when unknown.
     /// </summary>
     public bool Covered { get; init; } = true;
+
+    /// <summary>
+    /// Whether a piece placed on this floor point is outside (<see cref="Simulation.Construction.BuildSite.Outside"/>): nothing over it, or the
+    /// building is a ruin, where the original sets the flag whatever is over it (docs/game/buildings-production.md "Snapping to a building").
+    /// </summary>
+    internal bool Outside => !Covered || Destroyed;
 
     /// <summary>
     /// The floor surface's upward normal under the ghost's origin (the original's one indoor slope ray); null when it is not known.
@@ -200,11 +206,10 @@ public sealed class PlacementServices
     public Func<Vector3, Vector3, float, (Vector3 Position, GhostFloor Floor)?> FloorAlong { get; init; } = (_, _, _) => null;
 
     /// <summary>
-    /// The view-independent floor index of a building (<paramref name="building"/>) under <paramref name="at"/>, or null when it has no interior
-    /// volume (<see cref="InteriorVolume.FloorAt"/>). Used by <see cref="BuildMode"/> when snapping onto an upper-floor node regardless of the
-    /// currently viewed floor.
+    /// Always null, kept for built mods: a building snapped to a node takes the node's own floor (<see cref="SnapTarget.Floor"/>).
     /// </summary>
     public Func<string, Vector3, int?> SnapNodeFloorAt { get; init; } = (_, _) => null;
+
     /// <summary>
     /// Whether another player's faction owns the building a ghost stands in or on, by its site id or level building key (its bought town houses, its
     /// sites): no ghost may stand there, whatever the building's own owner allows (Meitou, multiplayer).

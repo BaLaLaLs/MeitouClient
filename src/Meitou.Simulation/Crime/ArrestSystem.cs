@@ -53,8 +53,10 @@ public sealed record ArrestSettings
     /// <summary>
     /// Fixes option (Meitou, on by default): an arrest order does not lift its downed target while no cage is free for it or while another
     /// character of the guard's faction carries it (<see cref="ArrestSystem.LiftHeld"/>, #339), and no goal lifts a body the character has no goal
-    /// to take anywhere (<see cref="Kidnap.TownGoals.NowhereToTake"/>, #3443), and a member that lifted its squad's leader does not lay them down
-    /// for a goal goal 142 would interrupt to lift them again (<see cref="Ai.TierRungs"/>, #3605). Off: it lifts either way, as the game does.
+    /// to take anywhere (<see cref="Kidnap.TownGoals.NowhereToTake"/>, #3443), and a member that lifted its squad's leader or a kidnap victim does
+    /// not lay them down for a goal that 142 or 254 would interrupt to lift them again (<see cref="Ai.TierRungs"/>, #3605, #4202), and no kidnapper
+    /// lifts a victim while the cages it would go to are all full (<see cref="Kidnap.KidnapSystem.NowhereToTake"/>). Off: it lifts either
+    /// way, as the game does.
     /// </summary>
     public bool LiftFix { get; init; } = true;
     /// <summary>
@@ -441,7 +443,6 @@ public sealed partial class ArrestSystem(CrimeSystem crimes, GameConstants const
             Disguise(world, Math.Max(1, Settings.SpotEveryTicks) * world.TickSeconds);
             Spot(world, Math.Max(1, Settings.SpotEveryTicks) * world.TickSeconds);
             UpdateStatusTowns(world);
-            DropTownStatusOutsideTowns(world);
             UpdateKidnapVictims(world);
             EscapeFarFromOwner(world);
             Kidnap.SlaveEscape.Step(world);
@@ -503,26 +504,24 @@ public sealed partial class ArrestSystem(CrimeSystem crimes, GameConstants const
         int end = Math.Min((job + 1) * StatusSlotsPerJob, table.HighWater);
         for (int s = job * StatusSlotsPerJob; s < end; s++)
         {
-            if (table.Next[s].Alive && table.Cold(s) is { } c) c.StatusTown = AiSystem.StatusTownNow(data, world, s, c);
+            if (!table.Next[s].Alive || table.Cold(s) is not { } c) continue;
+
+            c.StatusTown = AiSystem.StatusTownNow(data, world, s, c);
+            DropTownStatusOutsideTowns(c);
         }
     }
 
     /// <summary>
     /// An escaped prisoner or a freed character stops being one once it is out of every town: the status update <c>FUN_1405a4f50</c> clears status
     /// <c>+0xe8</c> and <c>+0xea</c> on each update while the status object's current town (<c>+0x88</c>, <see cref="CharacterCold.StatusTown"/>)
-    /// is null (<b>Verified</b>). Without town data the flags stay.
+    /// is null (<b>Verified</b>). Without town data the flags stay. No other town lookup reads either flag, so the same job clears them.
     /// </summary>
-    void DropTownStatusOutsideTowns(World world)
+    static void DropTownStatusOutsideTowns(CharacterCold c)
     {
-        if (Towns is null) return;
-        var table = world.Characters;
-        for (int s = 0; s < table.HighWater; s++)
-        {
-            if (!table.Next[s].Alive || table.Cold(s) is not { } c || !c.StatusTown.IsNone) continue;
+        if (!c.StatusTown.IsNone) return;
 
-            c.Escaped = false;
-            c.Freed = false;
-        }
+        c.Escaped = false;
+        c.Freed = false;
     }
 
     /// <summary>
@@ -710,7 +709,7 @@ public sealed partial class ArrestSystem(CrimeSystem crimes, GameConstants const
     /// Reused scratch list for nearby lookers returned by <see cref="World.NextGrid"/> in <see cref="Spot"/>, <see cref="CatchSlave"/> and
     /// <see cref="ScanSeeThrough"/>.
     /// </summary>
-    readonly List<int> _nearLookers = [];
+    readonly NearbyLookers _nearLookers = new();
 
     /// <summary>
     /// Whether lookers can tell an escaped prisoner: event 45's test in <c>FUN_140859680</c> (<b>Verified</b>) wants the escaped flag and either
@@ -718,19 +717,6 @@ public sealed partial class ArrestSystem(CrimeSystem crimes, GameConstants const
     /// (<c>+0x110</c>).
     /// </summary>
     internal static bool EscapeShows(CharacterCold c) => c.Escaped && (c.RecentlyWanted > 0 || c.DisguiseLevel <= 0);
-
-    /// <summary>
-    /// Collects nearby slots within <paramref name="radius"/> of <paramref name="at"/> from <see cref="World.NextGrid"/> into
-    /// <see cref="_nearLookers"/> in ascending slot order.
-    /// </summary>
-    List<int> NearbyLookers(World world, Vector3 at, float radius)
-    {
-        var list = _nearLookers;
-        list.Clear();
-        world.NextGrid().QueryWithin(at.X, at.Z, radius, ref list, static (int slot, ref List<int> dst) => dst.Add(slot));
-        list.Sort();
-        return list;
-    }
 
     /// <summary>
     /// The spotting pass over the suspects in slot order (<see cref="Spottable"/>, down ones too): slave catching, the recognition meter from the
@@ -760,7 +746,7 @@ public sealed partial class ArrestSystem(CrimeSystem crimes, GameConstants const
             bool seen = false;
             int best = -1, escapeGuard = -1, hunter = -1;
             float bestD2 = float.MaxValue, escapeD2 = float.MaxValue, hunterD2 = float.MaxValue;
-            var near = NearbyLookers(world, at, Settings.SpotRange);
+            var near = _nearLookers.Find(world, at, Settings.SpotRange);
             for (int k = 0; k < near.Count; k++)
             {
                 int w = near[k];
@@ -871,7 +857,7 @@ public sealed partial class ArrestSystem(CrimeSystem crimes, GameConstants const
         int catcher = -1;
         float catcherD2 = float.MaxValue;
         float maxRange = AggroSystem.OutdoorSight * MathF.Max(1, table.MaxVisionRangeMult);
-        var near = NearbyLookers(world, at, maxRange);
+        var near = _nearLookers.Find(world, at, maxRange);
         for (int k = 0; k < near.Count; k++)
         {
             int w = near[k];
@@ -1542,7 +1528,8 @@ public sealed partial class ArrestSystem(CrimeSystem crimes, GameConstants const
     }
 
     /// <summary>
-    /// Chooses the cage (the original's finder; other arrests' cages are reserved) and walks there; none: the captive is dropped.
+    /// Chooses the cage (the original's finder; other arrests' cages are reserved) and walks there in the mode of the move start
+    /// (<see cref="MoveStart.Start"/>: a guard that ran to the lift runs on, one that lifted where it stood jogs); none: the captive is dropped.
     /// </summary>
     bool ToCage(World world, Arrest a, int g)
     {
@@ -1550,7 +1537,7 @@ public sealed partial class ArrestSystem(CrimeSystem crimes, GameConstants const
         if (cage is null) return Drop(world, a, g);
         a.Cage = cage.Id;
         var at = FixtureRegistry.CageApproach(world, g, cage);
-        TaskStart.Walk(world, g, at, SpeedMode.Free, TaskType.FindCageAndPutIn, TaskSource.Order);
+        TaskStart.Walk(world, g, at, MoveStart.Start(world.Characters.Cold(g)!), TaskType.FindCageAndPutIn, TaskSource.Order);
         return true;
     }
 

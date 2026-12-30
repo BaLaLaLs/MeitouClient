@@ -63,7 +63,7 @@ internal sealed class MeitouMyGuiScreens
     public static bool HandlesOverlayControl(UiControl c) => IsShortcut(c) || IsTutorialOverlay(c);
 
     /// <summary>
-    /// Both top-right shortcuts share the forged button style.
+    /// HUD shortcuts use the forged button painter.
     /// </summary>
     static bool IsShortcut(UiControl c) => c.Name is FeedbackPanel.FeedbackButton or FeedbackPanel.AdminHelpButton;
 
@@ -176,7 +176,7 @@ internal sealed class MeitouMyGuiScreens
     }
 
     /// <summary>
-    /// Draw the top-right shortcuts above the other screens in the same positions used for input.
+    /// Draw the HUD shortcuts above the other screens in the same positions used for input.
     /// </summary>
     public bool DrawShortcuts(KitCanvas canvas, PlayerInterface player, IReadOnlyList<UiControl> controls, float baseScale)
     {
@@ -389,6 +389,11 @@ internal sealed class MeitouMyGuiScreens
             else if (c.Type == "TabControl")
             {
                 MeitouPanelHelpers.DrawWarmWell(canvas, c.Bounds, 4f);
+            }
+            else if (c.Skin is "Kenshi_ProgressBarEmptySkin" or "Kenshi_ProgressBarFilledSkin")
+            {
+                // MyGUI has already clipped the fill control to the paid fraction.
+                canvas.ProgressBar(0, c.Bounds, c.Skin == "Kenshi_ProgressBarEmptySkin" ? 0 : 1, smooth: false);
             }
             else if (c.Type == "Widget" && IsPanelWell(c))
             {

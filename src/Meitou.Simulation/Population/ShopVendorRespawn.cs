@@ -26,9 +26,9 @@ internal sealed class ShopVendorRespawn(PopulationSystem population, PopulationD
     #region Watch
 
     /// <summary>
-    /// How long, in game hours, a shop goes without its vendor before a new one comes: one game day.
+    /// Default game hours a shop goes without its vendor before a new one comes when enabled without an explicit interval.
     /// </summary>
-    public const double GoneHours = 24;
+    public const double GoneHours = 12;
 
     /// <summary>
     /// Next town site to check for missing shop squads, wrapping at the end of the site list.
@@ -45,6 +45,7 @@ internal sealed class ShopVendorRespawn(PopulationSystem population, PopulationD
     {
         if (!world.VendorRespawn || world.SystemOf<Dialogue.DialogueSystem>() is not { } talk) return;
 
+        double goneHours = world.VendorRespawnHours;
         foreach (var squad in world.Squads.All.ToArray())
         {
             if (squad.Shop is not { } shop || !Watched(world, squad)) continue;
@@ -54,7 +55,7 @@ internal sealed class ShopVendorRespawn(PopulationSystem population, PopulationD
 
             if (OnDuty(world, squad, posts)) shop.ClearVendorWait();
             else if (!shop.VendorAway) StartWait(world, squad, shop, posts);
-            else if (world.GameHours - shop.VendorGoneHours >= GoneHours) Respawn(world, squad, shop, posts);
+            else if (world.GameHours - shop.VendorGoneHours >= goneHours) Respawn(world, squad, shop, posts);
         }
 
         StepMissingShops(world, talk);
@@ -108,7 +109,7 @@ internal sealed class ShopVendorRespawn(PopulationSystem population, PopulationD
             return;
         }
 
-        if (world.GameHours - pools.MissingShopSince < GoneHours) return;
+        if (world.GameHours - pools.MissingShopSince < world.VendorRespawnHours) return;
 
         foreach (var (home, template) in missing ?? []) Restore(world, site, home, template);
         foreach (var (squad, posts) in vacant) Respawn(world, squad, null, posts);
@@ -146,6 +147,24 @@ internal sealed class ShopVendorRespawn(PopulationSystem population, PopulationD
         squad is { Town: >= 0, HomeBuilding: not null, Dead: false, ShopOwner: null, Faction: >= 0 } && !data.IsPlayerFaction(world, squad.Faction);
 
     /// <summary>
+    /// Reuse the resident vendor posts even when replacement is disabled. A service offered incidentally at a non-shop does not bind its squad.
+    /// </summary>
+    internal void RegisterShops(World world)
+    {
+        float radius = (world.Settings.Server?.VendorLeashFor(world.Players.Mode) ?? 0) * 10;
+        if (radius <= 0 || world.SystemOf<Dialogue.DialogueSystem>() is not { } talk) return;
+
+        foreach (var squad in world.Squads.All)
+        {
+            if (squad.MovedOut || !Watched(world, squad)) continue;
+
+            bool shop = squad.Shop is not null || squad.HomeBuilding is { IsShop: true } or { IsBar: true };
+            var posts = WatchedPosts(talk, squad.TemplateId, stockedOnly: !shop);
+            if (posts.Count > 0) world.ResidentLeash.RegisterShop(squad, radius, posts);
+        }
+    }
+
+    /// <summary>
     /// Whether a member of the squad stands at a vendor post (<see cref="IsVendor"/>) and is there: alive, not held in a cage and not carried off by
     /// a stranger (<see cref="PopulationSystem.CarriedAway"/>). Knocked out at home is on duty.
     /// </summary>
@@ -170,7 +189,7 @@ internal sealed class ShopVendorRespawn(PopulationSystem population, PopulationD
     /// <summary>
     /// Whether a character is one of the squad's vendors: an NPC of a vendor post's record that was not replaced.
     /// </summary>
-    static bool IsVendor(CharacterCold cold, IReadOnlyList<VendorPost> posts)
+    internal static bool IsVendor(CharacterCold cold, IReadOnlyList<VendorPost> posts)
     {
         if (cold.IsPlayer || cold.FormerVendor) return false;
 
@@ -240,23 +259,26 @@ internal sealed class ShopVendorRespawn(PopulationSystem population, PopulationD
     /// <summary>
     /// The posts watched of each squad template, as <see cref="WatchedPosts"/> found them.
     /// </summary>
-    readonly Dictionary<string, IReadOnlyList<VendorPost>> _watched = new(StringComparer.Ordinal);
+    readonly Dictionary<string, (bool Stocked, IReadOnlyList<VendorPost> Posts)> _watched = new(StringComparer.Ordinal);
 
     /// <summary>
     /// The posts the respawn keeps filled for a squad template: its vendors (<see cref="PostsOf"/>) when it keeps a shop
     /// (<see cref="SquadTemplate.HasShop"/>), else whoever sells or buys slaves, sells animals or changes looks
     /// (<see cref="Dialogue.DialogueSystem.WouldServe"/>), which needs no stock. Empty for a template with neither (a bank).
     /// </summary>
-    IReadOnlyList<VendorPost> WatchedPosts(Dialogue.DialogueSystem talk, string templateId)
+    IReadOnlyList<VendorPost> WatchedPosts(Dialogue.DialogueSystem talk, string templateId, bool stockedOnly = false)
     {
-        if (_watched.TryGetValue(templateId, out var known)) return known;
+        if (!_watched.TryGetValue(templateId, out var known))
+        {
+            var template = TradeSystem.TemplateRecord(data, templateId);
+            bool stocked = template is { HasShop: true };
+            var posts = stocked ? PostsOf(talk, templateId) : [];
+            if (posts.Count == 0 && template is not null) posts = PlannedPosts(template, talk.WouldServe);
 
-        var template = TradeSystem.TemplateRecord(data, templateId);
-        var posts = template is { HasShop: true } ? PostsOf(talk, templateId) : [];
-        if (posts.Count == 0 && template is not null) posts = PlannedPosts(template, talk.WouldServe);
+            _watched[templateId] = known = (stocked, posts);
+        }
 
-        _watched[templateId] = posts;
-        return posts;
+        return stockedOnly && !known.Stocked ? [] : known.Posts;
     }
 
     /// <summary>
@@ -359,7 +381,7 @@ internal sealed class ShopVendorRespawn(PopulationSystem population, PopulationD
     /// </summary>
     internal bool Holds(World world, Platoon p) =>
         p.Regenerate && world.VendorRespawn && population.KeptShop(world, p) is { VendorAway: true } shop
-        && world.GameHours - shop.VendorGoneHours < GoneHours;
+        && world.GameHours - shop.VendorGoneHours < world.VendorRespawnHours;
 
     #endregion
 
@@ -403,7 +425,7 @@ internal sealed class ShopVendorRespawn(PopulationSystem population, PopulationD
             if (posts.Count == 0 || OnDuty(world, squad, posts)) continue;
 
             if (!shop.VendorAway) StartWait(world, squad, shop, posts);
-            shop.VendorGoneHours = world.GameHours - GoneHours;
+            shop.VendorGoneHours = world.GameHours - world.VendorRespawnHours;
             Respawn(world, squad, shop, posts);
             hastened.Add((squad.TemplateId, !shop.VendorAway, false));
         }
@@ -422,7 +444,7 @@ internal sealed class ShopVendorRespawn(PopulationSystem population, PopulationD
         {
             if (p.Origin != site || p.State != PlatoonState.Unloaded || !Holds(world, p)) continue;
 
-            population.KeptShop(world, p)!.VendorGoneHours = world.GameHours - GoneHours;
+            population.KeptShop(world, p)!.VendorGoneHours = world.GameHours - world.VendorRespawnHours;
             hastened.Add((p.TemplateId, false, false));
         }
     }
@@ -616,7 +638,7 @@ internal sealed class ShopVendorRespawn(PopulationSystem population, PopulationD
     /// <summary>
     /// Retires the replaced vendors: each vendor still in the squad (none is on duty: dead, caged or carried off), a living one split off into a
     /// squad of its own where it is (<see cref="PopulationSystem.SplitOffMember"/>); and the vendor that went (<see cref="Shop.MissingVendor"/>) wherever
-    /// it is (<see cref="RetireElsewhere"/>). A squad with no shop noted nobody: every vendor split off it is retired (<see cref="RetireSplit"/>).
+    /// it is (<see cref="RetireElsewhere"/>). A squad with no shop noted nobody: every vendor split off it is retired (<see cref="RetireAway"/>).
     /// </summary>
     void Retire(World world, Squad squad, Shop? shop, IReadOnlyList<VendorPost> posts)
     {
@@ -629,12 +651,18 @@ internal sealed class ShopVendorRespawn(PopulationSystem population, PopulationD
             if (cold.DiedTick < 0 && cold.Medical is not { Dead: true }) population.SplitOffMember(world, squad, id);
         }
 
-        if (shop is null)
-        {
-            foreach (var p in world.Platoons.All)
-                if (SplitFrom(world, p, squad)) RetireSplit(world, p, posts);
-        }
+        if (shop is null) RetireAway(world, squad, posts);
         else if (!shop.MissingVendor.IsNone) RetireElsewhere(world, shop.MissingVendor);
+    }
+
+    /// <summary>
+    /// Retires every vendor of <paramref name="posts"/> in the squads split off <paramref name="squad"/> (<see cref="RetireSplit"/>), a police chief
+    /// the town recovery replaces too (<see cref="TownReplenishment"/>).
+    /// </summary>
+    internal static void RetireAway(World world, Squad squad, IReadOnlyList<VendorPost> posts)
+    {
+        foreach (var p in world.Platoons.All)
+            if (SplitFrom(world, p, squad)) RetireSplit(world, p, posts);
     }
 
     /// <summary>

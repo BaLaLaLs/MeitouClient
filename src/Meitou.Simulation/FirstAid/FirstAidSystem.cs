@@ -537,6 +537,12 @@ public sealed partial class FirstAidSystem(GameConstants constants, BodyOptions 
                 continue;
             }
 
+            if (world.ResidentLeash.RecallMedic(world, cold, t))
+            {
+                End(world, i);
+                continue;
+            }
+
             if (ArmsOut(world, i, cold)) continue;
             if (OwnLegsStepEnds(world, cold, i, t) || GoalPatientLost(world, i, cold))
             {
@@ -603,10 +609,20 @@ public sealed partial class FirstAidSystem(GameConstants constants, BodyOptions 
             bool stale = (n.Flags & (ushort)MoveFlags.HasPath) == 0
                     || Vector2.DistanceSquared(goal, n.Goal) > PursuitSystem.RepathDistance * PursuitSystem.RepathDistance;
             if (asking || !stale || n.TaskTime > 0) continue;
+
+            // A patient carried off is aimed ahead of by its carrier's way until the next request (row 67 Running re-aims at its target all the
+            // time): on a path to where it was, the medic stood at the path's end twice a second and trailed the carrier for an hour (#4238).
+            float height = spot.Y;
+            if (table.TryResolveNext(table.Cold(t)!.CarriedBy, out int carrier) && Speed2(next[carrier].Velocity) > 0)
+            {
+                var way = new Vector2(next[carrier].Velocity.X, next[carrier].Velocity.Z) * PursuitSystem.RepathSeconds;
+                (goal, height) = PursuitSystem.PointAhead(world.Walkability, spot, way);
+            }
+
             n.Goal = goal;
 
             // the spot's floor: an upstairs patient is walked to up the stairs, not to the ground below it
-            (cold.GoalHeight, cold.GoalHeightAt) = (spot.Y, goal);
+            (cold.GoalHeight, cold.GoalHeightAt) = (height, goal);
             n.Mode = MoveStart.Start(cold, MoveStart.Running);
             n.Flags |= (ushort)MoveFlags.NeedPath;
             n.TaskTime = PursuitSystem.RepathSeconds;
@@ -1005,7 +1021,7 @@ public sealed partial class FirstAidSystem(GameConstants constants, BodyOptions 
     /// <summary>
     /// Whether <paramref name="items"/> hold an item of the <c>item function</c> (<c>FUN_14004b84e</c>: flat, charges not looked at).
     /// </summary>
-    static bool Holds(IEnumerable<ItemInstance>? items, int function)
+    static bool Holds(List<ItemInstance>? items, int function)
     {
         if (items is null) return false;
         foreach (var item in items)
@@ -1030,7 +1046,7 @@ public sealed partial class FirstAidSystem(GameConstants constants, BodyOptions 
     /// The item of the function with charges above zero and the fewest of them, the first of equals (<c>FUN_140746480</c>, <b>Verified</b>: the
     /// search starts at 99999, so an item with 99999 charges or more never qualifies). Null when none.
     /// </summary>
-    static ItemInstance? Fewest(IEnumerable<ItemInstance>? items, int function)
+    static ItemInstance? Fewest(List<ItemInstance>? items, int function)
     {
         if (items is null) return null;
         ItemInstance? best = null;

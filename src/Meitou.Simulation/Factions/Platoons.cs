@@ -167,8 +167,8 @@ public sealed class Platoon
     /// </summary>
     public bool MovedOut { get; set; }
     /// <summary>
-    /// A save's wild platoon (a nest's or a homeless one, <see cref="Origin"/> -1): it never travels and counts against its wild site, not a town's
-    /// pool.
+    /// A save's wild platoon (a nest's or a homeless one, <see cref="Origin"/> -1): it travels only for a code mod and counts against its
+    /// wild site, not a town's pool; one a code mod drafted (<see cref="ModDrafted"/>) counts against neither.
     /// </summary>
     public bool Wild => Saved?.Wild is not null;
     /// <summary>
@@ -312,6 +312,17 @@ public sealed class Platoon
     /// The goal <see cref="Route"/> was worked out for.
     /// </summary>
     public Vector2? RouteGoal { get; set; }
+
+    /// <summary>
+    /// Forgets the off-screen route, so the next step off screen works one out from where the platoon stands then.
+    /// </summary>
+    internal void DropRoute()
+    {
+        RouteGoal = null;
+        Route = null;
+        RouteStep = 0;
+    }
+
     /// <summary>
     /// A code mod moves it off screen (<c>PopulationSystem.HoldPlatoon</c>, engine API): the population gives it no trips and moves no stand-in of
     /// it (the mod's <see cref="ModGoal"/> does); loaded, its members run their package's full minds as any platoon's. It still loads, unloads and
@@ -358,9 +369,15 @@ public sealed class Platoon
     internal bool ToldLoaded { get; set; }
     /// <summary>
     /// Made by a code mod (<c>PopulationSystem.SpawnPlatoon</c>): kept off screen whatever the keep switches say, saved also before it first loads,
-    /// and a roaming platoon again after a load (saved as <see cref="Saving.ModPlatoonSave.SpawnKey"/>).
+    /// and a roaming platoon again after a load (saved as <see cref="Saving.ModPlatoonSave.SpawnKey"/>). Set too on a homeless squad a code mod
+    /// drafted (<see cref="ModDrafted"/>), which a load brings back as a homeless one.
     /// </summary>
     public bool ModSpawned { get; set; }
+    /// <summary>
+    /// A homeless squad a code mod drafted (<c>PopulationSystem.DraftSquad</c>), told from a mod's spawn, which always has a home town, by having
+    /// none. Off screen it goes only where a mod sends it or, hired and let go, after its employer, and its characters go along through a save.
+    /// </summary>
+    internal bool ModDrafted => ModSpawned && Origin < 0;
     /// <summary>
     /// The most members a code mod's spawn may have (<c>PopulationSystem.SpawnPlatoon</c>'s <c>maxMembers</c>; 0: the template's full plan): its
     /// plan is cut to it whenever its squad is made (<see cref="Factions.SquadPlan.Capped"/>). Saved as <see cref="Saving.ModPlatoonSave.CapKey"/>
@@ -442,7 +459,7 @@ public sealed class StoredSquad
     /// </summary>
     public Vector2 Anchor { get; set; }
     /// <summary>
-    /// The tick the members were stored at (see <see cref="Anchor"/>).
+    /// The <see cref="World.ClockTick"/> the members were stored at (see <see cref="Anchor"/>).
     /// </summary>
     public long StoredTick { get; set; }
     /// <summary>

@@ -1581,7 +1581,7 @@ unless marked; Meitou: `SquadPanel`, commands in `SquadManagement`.
   emptied (`FUN_14050d1b0` on `+0x300`); nothing empties the order deque, so its orders stay, the front planned again (**Verified**, `FUN_14048fa30`).
   Recruiting (DA 3 / 18, `FUN_1407ff8b0`) changes the faction through the same vfunc `0xa0` and drops the jobs (`FUN_140507280`): its goals go, its orders stay (**Verified**, `FUN_1407ff8b0`).
 - Meitou: for a player who can leave a shared faction the question goes on with what a dismissal does (the character is gone for good, with all it carries) and
-  names the Clan tab's Leave faction as the way to take characters along (`SquadPanel.AskDismiss`).
+  names the Members tab's Leave faction as the way to take characters along (`SquadPanel.AskDismiss`).
 - Meitou: a portrait clicked without dragging selects the character (engine choice; Shift toggles, as the squad bar's); a box is dragged by its frame. The installed
   `Kenshi_SquadBox.layout` sets `NeedMouse=false` and `InheritsPick=true` on the cell root (**Observed**). Meitou makes the arranged frame
   pickable beneath its child controls.
@@ -1648,6 +1648,8 @@ unless marked; Meitou: `SquadPanel`, commands in `SquadManagement`.
     ground or a mod's container a little ahead of the character's feet; either turned at random (engine choices).
   - Closing its window (**Verified**, decompile: the window removal `FUN_1406e53d0` returns the held item through `FUN_14070dbd0` when the removed window is `MouseInventory+0x68`, its source): the item goes back to its origin; other open windows do not keep it. **Observed** (#1482, the reporter's video of the original): an item lifted from the inventory goes back when the inventory closes, one lifted from a copper node's window stays on the mouse. Meitou: `InventoryWindows.ValidateInventoryDrag`, the source being any open window showing its owner.
   - Back to origin (`FUN_14070d860`): its old cell if still free, else auto-added to that inventory, else that inventory is arranged and it is tried again, else it is dropped on the ground.
+    So in the original an item swapped out of another's full inventory falls free when the window closes. Meitou, with Drop from loot on
+    (`HeldItems.FallOut`): that is a take, with its steal roll, theft mark and report, though it falls even when the thief is caught.
     For a live animal the auto-add leaves its shut grid out: Raw Meat swapped out of a pack beast's Garru Backpack and sent back with Esc, its cell now taken, goes into a free
     cell of the bag, though the hidden grid has room (**Observed**, original 1.0.68). Meitou: `HeldItems.ReturnHeldItem` adds with
     the grid shut and arranges only the bag; a non-empty bag goes to the ground rather than inside the worn bag (engine choice) ([animals](animals.md#pack-animals)).
