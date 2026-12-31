@@ -1348,7 +1348,7 @@ Implemented (`PopulationRoaming.cs`):
     it only weighs, as a top-up; engine choice, the original has no load fill: #731, a save loaded beside a nest made squads 150 from the player); one nest a tick in turn (tick mod nest count; the tick stands in for the original's frame),
     so each every N ticks, N = all nests: a loaded one with room makes one squad (rolls keyed after the load's), unless a player character is within 1250, then it only weighs.
     An entry must fit the free budget, except while the pool is empty with more than 4 free (the Fog Deathyard's `Fog hive nest`, expected
-    size 1 + (12 + 24) / 2 = 19, against a budget of floor(0.7 × 25) = 17). A roll that finds no entry (all weights 0 or none fits the free budget) with no [intact platoon](game/factions-squads-towns.md#off-screen-world) sets `ded` for good (but under a server's [nest respawn](#nest-respawn-meitou-only)), `tod`,
+    size 1 + (12 + 24) / 2 = 19, against a budget of floor(0.7 × 25) = 17). A roll that finds no entry (all weights 0 or none fits the free budget) with no [intact platoon](game/factions-squads-towns.md#off-screen-world) sets `ded` until the next load, which makes another nest instead ([save](formats/save.md#wiped-out-nests); but under a server's [nest respawn](#nest-respawn-meitou-only)), `tod`,
     and posts "<nest> has been wiped out" (a squad handle that no longer resolves keeps the nest, `FUN_1408f8740`, so squads leaving the world are forgotten by `ForgetSquad`). A squad that lost someone takes its living out of `pop2`
     when the nest unloads. Dead squads lying there still count against the template weights. **Observed** (headless): a swamp raptor nest
     (N 20, pool 14) refills an 8-duck squad after its two squads die; drained to 1 with all dead it is wiped out and saved with `ded`, `tod`,
@@ -1803,6 +1803,8 @@ The counter holds stock and deliveries. The faction treasury pays and receives c
 empty, as in a trader's window (`Counter.Goods`); one with something inside is not listed.
 The counter's Trade switch, Sell to townsfolk setting, sale prices and buy orders are saved with the game (`Exchange.Snapshot`, `counters` of the
 [house market sidecar](formats/save.md#house-market)) and end when its building changes hands; barter offers last for the current world session.
+Counters and barters also work while the game is paused (`World.ApplyPausedInterfaceCommands`, #4578); goods moved then take back a barter's
+approvals as at a tick's end (`Exchange.SyncDeals`), and a player still creating their character trades nothing.
 [Server option](launch-options.md) `--no-player-shops` disables counter transactions between players. The trade window of a counter is titled
 with its shop's name (`PlayerShops.NameOf`): the building's custom name, which its owner sets with the building panel's Rename, else its name;
 each `MarketOrderEntry` also carries `ShopName` so multi-shop outposts and towns identify which building holds each listing.
@@ -2851,7 +2853,8 @@ which an order's hold refuses. The chain's rows and states are in [AI tasks](gam
   container id and serial, `+0xc` / `+0x10` as `FUN_1400d1c20` writes them, are the guard's platoon's) is 0 and the order leaves the queue, then the 112 behind it with nothing carried (**Verified**). So at a full station
   guards can pass one body round. Meitou fix, Fixes option **Guards stop passing bodies** (`ArrestSystem.LiftFix`, on by default):
   240's desire is also 0 while its downed target is carried by another character of the guard's faction or no cage is free for it
-  (`ArrestSystem.LiftHeld`, `GuardCage`), so the order leaves the queue unlifted (#339); off lifts as the original does. A hand-over's 213
+  (`ArrestSystem.LiftHeld`, `GuardCage`), so the order leaves the queue unlifted (#339); off lifts as the original does.
+  The same switch [keeps and resumes interrupted cage orders](optional-fixes.md#guards-carry-prisoners-past-the-jail). A hand-over's 213
   (bounty desk, below) is never held: the guard lifts the body whether or not a cage is free and rides on with it, so the player is not left
   carrying a body already paid for and handed over (#1866). Once the guard
   carries the target, 240 leaves the queue (that desire is 0 while carrying) and 112 starts (on the arrest's carry); 112 leaves the
@@ -3043,7 +3046,7 @@ Loading an older Meitou save with locked boot shackles in a disabled slot restor
   A carrier whose squad leaves the world lets its victim go where it stands and keeps the link, taking it up again when both are back ([Carrying](#carrying-rescue-and-looting)
   and the save's `carrying` link, `CarrySystem.DropForUnload`). The victim's own platoon splits it off into a squad of its own when it unloads ([split at unload](game/factions-squads-towns.md)), so a bounty carried away from its town stays on the carrier's shoulder. A split-off member made from a save's platoon leaves that record (`SavedMember.Gone`) and is saved with its new platoon, where it is (#622: kept in the old record it loaded only with its home squad).
 - Activation of a player-owned empty platoon (**Verified**, `FUN_1404ffad0`: members are made from the template only when the owner has no player flag): it is removed, not filled (`PopulationRoaming.Activate`).
-- Activation repair (**Verified**): a platoon's squad made in a player town's open ground by a faction that is not the player's has the members that came up inside walls moved to its place, with a red message "Character <name> of <squad> tried to spawn inside walls!" (**Verified**, `FUN_1404ffad0`: the place's gate code 0, a member alive, up, not in a bed or cage and with its own code above 0, once at the build; Meitou `PopulationRoaming.MoveOutOfPlayerWalls`, for every platoon load: roaming, town-pool and never-made town squads (a saved squad's characters keep their saved places), plain colour, told only to the town owner's player, nothing where the codes are unknown).
+- Activation repair (**Verified**): a platoon's squad made in a player town's open ground by a faction that is not the player's has the members that came up inside walls moved to its place, with a red message "Character <name> of <squad> tried to spawn inside walls!" (**Verified**, `FUN_1404ffad0`: the place's gate code 0, a member alive, up, not in a bed or cage and with its own code above 0, once at the build; Meitou `PopulationRoaming.MoveOutOfPlayerWalls`, for every platoon load: roaming, town-pool and never-made town squads (a saved squad's characters keep their saved places unless `World.RaidGateFix` relocates them), plain colour, told only to the town owner's player, nothing where the codes are unknown). With Fixes "Raids wait outside outer gates" (`World.RaidGateFix`, on by default, [optional-fixes](optional-fixes.md#raids-activate-and-announce-inside-bases)), `PopulationRoaming.EvictFromPlayerBase` relocates non-player stand-ins out of sealed player walls (for phase-0 campaigns or closed gates) and moves phase-0 campaigns out of gated target outposts before spawning members, and `MoveOutOfPlayerWalls` also checks each inside-walls member's town when the squad's code-0 place sits outside the outpost's radius.
   The original's unload test (`ActivePlatoon::unloadCheck` `FUN_1404febd0`, **Verified** by decompile) holds a platoon loaded while a member carries (Character `+0x348`) a player-faction
   character (`+0x380` hand, `HandleManager::isPlayerFaction`), its 4.5 s countdown reset to 4, whatever the zone at the platoon's place (per carrier, not through the leader's zone; Meitou `PopulationRoaming.SquadCarriesPlayer`); with an NPC load it
   unloads as usual.
@@ -3912,10 +3915,12 @@ lost 60 % at the town's load is made afresh ([pools](#population)). Engine rules
   Its vendor posts are the CHARACTERs its template plans (`leader` as leader, `choosefrom` as leader when it names none, else as members, `squad`,
   `squad2`) that trade in that role (`is trader`, or their dialogue reaches a Trade line: `DialogueSystem.WouldTrade`).
 - Vendors without a stock: a template that keeps no shop (no `vendors`, or no `is trader`) or plans nobody who trades has as its posts the
-  CHARACTERs whose talk opens another window: selling or buying slaves, buying animals, the character editor (`DialogueSystem.WouldServe`). In the
-  base data these are the slave shops and slave platforms (`Slaver Boss`: `Slaver Shop`, `Slaver Shop w/ workers`, `Slaver Shop (override)`,
-  `Slave platform sales`), Rebirth's `Holy Slave Processing`, the `hospital` without `is trader`, `Crab Man Shop`, `Farmer family`,
-  `farm village barracks peasant` and `tinfist hq`. A template with neither (a bank) is not watched.
+  CHARACTERs whose talk offers another service: selling or buying slaves, buying animals, the character editor or raising faction rank
+  (Shinobi Thieves membership, `DialogueSystem.WouldServe`). In the base data these are the slave shops and slave platforms (`Slaver Boss`:
+  `Slaver Shop`, `Slaver Shop w/ workers`, `Slaver Shop (override)`, `Slave platform sales`), Rebirth's `Holy Slave Processing`, the `hospital`
+  without `is trader`, `Crab Man Shop`, `Farmer family`, `farm village barracks peasant` and `tinfist hq`. A stocked shop squad with additional
+  service posts (`Thieves Guild`'s `Thief Boss` and `Guild Plastic Surgeon`) also has each missing service post restored through `Vacant` (and
+  `respawnvendor`) and leashed under `vendorLeash`. A template with neither (a bank) is not watched.
 - On duty: a member of a post's record, not replaced, alive, not caged and not carried off by a stranger (the captive split's `CarriedAway`);
   knocked out at home counts. Without one the shop's wait starts (`Shop.VendorGoneHours`), naming the vendor that went (a post's member in the
   squad, else in a squad split off it: given a [lasting id](formats/save.md#character-ids), its record noted); one back on duty ends it.
@@ -4159,7 +4164,8 @@ respawn):
 ### Nest respawn (Meitou only)
 
 A dedicated server's rule, off by default (`--nest-respawn <hours>`, `nestRespawn` in [`meitou.server.json`](dedicated-server.md#server-config);
-`ServerScaling.NestRespawnHours`, 0 to 2400 game hours, 0 = off). The original keeps a wiped-out nest `ded` for good ([pools](#population)).
+`ServerScaling.NestRespawnHours`, 0 to 2400 game hours, 0 = off). The original never makes it again at its place; a load gives the group another
+nest instead ([save](formats/save.md#wiped-out-nests)), which a server with this rule on does not do: its `ded` nests stay through a restart and wait.
 Engine rules (`Population/NestRespawn`, each roam check, serial, loaded or not):
 
 - Its clock (`SitePools.WipedSince`, game hours) starts at the check that first finds the nest `ded` and ends when it stands again; `tod`

@@ -860,10 +860,11 @@ their centre and radius, so the refit leaves the twin as it is (not moved, resiz
   player-faction unit is within 1250, and before any candidate is drawn nothing is made while the squared 3D distance from the nest centre to the camera focus node is under 1250 (35.4 units; `FUN_1408f8740`:154-170, **Verified**; Meitou `PopulationSystem.FocusBlocksNest`, the focus being the `FocusCommand` position).
   **Verified** in Kenshi 1.0.68 (`FUN_1408f9210`, `FUN_1408f8740`, `FUN_1407ac7b0`). With no candidate, even at a full pool, only an unresolved handle or an intact platoon keeps the nest. A declared-dead platoon fails, a loaded
   one refreshes its intact flag from its squad, and an unloaded one uses its stored flag. If no platoon keeps the nest, it is `ded` ("wiped out", game hour stored as `tod`,
-  **Observed**) and never spawns again. A wiped nest is not removed: its debris, buildings and map marker stay and it keeps its place in the group's count
-  (**Verified**, decompile: the wipe `FUN_140927440` / `FUN_14092f010` only sets the flag, posts the message and stores the time; the nest removal
-  `FUN_14092b3c0` ("Town destroyed") is reached in play only from `FUN_1408f5fd0`, which drops an area's nests whose spot has no navmesh, the rest being
-  editor and player-town paths). Meitou keeps them the same way. New nests come only from the area tick, up to `num nests` per biome group. A group with `nests at fixed markers only` picks among its NEST_MARKER towns, leaving out every marker whose
+  **Observed**) and never spawns again. A wiped nest is not removed while the session lasts: its debris, buildings and map marker stay and it
+  keeps its place in the group's count (**Verified**, decompile: the wipe `FUN_140927440` / `FUN_14092f010` only sets the flag, posts the message and
+  stores the time; the nest removal `FUN_14092b3c0` ("Town destroyed") is reached in play only from `FUN_1408f5fd0`, which drops an area's nests
+  whose spot has no navmesh, the rest being editor and player-town paths). A save leaves it out, so any load replaces it: the area tick makes a new nest
+  elsewhere in the group ([save](../formats/save.md#wiped-out-nests)). Meitou does both the same way. New nests come only from the area tick, up to `num nests` per biome group. A group with `nests at fixed markers only` picks among its NEST_MARKER towns, leaving out every marker whose
   nearest town (by XZ, markers skipped) is within 2500 (3D) (**Verified**, `FUN_1408f6350`, 6,250,000 squared).
 - **Spot finder** (**Verified** by decompile; nests and homeless squads): a new nest (`FUN_1408f6350`) draws up to 10 random sectors of its group,
   skipping the one in view, town-flagged ones (+0x30, below: every sector of a town's zone list) and ones with a town of their own (`FUN_1408f62e0`: the town nearest the sector's position, with no distance limit `DAT_14169bc38` = FLT_MAX, stands in it; a nest made before counts as such a town, **Observed**, the Wolf Pack Den hold below), and takes the first where `FUN_1408f50d0` places a spot (multipliers 1.4 and 3, `DAT_14169bb48`, `DAT_14168a254`; the last inside-town test × 1, `DAT_14167c308`); failing that, a random sector and whatever
@@ -1042,7 +1043,7 @@ their centre and radius, so the refit leaves the twin as it is (not moved, resiz
   274 and a doorless home's 224 ask +0x38 too, not +0x290 (**Verified**, `FUN_140335480`).
   Of the base game's 304 placed towns two take a door point: Cactus Den (its Watchtower) and Lost Armoury (its Outpost s-IV), 124 and 282 from their positions; four others stand on a building without a door (**Verified**, the merged data as Meitou lays it out).
   Meitou: `TownExit` (the patrols, the intruder errand 274, the travel rows 53 / 130, the war point and the homeward walks; placed towns by
-  their level buildings in list order, a player town by its sites built or not, ruins left out (one being rebuilt too: engine choice); a gate's own code and door markers from the last labelling that listed it (`IGateRegions.SidesOf`), unknown counting as outside; engine
+  their level buildings in list order, a player town by its sites built or not, ruins left out (one being rebuilt too: engine choice); a gate's own code and door markers from the last labelling that listed it (`IGateRegions.SidesOf`), unknown counting as outside; with Fixes "Raids wait outside outer gates" (`World.RaidGateFix`, on by default, [optional-fixes](../optional-fixes.md#raids-activate-and-announce-inside-bases)), a player outpost prefers perimeter gates outside walls — accepting outward-facing reversed gates, skipping unsealed inner partition gates inside 0.55 × the farthest perimeter gate's distance, orienting unsealed/unlabelled gates outward, falling back to the outermost gate rather than the centre, and picking the qualifying outer gate nearest an approaching campaign's position; engine
   readings: list order for a placed town's set, a player town's sites from the last to the first, and an unlisted gate's point 200 beyond its origin away from the town position; the point is worked out on each call, not kept for 4 hours).
   A gateless town's building is `SightMap.BuildingUnder`: a placed town's from when it registers, so until its zone was loaded once the position stands; a player building once it is complete.
   The move: `CharMovement::setPatrolInput` (`FUN_14065eaa0`, vtable +0xa0) in mode 3 (a `PatrolInfo` with a biome group) draws the point
@@ -1186,7 +1187,7 @@ Meitou: step 2 takes the loaded sectors' homeless squads with no home town (`Hom
 the town's free roaming platoons (platoon id order), then its loaded homeless squads (squad id order; a squad's home is worked out once, at
 its first patrol or draft); each joins only once the start goes
 (`EnlistDrafted`), and released while loaded is a homeless squad of its sector again. Not drafted: a town's own squads and a save's homeless
-platoons. `DraftNewSquad`, `NewSquad`: a walkable point within 700 of the town's centre, or of the leader platoon (engine stand-in).
+platoons. `DraftNewSquad`, `NewSquad`: a walkable point within 700 of the town's centre, or of the leader platoon, outside walled regions and player outposts (engine stand-in); local server raid spawns (`DeployRaid`) also keep rally, platoon and member spots outside walled regions.
 
 Too few: "Assault to {1} canceled due to faction weakness" (when the target is the player's), nothing else. Success: "{1} on the way to
 {2}" (not hostile) or "Warning: {1} moving towards {2}", last start = now, and each `trigger player ally` campaign (needs a `faction
@@ -1319,8 +1320,8 @@ occupiers while the campaign is not hostile, or it is not active (slot 70); a re
   `MissionFormation.LeadsCampaign`, #1702, which asks inline the question of `Character::isLeadingAWarCampaign`): the lead platoon's members walk to the target town's own point (a nest's centre),
   the others to the lead platoon's position (`Platoon.Position`, one look old), the fallback as above (`PopulationSystem.TrailAim`); a member's pace
   inside 100 is capped by `CharacterCold.PaceCap` = the campaign leader's last velocity, × 0.9 under 70, only while 215 runs (reading the speed value as
-  the velocity is an engine reading). Off screen the leader travels to the target and the followers to their trail points (`MoveCampaigns`; the
-  trail point is measured from the trail's newest point and stops at its oldest).
+  the velocity is an engine reading). Off screen the leader travels to the target (for a gated player outpost, its outer gate) and the followers to their trail points (`MoveCampaigns`; the
+  trail point is measured from the trail's newest point and stops at its oldest). With `World.RaidGateFix` on, `AtPackageTarget` tests the leader's `WarPoint` and refuses characters inside sealed walls, and `Arrived` also accepts standing within 250 of a gated player outpost's outer gate.
 - Announcement (task 129 `Task_MakeAnnouncement` in the pt1 leader package, update `FUN_140355770`, **Verified**): 129 needs the leader not down (!101:
   the platoon's stored leader +0xa0 is unset, carried or ragdolled (`FUN_1407d1440`), unconscious, dead or crippled, `FUN_140997c70`, **Verified**; so
   one standing in for it never announces; **Verified** in the original with the Kenshi harness: the stand-in's 129 scores 1.0 with no plan while

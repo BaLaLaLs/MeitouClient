@@ -102,6 +102,13 @@ public sealed partial class DialogueSystem
     /// </summary>
     bool RunActions(World world, Conversation c, DialogueNode line, CharacterId me, CharacterCold? mc, CharacterId target, CharacterCold? tc)
     {
+        // One the server's vendor respawn replaced serves nobody more (Meitou); check the whole line first so it neither takes money nor grants rank.
+        if (mc is { FormerVendor: true } && line.Effects.Any(e => DialogueSet.IsService(e.Action)))
+        {
+            c.Ended = true;
+            return false;
+        }
+
         bool takeOver = false;
         bool paid = false;
         foreach (var effect in line.Effects)
@@ -174,13 +181,6 @@ public sealed partial class DialogueSystem
     /// </summary>
     bool ConversationEffect(World world, Conversation c, DialogueEffect effect, CharacterId me, CharacterCold? mc, CharacterId target)
     {
-        // One the server's vendor respawn replaced serves nobody more (Meitou); its trade does not open either (TradeSystem.CanOpen).
-        if (mc is { FormerVendor: true } && DialogueSet.IsService(effect.Action))
-        {
-            c.Ended = true;
-            return true;
-        }
-
         switch (effect.Action)
         {
             case DialogueActions.Trade:
@@ -418,6 +418,8 @@ public sealed partial class DialogueSystem
     /// </summary>
     void ArrestEffect(World world, CharacterId me, CharacterCold? mc, CharacterId target, CharacterCold tc)
     {
+        if (mc is not null && Arrests?.KeepsDelivery(mc) == true) return;
+
         bool capture = Arrests?.CapturesInTown(world, me, tc) == true;   // one answer for the memory and the orders
         ArrestMemory(world, me, mc, target, tc, capture);
         Arrests?.ArrestFromDialogue(world, me, target, capture);

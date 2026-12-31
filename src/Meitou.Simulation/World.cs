@@ -803,6 +803,14 @@ public sealed partial class World : IDisposable
     /// </summary>
     public bool CaptiveLeaderFix { get; set; } = true;
     /// <summary>
+    /// Raids and visits approach and announce outside a player outpost's nearest outer gate, arrive within 250 of it even past 0.8 × radius, and
+    /// relocate non-player squads out of sealed player walls on activation (<see cref="Ai.TownExit"/>, <see cref="Ai.AiSystem"/>,
+    /// <see cref="Population.PopulationSystem"/>; Fixes settings, Meitou); off, player outposts pick the last-built qualifying gate regardless of
+    /// approach side or inner partition gates, allow announcements from just inside a gate, and skip activation eviction, as in the game
+    /// (docs/optional-fixes.md "Raids activate and announce inside bases").
+    /// </summary>
+    public bool RaidGateFix { get; set; } = true;
+    /// <summary>
     /// A regenerating town or nest squad that still has someone alive keeps its survivors and spawns only its missing members
     /// (<see cref="Population.PopulationSystem"/>; Fixes settings, Meitou); off, it drops its old characters and builds the squad afresh, as the
     /// game does (docs/optional-fixes.md "Regenerating squads replace survivors").
@@ -901,6 +909,11 @@ public sealed partial class World : IDisposable
     /// faction trades with its own share of an NPC trader's purse (<see cref="Trading.Shop.PurseFor"/>); off, all share one purse, as in the game.
     /// </summary>
     public bool PerPlayerVendorCats => Settings.Server?.PerPlayerVendorCats == true;
+
+    /// <summary>
+    /// Multiplier on the item count rolled when stocking or restocking NPC vendor shops (<c>--vendor-stock-mult</c>, Meitou, 1 by default).
+    /// </summary>
+    public float VendorStockMult => Settings.Server?.VendorStockMult ?? 1;
     /// <summary>
     /// The server's boss respawn (<c>--boss-respawn</c>, Meitou, off by default; docs/simulation.md "Boss respawn"): a unique character dead, imprisoned or
     /// unconscious for this many game hours is made again (<see cref="Population.BossRespawn"/>); 0: never, as in the game.

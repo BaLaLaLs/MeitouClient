@@ -411,6 +411,14 @@ original's behaviour), or is to get one.
 - **Fix** ("Guards stop passing bodies", `ArrestSystem.LiftFix`, on by default): a bounty guard can choose a cage despite an outpost status
   when its mission is its home town and its position resolves to that placed town. This leaves the status town and cage search unchanged.
   **Verified** in `ArrestTests` with overlapping towns, including outside the home town and with the setting off.
+- **Original** (**Verified** by disassembly of [DA 29](game/economy.md#117-arrest) and decompilation of
+  [goal 112](game/ai-tasks.md#arrest-and-prison-rows) and `FUN_14059e1a0`). A new capture clears the order queue. The lift scores
+  zero with full hands. The cage check can count a disguised prisoner as friendly.
+- **Guards stop passing bodies** also keeps a second arrest from replacing the current prisoner's cage order. At home, a guard with
+  no orders and no cage goal resumes delivery when a cage is free. The guard sees through the uniform of a living captive who has
+  a bounty with its faction or is its current or former slave. **Observed** on a multiplayer save at Rebirth near midnight, camera
+  over the town centre. Two Holy Sentinels with no cage goal went shopping or stood idle with former slaves, one in disguise.
+  With the fix both jailed their prisoners.
 
 ## Town guards ignore resident shops of another faction
 
@@ -444,3 +452,20 @@ original's behaviour), or is to get one.
   In Group speed all are given the slowest one's top speed, but a race with a low acceleration (Garru) reaches it much later and stays behind.
 - **Fix** (Fixes settings "Groups keep to one route", "Groups wait for slow members" and "Everyone starts and turns alike",
   `UserConfig.GroupTravel`, on by default, not on servers): [group travel](game/group-travel.md).
+
+## Raids activate and announce inside bases
+
+- **Original** (**Verified**, decompile of `FUN_140929560`, `FUN_140506d30`, `FUN_1409c70f0` and `FUN_1404ffad0`; [factions](game/factions-squads-towns.md#campaigns)):
+  a player outpost's waypoint (`Town::getPositionOutsideTownGates(200)`) walks its `is gateway` set in last-built order and takes the first gate
+  whose own code is 0 or unknown, ignoring approach side and inner partition gates; state 131 (`atPackageTarget`) checks `< 250` from that `+200`
+  point without checking whether the speaker stands inside walls; phase-0 arrival requires `< 0.8 × radius` from the centre even when the outer
+  gate sits farther out; and `FUN_1404ffad0`'s activation repair runs only when the squad's own position already has gate code 0 inside the player
+  town, leaving squads whose anchor lies inside walls untouched.
+- **Fix** (Fixes setting "Raids wait outside outer gates", `World.RaidGateFix`, on by default): `TownExit` classifies outer vs inner partition
+  gates on player outposts (accepting reversed outer gates facing outward, orienting unsealed/unlabelled gates outward, falling back to the
+  outermost gate rather than the centre, and picking the qualifying outer gate nearest the approaching raid); `AiSystem.PlanContext.AtPackageTarget`
+  tests the leader's `WarPoint` and refuses characters inside sealed walls; `PopulationCampaigns.Arrived` also accepts standing within 250 of that
+  outer gate; `PopulationRoaming.EvictFromPlayerBase` relocates non-player stand-ins out of sealed player walls (and phase-0 campaigns out of gated
+  target outposts) to walkable ground outside the nearest outer gate before spawning members (sparing captives, dead squads, town-bound residents,
+  wild squads, and non-campaign contracted allies/mercenaries); and `MoveOutOfPlayerWalls` also repairs inside-walls members when the squad's
+  code-0 place sits outside the outpost's radius. Off keeps the original behaviour.
