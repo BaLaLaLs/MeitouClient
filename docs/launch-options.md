@@ -44,7 +44,8 @@ Parsed in `src/Meitou.Game/Host/GameOptions.cs` and `Program.cs`. Any flags not 
 | `--admin-pause-key <on\|off>` | `on`, `off` | `off` on dedicated servers | With `--listen`: allow admins to toggle pause with Space or its replacement binding. HUD buttons still work. |
 | `--pause-when-empty` | | off | With `--listen`: the clock stops while no player is connected (every remote seat away) and runs again when one joins, in either mode ([clock](replication.md#replica-session)). |
 | `--slowshift <on\|off\|always>` | `on`, `off`, `always` | `on` | Dedicated server with `--listen`. Switch [under load](dedicated-server.md#server-config) (`on`), keep 30 ticks per game second (`off`) or keep 15 (`always`). |
-| `--release-normal-speed <on\|off>` | `on`, `off` | `off` | With `--listen`: withdraws a seat's non-forced 1x speed vote after 30 unpaused seconds while its faction is not in combat ([clock](replication.md#replica-session)). |
+| `--release-normal-speed <on\|off>` | `on`, `off` | `off` | With `--listen`: withdraws a seat's non-forced 1x speed vote after 30 unpaused seconds by default while its faction is not in combat ([clock](replication.md#replica-session)). |
+| `--release-normal-seconds <s>` | `1`-`3600` | `30` | With `--listen` and `--release-normal-speed on`: unpaused seconds out of combat before a seat's non-forced 1x speed vote is withdrawn ([clock](replication.md#replica-session)). |
 | `--combat-data` | | off | Dedicated server with `--listen`: record anonymous fights, knockouts, deaths and goods taken between players ([combat data](dedicated-server.md#combat-data)). |
 | `--admin-port <port>` | 1-65535 | off | Dedicated [web administration](dedicated-server.md#web-administration) with `MEITOU_ADMIN_PASSWORD` (or `adminPassword` in `meitou.server.json`). |
 | `--admin-bind <address>` | IP address | `127.0.0.1` | HTTP bind address for `--admin-port`. |
@@ -72,6 +73,7 @@ Parsed in `src/Meitou.Game/Host/GameOptions.cs` and `Program.cs`. Any flags not 
 | `--shared-hidden-slots` | | off | Honour hidden slots for everyone, even in PvP. The last visibility switch wins. |
 | `--dye-all-gear <mode>` | `off`, `per-item`, `on` | `per-item` in Clans, `off` in Co-op | With `--server`: overrides clients' *Dye all colourable player gear* setting (`WorldRules.DyeAllGear`, protocol 80): `off` honours `dont colorise`, `per-item` allows dyeing extra colourable player gear when enabled per item, `on` dyes it by default. |
 | `--no-player-shops` | | off | Disable multiplayer counter purchases and orders. Faction barter remains available. |
+| `--hide-speed-voters` | | off | Clans only, with `--listen`. Only admins see who votes for which speed; everyone else sees how many do and which vote is their own ([clock](replication.md#replica-session)). |
 | `--no-feedback-saves` | | off | With `--listen`: refuse players' [feedback saves](feedback.md), so a feedback report sent from this server never carries its save. |
 | `--player-quicksaves` | | off | With `--listen`: any seated player may quicksave and quickload the server with the `/quicksave` and `/quickload` chat commands (in Clans: admins only), in the players' own save slot, each at most once a minute ([Chat](replication.md#chat)). |
 | `--player-chat-channels` | | off | With `--listen`: let non-admins create and manage custom chat channels ([Chat](replication.md#chat)). |
@@ -102,7 +104,7 @@ Parsed in `src/Meitou.Game/Host/GameOptions.cs` and `Program.cs`. Any flags not 
 | `--rent-grace-hours <hours>` | 0-2400 | `24` (0 immediate) | With `--server`: game hours an overdue house lease or inn rental rent is retried before ending ([renting](simulation.md#renting)). |
 | `--real-day-billing` | | off | With `--server`: bill NPC-town property upkeep, outpost upkeep, house leases and inn rentals per real UTC day (24 real hours) instead of per in-game day ([property upkeep](simulation.md#property-upkeep), [renting](simulation.md#renting)). |
 | `--per-player-vendor-cats` | | off | With `--server`: each player faction trades with its own share of a trader's purse; without it all share one, as in the game ([per-player vendor cats](simulation.md#per-player-vendor-cats-meitou-only)). |
-| `--vendor-stock-mult <x>` | 0.1-10 | `1` | With `--server`: multiplier on the item count rolled when stocking or restocking NPC vendor shops. |
+| `--vendor-stock-mult <x>` | 0.1-10 | `1` | With `--server`: multiplier on the item count rolled when stocking or restocking NPC vendor shops. Above 1 a shop gets its normal stock first, then the added goods in the room its containers have left. |
 | `--vendor-leash <metres>` | 0-500 | `30` in Clans, `0` in Co-op | With `--server`, [shop squads](simulation.md#shop-pursuit-meitou-only) limit combat and aid to the shop and a radius around it. Guards use the full radius, vendors 1/3 and other staff 2/3. Zero disables it. |
 | `--vendor-respawn [hours]` | 0-2400 | `0` (off; bare flag / `true`: `12`) | With `--server`: a town shop (a slave shop too) whose vendor is dead, caged or carried off for that many game hours gets a new one, and the old one trades no more ([vendor respawn](simulation.md#vendor-respawn-meitou-only)). |
 | `--boss-attack-slots <n>` | 0-5 | `1` in Clans, `0` in Co-op | With `--server`, maximum simultaneous melee attackers per NPC boss (`0`: use normal game and race attack slots). A swinging or staggered boss still has one slot. |
@@ -616,7 +618,7 @@ All environment variables starting with `MEITOU_` are automatically recorded in 
 | `MEITOU_TERRAIN_RESOLVE` | `src/Meitou.Game/Rendering/Post/PostProcess.TerrainResolve.cs` | `0`: draws terrain patches twice instead of resolving terrain colour in a post pass (A/B test). |
 | `MEITOU_TITLE_AMBUSH` | `src/Meitou.Game/Title/TitleAmbush.cs` | `1`: forces the rare title-screen ambush event; `0`: disables it (unset rolls 1 in 5000). |
 | `MEITOU_TERRAIN_RELIEF_PASS` | `src/Meitou.Game/Rendering/Terrain/TerrainLateColour.cs` | `0`: the ground parallax marches in the terrain's resolve instead of a pass of its own (A/B). |
-| `MEITOU_TERRAIN_PREPASS_DEPTH` | `src/Meitou.Game/Rendering/Terrain/TerrainLateColour.cs` | `1`/`0`: the terrain resolve's prepass writes its depth from the fragment's z, or leaves the rasteriser's (default: on for macOS; A/B). |
+| `MEITOU_TERRAIN_PREPASS_DEPTH` | `src/Meitou.Game/Rendering/Terrain/TerrainLateColour.cs` | `1`/`0`: the terrain resolve's prepass writes its depth from the fragment's z, or leaves the rasteriser's (default: off now that resolve matches within 2 ULPs; A/B). |
 | `MEITOU_TERRAIN_NO_NORMAL` | `src/Meitou.Game/Host/MetalGameLoop.cs` | `1`/`true`: uses a terrain shader without normal maps (A/B test; fixed before first draw). |
 | `MEITOU_METAL_GPU_BUDGET_MB` | `src/Meitou.Game/Host/MetalGameLoop.cs` | Metal VRAM budget in MB (default: 1/3 of Mac RAM in 256 MB steps, `5120..10240`, capped by Metal's recommended working set). Set by launcher unless Auto; overridden by `--metal-gpu-budget`. |
 | `MEITOU_METAL_NO_TAA` | `Host/MetalGameLoop.cs` | `1`/`true`: disables Metal upscaler/TAA (no jitter or temporal resolve; diagnostic). Keeps saved render resolution in fullscreen. |

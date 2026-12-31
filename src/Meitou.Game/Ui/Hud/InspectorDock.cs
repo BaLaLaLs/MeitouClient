@@ -430,19 +430,19 @@ internal sealed class InspectorDock
         float colW = (innerW - colGap) * 0.5f;
         float cellH = 22f * s;
         DrawXpCell(canvas, KitMotion.Id(0x110u, 0), new UiRect(r.X + padX, y, colW, cellH),
-            Loc.Tr("Athletics XP"), $"{(int)(ext.AthleticsXp * 100)}%", ext.AthleticsXp, s, ExtTip(0));
+            Loc.TrIn("inspector", "Athletics XP"), $"{(int)(ext.AthleticsXp * 100)}%", ext.AthleticsXp, s, ExtTip(0));
         DrawXpCell(canvas, KitMotion.Id(0x110u, 1), new UiRect(r.X + padX + colW + colGap, y, colW, cellH),
             Loc.Tr("Strength XP"), $"{(int)(ext.StrengthXp * 100)}%", ext.StrengthXp, s, ExtTip(1));
         y += cellH + 5f * s;
 
         DrawXpCell(canvas, KitMotion.Id(0x110u, 2), new UiRect(r.X + padX, y, colW, cellH),
-            Loc.Tr("Toughness XP"), $"{(int)MathF.Round(ext.ToughnessXp)}x", Math.Clamp(ext.ToughnessXp / 4f, 0f, 1f), s, ExtTip(2));
+            Loc.TrIn("inspector", "Toughness XP"), $"{(int)MathF.Round(ext.ToughnessXp)}x", Math.Clamp(ext.ToughnessXp / 4f, 0f, 1f), s, ExtTip(2));
         DrawSkillXpCell(canvas, player, lead, new UiRect(r.X + padX + colW + colGap, y, colW, cellH), s);
         y += cellH + 7f * s;
 
         // 3-column vitals strip
-        float runDisplay = ConvertSpeed(ShownSpeed(lead, ext), player.SpeedUnit);
-        string unitLbl = player.SpeedUnit == SpeedUnit.Kmh ? "km/h" : "mph";
+        float runDisplay = SpeedUnits.Of(ShownSpeed(lead, ext), player.SpeedUnit);
+        string unitLbl = SpeedUnits.Label(player.SpeedUnit);
         canvas.Rule(r.X + padX, y, innerW, soft: true);
         y += 5f * s;
         float vColW = (innerW - 20f * s) / 3f;
@@ -670,12 +670,12 @@ internal sealed class InspectorDock
         var (clicked, hovered, pressed, drawR, textCol) = canvas.ForgedButtonFrame(
             KitMotion.Id(0x130u), btnR, selected: player.InfoExpanded, tooltip: Loc.Tr("Toggle Stats & Vitals drawer"));
 
-        float spd = lead.Hud?.Extended is { } ext ? ConvertSpeed(ShownSpeed(lead, ext), player.SpeedUnit) : 0f;
+        float spd = lead.Hud?.Extended is { } ext ? SpeedUnits.Of(ShownSpeed(lead, ext), player.SpeedUnit) : 0f;
         int roundedSpd = (int)MathF.Round(spd);
         var speedKey = (roundedSpd, player.SpeedUnit);
         if (_speedCache.Text is null || _speedCache.Key != speedKey)
         {
-            string unit = player.SpeedUnit == SpeedUnit.Kmh ? "km/h" : "mph";
+            string unit = SpeedUnits.Label(player.SpeedUnit);
             _speedCache = (speedKey, string.Format(CultureInfo.InvariantCulture, "{0} {1}", roundedSpd, unit));
         }
         string speedText = _speedCache.Text;
@@ -923,11 +923,6 @@ internal sealed class InspectorDock
         float walkSpeed = CharacterAssembly.WalkSpeed(lead.DrawnLook()?.Race);
         return MathF.Min(ext.RunSpeed, SpeedMode.Cap(lead.RunSpeed, walkSpeed));
     }
-
-    /// <summary>
-    /// Converts simulation run speed to player-chosen units (<c>mph</c> or <c>km/h</c>).
-    /// </summary>
-    static float ConvertSpeed(float raw, SpeedUnit unit) => raw * (unit == SpeedUnit.Kmh ? 0.36f : 0.22369362f);
 
     /// <summary>
     /// Formats a plain tooltip or structured key-value tooltip rows into a newline/tab string for <see cref="TooltipRuntime"/>.

@@ -70,7 +70,8 @@ public sealed class PlayerSeat
 
     /// <summary>
     /// The name the seat's player joined with last (<see cref="SeatJoinCommand.PlayerName"/>); null for seat 0 and for a join that gave none. Not
-    /// saved and not who the player is: a player keeps their seat and faction under another name, and two players may share one.
+    /// saved and not who the player is: a player keeps their seat and faction under another name. A server numbers a name another
+    /// connected player goes by ("Name (2)").
     /// </summary>
     public string? PlayerName { get; internal set; }
 
@@ -394,6 +395,13 @@ public sealed class PlayerSeat
         get => Volatile.Read(ref _timeRequest);
         set => Volatile.Write(ref _timeRequest, value);
     }
+
+    /// <summary>
+    /// Whether the seat's player is an admin of the server, who sees whose each clock vote is where the server hides it
+    /// (<see cref="PlayerRoster.ClockVotersHidden"/>). Kept by the connection that plays the seat
+    /// (<see cref="Replication.Hub.HubClient.IsAdmin"/>). Not hashed and not saved.
+    /// </summary>
+    public bool SeesClockVoters { get; internal set; }
 
     /// <summary>
     /// How far a remote client's characters are drawn: the near radii of the far cadence round its <see cref="ViewPosition"/>.

@@ -3,6 +3,7 @@ using System.Text;
 using Meitou.Simulation;
 using Meitou.Simulation.Construction;
 using Meitou.Simulation.Population;
+using Meitou.Simulation.Progression;
 using Meitou.Simulation.Replication.Hub;
 using Meitou.Simulation.Trading;
 
@@ -347,6 +348,13 @@ static class ServerRules
             OnArguments = ["--release-normal-speed", "on"],
             Category = ServerRuleCategory.Server,
         },
+        Number("--release-normal-seconds", ServerRuleScope.Both, Host.ServerClockPolicy.MinNormalSpeedTimeoutSeconds,
+            Host.ServerClockPolicy.MaxNormalSpeedTimeoutSeconds,
+            Host.ServerClockPolicy.NormalSpeedTimeoutSeconds.ToString(CultureInfo.InvariantCulture), Loc.Mark("Release idle seconds"),
+            Loc.Mark("Unpaused seconds out of combat before a player's 1x vote is withdrawn (default 30).")) with
+        {
+            Category = ServerRuleCategory.Server,
+        },
         Choice("--dye-all-gear", ServerRuleScope.Both, "per-item",
             [("off", Loc.Mark("Off")), ("per-item", Loc.Mark("Per item")), ("on", Loc.Mark("On"))],
             Loc.Mark("Dye all colourable player gear"),
@@ -456,12 +464,41 @@ static class ServerRules
             with { Category = ServerRuleCategory.Clans },
         Switch("--shared-hidden-slots", ServerRuleScope.Clans, Loc.Mark("Hidden gear hides for all"),
             Loc.Mark("A hidden equipment slot is hidden for the other players too.")) with { Category = ServerRuleCategory.Clans },
+        Switch("--hide-speed-voters", ServerRuleScope.Clans, Loc.Mark("Hide who votes for a speed"),
+            Loc.Mark("Only admins see who votes for which game speed; the other players see how many do."))
+            with { Category = ServerRuleCategory.Clans },
         Number("--chat-local-radius", ServerRuleScope.Clans, 1, HubSettings.MostChatLocalRadius,
             Data.World.KenshiCamera.LeashRadius.ToString(CultureInfo.InvariantCulture), Loc.Mark("Local chat range"),
             Loc.Mark("How far a Local chat message carries, in world units.")) with { Category = ServerRuleCategory.Clans },
         Switch("--learn-in-place", ServerRuleScope.Clans, Loc.Mark("Learn in place"),
             Loc.Mark("Blueprints and maps are read where they lie and stay there for the next faction."))
             with { Category = ServerRuleCategory.Clans, BaseGame = "" },
+        Switch("--clan-progression", ServerRuleScope.Clans, Loc.Mark("Clans progression"),
+            Loc.Mark("Enables community Hub restoration and faction chat titles.")) with
+        {
+            OnArguments = ["--clan-progression", "on"],
+            Category = ServerRuleCategory.Clans,
+        },
+        Choice("--hub-restoration", ServerRuleScope.Clans, "on", [("on", Loc.Mark("On")), ("off", Loc.Mark("Off"))],
+            Loc.Mark("Hub restoration"),
+            Loc.Mark("Shared Hub construction tiers, new shops, guards and housing when Clans progression is on."))
+            with { Category = ServerRuleCategory.Clans },
+        Switch("--admin-hub-tier", ServerRuleScope.Clans, Loc.Mark("Admin Hub tier control"),
+            Loc.Mark("Allow administrators to change the active Hub restoration tier from F10.")) with
+        {
+            OnArguments = ["--admin-hub-tier", "on"],
+            Category = ServerRuleCategory.Clans,
+        },
+        Choice("--chat-titles", ServerRuleScope.Clans, "on", [("on", Loc.Mark("On")), ("off", Loc.Mark("Off"))],
+            Loc.Mark("Chat titles"),
+            Loc.Mark("Faction chat badge rentals and proofs when Clans progression is on."))
+            with { Category = ServerRuleCategory.Clans },
+        new("--hub-costs", ServerRuleKind.Text, ServerRuleScope.Clans, Loc.Mark("Hub tier costs (JSON)"),
+            Loc.Mark("JSON object overriding tier 1 to 5 bills (cats or item IDs). Leave blank for defaults."))
+        {
+            TakesText = ValidHubCosts,
+            Category = ServerRuleCategory.Clans,
+        },
     ];
 
     /// <summary>
@@ -498,6 +535,22 @@ static class ServerRules
     static ServerRule Choice(string option, ServerRuleScope scope, string standard, IReadOnlyList<(string Value, string Label)> choices,
         string caption, string hint) =>
         new(option, ServerRuleKind.Choice, scope, caption, hint) { Default = standard, Choices = choices };
+
+    /// <summary>
+    /// Whether <paramref name="value"/> is a valid <c>--hub-costs</c> JSON object (<see cref="ProgressionRules.Parse"/>).
+    /// </summary>
+    static bool ValidHubCosts(string value)
+    {
+        try
+        {
+            ProgressionRules.Parse(value);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
 
     #endregion
 

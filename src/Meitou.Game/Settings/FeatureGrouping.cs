@@ -1,4 +1,5 @@
 using Meitou.Game.Rendering.Frame;
+using Meitou.Localisation;
 
 namespace Meitou.Game.Settings;
 
@@ -53,7 +54,7 @@ sealed class FeatureGrouping(SettingsMenu menu)
         new("Planetshine", "Planetshine", ["Planetshine strength (x physical)"]),
         new(WorldFrame.SunStrengthSlider, WorldFrame.SunStrengthSlider, []),
         new("Ambient light", null, ["Ambient light strength (1 = game)", "Night ambient light strength (1 = 1.2x game)"],
-            "Ambient light", "The sky's light in shade, at night and indoors."),
+            "Ambient light", "Controls sky light in shade, at night and indoors."),
 
         // Water & reflections
         new("Water", "Water", ["Water clarity x (Meitou)", "Far water clarity (Meitou)", "Water see-through distance (Meitou, game 4000)",
@@ -70,11 +71,11 @@ sealed class FeatureGrouping(SettingsMenu menu)
 
         // Terrain
         new("Terrain detail", null, ["Terrain detail: error px (less = finer)", WorldFrame.MaterialDistanceSlider], "Terrain detail",
-            "How finely the ground's shape and its textures are drawn with distance."),
+            "Controls how finely terrain shape and ground textures are drawn at a distance."),
         new("Terrain relief", null, ["Ground parallax", WorldFrame.GroundParallaxDepthSlider, "Ground parallax distance (m)",
             "Ground displacement (tessellation)", "Ground displacement distance (m)", "Ground relief depth (cm, typical ground)",
             WorldFrame.GroundReliefQualitySlider, "Rock smoothing (tessellation)"],
-            "Terrain relief", "Depth on the ground and smoother rocks and hills, from tessellation and parallax."),
+            "Terrain relief", "Adds ground depth and smoother rocks and hills using tessellation and parallax."),
         new("Ground trails", "Ground trails", []),
         new("Ground normal maps", "Ground normal maps", []),
         new("Ground blend", "Ground blend", []),
@@ -110,7 +111,7 @@ sealed class FeatureGrouping(SettingsMenu menu)
         // Sky & weather
         new("Haze", null, [WorldFrame.HazeStrengthSlider, WorldFrame.HazeDistanceSlider, WorldFrame.VolumetricHazeSwitch,
             WorldFrame.VolumetricHazeDayStrengthSlider, WorldFrame.VolumetricHazeNightStrengthSlider],
-            "Haze", "Atmospheric haze strength, distance and optional volumetric scattering."),
+            "Haze", "Controls atmospheric haze strength, distance and optional volumetric scattering."),
         new("Clouds", "Clouds", [WorldFrame.CloudHeightSlider, "Cloud shadows", "Cloud shadows in fog"]),
         new("High Altitude Clouds", "High Altitude Clouds", WorldFrame.HighCloudSliders),
         new("Weather particles", WorldFrame.ParticleSliders[0], [WorldFrame.ParticleSliders[1]]),
@@ -228,6 +229,18 @@ sealed class FeatureGrouping(SettingsMenu menu)
     #region Rows
 
     /// <summary>
+    /// Stripped member and switch labels produced by <see cref="SettingsMenu.Label(string)"/> and <see cref="WithinGroup"/> that do not appear as
+    /// standalone literals elsewhere, marked for MEI0002 across all catalogs.
+    /// </summary>
+    internal static readonly string[] StrippedLabels =
+    [
+        Loc.Mark("Technique"), Loc.Mark("Air"), Loc.Mark("Air at dawn and dusk"),
+        Loc.Mark("Clarity multiplier"), Loc.Mark("See-through distance"), Loc.Mark("Reflection"),
+        Loc.Mark("Grid segments"), Loc.Mark("Wave resolution"), Loc.Mark("Wave scale multiplier"),
+        Loc.Mark("Ground displacement"), Loc.Mark("Rock smoothing"), Loc.Mark("Aspect"),
+    ];
+
+    /// <summary>
     /// A tab's rows as features: each group's header where its first row was, its members under it while it is open; the rest as they were.
     /// </summary>
     internal List<SettingsMenu.Entry> Grouped(List<SettingsMenu.Entry> rows)
@@ -276,10 +289,11 @@ sealed class FeatureGrouping(SettingsMenu menu)
     }
 
     /// <summary>
-    /// A member's <paramref name="label"/> without the feature's name it starts with ("Light shafts strength" in Light shafts is "Strength").
+    /// A member's <paramref name="label"/> without the feature's name it starts with ("Light shafts strength" in Light shafts is "Strength"); whole
+    /// in a language that has the whole label, where the rest alone may be another word (a stat's "Strength").
     /// </summary>
     static string WithinGroup(string label, string group) =>
-        label.Length > group.Length + 1 && label.StartsWith(group + " ", StringComparison.OrdinalIgnoreCase)
+        label.Length > group.Length + 1 && label.StartsWith(group + " ", StringComparison.OrdinalIgnoreCase) && Loc.Tr(label) == label
             ? char.ToUpperInvariant(label[group.Length + 1]) + label[(group.Length + 2)..]
             : label;
 

@@ -20,7 +20,8 @@ static class GameRelaunch
         "--interaction-time", "--boss-attack-slots", "--raid-scaling", "--raid-budget", "--sparring-xp", "--logout-near-enemies",
         "--admin-pause-key", "--boss-respawn", "--boss-leash", "--vendor-leash",
         "--boss-guards", "--boss-guard-respawn", "--nest-respawn", "--loot-respawn", "--unique-respawn", "--reclaim-notice",
-        "--blueprint-recovery", "--pvp-zone", "--release-normal-speed", "--dye-all-gear", "--max-houses-per-town", "--chat-local-radius",
+        "--blueprint-recovery", "--pvp-zone", "--release-normal-speed", "--release-normal-seconds", "--dye-all-gear", "--max-houses-per-town",
+        "--chat-local-radius",
         "--chat-translation", "--chat-translation-url", "--chat-translation-region",
         "--chat-translation-daily-chars", "--chat-translation-channels", "--server-name", "--public-port", "--public-host",
         "--spawn-towns", "--start-stats", "--world-setting", "--adaptive-send-rate", "--adaptive-patrol-spawns", "--local-patrols",
@@ -35,7 +36,7 @@ static class GameRelaunch
             "--allow-non-latin-names", "--relocate-nests",
             "--freeze-offline", "--no-offline-war", "--offline-cages-open", "--force-camera-leash", "--mutual-war", "--no-sparring", "--learn-in-place",
             "--vendor-respawn", "--daily-restock", "--per-player-vendor-cats", "--no-takeovers", "--npc-relations-change", "--no-boss-assassination", "--no-landlords", "--no-road-building", "--no-meitou-chat-highlight",
-            "--free-building-moves", "--local-hidden-slots", "--shared-hidden-slots"];
+            "--free-building-moves", "--local-hidden-slots", "--shared-hidden-slots", "--hide-speed-voters"];
 
     /// <summary>
     /// The options a hosted server takes over from this run: the plain flags, and the ones with a value.

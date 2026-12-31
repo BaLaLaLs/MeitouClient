@@ -72,8 +72,10 @@ original's behaviour), or is to get one.
   job) and marks it an escaped slave at once, unless it still sits in its unlocked cage (`LockSystem.StayFreeIfSlave`) (#2144: state 2 through the setter, `FixtureRegistry.TagEscaped`, as DA 25 does: the
   owner kept, wanted marker 250 s, the hour stamped). It is then treated as any escaped slave: the owner's guards and slavers who see it
   while marked wanted call it out (event 36) and catch it, its owner's watchers take it up for processing, and it lies low into an ex-slave
-  after 12 hours ([carry-loot](game/carry-loot.md#escaped-slaves-lie-low)). 172's finder gives such a slave no cage while it is marked freed, in state 1 or once tagged escaping (2), so it
-  stays out until its line runs. Without the split the line's `change AI` went to the shop's whole slave squad, whose leader may still be caged,
+  after 12 hours ([carry-loot](game/carry-loot.md#escaped-slaves-lie-low)). 172's finder gives such a slave no cage until it is enslaved again or free (`CharacterCold.SlaveLetOut`), as a
+  slave (1), an escaped slave (2) or an ex-slave (3). The status mark "freed" did not hold it: it ends outside every town, and an ex-slave was not covered, so a slave
+  freed the day before was found back in a cage and walked in again after each release (#4692). An escaped slave or ex-slave the player lets out of a cage is treated
+  the same way and keeps its state. Without the split the line's `change AI` went to the shop's whole slave squad, whose leader may still be caged,
   and the freed slave stood still; a slaver who sees it while the `slave escape` dialogue's 0.33 h repetition limit runs tags it escaping in
   silence (state 2 resets the obedience mark), and it walked back into a cage (#2054). **Observed** (headless probe of the #2054 save, a
   Slave Traders' shop slave let out next to the Slaver Boss): with the fix it runs off out of town (goal 127 Run away hometown). The finder half is for the slavers' shop slaves (Slave
@@ -419,6 +421,15 @@ original's behaviour), or is to get one.
   a bounty with its faction or is its current or former slave. **Observed** on a multiplayer save at Rebirth near midnight, camera
   over the town centre. Two Holy Sentinels with no cage goal went shopping or stood idle with former slaves, one in disguise.
   With the fix both jailed their prisoners.
+- **Original** (**Verified** by decompiling `FUN_14099c110`, `FUN_140335480` and `FUN_140927120`): Remove Home Intruder (223) lifts a
+  knocked-out stranger in the squad's home, and 224 carries it past the home's first door. For a home with no door it takes it to the
+  [exit point](simulation.md#town-duties) of the home's town, which is the town's centre when it has no gates. Nothing asks whether that
+  point lies in the home itself. **Observed** in Meitou on the #4626 save: the Genesis mod's Scraphouse has its centre inside the doorless
+  factory its guards live in, so three guards laid the same bodies down and lifted them again about every second.
+- **Guards stop passing bodies** also leaves such a body where it lies (`TownGoals.BackInHome`). A guard who can cage it still lifts it and
+  takes it to the cage. **Observed** on the same save: the guards kept to their posts and the bodies stayed down.
+- **Guards stop passing bodies** also skips goal 254 kidnapping outside war assaults when neither the character's running lists nor any other
+  slotted package on its blackboard carries a cage or throw-out destination goal (`KidnapGoals.TownFactor`, `TownGoals.NowhereToTakeOnBlackboard`).
 
 ## Town guards ignore resident shops of another faction
 
@@ -450,8 +461,15 @@ original's behaviour), or is to get one.
 
 - **Original** (**Observed** in play): each character of a move order searches for itself, so a group can take different ways round an obstacle.
   In Group speed all are given the slowest one's top speed, but a race with a low acceleration (Garru) reaches it much later and stays behind.
-- **Fix** (Fixes settings "Groups keep to one route", "Groups wait for slow members" and "Everyone starts and turns alike",
-  `UserConfig.GroupTravel`, on by default, not on servers): [group travel](game/group-travel.md).
+- **Fix** (Fixes settings "Groups keep to one route", with "Smarter group routes" below it, and "Groups wait for slow members", on by default, and
+  "Start and turn alike", off by default; `UserConfig.GroupTravel`, not on servers): [group travel](game/group-travel.md).
+
+## Long routes lead into dead ends, and orders out of reach are dropped
+
+- **Original** (**Observed** in play): a long trip can turn back from a dead end more than once, and a move order to a place that cannot be reached
+  is dropped.
+- **Fix** (Fixes settings "Better long routes" and "Walk as near as possible", `UserConfig.GroupTravel`, on by default, not on servers):
+  [long routes and goals out of reach](game/group-travel.md#long-routes-and-goals-out-of-reach).
 
 ## Raids activate and announce inside bases
 

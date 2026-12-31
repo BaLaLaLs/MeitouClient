@@ -415,6 +415,12 @@ public sealed class CharacterCold
     public Vector2 BlockedAt { get; set; }
 
     /// <summary>
+    /// Where a walker near the end of a way that stops short of its goal last got anywhere, and when (<see cref="MovementSystem.RestSeconds"/>). Not
+    /// hashed.
+    /// </summary>
+    internal (Vector2 At, long Tick) NearEnd { get; set; }
+
+    /// <summary>
     /// Position at the start of the NPC's current stretch of walking without advancing a final arrival radius. Not hashed.
     /// </summary>
     internal Vector3 WalkAnchor { get; set; }
@@ -781,6 +787,11 @@ public sealed class CharacterCold
     /// Derived each tick: not hashed, not saved.
     /// </summary>
     public WaterCost WaterTime { get; set; }
+
+    /// <summary>
+    /// Its top speed out of the water, also while it is in it (0 before its first body step). Set with <see cref="WaterTime"/>, derived like it.
+    /// </summary>
+    public float DrySpeed { get; set; }
 
     /// <summary>
     /// Its faction's FACTION <c>road preference</c> (0: none), with which trips over 1000 take the roads (<see cref="RoadNetwork.Route"/>).
@@ -2159,8 +2170,9 @@ public sealed class CharacterCold
     public bool FormerVendor { get; set; }
 
     /// <summary>
-    /// A unique character's old body after the server's boss respawn made the unique again (<see cref="Population.BossRespawn"/>): the unique table
-    /// no longer follows it, wherever it is, dead or alive. Meitou's own state, saved as <c>meitou former unique</c>. Hashed only while set.
+    /// A character of a unique's record the unique table does not follow, wherever it is, dead or alive: the old body after the server's boss respawn
+    /// made the unique again (<see cref="Population.BossRespawn"/>), or a later player's copy of a start's unique character.
+    /// Meitou's own state, saved as <c>meitou former unique</c>. Hashed only while set.
     /// </summary>
     public bool FormerUnique { get; set; }
 
@@ -2327,6 +2339,14 @@ public sealed class CharacterCold
     /// Cleared by every slave state change and reset, which add the job again. Saved as <c>meitou slave disobeys</c> (<see cref="Saving.SlaveSave"/>); not hashed.
     /// </summary>
     public bool ObedienceLost { get; set; }
+
+    /// <summary>
+    /// A player faction let this NPC slave, escaped slave or ex-slave out (<see cref="Locks.LockSystem.FreeBy"/>, under <see cref="World.FreedSlaveFix"/>,
+    /// a Meitou fix): it goes to no cage by itself (<see cref="Kidnap.CaptiveSystem.FreedStaysOut"/>) until it is enslaved again or free.
+    /// <see cref="Freed"/> does not tell it: that mark ends outside every town and any releaser sets it. Saved as <c>meitou slave let out</c>
+    /// (<see cref="Saving.SlaveSave"/>).
+    /// </summary>
+    public bool SlaveLetOut { get; set; }
 
     /// <summary>
     /// Its head is shaven (<c>CharacterHuman::isHeadShaven</c>, Character vslot 124 <c>0x3e0</c>: the appearance's <c>shaved</c>, <b>Verified</b>;
@@ -4060,6 +4080,7 @@ public sealed class CharacterTable
         }
         if (k.KidnapVictim) hasher.Add(0x4B696476);
         if (k.Freed) hasher.Add(0x46726564);
+        if (k.SlaveLetOut) hasher.Add(0x534C4F74);
         if (k.AccessPassUntil > 0)
         {
             hasher.Add(0x50617373);

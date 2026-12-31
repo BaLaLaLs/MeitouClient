@@ -1759,7 +1759,7 @@ public sealed partial class World
     /// <summary>
     /// The seat views as the publish shows them.
     /// </summary>
-    SeatViewCache SeatViews => field ??= new SeatViewCache(this);
+    SeatViewCache SeatViews => field ??= new SeatViewCache(this, RuleViews);
 
     /// <summary>
     /// <paramref name="extras"/> as the bytes their mods' codecs make of them, on a server's world only (<see cref="WorldSnapshot.ModExtras"/>): a
@@ -2621,7 +2621,7 @@ public sealed partial class World
             return new(StatsEnumerated.Stealth, "Stealth:", total)
             {
                 Base = trained,
-                Stealth = new(trained, 12 + (top - 12) * t, XpService.SneakRate(BodySystem.PaidExposureOf(this, cold)),
+                Stealth = new(trained, 12 + (top - 12) * t, XpService.SneakRate(BodySystem.PaidExposureOf(this, id.Slot, cold)),
                 !cold.Carrying.IsNone, med.Prone, (int)((1 - encumbrance) * 100), (int)((med.StealthBodyFactor(stats.ScaledToughness) - 1) * 100),
                 (int)(((cold.Fighter?.StealthMult ?? 1) - 1) * 100), (int)((med.LegItemFactor(StatsEnumerated.Stealth) - 1) * 100), total)
             };

@@ -487,7 +487,7 @@ sealed class GameLoop(GameHost host)
     void ShowOnMac(IMacWindow mac)
     {
         _savedVSync = _vsync;
-        WindowKeepAlive.Use(mac.KeepAlive);
+        WindowKeepAlive.Use(KeepMacWindowAlive);
         mac.HandleEvents("the device's set-up");
         if (host.WorldOptions.HiddenWindow) return;
 
@@ -498,11 +498,19 @@ sealed class GameLoop(GameHost host)
     }
 
     /// <summary>
+    /// Whether the start or a scene is currently loading, for macOS keep-alive attribution and Dock progress.
+    /// </summary>
+    bool IsMacLoading() => _frame is null || host.Transitions.Warming || host.Transitions.ActiveSceneLoad is not null;
+
+    /// <summary>
+    /// A round of a wait on the main thread on macOS: handles events when due under the active loading step, or <c>"a wait"</c> outside loading.
+    /// </summary>
+    void KeepMacWindowAlive() => Mac?.KeepAlive(host.Loader.KeepAliveDuring(IsMacLoading()));
+
+    /// <summary>
     /// The loading bar's fraction while the start or a scene loads, for the Dock icon (<see cref="IMacWindow.LoadProgress"/>); null otherwise.
     /// </summary>
-    double? LoadFraction() =>
-        (_frame is null || host.Transitions.Warming || host.Transitions.ActiveSceneLoad is not null) && host.Loader.Screen is { } screen
-            ? screen.Progress : null;
+    double? LoadFraction() => IsMacLoading() && host.Loader.Screen is { } screen ? screen.Progress : null;
 
     /// <summary>
     /// Normally the first loading frame is ready when the window shows. Wayland must configure the surface first, and Windows Radeon full
@@ -2385,7 +2393,7 @@ sealed class GameLoop(GameHost host)
         bool sceneLoading = host.Transitions.ActiveSceneLoad is not null;
         // Under the cover the streams take bigger shares of a frame (smooth frames do not matter there), until the warm-up's content is ready: its
         // run of smooth frames is then measured at the play budgets.
-        bool streamsCovered = covered && !(host.Transitions.Warming && host.Transitions.ReadySeconds > 0);
+        bool streamsCovered = covered && !(host.Transitions.Warming && host.Transitions.MeasuresPace);
         if (host.Gpu.Characters is { } coveredCharacters) coveredCharacters.Covered = streamsCovered;
         if (host.Gpu.Foliage is { } coveredFoliage) coveredFoliage.Covered = streamsCovered;
         if (host.Gpu.Objects is { } coveredObjects) coveredObjects.Covered = streamsCovered;
@@ -2830,13 +2838,11 @@ sealed class GameLoop(GameHost host)
     }
 
     /// <summary>
-    /// Saves a picture to the next screenshot path (<see cref="GameScreenshots.Save(string, Action{string})"/>).
+    /// Reads a picture back and hands it to the screenshot writer (<see cref="ScreenshotWriter"/>).
     /// </summary>
     void SaveScreenshot(GpuContext context, GpuTexture picture, int width, int height, bool topDown = false)
     {
-        var pixels = FramebufferCapture.ReadPicture(context, picture, width, height, topDown);
-        if (GameScreenshots.Save(host.Install.Root, file => GameScreenshots.WritePng(file, width, height, pixels)) is { } saved)
-            Console.WriteLine($"saved     {saved}");
+        host.Screenshots.Save(width, height, FramebufferCapture.ReadPicture(context, picture, width, height, topDown));
     }
 
     /// <summary>
@@ -2845,7 +2851,7 @@ sealed class GameLoop(GameHost host)
     /// picture n times the window in each direction, as the original does. Screen-space effects therefore keep the window's pixel scale. Each tile
     /// is drawn <see cref="TileGuard"/> pixels larger on every side and cropped, so what samples neighbours (ambient occlusion, bloom) has them at
     /// the tile's border; its temporal history is dropped and warmed up again. The exposure of the live view is pinned for the whole shot, as the
-    /// original zeroes the adaptation rate. Saved via <see cref="GameScreenshots.Save(string, Action{string})"/>.
+    /// original zeroes the adaptation rate. Handed to the screenshot writer (<see cref="ScreenshotWriter"/>).
     /// </summary>
     void SaveTiles(GpuContext context, int n, int width, int height)
     {
@@ -2881,8 +2887,7 @@ sealed class GameLoop(GameHost host)
             post.Target = live;
             post.ResetHistory();
         }
-        if (GameScreenshots.Save(host.Install.Root, file => GameScreenshots.WritePng(file, n * width, n * height, picture)) is { } saved)
-            Console.WriteLine($"saved     {saved} ({n * width} x {n * height}, multiplier {n})");
+        host.Screenshots.Save(n * width, n * height, picture, $" ({n * width} x {n * height}, multiplier {n})");
     }
 
     /// <summary>

@@ -68,6 +68,12 @@ candidates (`FUN_14051d660` flag argument 1 from `FUN_14051d8e0` for the upper l
 `walk/jog carrying left` blend. The `hand2*` records of `gamedata.quack` (`hand2shoulder`, `hand2leftshoulder`, `hand2chest`, `hand2ribs`, `hand2stomach`, `hand2head`; layer overlay, not idle, `uses left/right arm`,
 `override L arm`, left leg 0..100) hold a hand to a body part; they are the injury holds ([animation](../animation.md#injury-holds)); a carrier plays only its carrying arm overlay, never a hold.
 
+### Who is lifted awake
+
+**Verified** in 1.0.65 with the Kenshi harness (held right click and order 225, open desert; 5 runs each on a neutral, 7 on a bandit whose squad had fought the carrier): Pick Up is offered on a knocked-out
+character of another faction, not on a standing neutral. One that wakes while the carrier is on the way is lifted all the same, getting up or standing, and rides on awake. Meitou:
+`CarrySystem.AwakeNpc`, for a player's order given while the target was down; a kidnap (246) of a target that wakes still ends.
+
 ### Lift and put-down timing
 
 **Verified** (decompile; constants read from the binary). The lift task starts (`FUN_14034f990`) by playing the whole-body clip `shoulder lift <side>` on the carrier at
@@ -276,7 +282,7 @@ as it is, whatever its owner (**Observed**, `FUN_140715560`: the mark needs the 
 An item added to the inventory of a player-faction building the original makes a `ProductionBuilding` (its vfunc 0x2f8 cast non-null: functions 1, 2, 4,
 10, 14, 26, so a resource storage such as the Weapon Cabinet, a crafting bench or a furnace, not a function 13 general storage) loses its mark, whoever
 puts it in: the section auto-add `FUN_14074c8b0` and a drag's drop `FUN_140715560` set the null owner (**Verified**, decompile; the classes from the
-factory `FUN_14057cc70` and the vtables). Meitou: `HeldItemTheft.ClearsMarks` (drag, right click `StoreMark`, a hauler's `Deposit`), #2066.
+factory `FUN_14057cc70` and the vtables). Meitou: `HeldItemTheft.ClearsMarks` (drag, right click `StoreMark`, a hauler's `Deposit`), #2066, in clans for the building of any human faction, so a load put into an ally's storage joins the stack there.
 The two manual transfers use the issuing seat's faction; hauling uses the character's human faction, even without a connected seat.
 
 Meitou: `CrimeSystem.IsStealing` (character and container overloads) gates `Pickpocket`, `Steal` and the marks (`MarksTheft`, container takes);

@@ -849,7 +849,7 @@ sealed class SettingsCanvas(SettingsMenu menu)
         {
             string label = menu.Bindings.Format(binding);
             Button(label.Length > 0 ? label : "Unbound", C(innerRight - ControlColumnWidth, buttonY, ControlColumnWidth, 22),
-                () => menu.BeginBinding(binding), clip: menu.Viewport);
+                () => menu.BeginBinding(binding), clip: menu.Viewport, translate: label.Length == 0);
         }
         else if (entry.Run is { } run)
         {
@@ -985,8 +985,9 @@ sealed class SettingsCanvas(SettingsMenu menu)
     /// </summary>
     void DrawSliderRow(SettingsMenu.Entry entry, Rendering.Frame.Slider slider, float y, float row, float innerRight)
     {
-        bool faithfulLook = menu.Page == SettingsMenu.GraphicsPageIndex && menu.LookPresets.FaithfulLook;
-        bool hasQuickSwitch = !faithfulLook && slider.Faithful is not null && slider.Meitou is not null && entry.Depth == 0;
+        bool faithfulLook = (menu.Page == SettingsMenu.GraphicsPageIndex || menu.Search.Active) && menu.LookPresets.FaithfulLook;
+        bool hasQuickSwitch = !faithfulLook && slider.Faithful is not null && slider.Meitou is not null
+            && (entry.Depth == 0 || menu.Search.Active);
         float boxW = Compact ? 62 : 76, boxH = 20;
         float valueX = innerRight - boxW;
         var valueAt = C(valueX, y + (row - boxH) / 2, boxW, boxH);
@@ -1075,7 +1076,7 @@ sealed class SettingsCanvas(SettingsMenu menu)
         SliderControls.ValueBox(menu.Controls, valueAt, hovered, menu.Scale, menu.Viewport);
 
         var textAt = valueAt with { X = valueAt.X + 5 * menu.Scale, Width = valueAt.Width - 10 * menu.Scale };
-        Text(slider.Display, textAt, 13, entry.Locked ? MutedInk : LightInk, "Right VCenter", menu.Viewport, translate: false);
+        Text(Loc.TrCatalog(slider.Display), textAt, 13, entry.Locked ? MutedInk : LightInk, "Right VCenter", menu.Viewport, translate: false);
     }
 
     /// <summary>
@@ -1209,7 +1210,7 @@ sealed class SettingsCanvas(SettingsMenu menu)
             // An option that cannot be chosen is greyed text with no click target.
             if (!choice.Allows(index))
             {
-                Text(options[index], optionAt, 13, MutedInk, "Center", translate: false);
+                Text(Loc.TrCatalog(options[index]), optionAt, 13, MutedInk, "Center", translate: false);
                 continue;
             }
 
